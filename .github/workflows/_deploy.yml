@@ -229,6 +229,15 @@ jobs:
             echo "=== $app"
             az containerapp show -g "$RG" -n "$app" --query "{prov:properties.provisioningState,running:properties.runningStatus,rev:properties.latestRevisionName}" -o json || true
             az containerapp revision list -g "$RG" -n "$app" --query "[].{name:name,active:properties.active,health:properties.healthState,state:properties.runningState,replicas:properties.replicas}" -o table || true
-            az containerapp logs show -g "$RG" -n "$app" --type system --tail 40 --format text 2>/dev/null | tail -40 || true
+            rev=$(az containerapp show -g "$RG" -n "$app" --query properties.latestRevisionName -o tsv 2>/dev/null || true)
+            [ -n "$rev" ] && az containerapp revision show -g "$RG" -n "$app" --revision "$rev" \
+              --query "{state:properties.runningState,details:properties.runningStateDetails,prov:properties.provisioningState,err:properties.provisioningError}" -o json || true
+            az containerapp logs show -g "$RG" -n "$app" --type system --tail 40 --format text 2>&1 | tail -40 || true
+            ws=$(az monitor log-analytics workspace list -g "$RG" --query "[0].customerId" -o tsv 2>/dev/null || true)
+            if [ -n "$ws" ]; then
+              az monitor log-analytics query -w "$ws" --analytics-query \
+                "union ContainerAppSystemLogs_CL, ContainerAppConsoleLogs_CL | where ContainerAppName_s == '$app' | where TimeGenerated > ago(2h) | project TimeGenerated, Reason_s, Log_s | order by TimeGenerated desc | take 60" \
+                -o table 2>&1 | grep -viE "password|secret" | head -70 || true
+            fi
             az containerapp logs show -g "$RG" -n "$app" --type console --tail 80 --format text 2>/dev/null | grep -viE "password|secret|token" | tail -80 || true
           done
