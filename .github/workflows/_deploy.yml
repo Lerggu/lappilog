@@ -204,7 +204,7 @@ jobs:
           for u in "${{ steps.apps.outputs.apiUrl }}/healthz" "${{ steps.apps.outputs.webUrl }}/"; do
             code=000
             for i in $(seq 1 30); do
-              code=$(curl -s -o /dev/null -w '%{http_code}' "$u" || true)
+              code=$(curl -s --max-time 15 -o /dev/null -w '%{http_code}' "$u" || true)
               [ "$code" = "200" ] && break
               sleep 10
             done
@@ -212,3 +212,23 @@ jobs:
           done
           echo "::notice::Web: ${{ steps.apps.outputs.webUrl }}"
           echo "::notice::API: ${{ steps.apps.outputs.apiUrl }}"
+
+      - name: Vianmääritys (vain jos julkaisu epäonnistui)
+        if: failure() && steps.cfg.outputs.enabled == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sovellusten tila ja lokit
+        if: failure() && steps.cfg.outputs.enabled == 'true'
+        run: |
+          az extension add --name containerapp --upgrade -y >/dev/null 2>&1 || true
+          for app in lappilog-api lappilog-web; do
+            echo "=== $app"
+            az containerapp show -g "$RG" -n "$app" --query "{prov:properties.provisioningState,running:properties.runningStatus,rev:properties.latestRevisionName}" -o json || true
+            az containerapp revision list -g "$RG" -n "$app" --query "[].{name:name,active:properties.active,health:properties.healthState,state:properties.runningState,replicas:properties.replicas}" -o table || true
+            az containerapp logs show -g "$RG" -n "$app" --type system --tail 40 --format text 2>/dev/null | tail -40 || true
+            az containerapp logs show -g "$RG" -n "$app" --type console --tail 80 --format text 2>/dev/null | grep -viE "password|secret|token" | tail -80 || true
+          done
