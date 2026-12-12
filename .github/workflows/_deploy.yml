@@ -164,7 +164,7 @@ jobs:
         if: steps.cfg.outputs.enabled == 'true' && inputs.deploy-apps
         run: |
           # API käynnistyy ajamalla migraatiot, joten ensimmäinen vastaus voi kestää (staging skaalautuu nollaan).
-          for u in "${{ steps.apps.outputs.apiUrl }}/openapi.json" "${{ steps.apps.outputs.webUrl }}/"; do
+          for u in "${{ steps.apps.outputs.apiUrl }}/healthz" "${{ steps.apps.outputs.webUrl }}/"; do
             code=000
             for i in $(seq 1 30); do
               code=$(curl -s -o /dev/null -w '%{http_code}' "$u" || true)

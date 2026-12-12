@@ -11,7 +11,7 @@
     "gen:types": "node scripts/gen-types.mjs",
     "fixtures:sync": "node scripts/fixtures-sync.mjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
