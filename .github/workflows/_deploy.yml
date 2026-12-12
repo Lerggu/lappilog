@@ -80,6 +80,15 @@ jobs:
             echo "$k=$(echo "$out" | jq -r ".$k.value")" >> "$GITHUB_OUTPUT"
           done
 
+      # OIDC-väite vanhenee 5 minuutissa, ja pitkät Bicep-vaiheet kestävät pidempään: kirjaudutaan uudelleen.
+      - name: Azure-kirjautuminen uudelleen (salaisuudet)
+        uses: azure/login@v2
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
       - name: Salaisuudet Key Vaultiin (vain puuttuvat)
         id: secrets
         if: steps.cfg.outputs.enabled == 'true'
@@ -120,6 +129,15 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
         if: steps.cfg.outputs.enabled == 'true' && inputs.deploy-apps
+      # OIDC-väite vanhenee 5 minuutissa, ja pitkät Bicep-vaiheet kestävät pidempään: kirjaudutaan uudelleen.
+      - name: Azure-kirjautuminen uudelleen (kuvat)
+        uses: azure/login@v2
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
       - name: Konttikuvat rekisteriin
         if: steps.cfg.outputs.enabled == 'true' && inputs.deploy-apps
         env:
@@ -133,6 +151,15 @@ jobs:
           # Selaimen API-osoite paistetaan kuvaan rakennusvaiheessa (osoite tunnetaan jo vaiheesta 1).
           docker buildx build --target web --build-arg NEXT_PUBLIC_API_URL="$API_URL" -t "$REG/lappilog-web:$TAG" --push \
             --cache-from type=gha,scope=web-$ENV_NAME --cache-to type=gha,mode=max,scope=web-$ENV_NAME .
+
+      # OIDC-väite vanhenee 5 minuutissa, ja pitkät Bicep-vaiheet kestävät pidempään: kirjaudutaan uudelleen.
+      - name: Azure-kirjautuminen uudelleen (vaihe 2)
+        uses: azure/login@v2
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
 
       - name: Tietokanta ja sovellukset (vaihe 2)
         id: apps
@@ -160,6 +187,15 @@ jobs:
           for k in apiUrl webUrl; do
             echo "$k=$(echo "$out" | jq -r ".$k.value")" >> "$GITHUB_OUTPUT"
           done
+
+      # OIDC-väite vanhenee 5 minuutissa, ja pitkät Bicep-vaiheet kestävät pidempään: kirjaudutaan uudelleen.
+      - name: Azure-kirjautuminen uudelleen (savutesti)
+        uses: azure/login@v2
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
 
       - name: Savutesti
         if: steps.cfg.outputs.enabled == 'true' && inputs.deploy-apps
