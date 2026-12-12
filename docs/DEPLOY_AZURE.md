@@ -110,3 +110,6 @@ Container Appsin salaisuusviitteinä; `APP_ENV` (`staging`/`production`), `CORS_
 - staging: PostgreSQL B1ms + 32 Gt noin 17 €, ACR Basic noin 5 €, Container Apps (skaalaus nollaan) 0–5 €, Log Analytics 0–3 € → **noin 25–30 €**
 - tuotanto: PostgreSQL B2s + 64 Gt noin 35 €, ACR Standard noin 18 €, Container Apps (api + web aina päällä) noin 15–20 €, Log Analytics 5–10 € → **noin 75–85 €**
 - yhteensä noin **100–115 €/kk**. Log Analytics on rajattu päiväkiintiöllä (staging 1 Gt, tuotanto 2 Gt). Tuotannon voi jättää luomatta, kunnes sitä tarvitaan.
+
+## Ensimmäinen kirjautuminen
+API luo käynnistyksessä omistajakäyttäjän `omistaja@lappilog.local` organisaatioon "Lappilog" (`app/bootstrap.py`, idempotentti, salasanaa ei koskaan vaihdeta). Salasana on ympäristön Key Vaultissa salaisuutena `owner-password` (Azure-portaali → resurssiryhmä → Key Vault → Secrets → owner-password → nykyinen versio → Show secret value). Stagingissa luodaan myös §17-testirakennusprojekti.

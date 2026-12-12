@@ -7,3 +7,4 @@ Päivitetty: 2026-12-12 (pääagentti)
 - Kaikki QA-bugit korjattu; tietoturvalöydöksistä avoimina SEC-009/010/011 ja eräitä low-tason kovennuksia (docs/SECURITY_REVIEW.md).
 - Tuotanto estetty: nousukorkeudet ja hirsisäännöt simuloituja, hinnat esimerkkejä (OPEN_QUESTIONS.md).
 - Azure: odottaa, että omistaja ajaa infra/bootstrap/setup-azure.sh Cloud Shellissä ja toimittaa client-id:t; ne kirjataan työnkulkuihin (proxy estää repon muuttujien asettamisen).
+- 2026-12-12: Staging toiminnassa; kirjautuminen omistaja@lappilog.local (salasana Key Vault: owner-password).
