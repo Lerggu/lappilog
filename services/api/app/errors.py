@@ -1,13 +1,17 @@
 """Yhtenäinen virhemuoto: {"detail": {"code": "...", "message": "suomeksi"}}."""
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from logengine.ops import ToolError
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+log = logging.getLogger("app.errors")
 
 TOOL_STATUS = {
     "UNKNOWN_TOOL": 404,
@@ -40,7 +44,8 @@ def tool_error_response(e: ToolError) -> JSONResponse:
 
 
 _HTTP_CODES = {400: "BAD_REQUEST", 401: "UNAUTHORIZED", 403: "FORBIDDEN", 404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED",
-               409: "CONFLICT", 422: "VALIDATION_ERROR", 500: "INTERNAL_ERROR"}
+               409: "CONFLICT", 413: "PAYLOAD_TOO_LARGE", 422: "VALIDATION_ERROR", 429: "RATE_LIMITED",
+               500: "INTERNAL_ERROR"}
 _HTTP_FI = {401: "Kirjautuminen vaaditaan.", 403: "Ei käyttöoikeutta.", 404: "Ei löydy.",
             405: "Menetelmä ei ole sallittu."}
 
@@ -57,6 +62,13 @@ def install(app: FastAPI) -> None:
         return JSONResponse(status_code=422, content={"detail": {"code": "VALIDATION_ERROR",
                                                                  "message": f"Virheellinen pyyntö – {msg}",
                                                                  "errors": errs}})
+
+    @app.exception_handler(DataError)
+    async def _data(_: Request, e: DataError):
+        # Turvaverkko: tietokanta hylkäsi arvon (esim. NUL, liian suuri luku), jota validointi ei pysäyttänyt.
+        log.warning("DataError: %s", type(getattr(e, "orig", e)).__name__)
+        return JSONResponse(status_code=422, content={"detail": {"code": "VALIDATION_ERROR",
+                                                                 "message": "Virheellinen arvo (tietokanta hylkäsi sen)."}})
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(_: Request, e: StarletteHTTPException):

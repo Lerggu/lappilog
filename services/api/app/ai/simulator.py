@@ -47,7 +47,9 @@ ORDER_REPLY = (
     "erikseen käyttöliittymässä, ja tuotantoon vapautus vaatii hyväksytyn tarkastuksen."
 )
 
-NUM = r"(\d+(?:[.,]\d+)?)"
+# Etumerkki säilytetään (BUG-010): "-5 astetta" → -5, jolloin työkalun validointi hylkää arvon eikä merkki katoa.
+# Miinus hyväksytään vain sanan alussa (ei esim. "6-8 m" -välin keskeltä).
+NUM = r"((?:(?<![\w.,])[-−–])?\d+(?:[.,]\d+)?)"
 PAIR_RE = re.compile(NUM + r"\s*(?:x|\*)\s*" + NUM + r"(?:\s*(mm|cm|m)(?![²2a-zäö]))?")
 AREA_RE = re.compile(NUM + r"\s*(?:m²|m2|neliö\w*)")
 ANGLE_RE = re.compile(NUM + r"\s*(?:°|astee\w*|astet\w*|deg)")
@@ -77,7 +79,7 @@ ROOM_WORDS = [
 
 
 def _f(s: str) -> float:
-    return float(s.replace(",", "."))
+    return float(s.replace(",", ".").replace("−", "-").replace("–", "-"))
 
 
 def _to_mm(v: float, unit: str | None, default_unit: str) -> float:
@@ -209,6 +211,8 @@ class Simulator:
                 terrace_area = _f(m.group(1))
             elif building_area is None:
                 building_area = _f(m.group(1))
+        if dims is None and building_area is not None and building_area <= 0:
+            return Plan(reply=f"Pinta-ala {building_area:g} m² ei kelpaa. Anna positiivinen pinta-ala (esim. 60 m²).")
         if dims is None and building_area:
             # Suorakaide 3:4, ulkomitat 100 mm tarkkuudella (dokumentoitu oletus).
             w = _round100(math.sqrt(building_area * 1e6 * 0.75))

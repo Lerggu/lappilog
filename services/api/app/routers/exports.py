@@ -15,6 +15,7 @@ from ..auth import Ctx, get_ctx
 from ..db import get_db
 from ..db.models import Document, PurchaseOrder
 from ..errors import not_found
+from ..ratelimit import heavy_compute
 from ..exports.csv_export import cutting_csv, logs_csv
 from ..exports.pdf import purchase_order_pdf, report_pdf
 from ..services import engine as eng
@@ -51,8 +52,9 @@ def export(project_id: str, kind: str, ctx: Ctx = Depends(get_ctx), db: Session 
         if kind == "cutting.csv":
             body = cutting_csv(mats["cutting_plan"])
         elif kind == "report.pdf":
-            body = report_pdf(project_name=p.name, version=pv.version, spec=spec, model=model, lib=lib,
-                              materials=mats)
+            with heavy_compute():
+                body = report_pdf(project_name=p.name, version=pv.version, spec=spec, model=model, lib=lib,
+                                  materials=mats)
         else:
             po = db.scalar(select(PurchaseOrder).where(PurchaseOrder.project_id == p.id,
                                                        PurchaseOrder.organization_id == ctx.org_id,
@@ -63,11 +65,17 @@ def export(project_id: str, kind: str, ctx: Ctx = Depends(get_ctx), db: Session 
                                       number=po.number if po else None, status=po.status if po else "draft")
     base, ext = kind.rsplit(".", 1)
     filename = f"{_safe(p.name)}_v{pv.version}_{base}.{ext}"
-    db.add(Document(organization_id=ctx.org_id, project_id=p.id, version=pv.version, kind=kind, filename=filename,
-                    content_type=KINDS[kind], size_bytes=len(body), sha256=hashlib.sha256(body).hexdigest(),
-                    created_by=ctx.user_id))
-    audit(db, ctx, "export." + kind, "project", str(p.id), {"version": pv.version, "bytes": len(body)})
-    db.commit()
+    sha = hashlib.sha256(body).hexdigest()
+    # SEC-015: sama käyttäjä + versio + muoto + sisältö kirjataan vain kerran (toistuvat lataukset eivät kasvata
+    # documents- ja audit_logs-tauluja). Uusi versio, eri sisältö tai eri käyttäjä kirjataan.
+    seen = db.scalar(select(Document.id).where(Document.project_id == p.id, Document.version == pv.version,
+                                               Document.kind == kind, Document.sha256 == sha,
+                                               Document.created_by == ctx.user_id).limit(1))
+    if seen is None:
+        db.add(Document(organization_id=ctx.org_id, project_id=p.id, version=pv.version, kind=kind, filename=filename,
+                        content_type=KINDS[kind], size_bytes=len(body), sha256=sha, created_by=ctx.user_id))
+        audit(db, ctx, "export." + kind, "project", str(p.id), {"version": pv.version, "bytes": len(body)})
+        db.commit()
     return Response(content=body, media_type=KINDS[kind],
                     headers={"Content-Disposition": f'attachment; filename="{filename}"',
                              "X-Project-Version": str(pv.version), "Cache-Control": "no-store"})

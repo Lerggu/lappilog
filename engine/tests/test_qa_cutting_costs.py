@@ -129,8 +129,6 @@ def test_optimize_multi_allocation_sums_to_total():
 
 
 @pytest.mark.parametrize("w", [11656, 11658, 11660])
-@pytest.mark.xfail(strict=True, reason="BUG-002: moottori ei jatka hirttä, joka mahtuu 12 160 mm:iin mutta ei terän "
-                                       "kanssa; kappaleet putoavat katkaisusuunnitelmasta (PIECE_TOO_LONG)")
 def test_every_log_fits_default_cutting_plan_for_any_width(w):
     spec = build(w, 5000)
     m = generate_model(spec, LIB)
@@ -341,8 +339,6 @@ def test_apply_tool_does_not_mutate_input():
     assert spec.model_dump_json() == before
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-003: add_terrace ei rajaa koordinaatteja; 1e308 -> pinta-ala NaN, "
-                                       "ääretön/NaN-arvot -> JSON/JSONB-virhe API:ssa")
 @pytest.mark.parametrize("coord", [1e308, 1e12, -1e12])
 def test_add_terrace_rejects_absurd_coordinates(coord):
     with pytest.raises(ToolError):
@@ -350,8 +346,6 @@ def test_add_terrace_rejects_absurd_coordinates(coord):
                    library=LIB)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-004: calculate_costs.extras sallii negatiiviset ja mielivaltaisen suuret "
-                                       "määrät -> negatiivinen kustannusrivi / miljardien euron hinta")
 @pytest.mark.parametrize("extras", [{"labour": -100}, {"roof": -1e6}, {"labour": 1e15}])
 def test_calculate_costs_extras_must_be_sane(extras):
     with pytest.raises(ToolError):
@@ -366,8 +360,6 @@ def test_calculate_costs_extras_ignored_keys_are_silent():
     assert a.internal_total_eur == b.internal_total_eur
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-005: päällekkäiset (kollineaariset) seinät eivät tuota issueta; "
-                                       "kopioseinä kaksinkertaistaa hirret ilman varoitusta wall-overlap-koodilla")
 def test_coincident_duplicate_wall_is_flagged():
     spec = fx.test_building()
     s2 = apply_tool(spec, "add_wall", {"start": {"x": 101, "y": 101}, "end": {"x": 5899, "y": 101}, "kind": "exterior"},
@@ -376,8 +368,6 @@ def test_coincident_duplicate_wall_is_flagged():
     assert any("OVERLAP" in i.code and i.severity.value in ("error", "warning") for i in m.issues)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-001: move_opening / add_window hyväksyvät aukon liitosalueelle; "
-                                       "mallista tulee error-tilainen ja aukko katoaa hirsiluettelosta")
 def test_tools_should_not_accept_openings_that_become_error_issues():
     spec = fx.test_building()
     try:
@@ -388,14 +378,12 @@ def test_tools_should_not_accept_openings_that_become_error_issues():
     assert not [i for i in m.issues if i.severity.value == "error"]
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-012: add_terrace hyväksyy surkastuneen (pinta-ala 0) monikulmion")
 def test_degenerate_terrace_polygon_rejected():
     with pytest.raises(ToolError):
         apply_tool(fx.test_building(), "add_terrace", {"polygon": [{"x": 0, "y": 0}, {"x": 1, "y": 1}, {"x": 2, "y": 2}]},
                    library=LIB)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-012: set_lock hyväksyy mielivaltaisen (olemattoman) ominaisuuspolun")
 def test_lock_path_must_refer_to_existing_property():
     with pytest.raises(ToolError):
         apply_tool(fx.test_building(), "set_lock", {"target": "field", "path": "a.b.c"}, library=LIB)

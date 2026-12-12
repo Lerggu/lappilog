@@ -35,7 +35,8 @@ class AISettings:
     max_tool_rounds: int = 8           # työkalukierrosten enimmäismäärä yhdessä chat-vuorossa
     effort: str = "medium"             # output_config.effort
     fallbacks: bool = True             # palvelinpuolen varamalli kieltäytymistilanteessa
-    channel: str = "customer"          # customer | internal (ks. policy.py)
+    channel: str = "customer"          # customer | internal (ks. policy.py); palvelin päättää roolista (services/chat.py),
+    #                                    ei ympäristömuuttujaa eikä viestiä (SEC-005)
     history_max_messages: int = 20
     history_max_chars: int = 24000
     message_max_chars: int = 4000
@@ -58,7 +59,6 @@ def load_settings(overrides: dict | None = None) -> AISettings:
         max_tool_rounds=_env_int("AI_MAX_TOOL_ROUNDS", 8),
         effort=os.environ.get("AI_EFFORT", "medium").strip() or "medium",
         fallbacks=_env_bool("AI_FALLBACKS", True),
-        channel=os.environ.get("AI_CHANNEL", "customer").strip() or "customer",
     )
     for k, v in (overrides or {}).items():
         if hasattr(s, k) and v is not None:

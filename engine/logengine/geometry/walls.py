@@ -95,3 +95,31 @@ def build_wall_geoms(floor: Floor, lib: Library) -> tuple[list[WallGeom], list[I
             ux, uy, length = 0.0, (1.0 if dy > 0 else -1.0), abs(dy)
         geoms.append(WallGeom(floor_id=floor.id, index=idx, wall=w, profile=prof, length=length, ux=ux, uy=uy))
     return geoms, issues
+
+
+def drop_overlapping_walls(geoms: list[WallGeom]) -> tuple[list[WallGeom], list[Issue]]:
+    """Päällekkäiset seinät (BUG-005): kaksi samansuuntaista seinää, joiden hirsirungot leikkaavat
+    (keskilinjojen etäisyys < (t1 + t2) / 2 ja akselivälit limittyvät yli TOL_MM:n). Myöhempi seinä
+    (listajärjestyksessä) on virheellinen: error-issue WALL_OVERLAP ja seinä jätetään pois kuten muutkin
+    virheelliset seinät. Päistään kosketuksissa olevat (jatkuvat) seinät eivät ole päällekkäisiä."""
+    kept: list[WallGeom] = []
+    issues: list[Issue] = []
+    for g in geoms:
+        clash = None
+        for o in kept:
+            if o.axis != g.axis:
+                continue
+            gap = abs(o.perp_of(g.wall.start.x, g.wall.start.y))
+            if gap >= (o.thickness + g.thickness) / 2 - TOL_MM:
+                continue
+            s0, s1 = sorted((o.s_of(g.wall.start.x, g.wall.start.y), o.s_of(g.wall.end.x, g.wall.end.y)))
+            if min(s1, o.length) - max(s0, 0.0) > TOL_MM:
+                clash = o
+                break
+        if clash is not None:
+            issues.append(Issue(code="WALL_OVERLAP", severity=Severity.error,
+                                message=f"Seinä {g.id} on päällekkäin seinän {clash.id} kanssa (samansuuntaiset hirsirungot "
+                                        f"leikkaavat); seinää {g.id} ei generoida.", entity_id=g.id))
+            continue
+        kept.append(g)
+    return kept, issues

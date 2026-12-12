@@ -4,9 +4,9 @@ from __future__ import annotations
 import uuid
 from typing import Any, Literal, Optional
 
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Body, Depends, Path, Query
 from logengine.ops import ToolError
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,26 +18,28 @@ from ..services import chat as chat_svc
 from ..services import engine as eng
 from ..services import projects as svc
 from ..services.audit import audit
+from ..validation import In, Name
 
 router = APIRouter(prefix="/api", tags=["projects"])
 
 
-class ProjectIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    name: str = Field(min_length=1, max_length=200)
+class ProjectIn(In):
+    name: Name
     template: Literal["test_building", "empty"] = "test_building"
     customer_id: Optional[uuid.UUID] = None
 
 
-class ProjectPatch(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    name: Optional[str] = Field(None, min_length=1, max_length=200)
+class ProjectPatch(In):
+    name: Optional[Name] = None
     customer_id: Optional[uuid.UUID] = None
 
 
-class ChatIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class ChatIn(In):
     message: str = Field(min_length=1, max_length=4000)
+
+
+MAX_VERSION = 2**31 - 1
+VersionPath = Path(ge=-MAX_VERSION - 1, le=MAX_VERSION, description="Versionumero (int32; olematon → 404)")
 
 
 def _customer_ok(db: Session, ctx: Ctx, cid: Optional[uuid.UUID]) -> None:
@@ -135,7 +137,7 @@ def list_versions(project_id: str, ctx: Ctx = Depends(get_ctx), db: Session = De
 
 
 @router.get("/projects/{project_id}/versions/{version}")
-def get_version(project_id: str, version: int, ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
+def get_version(project_id: str, version: int = VersionPath, ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
     p = svc.get_project(db, ctx, project_id)
     pv = svc.version_row(db, p, version)
     return {"version": pv.version, "spec": pv.spec, "spec_hash": pv.spec_hash, "status": pv.status,
@@ -143,7 +145,7 @@ def get_version(project_id: str, version: int, ctx: Ctx = Depends(get_ctx), db: 
 
 
 @router.post("/projects/{project_id}/versions/{version}/restore")
-def restore_version(project_id: str, version: int, ctx: Ctx = Depends(require_editor),
+def restore_version(project_id: str, version: int = VersionPath, ctx: Ctx = Depends(require_editor),
                     db: Session = Depends(get_db)):
     res = svc.restore_version(db, ctx, project_id, version)
     db.commit()
@@ -247,8 +249,19 @@ def approve_purchase_order(po_id: str, ctx: Ctx = Depends(require_owner), db: Se
                    .with_for_update())
     if po is None:
         raise not_found("Tilausluonnosta")
-    if po.status != "draft":
+    if po.status == "approved":
         raise ApiError(409, "INVALID_STATE", "Tilausluonnos on jo hyväksytty.")
+    # BUG-008: hyväksyntä vain, jos luonnos vastaa projektin nykyistä versiota (CLAUDE.md §14)
+    project = db.scalar(select(Project).where(Project.id == po.project_id, Project.organization_id == ctx.org_id))
+    cur = svc.version_row(db, project) if project is not None else None
+    if po.status == "stale" or cur is None or po.version != cur.version or (po.data or {}).get("spec_hash") != cur.spec_hash:
+        if po.status == "draft":
+            po.status = "stale"
+            db.commit()
+        raise ApiError(409, "STALE", "Tilausluonnos on vanhentunut: suunnitelma on muuttunut luonnoksen jälkeen. "
+                                     "Luo uusi tilausluonnos nykyisestä versiosta.",
+                       details={"purchase_order_version": po.version,
+                                "current_version": cur.version if cur is not None else None})
     po.status, po.approved_by, po.approved_at = "approved", ctx.user_id, datetime.now(timezone.utc)
     audit(db, ctx, "purchase_order.approve", "purchase_order", str(po.id), {"number": po.number})
     db.commit()

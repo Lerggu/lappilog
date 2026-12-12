@@ -75,8 +75,18 @@ mukaan. Erilliset aliagentit (esim. kevyempi malli optimointiraportteihin) ovat 
   Testi `test_ai_tool_list_excludes_lock_and_production_tools` varoittaa luokittelemattomista työkaluista.
 
 Mallille näytetään vain sallitut työkalut; lisäksi jokainen kutsu tarkistetaan palvelimella ennen
-executoria (`policy.check_call` + JSON Schema -validointi `jsonschema`-kirjastolla). Kanava valitaan
-backendissä käyttäjän roolista (`settings={"channel": "internal"}`), ei käyttäjän viestistä.
+executoria (`policy.check_call` + JSON Schema -validointi `jsonschema`-kirjastolla).
+
+**Kanavan valinta (SEC-005, `services/chat.py: channel_for`).** Palvelin päättää kanavan jokaisella viestillä
+käyttäjän jäsenyysroolista ja organisaation lajista (`organizations.kind`), ei koskaan viestistä eikä
+ympäristömuuttujasta: `owner` tai `designer` organisaatiossa, jonka `kind = 'manufacturer'` → `internal`;
+kaikki muut (asiakasorganisaatio `kind = 'customer'`, joka on oletus uusille organisaatioille) → `customer`.
+`viewer` ei voi käyttää chattia lainkaan (403). Kehityksen demo-organisaatio on `manufacturer`. Organisaation laji
+asetetaan tietokannassa (ei vielä hallintakäyttöliittymää). Testit: `tests/test_hardening.py::test_ai_channel_*`.
+
+**Kehotteen tagit (SEC-017).** `render_user_turn` escapaa kontekstin JSONin `<`/`>`-merkit (`\u003c`/`\u003e`)
+ja korvaa käyttäjän viestistä `<suunnitelman_tila`/`<käyttäjän_viesti`-tagien alut merkillä `‹`, joten projekti-
+tai huoneen nimi tai viesti ei voi sulkea datalohkoa.
 
 ## 4. Hyväksyntäsäännöt
 
@@ -162,13 +172,19 @@ Dokumentoidut oletukset (kerrotaan vastauksessa):
 | `AI_MAX_TOOL_ROUNDS` | 8 | työkalukierroksia per vuoro (1–20) |
 | `AI_MAX_TOKENS` | 16000 | vastauskohtainen tokenkatto |
 | `AI_FALLBACKS` | 1 | palvelinpuolen varamalli |
-| `AI_CHANNEL` | `customer` | oletuskanava (backend ohittaa käyttäjän roolin mukaan) |
+| `AI_DAILY_MESSAGES_PER_ORG` | 200 | AI-chat-viestejä per organisaatio per UTC-vuorokausi (0 = ei rajaa); ylitys → 429 `AI_QUOTA_EXCEEDED` |
+| `AI_MESSAGES_PER_MINUTE_PER_USER` | 10 | AI-chat per käyttäjä per minuutti, prosessikohtainen (0 = ei rajaa); ylitys → 429 `RATE_LIMITED` |
+
+`AI_CHANNEL`-muuttuja on poistettu (SEC-005): kanava päätetään aina roolista, ks. §3.
 
 `run_chat(..., settings={...})` ohittaa arvot (avaimet kuten `AISettings`-luokassa, lisäksi `client`
 testejä varten).
 
 ## 8. Kustannusten hallinta
 
+- Organisaatiokohtainen päiväkiintiö (`AI_DAILY_MESSAGES_PER_ORG`, laskuri = `audit_logs.action = 'ai.chat'`,
+  yhteinen kaikille replikoille) ja käyttäjäkohtainen minuuttiraja (SEC-008). Audit-rivi sisältää kanavan ja
+  Claude-tilassa tokenkäytön (`usage`).
 - Kierrosraja (8) ja `max_tokens` per vastaus; viimeinen kierros ilman työkaluja.
 - Historia: enintään 20 viestiä ja 24 000 merkkiä; yksittäinen viesti enintään 4 000 merkkiä.
 - Työkalutulokset tiivistetään: enintään 20 issueta ja `data` enintään 4 000 merkkiä.

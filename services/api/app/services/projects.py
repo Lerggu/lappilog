@@ -81,7 +81,17 @@ def _new_version(db: Session, ctx: Ctx, project: Project, spec: BuildingSpec, ev
     db.add(pv)
     project.current_version = pv.version
     project.updated_at = datetime.now(timezone.utc)
+    if event is not None:
+        mark_drafts_stale(db, project, pv.version)
     return pv
+
+
+def mark_drafts_stale(db: Session, project: Project, current_version: int) -> None:
+    """Suunnitelman muutos mitätöi aiemmista versioista tehdyt avoimet luonnokset (CLAUDE.md §14, BUG-008):
+    draft-tilaiset tilaus- ja tarjousluonnokset → stale. Vanhentunutta luonnosta ei voi hyväksyä."""
+    for cls in (PurchaseOrder, Quotation):
+        db.execute(update(cls).where(cls.project_id == project.id, cls.status == "draft",
+                                     cls.version < current_version).values(status="stale"))
 
 
 def create_project(db: Session, ctx: Ctx, name: str, template: str = "test_building",
@@ -146,9 +156,10 @@ def run_tool(db: Session, ctx: Ctx, project_id: str, name: str, raw_args: Option
     if source == "ai":
         confirm = False   # AI ei koskaan vahvista lukitun muutoksen
     td = TOOLS[name]
+    # Oikeus/olemassaolo ensin (404 ennen 422:ta, BUGS OBS-3); projektirivi lukitaan transaktion ajaksi.
+    project = get_project(db, ctx, project_id, for_update=True)
     parsed = validate_args(name, args)
 
-    project = get_project(db, ctx, project_id, for_update=True)
     pv = version_row(db, project)
     spec = spec_of(pv)
 
@@ -212,6 +223,26 @@ def _costs_summary(c: Optional[dict]) -> Optional[dict]:
                   for l in c["internal_lines"]]}
 
 
+def _insert_numbered(db: Session, ctx: Ctx, model_cls, prefix: str, make) -> Any:
+    """Lisää numeroidun rivin (TAR-/TIL-vvvv-nnnn). Rinnakkainen pyyntö voi varata saman numeron → uniikkirikko;
+    yritetään savepointilla uudelleen seuraavalla numerolla (BUGS OBS-4)."""
+    from sqlalchemy.exc import IntegrityError
+    for attempt in range(5):
+        number = _next_number(db, ctx, model_cls, prefix)
+        obj = make(number)
+        sp = db.begin_nested()
+        try:
+            db.add(obj)
+            db.flush()
+            sp.commit()
+            return obj
+        except IntegrityError:
+            sp.rollback()
+            if attempt == 4:
+                raise ApiError(409, "CONFLICT", "Numerointi epäonnistui rinnakkaisen pyynnön takia; yritä uudelleen.") from None
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
 def _next_number(db: Session, ctx: Ctx, model_cls, prefix: str) -> str:
     year = datetime.now(timezone.utc).year
     n = db.scalar(select(func.count()).select_from(model_cls).where(model_cls.organization_id == ctx.org_id)) + 1
@@ -260,18 +291,17 @@ def _compute(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion, spec: 
         if m["costs"] is None:
             raise ToolError("VALIDATION_ERROR", m["cost_error"] or "Kustannuksia ei voitu laskea.")
         c = m["costs"]
-        number = _next_number(db, ctx, Quotation, "TAR")
         valid_until = (datetime.now(timezone.utc) + timedelta(days=a.valid_days)).date().isoformat()
         data = {"customer_name": a.customer_name, "notes": a.notes, "valid_until": valid_until,
                 "costs": c, "spec_hash": model.spec_hash, "production_blocked": model.production_blocked,
                 "disclaimer": "Tarjousluonnos. Ei sitova ennen tarkastusta ja hyväksyntää. Hinnat ovat esimerkkejä."
                 if c["contains_example_prices"] else "Tarjousluonnos. Ei sitova ennen tarkastusta ja hyväksyntää."}
-        q = Quotation(organization_id=ctx.org_id, project_id=project.id, version=pv.version, number=number,
-                      status="draft", data=data, total_excl_vat_eur=round(c["customer_total_excl_vat_eur"], 2),
-                      total_incl_vat_eur=round(c["customer_total_incl_vat_eur"], 2),
-                      contains_example_prices=c["contains_example_prices"], created_by=ctx.user_id)
-        db.add(q)
-        db.flush()
+        q = _insert_numbered(db, ctx, Quotation, "TAR", lambda number: Quotation(
+            organization_id=ctx.org_id, project_id=project.id, version=pv.version, number=number,
+            status="draft", data=data, total_excl_vat_eur=round(c["customer_total_excl_vat_eur"], 2),
+            total_incl_vat_eur=round(c["customer_total_incl_vat_eur"], 2),
+            contains_example_prices=c["contains_example_prices"], created_by=ctx.user_id))
+        number = q.number
         return (f"Tarjousluonnos {number} luotu: {c['customer_total_incl_vat_eur']:.0f} € sis. ALV"
                 f"{' (ESIMERKKIHINTOJA)' if c['contains_example_prices'] else ''}. Ei lähetetty."), \
             {"quotation_id": str(q.id), "number": number, "status": "draft", "valid_until": valid_until,
@@ -288,12 +318,11 @@ def _compute(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion, spec: 
         data = purchase_order_data(spec, model, m["cutting_plan"], eng.library(spec.manufacturer))
         data.update({"delivery_address": a.delivery_address, "requested_delivery_date": a.requested_delivery_date,
                      "notes": a.notes})
-        number = _next_number(db, ctx, PurchaseOrder, "TIL")
-        po = PurchaseOrder(organization_id=ctx.org_id, project_id=project.id, version=pv.version, number=number,
-                           supplier=data["supplier"]["id"], status="draft", data=data,
-                           total_volume_m3=round(data["total_purchased_volume_m3"], 4), created_by=ctx.user_id)
-        db.add(po)
-        db.flush()
+        po = _insert_numbered(db, ctx, PurchaseOrder, "TIL", lambda number: PurchaseOrder(
+            organization_id=ctx.org_id, project_id=project.id, version=pv.version, number=number,
+            supplier=data["supplier"]["id"], status="draft", data=data,
+            total_volume_m3=round(data["total_purchased_volume_m3"], 4), created_by=ctx.user_id))
+        number = po.number
         return (f"Tilausluonnos {number} luotu ({data['total_purchased_volume_m3']:.3f} m³ aihioita). "
                 "LUONNOS – ei lähetetty valmistajalle."), \
             {"purchase_order_id": str(po.id), "number": number, "status": "draft", "sent": False,

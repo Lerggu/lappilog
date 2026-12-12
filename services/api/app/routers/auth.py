@@ -1,18 +1,23 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict, Field
+import hashlib
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from ..auth import Ctx, authenticate, create_token, get_ctx
 from ..db import get_db
+from ..db.models import AuditLog
+from ..errors import ApiError
+from ..ratelimit import login_limiter
 from ..services.audit import audit
+from ..validation import In
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-class LoginIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class LoginIn(In):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=500)
 
@@ -22,11 +27,34 @@ def _me(user, org, role) -> dict:
             "organization": {"id": str(org.id), "name": org.name}, "role": role}
 
 
+def _client_ip(request: Request) -> str:
+    # Container Apps -ingress asettaa X-Forwarded-For; ensimmäinen osoite on asiakas. Kehityksessä suora osoite.
+    xff = request.headers.get("x-forwarded-for", "")
+    if xff:
+        return xff.split(",")[0].strip()[:64]
+    return request.client.host if request.client else "unknown"
+
+
 @router.post("/login")
-def login(body: LoginIn, db: Session = Depends(get_db)):
-    user, org, role = authenticate(db, body.email, body.password)
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
+    email = body.email.strip().lower()
+    ip = _client_ip(request)
+    login_limiter.check(email, ip)
+    try:
+        user, org, role = authenticate(db, email, body.password)
+    except ApiError as e:
+        if e.status_code == 401:
+            locked = login_limiter.failed(email, ip)
+            # SEC-004/SEC-016: epäonnistunut kirjautuminen audit-lokiin (sähköposti tiivisteenä, ei salasanaa)
+            db.rollback()
+            db.add(AuditLog(organization_id=None, user_id=None, action="auth.login_failed", entity_type="user",
+                            data={"email_sha256": hashlib.sha256(email.encode()).hexdigest(), "ip": ip,
+                                  "locked": locked}))
+            db.commit()
+        raise
+    login_limiter.succeeded(email)
     ctx = Ctx(user=user, org=org, role=role)
-    audit(db, ctx, "auth.login", "user", str(user.id))
+    audit(db, ctx, "auth.login", "user", str(user.id), {"ip": ip})
     db.commit()
     return {"token": create_token(user.id, org.id), "token_type": "bearer", **_me(user, org, role)}
 

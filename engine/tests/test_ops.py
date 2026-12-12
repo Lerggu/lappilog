@@ -7,6 +7,7 @@ from logengine import fixtures as fx
 from logengine.generate import generate_model
 from logengine.library import load_library
 from logengine.model import DesignStatus, Severity
+from logengine import ops
 from logengine.ops import TOOLS, ToolError, apply_tool, blocked_error, changed_paths, validate_args
 
 LIB = load_library("vaara")
@@ -58,8 +59,10 @@ def test_registry_kinds_and_schemas():
         TOOLS["update_opening"].input_schema["properties"])
     assert set(TOOLS["set_log_profile"].input_schema["required"]) == {"wall_id", "profile_id"}
     assert TOOLS["set_roof_pitch"].input_schema["required"] == ["pitch_deg"]
-    assert {"width_mm", "depth_mm", "target_wall_height_mm"} == set(
+    assert {"width_mm", "depth_mm", "target_wall_height_mm", "opening_policy"} == set(
         TOOLS["update_building_dimensions"].input_schema["properties"])
+    assert TOOLS["update_building_dimensions"].input_schema["properties"]["opening_policy"]["enum"] == [
+        "reject", "relocate", "remove"]
 
 
 # ------------------------------------------------------------------ yleiset ominaisuudet
@@ -155,18 +158,28 @@ def test_create_building_options_and_unknown_profile():
 
 def test_update_dimensions_rescales_and_clamps():
     s = spec()
-    out = run(s, "update_building_dimensions", {"width_mm": 7000, "depth_mm": 6000})
+    # Väliseinän W5 T-liitos siirtyy itäseinällä aukon O2 kohdalle → oletuksena hylätään (BUG-001)
+    with pytest.raises(ToolError) as e:
+        run(s, "update_building_dimensions", {"width_mm": 7000, "depth_mm": 6000})
+    assert e.value.code == "VALIDATION_ERROR" and "O2" in e.value.message
+    assert [d["opening_id"] for d in e.value.details] == ["O2"] and e.value.details[0]["code"] == "OPENING_AT_JOINT"
+    out = run(s, "update_building_dimensions", {"width_mm": 7000, "depth_mm": 6000, "opening_policy": "relocate"})
     n = out.spec
     assert wall(n, "W1").end.x == 7000 - 101 and wall(n, "W3").start.y == 6000 - 101
     # väliseinä 4000 mm keskilinjoilla 101…7899 → skaalattu 101…5899 välille
     assert wall(n, "W5").start.y == pytest.approx(101 + (4000 - 101) * (5899 - 101) / (7899 - 101), abs=0.1)
     assert wall(n, "W5").end.x == 6899
-    # O4 (länsiseinä, offset 4000 + 1200) mahtuu edelleen (seinä 5798 mm) → ei rajausta
+    # O4 (länsiseinä, offset 4000 + 1200) mahtuu edelleen (seinä 5798 mm) → ei rajausta eikä siirtoa
     assert opening(n, "O4").offset_mm == 4000
-    out2 = run(s, "update_building_dimensions", {"depth_mm": 5000})
-    # länsiseinä 4798 mm: O4 rajataan 3598 mm:iin
-    assert opening(out2.spec, "O4").offset_mm == pytest.approx(4798 - 1200)
-    assert "rajattu" in out2.summary
+    assert opening(n, "O2").offset_mm != 2000 and "O2 siirrettiin" in out.summary
+    assert not ops.opening_errors(n, LIB)
+    out2 = run(s, "update_building_dimensions", {"depth_mm": 5000, "opening_policy": "relocate"})
+    # länsiseinä 4798 mm: O4 rajataan ensin 3598 mm:iin (seinän pää = nurkkaliitos) ja siirretään kelvolliseksi
+    assert "rajattu" in out2.summary and "O4 siirrettiin" in out2.summary
+    assert opening(out2.spec, "O4").offset_mm + 1200 <= 4798 and not ops.opening_errors(out2.spec, LIB)
+    out_rm = run(s, "update_building_dimensions", {"depth_mm": 5000, "opening_policy": "remove"})
+    assert {o.id for o in out_rm.spec.floors[0].openings} == {"D1", "O1", "O3"}
+    assert "O2 poistettiin" in out_rm.summary and "O4 poistettiin" in out_rm.summary
     out3 = run(s, "update_building_dimensions", {"target_wall_height_mm": 2800})
     assert out3.spec.target_wall_height_mm == 2800 and out3.changed_paths == ["target_wall_height_mm"]
 
@@ -371,3 +384,79 @@ def test_changed_paths_diff():
     b = run(a, "add_window", {"wall_id": "W3", "offset_mm": 4000}).spec
     assert changed_paths(a, b) == ["floors[F0].openings[O5]"]
     assert changed_paths(a, a) == []
+
+
+# ------------------------------------------------------------------ syötteiden kovennus (BUG-001/003/004/006/012, SEC-001)
+
+@pytest.mark.parametrize("name,args", [
+    ("move_opening", {"opening_id": "O1", "offset_mm": 0}),                                   # liitosalueelle
+    ("add_window", {"wall_id": "W1", "offset_mm": 2000, "id": "W9X"}),                          # toisen aukon päälle
+    ("update_opening", {"opening_id": "D1", "height_mm": 3000, "sill_mm": 1000}),            # seinän yläpuolelle
+    ("update_building_dimensions", {"target_wall_height_mm": 1500}),                          # aukot yli seinän
+])
+def test_tools_reject_changes_that_make_openings_invalid(name, args):
+    with pytest.raises(ToolError) as e:
+        run(spec(), name, args)
+    assert e.value.code == "VALIDATION_ERROR"
+    assert e.value.details and all(d["code"].startswith("OPENING_") and d["opening_id"] for d in e.value.details)
+
+
+def test_preexisting_invalid_opening_does_not_block_other_changes():
+    s = spec()
+    bad = s.model_copy(deep=True)
+    bad.floors[0].openings = [o.model_copy(update={"offset_mm": 0}) if o.id == "O1" else o for o in bad.floors[0].openings]
+    assert ("O1", "OPENING_AT_JOINT") in ops.opening_errors(bad, LIB)
+    out = run(bad, "set_roof_pitch", {"pitch_deg": 25})
+    assert out.changed_paths == ["roof.pitch_deg"]
+    fixed = run(bad, "move_opening", {"opening_id": "O1", "offset_mm": 900})      # korjaava muutos sallitaan
+    assert not ops.opening_errors(fixed.spec, LIB)
+
+
+@pytest.mark.parametrize("name,args", [
+    ("add_terrace", {"x_mm": float("nan"), "y_mm": 0, "width_mm": 3000, "depth_mm": 3000}),
+    ("add_terrace", {"x_mm": float("inf"), "y_mm": 0, "width_mm": 3000, "depth_mm": 3000}),
+    ("add_terrace", {"x_mm": 99_000, "y_mm": 0, "width_mm": 3000, "depth_mm": 3000}),
+    ("add_wall", {"start": {"x": float("nan"), "y": 0}, "end": {"x": 100, "y": 0}}),
+    ("set_roof_pitch", {"pitch_deg": float("nan")}),
+    ("calculate_costs", {"extras": {"labour": float("inf")}}),
+    ("calculate_costs", {"extras": {"foo": 1}}),
+    ("create_room", {"name": "a\x00b", "polygon": [{"x": 0, "y": 0}, {"x": 1000, "y": 0}, {"x": 0, "y": 1000}]}),
+    ("add_window", {"wall_id": "W2", "offset_mm": 4500, "product_ref": "x\x07y"}),
+    ("generate_quotation", {"customer_name": "a\x00"}),
+    ("set_lock", {"target": "field", "path": "roof.pich_deg"}),
+    ("set_lock", {"target": "field", "path": "floors[F0].walls[W99]"}),
+    ("set_lock", {"target": "field", "path": "status"}),
+])
+def test_invalid_inputs_are_validation_errors(name, args):
+    with pytest.raises(ToolError) as e:
+        if TOOLS[name].kind == "mutate":
+            run(spec(), name, args)
+        else:
+            validate_args(name, args)
+    assert e.value.code == "VALIDATION_ERROR"
+
+
+def test_text_fields_keep_newlines_and_tabs():
+    assert validate_args("generate_quotation", {"notes": "rivi 1\nrivi 2\ttab"}).notes == "rivi 1\nrivi 2\ttab"
+
+
+@pytest.mark.parametrize("path", ["roof.pitch_deg", "roof", "target_wall_height_mm", "floors[F0].walls[W5]",
+                                  "floors[F0].openings[O1].offset_mm", "corner_type"])
+def test_set_lock_accepts_existing_paths(path):
+    out = run(spec(), "set_lock", {"target": "field", "path": path})
+    assert path in out.spec.locked_fields
+
+
+def test_structure_limits():
+    s = spec()
+    n0 = len(s.floors[0].walls)
+    for i in range(ops.LIMITS["walls"] - n0):
+        s = run(s, "add_wall", {"start": {"x": 1000 + i * 50, "y": 1000}, "end": {"x": 1000 + i * 50, "y": 1200}}).spec
+    with pytest.raises(ToolError) as e:
+        run(s, "add_wall", {"start": {"x": 990, "y": 2000}, "end": {"x": 990, "y": 2200}})
+    assert e.value.code == "VALIDATION_ERROR" and "enintään" in e.value.message
+    with pytest.raises(ToolError):      # liian pitkä seinä
+        run(spec(), "add_wall", {"start": {"x": 0, "y": 0}, "end": {"x": 35_000, "y": 0}})
+    with pytest.raises(ToolError):      # ulottuma (terassi kaukana)
+        run(spec(), "add_terrace", {"x_mm": 60_000, "y_mm": 0, "width_mm": 3000, "depth_mm": 3000})
+    assert run(spec(), "add_terrace", {"x_mm": 6000, "y_mm": 0, "width_mm": 3000, "depth_mm": 3000}).changed_paths

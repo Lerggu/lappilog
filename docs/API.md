@@ -4,7 +4,7 @@ Omistaja: system-architect (toteutus T-005: backend-developer). Toteutus: `servi
 Tietotyypit: `engine/logengine/model.py` (Pydantic; JSON Schema: `GET /api/schema/{BuildingSpec|GeneratedModel|CuttingPlan|CostBreakdown|Library}`).
 Kaikki mitat mm. Kaikki vastaukset JSONia (paitsi viennit), virheet muodossa
 `{"detail": {"code": "...", "message": "suomeksi", ("errors" | "details"): ...}}`.
-OpenAPI: `GET /api/openapi.json`, selain: `/api/docs`.
+OpenAPI: `GET /api/openapi.json`, selain: `/api/docs` – ei käytössä, kun `APP_ENV=production` (ohitus `API_DOCS=1/0`).
 
 ## Virhekoodit
 
@@ -17,13 +17,37 @@ OpenAPI: `GET /api/openapi.json`, selain: `/api/docs`.
 | 409 | `LOCKED_FIELD` | lukitun ominaisuuden muutos ilman `confirm_locked: true` (`details.locked` = polut) |
 | 409 | `PRODUCTION_BLOCKED` | tuotanto-/valmistustyökalu, kun `production_blocked = true` |
 | 409 | `NOTHING_TO_UNDO`, `NOTHING_TO_REDO`, `INVALID_STATE` | |
-| 422 | `VALIDATION_ERROR` | virheelliset argumentit (`errors` = Pydantic-virhelista) tai aukko ei mahdu seinälle tms. |
+| 409 | `STALE` | tilausluonnos ei vastaa projektin nykyistä versiota/spec_hashia (suunnitelma muuttunut) → luo uusi luonnos |
+| 413 | `PAYLOAD_TOO_LARGE` | pyynnön runko yli `MAX_BODY_BYTES` (oletus 1 MB) |
+| 422 | `VALIDATION_ERROR` | virheelliset argumentit (`errors` = virhelista `[{loc, msg, type}]`, ei syötearvoja), NaN/Infinity, ohjausmerkit (NUL ym.), tyhjä/välilyönti-nimi, rakennekatto ylittyy, tai muutos tekisi aukosta virheellisen (ks. alla) |
+| 429 | `LOGIN_LOCKED` | liian monta epäonnistunutta kirjautumista (tili tai IP); `Retry-After`-otsake |
+| 429 | `RATE_LIMITED` | AI-chat: käyttäjän minuuttiraja; `Retry-After` |
+| 429 | `AI_QUOTA_EXCEEDED` | AI-chat: organisaation päiväkiintiö käytetty (`detail.limit`) |
 | 501 | `NOT_IN_MVP` | toiminto ei ole MVP:ssä |
 | 502 | `AI_ERROR` | AI-palvelu epäonnistui; chatin muutokset peruttu |
 | 503 | `AI_UNAVAILABLE`, `DB_UNAVAILABLE` | |
+| 503 | `BUSY` | raskaan laskennan (katkaisuoptimointi, PDF) samanaikaisuusraja täynnä; `Retry-After: 5` |
+
+Kaikki 429/503-vastaukset kannattaa käyttöliittymässä näyttää käyttäjälle ja yrittää uudelleen `Retry-After`-ajan jälkeen.
+
+### Syötteiden rajat (T-010)
+- Kaikki liukuluvut äärellisiä; koordinaatit (myös terassin `x_mm`, `y_mm` ja suorakaiteen kulmat) ±100 000 mm.
+- Tekstikentät: C0-ohjausmerkit (paitsi tab/LF/CR) ja DEL hylätään kaikissa rungoissa, myös `/auth/login`.
+  Projektin ja asiakkaan nimi trimmataan, tyhjä → 422. Asiakkaan `address`: litteä objekti, ≤ 20 kenttää, arvot
+  teksti ≤ 300 / luku / null.
+- Versiopolku `/versions/{n}`: int32 (yli → 422, olematon → 404).
+- Rakennekatot per speksi (`logengine.ops.LIMITS`): seiniä 60, aukkoja 200, huoneita 40, terasseja 10, seinän pituus
+  30 000 mm, seinien + terassien ulottuma 40 000 mm. Vain kattoa kasvattava muutos hylätään.
+- Terassin pinta-ala ≥ 0,01 m². `set_lock` (target `field`) vaatii olemassa olevan polun.
+- `calculate_costs.extras`: vain luetellut avaimet, määrä 0–100 000.
+- Katkaisuparametrit kvantisoidaan (välimuisti, SEC-007): `kerf_mm` 0,5 mm, `end_allowance_mm` 1 mm,
+  `min_reusable_offcut_mm` 50 mm, `stock_length_mm` 100 mm askelin; käytetyt arvot `cutting_plan.params`-kentässä.
 
 ## Autentikointi ja roolit
-`POST /api/auth/login {email, password}` → `{token, token_type, user, organization, role}`; pyynnöissä
+`POST /api/auth/login {email, password}` → `{token, token_type, user, organization, role}`. Epäonnistumiset rajoitetaan:
+`LOGIN_MAX_FAILURES` (5) / `LOGIN_WINDOW_S` (15 min) per sähköposti → tili lukittu `LOGIN_LOCKOUT_S` (15 min),
+`LOGIN_IP_MAX_FAILURES` (50) per IP → 429 `LOGIN_LOCKED` + `Retry-After`; epäonnistumiset audit-lokiin
+(`auth.login_failed`, sähköposti SHA-256-tiivisteenä + IP). Pyynnöissä
 `Authorization: Bearer <token>` (JWT HS256, voimassa `JWT_TTL_MINUTES`, oletus 12 h). `GET /api/auth/me`.
 Rooli luetaan jäsenyydestä jokaisella pyynnöllä: `owner` (kaikki), `designer` (muokkaus), `viewer` (vain luku ja viennit).
 Jokainen resurssi kuuluu organisaatioon (`organization_id`); toisen organisaation resurssi palauttaa 404.
@@ -45,8 +69,8 @@ Kehitystilassa (`APP_ENV=dev`, `python -m app.seed`) on käyttäjä `demo@lappil
 | GET | /api/projects/{id}/events | kaikki | tapahtumaloki (uusin ensin), `?limit=` |
 | POST | /api/projects/{id}/undo, /redo | designer+ | → ToolResult; ei mitään → 409 `NOTHING_TO_UNDO`/`NOTHING_TO_REDO` |
 | GET | /api/projects/{id}/quotations | kaikki | tarjousluonnokset |
-| GET | /api/projects/{id}/purchase-orders | kaikki | tilausluonnokset (`sent` on aina `false`) |
-| POST | /api/purchase-orders/{po_id}/approve | owner | sisäinen hyväksyntä; **ei lähetä** tilausta |
+| GET | /api/projects/{id}/purchase-orders | kaikki | tilausluonnokset (`status` draft\|stale\|approved, `sent` aina `false`) |
+| POST | /api/purchase-orders/{po_id}/approve | owner | sisäinen hyväksyntä; **ei lähetä** tilausta; vanhentunut → 409 `STALE` |
 | GET/POST | /api/customers | kaikki / designer+ | asiakkaat `{name, email?, phone?, address?}` |
 
 `material_balance` = `logengine.optimize.material_balance`: `purchased_m3 = pieces_raw_m3 + kerf_and_allowances_m3 +
@@ -69,6 +93,16 @@ Vastaus (**ToolResult**): `{event_id, version, spec, model: GeneratedModel, issu
 - `compute`: ei uutta versiota; tulos kentässä `result`; tapahtuma kirjataan.
 - `blocked`: 409 `PRODUCTION_BLOCKED` (kun malli on tuotantoestetty, MVP:ssä aina) tai 501 `NOT_IN_MVP`; yritys kirjataan audit-lokiin.
 
+Aukkojen kelpoisuus (BUG-001): mikä tahansa muokkaava työkalu, joka tekisi aukosta virheellisen moottorin
+säännöillä (`OPENING_AT_JOINT`, `OPENING_OVERLAP`, `OPENING_OUTSIDE_WALL`, `OPENING_ABOVE_WALL_TOP` …), hylätään:
+422 `VALIDATION_ERROR`, `errors = [{loc: ["openings", id], opening_id, code, msg, type}]`. Jo ennestään virheelliset
+aukot (vanha data) eivät estä muita muutoksia. Lukitustarkistus (409) tehdään ennen kelpoisuustarkistusta.
+
+Luonnosten vanheneminen (BUG-008): jokainen uusi versio (muutos, undo, redo, palautus) merkitsee projektin vanhemmista
+versioista tehdyt `draft`-tilaiset tilaus- ja tarjousluonnokset tilaan `stale`. `POST /purchase-orders/{id}/approve`
+vaatii, että luonnoksen `version` ja `data.spec_hash` vastaavat nykyistä versiota; muuten 409 `STALE`.
+Kustannusten ikkuna-/ovirivit lasketaan vain mallissa olevista (kelvollisista) aukoista (BUG-009).
+
 Lukitukset: `Wall.locked`, `Opening.locked`, `Roof.locked` tai `BuildingSpec.locked_fields` (polut, esim. `roof.pitch_deg`,
 `target_wall_height_mm`, `floors[F0].walls[W5]`; polku lukitsee myös alipolkunsa). Aukon muutos lukitulla seinällä on lukittu.
 Muutos → 409 `LOCKED_FIELD`, ellei bodyssa ole `"confirm_locked": true` (vain käyttöliittymä; AI:n kutsuista se poistetaan aina).
@@ -76,7 +110,7 @@ Muutos → 409 `LOCKED_FIELD`, ellei bodyssa ole `"confirm_locked": true` (vain 
 | Työkalu | Laji | Argumentit (mm, astetta) |
 |---|---|---|
 | create_building | mutate | `width_mm, depth_mm` (2000–30000, ulkomitat), `target_wall_height_mm?`=2600, `exterior_profile_id?`, `corner_type?` cross\|short\|miter, `roof_pitch_deg?`=30, `ridge_axis?` x\|y, `name?` – korvaa kerrokset/terassit |
-| update_building_dimensions | mutate | `width_mm?, depth_mm?, target_wall_height_mm?` (vähintään yksi); vain suorakulmainen rakennus; väliseinät skaalataan, aukkojen `offset_mm` rajataan seinälle (kerrotaan summaryssä) |
+| update_building_dimensions | mutate | `width_mm?, depth_mm?, target_wall_height_mm?` (vähintään yksi), `opening_policy?` = `reject` \| `relocate` \| `remove`; vain suorakulmainen rakennus; väliseinät skaalataan, aukkojen `offset_mm` rajataan seinälle; jos aukko jäisi virheelliseksi: `reject` (oletus) → 422, `relocate` → siirto samalla seinällä lähimpään kelvolliseen kohtaan 50 mm askelin (ensisijaisesti ilman `OPENING_NEAR_JOINT`-varoitusta; ellei löydy → 422), `remove` → aukko poistetaan; siirrot/poistot summaryssä |
 | create_room | mutate | `name, function?, polygon: [{x,y}]≥3, floor_id?, id?` |
 | update_room | mutate | `room_id, name?, function?, polygon?` |
 | add_wall | mutate | `start{x,y}, end{x,y}` (akselinsuuntainen), `kind?`=interior, `profile_id?`, `floor_id?, id?` |
@@ -104,7 +138,8 @@ Automaattiset tunnisteet: seinä `W<n>`, ikkuna `O<n>`, ovi `D<n>`, huone `R<n>`
 `create_project` (§12) on `POST /api/projects`.
 
 ## Chat
-`POST /api/projects/{id}/chat {message}` (designer+, 1–4000 merkkiä) →
+`POST /api/projects/{id}/chat {message}` (designer+, 1–4000 merkkiä; kiintiöt: 429 `AI_QUOTA_EXCEEDED` / `RATE_LIMITED`;
+AI-kanava päätetään roolista ja organisaation lajista, docs/AI_AGENTS.md) →
 `{reply, tool_calls: [{name, args, ok, result_summary}], mode, pending_approvals, version, spec, model, issues, can_undo, can_redo}`.
 `GET /api/projects/{id}/chat` → `{messages}` (käyttäjäkohtainen keskustelu).
 AI kutsuu vain yllä olevia työkaluja saman putken kautta (versio + tapahtuma `source = "ai"`, kumottavissa).
@@ -117,7 +152,9 @@ Jos AI-kutsu kaatuu, kaikki saman viestin muutokset perutaan (502 `AI_ERROR`).
 katkaisusuunnitelma ja materiaalitase, kustannukset ESIMERKKIHINTA-merkinnöin, huomiot; nimiö: projekti, versio, päiväys,
 status, "LUONNOS – ei tuotantoon"), `purchase-order-draft.pdf` (Vaara-tilausluonnos: aihiot, profiilit, puulaji, pituudet,
 määrät, m³; "LUONNOS – ei lähetetty"). CSV: pilkkuerotin, desimaalipiste, UTF-8. Vastauksessa
-`Content-Disposition: attachment` ja `X-Project-Version`. Vienti kirjataan `documents`-tauluun.
+`Content-Disposition: attachment` ja `X-Project-Version`. Vienti kirjataan `documents`-tauluun ja audit-lokiin
+kerran per käyttäjä + versio + muoto + sisältö (toistuvat lataukset eivät kirjoita kantaan, SEC-015).
+`report.pdf` ja katkaisuoptimointi kulkevat raskaan laskennan samanaikaisuusrajan kautta (503 `BUSY`).
 
 ## Kirjasto ja muut
 `GET /api/library/{manufacturer}` (kirjautunut) → `{manufacturer, version, profiles, raw_materials, _meta}` (profiileissa

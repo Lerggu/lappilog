@@ -31,10 +31,12 @@ def seed() -> dict:
         created = []
         org = db.scalar(select(Organization).where(Organization.name == DEMO_ORG).order_by(Organization.created_at))
         if org is None:
-            org = Organization(name=DEMO_ORG)
+            org = Organization(name=DEMO_ORG, kind="manufacturer")
             db.add(org)
             db.flush()
             created.append("organization")
+        elif org.kind != "manufacturer":
+            org.kind = "manufacturer"      # demo-organisaatio on valmistaja/myyjä (sisäinen AI-kanava)
         user = db.scalar(select(User).where(User.email == DEMO_EMAIL))
         if user is None:
             user = User(email=DEMO_EMAIL, password_hash=hash_password(DEMO_PASSWORD), display_name="Demo-käyttäjä")

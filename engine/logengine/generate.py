@@ -14,7 +14,7 @@ from . import ENGINE_VERSION
 from .geometry import r1
 from .logs.builder import BuiltLog, build_floor
 from .logs.params import DEFAULT_PARAMS, LogRuleParams
-from .model import BuildingSpec, GeneratedModel, Issue, Joint, Library, Severity, WallResult
+from .model import BuildingSpec, CuttingParams, GeneratedModel, Issue, Joint, Library, Severity, WallResult
 from .validate import SpecValidationError, has_blocking, prepare
 
 __all__ = ["generate_model", "spec_hash", "canonical_spec_json", "SpecValidationError"]
@@ -43,9 +43,16 @@ def _dedupe(issues: list[Issue]) -> list[Issue]:
 
 
 def generate_model(spec: BuildingSpec, library: Library, *, strict: bool = False,
-                   params: LogRuleParams = DEFAULT_PARAMS) -> GeneratedModel:
+                   params: LogRuleParams = DEFAULT_PARAMS,
+                   cutting: CuttingParams | None = None) -> GeneratedModel:
     """Generoi hirsimallin. Virheelliset kohteet ohitetaan ja raportoidaan (error-issue,
-    production_blocked = True). strict=True: error-issue nostaa SpecValidationErrorin."""
+    production_blocked = True). strict=True: error-issue nostaa SpecValidationErrorin.
+
+    `cutting`: katkaisuparametrit (terä, päätyvara, aihion pituus), joiden mukaan pitkät hirret jatketaan
+    (R-09). Oletus = `params.cutting` = CuttingParams(). Kun katkaisusuunnitelma lasketaan muilla kuin
+    oletusparametreilla, generoi malli samoilla, jotta jokainen hirsi mahtuu aihioon (BUG-002).
+    spec_hash ei riipu katkaisuparametreista."""
+    params = params.with_cutting(cutting)
     prep = prepare(spec, library, params)
     if strict and any(i.severity == Severity.error for i in prep.issues):
         raise SpecValidationError(prep.issues)

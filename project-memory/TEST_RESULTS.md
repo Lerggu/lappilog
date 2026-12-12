@@ -20,3 +20,9 @@ Ajettu uudelleen kaikki testit mukaan lukien uudet `test_qa_*.py` (toteutuskoodi
 Löydetyt virheet: 12 (high 1, medium 6, low 5), ks. BUGS.md. Testirakennuksen §17-luvut vahvistettu: 99 hirttä, kerrat 10/11/10/11/12,
 seinien yläpinta 2500/2400 mm, yläpiste 4 232 mm, tilavuus 17,675 m³, ostettu 23,410 m³ (35 aihiota, naiivi 42), tase sulkeutuu (1e-14 m³),
 sisäinen 18 872,58 €, asiakashinta 22 269,64 € (alv 0 %) / 27 948,40 € (alv 25,5 %), kaikki esimerkkihintoja; yksikään hirsi ei leikkaa aukon laatikkoa.
+
+| 2026-12-12 | engine (korjausten jälkeen) | `cd engine && .venv/bin/pytest -q` | 421 passed (pääagentti ajoi) |
+| 2026-12-12 | services/api (korjausten jälkeen) | `cd services/api && .venv/bin/pytest -q` | 227 passed (pääagentti ajoi) |
+| 2026-12-12 | apps/web | `npm test` | 9 passed (pääagentti ajoi); lint/typecheck/build ok (agentin raportti) |
+| 2026-12-12 | e2e | `npx playwright test` | 1 passed (frontend-agentin raportti, oikea API) |
+| 2026-12-12 | GitHub Actions CI | ci.yml | vihreä commitissa cb5db0c |

@@ -38,9 +38,40 @@ Omistaja: security-engineer. Koskee infraa ja julkaisua; sovellustason turvallis
   Appsin lähtöosoitteet eivät ole kiinteitä), vahva generoitu salasana. Tuotanto: yksityinen verkko ja DNS, ei julkista osoitetta.
 - Ingress vain HTTPS (`allowInsecure: false`). CORS rajattu web-sovelluksen osoitteeseen.
 
+## Sovellustason rajat (T-010)
+
+Toteutus `services/api/app/ratelimit.py`, `app/main.py`, `app/validation.py`, `engine/logengine/ops.py`. Arvot ympäristömuuttujista
+(`app/config.py`); katselmointi: docs/SECURITY_REVIEW.md.
+
+| Raja | Oletus | Huomio |
+|---|---|---|
+| Pyynnön runko `MAX_BODY_BYTES` | 1 MB → 413 | ASGI-väliohjelmisto; Content-Length tai chunked-runko luetaan rajaan asti |
+| Kirjautuminen | 5 epäonnistumista / 15 min / sähköposti → lukitus 15 min; 50 / 15 min / IP → 429 | prosessikohtainen muisti; epäonnistumiset audit-lokiin (`auth.login_failed`, sähköpostin SHA-256 + IP) |
+| AI-chat | 200 viestiä / org / UTC-päivä; 10 / käyttäjä / min | päiväkiintiö tietokannasta (yhteinen), minuuttiraja prosessikohtainen |
+| AI-kanava | owner/designer valmistajaorganisaatiossa → internal, muuten customer | `organizations.kind` (oletus customer) |
+| Raskas laskenta | 2 samanaikaista / prosessi, odotus 20 s → 503 BUSY | CP-SAT-katkaisu ja raportti-PDF |
+| Rakennekatot | seinät 60, aukot 200, huoneet 40, terassit 10, seinä 30 m, ulottuma 40 m | `logengine.ops.LIMITS` |
+| Optimointiparametrit | kvantisoitu (0,5 / 1 / 50 / 100 mm) | välimuistin ohitus estetty |
+| OpenAPI/docs | pois kun `APP_ENV=production` | `API_DOCS` ohittaa |
+| Syötteet | ei NaN/Infinity, ei ohjausmerkkejä, koordinaatit ±100 m, nimet trimmataan | yhteinen validaattori |
+| Web-turvaotsikot | CSP (ilman nonceja: `'unsafe-inline'` skripteille), frame-ancestors none, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, HSTS (prod) | `apps/web/next.config.ts` |
+
 ## Avoimet riskit
 
-- Staging-tietokanta on internetistä tavoitettavissa (palomuuri 0.0.0.0 päästää kaikki Azuren sisäiset lähteet). Tallennettavana vain testidataa.
+- **Prosessikohtaiset rajoittimet** (kirjautuminen, AI-minuuttiraja, laskentasemafori): usealla replikalla/työntekijällä raja on
+  `replikat × raja`, ja uudelleenkäynnistys nollaa tilan. Tilin lukitus on silti riittävä MVP:lle (argon2 + 5 yritystä/15 min/replika).
+  Suositus ennen julkista käyttöä: Redis tai DB-taulu yhteiseksi laskuriksi ja/tai Front Door WAF -nopeusrajoitus.
+- **IP-raja luottaa `X-Forwarded-For`-otsakkeeseen** (Container Apps -ingress asettaa sen). Hyökkääjä voi vaihtaa otsaketta ja
+  kiertää IP-rajan; sähköpostikohtainen lukitus pysyy. Tilin lukitus mahdollistaa kohdistetun "lukitse uhrin tili" -häirinnän
+  (15 min kerrallaan); hyväksytty MVP-kompromissi.
+- **JWT** (SEC-012): 12 h TTL, ei kumoamista eikä refresh-tokenia; token `localStorage`ssa (SEC-013). CSP vähentää XSS-riskiä,
+  mutta `'unsafe-inline'` skripteille on sallittu (Next.js ilman nonceja).
+- **AI-kustannus**: kiintiö laskee viestejä, ei tokeneita; `max_tokens` 16 000 ja 8 kierrosta per viesti. Suositus: Anthropicin
+  konsolissa kuukausibudjetti ja hälytys.
+- Staging-tietokanta on internetistä tavoitettavissa (palomuuri 0.0.0.0 päästää kaikki Azuren sisäiset lähteet), ja sovellus käyttää
+  ylläpitäjätunnusta (SEC-009). Tallennettavana vain testidataa. Suositus: oma ei-superuser-sovellusrooli + VNet stagingiin.
+- Key Vault ja ACR julkisessa verkossa ilman diagnostiikka-asetuksia (SEC-010); Actionit tunnistein, ei SHA-kiinnitystä,
+  ei Dependabotia/CodeQL/gitleaksia (SEC-011). Omistajan päätös kustannuksista (private endpoint, Defender).
 - Migraatiot ajetaan API:n käynnistyksessä: virheellinen migraatio estää käynnistyksen (hyvä: ei puolivalmista tilaa) mutta kaataa revision.
 - Roolimääritysten leviäminen voi kestää minuutteja ensimmäisellä julkaisulla; työnkulku yrittää Key Vault -kirjoitusta uudelleen.
 - OIDC-subject: jos organisaation tai repon OIDC-asetus käyttää numerotunnisteita, `setup-azure.sh` tarvitsee `OIDC_REPO`-arvon

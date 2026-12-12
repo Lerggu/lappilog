@@ -260,7 +260,6 @@ def test_project_and_customer_input_limits(client, owner):
 @pytest.mark.parametrize("body", ['{"x_mm": NaN, "y_mm": 0, "width_mm": 3000, "depth_mm": 3000}',
                                   '{"x_mm": Infinity, "y_mm": 0, "width_mm": 3000, "depth_mm": 3000}',
                                   '{"x_mm": 1e308, "y_mm": 0, "width_mm": 3000, "depth_mm": 3000}'])
-@pytest.mark.xfail(strict=True, reason="BUG-003: add_terrace hyväksyy NaN/Infinity/1e308 -> 500 tai 'nan m²' tallennettuna")
 def test_terrace_nonfinite_coordinates_are_rejected_with_4xx(noraise, owner, project, body):
     r = noraise.post(f"{P(project['id'])}/tools/add_terrace", content=body,
                      headers={**owner["headers"], "Content-Type": "application/json"})
@@ -268,7 +267,6 @@ def test_terrace_nonfinite_coordinates_are_rejected_with_4xx(noraise, owner, pro
 
 
 @pytest.mark.parametrize("extras", [{"labour": -100}, {"labour": 1e15}])
-@pytest.mark.xfail(strict=True, reason="BUG-004: calculate_costs extras ei rajaa määrää (negatiivinen/valtava)")
 def test_cost_extras_negative_or_absurd_rejected(client, owner, project, extras):
     r = tool(client, owner["headers"], project["id"], "calculate_costs", {"extras": extras})
     assert r.status_code == 422
@@ -276,7 +274,6 @@ def test_cost_extras_negative_or_absurd_rejected(client, owner, project, extras)
 
 @pytest.mark.parametrize("what", ["project_create", "project_patch", "customer", "quotation", "po", "product_ref",
                                   "room", "lock_path"])
-@pytest.mark.xfail(strict=True, reason="BUG-006: NUL-merkki (\\u0000) missä tahansa tekstikentässä -> 500 (PostgreSQL)")
 def test_nul_byte_in_text_fields_is_4xx_not_500(noraise, owner, project, what):
     h, pid, bad = owner["headers"], project["id"], "a\u0000b"
     calls = {
@@ -293,7 +290,6 @@ def test_nul_byte_in_text_fields_is_4xx_not_500(noraise, owner, project, what):
     assert 400 <= calls[what]().status_code < 500
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-007: erittäin suuri versionumero polussa -> 500 (integer overflow)")
 def test_huge_version_number_is_4xx(noraise, owner, project):
     r = noraise.get(P(project["id"]) + "/versions/99999999999999999999", headers=owner["headers"])
     assert 400 <= r.status_code < 500
@@ -555,11 +551,29 @@ def test_materials_balance_and_every_log_in_plan_exactly_once_via_api(client, ow
             assert 2 * plan["params"]["end_allowance_mm"] + sum(p["length_mm"] + kerf for p in b["pieces"]) <= b["stock_length_mm"] + 1e-6
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-001/BUG-009: kustannus ja tilausluonnos laskevat aukon, jonka moottori on "
-                                       "pudottanut mallista (error-issue, hirsiseinä umpinainen)")
-def test_cost_counts_only_openings_that_exist_in_the_model(client, owner, project):
+def test_cost_counts_only_openings_that_exist_in_the_model(client, owner, project, db):
     h, pid = owner["headers"], project["id"]
-    assert tool(client, h, pid, "move_opening", {"opening_id": "O1", "offset_mm": 0}).status_code == 200
+    # BUG-001 korjattu: työkalu ei enää hyväksy aukkoa liitosalueelle (422, aukko nimetty) ...
+    r = tool(client, h, pid, "move_opening", {"opening_id": "O1", "offset_mm": 0})
+    assert r.status_code == 422 and code(r) == "VALIDATION_ERROR"
+    assert [e["opening_id"] for e in r.json()["detail"]["errors"]] == ["O1"]
+    # ... mutta virheellinen aukko voi silti olla speksissä (vanha data / tuonti), joten BUG-009 testataan
+    # kirjoittamalla tällainen versio suoraan kantaan.
+    from app.db.models import Project, ProjectVersion
+    from app.services import engine as eng
+    from logengine.model import BuildingSpec
+    p = db.get(Project, uuid.UUID(pid))
+    cur = db.scalar(select(ProjectVersion).where(ProjectVersion.project_id == p.id,
+                                                 ProjectVersion.version == p.current_version))
+    sp = json.loads(json.dumps(cur.spec))
+    for o in sp["floors"][0]["openings"]:
+        if o["id"] == "O1":
+            o["offset_mm"] = 0
+    spec = BuildingSpec.model_validate(sp)
+    db.add(ProjectVersion(project_id=p.id, version=p.current_version + 1, spec=sp, spec_hash=eng.hash_of(spec),
+                          status=cur.status))
+    p.current_version += 1
+    db.commit()
     model = client.get(P(pid) + "/model", headers=h).json()
     bad = {i["entity_id"] for i in model["issues"] if i["severity"] == "error" and i["code"].startswith("OPENING_")}
     assert bad == {"O1"}
@@ -570,8 +584,6 @@ def test_cost_counts_only_openings_that_exist_in_the_model(client, owner, projec
     assert win["quantity"] == len(valid_windows) == 3
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-002: 12 156–12 160 mm hirsi ei mahdu aihioon terän kanssa -> pudotetaan "
-                                       "katkaisusuunnitelmasta, tilausluonnos ja kustannus aliarvioivat materiaalin")
 def test_purchase_order_covers_every_log_for_widths_near_stock_limit(client, owner):
     h = owner["headers"]
     pid = client.post("/api/projects", json={"name": "rajatapaus"}, headers=h).json()["id"]
@@ -621,8 +633,6 @@ def test_purchase_order_draft_contents_match_cutting_plan_and_is_never_sent(clie
     assert code(client.post(f"/api/purchase-orders/{po[0]['id']}/approve", headers=h)) == "INVALID_STATE"
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-008: tilausluonnos voidaan hyväksyä, vaikka suunnitelma on muuttunut "
-                                       "luonnoksen jälkeen (§14: muutos mitätöi hyväksynnät)")
 def test_stale_purchase_order_cannot_be_approved(client, owner, project):
     h, pid = owner["headers"], project["id"]
     po = tool(client, h, pid, "create_purchase_order_draft").json()["result"]["purchase_order_id"]
@@ -686,7 +696,6 @@ def test_ai_changes_are_versioned_audited_and_undoable(client, owner, project):
     assert client.post(P(pid) + "/undo", headers=h).json()["spec"] == before
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-010: simulaattori pudottaa miinusmerkin: '-5 astetta' -> 5°, '-6 x 8 m' -> 6 x 8 m")
 @pytest.mark.parametrize("msg", ["muuta katon kaltevuudeksi -5 astetta", "suunnittele -6 x 8 m mökki"])
 def test_simulator_does_not_silently_drop_minus_sign(client, owner, project, msg):
     h, pid = owner["headers"], project["id"]
@@ -708,8 +717,6 @@ def test_empty_project_endpoints_do_not_crash(client, owner):
     assert code(tool(client, h, pid, "update_building_dimensions", {"width_mm": 5000})) == "VALIDATION_ERROR"
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-011: tyhjä malli (ei seiniä) raportoi production_blocked=false ja "
-                                       "validate_design sanoo 'Tuotanto sallittu'")
 def test_empty_model_must_not_report_production_allowed(client, owner):
     h = owner["headers"]
     pid = client.post("/api/projects", json={"name": "tyhjä2", "template": "empty"}, headers=h).json()["id"]

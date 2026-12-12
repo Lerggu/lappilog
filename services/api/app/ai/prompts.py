@@ -5,6 +5,7 @@ käyttäjäviestin yhteydessä <suunnitelman_tila>-lohkossa.
 from __future__ import annotations
 
 import json
+import re
 
 SYSTEM_PROMPT = """Olet AI Log Designer -palvelun pääagentti. Palvelu suunnittelee hirsirakennuksia VAARA Stabil -painumattomista hirsistä (Vaaran Palkki Oy). Vastaat aina suomeksi, lyhyesti ja asiallisesti.
 
@@ -33,6 +34,17 @@ Käytä vain tehtävään tarvittavia työkaluja. Jos jokin rooli tai työkalu e
 Lyhyet kappaleet tai lyhyt luettelo. Ei hymiöitä. Jos käyttäjän pyyntö on epäselvä (esim. puuttuva seinä tai mitta), kysy tarkentava kysymys ennen muutosta, ellei järkevä oletus ole ilmeinen – kerro tällöin käyttämäsi oletus."""
 
 
+_TAG_RE = re.compile(r"<\s*(/?)\s*(suunnitelman_tila|käyttäjän_viesti|kayttajan_viesti)", re.IGNORECASE)
+
+
+def escape_tags(text: str) -> str:
+    """Estää lohkotagien sulkemisen/avaamisen datasta (SEC-017): `<` korvataan merkillä `‹` tagin edessä."""
+    return _TAG_RE.sub(lambda m: "‹" + m.group(1) + m.group(2), text or "")
+
+
 def render_user_turn(message: str, context: dict | None) -> str:
+    # JSON: kaikki < ja > escapataan (\u003c/\u003e) – merkitys säilyy, mutta tagia ei voi sulkea nimistä käsin.
     ctx = json.dumps(context or {}, ensure_ascii=False, separators=(",", ":"), default=str)
-    return f"<suunnitelman_tila>\n{ctx}\n</suunnitelman_tila>\n\n<käyttäjän_viesti>\n{message}\n</käyttäjän_viesti>"
+    ctx = ctx.replace("<", "\\u003c").replace(">", "\\u003e")
+    return (f"<suunnitelman_tila>\n{ctx}\n</suunnitelman_tila>\n\n<käyttäjän_viesti>\n{escape_tags(message)}\n"
+            "</käyttäjän_viesti>")

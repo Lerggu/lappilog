@@ -17,7 +17,7 @@ from typing import Any, Optional
 from logengine.costs import MissingPriceError, bar_prices, calculate_costs, load_pricing
 from logengine.generate import generate_model, spec_hash
 from logengine.library import DEFAULT_DIR, load_library
-from logengine.model import BuildingSpec, CuttingParams, GeneratedModel, Library, OpeningKind
+from logengine.model import BuildingSpec, CuttingParams, GeneratedModel, Library, OpeningKind, Severity
 from logengine.optimize import material_balance, optimize_cutting
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..db.models import PriceList
 from ..errors import ApiError
+from ..ratelimit import heavy_compute
 
 _MANUF_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,49}$")
 
@@ -113,16 +114,38 @@ def model_for(spec: BuildingSpec) -> GeneratedModel:
     return m
 
 
-def openings_count(spec: BuildingSpec) -> dict[str, int]:
+def valid_opening_ids(spec: BuildingSpec, model: GeneratedModel) -> set[str]:
+    """Aukot, jotka ovat mallissa: moottori pudottaa aukon, jolla on error-tason issue (BUG-009)."""
+    bad = {i.entity_id for i in model.issues if i.severity == Severity.error and i.entity_id}
+    return {o.id for f in spec.floors for o in f.openings if o.id not in bad}
+
+
+def openings_count(spec: BuildingSpec, model: Optional[GeneratedModel] = None) -> dict[str, int]:
+    """Ikkunat ja ovet kustannuksiin. Mallin kanssa vain mallissa olevat (kelvolliset) aukot (BUG-009)."""
+    ok = valid_opening_ids(spec, model) if model is not None else None
     out = {"window": 0, "door": 0}
     for f in spec.floors:
         for o in f.openings:
-            out["window" if o.kind == OpeningKind.window else "door"] += 1
+            if ok is None or o.id in ok:
+                out["window" if o.kind == OpeningKind.window else "door"] += 1
     return out
 
 
+# Optimointiparametrien kvantisointi (SEC-007): jokainen mielivaltainen liukuluku ohittaisi välimuistin ja käynnistäisi
+# uuden CP-SAT-ajon. Arvot pyöristetään askeleisiin; käytetyt arvot näkyvät vastauksen cutting_plan.params-kentässä.
+PARAM_STEPS_MM = {"kerf_mm": 0.5, "end_allowance_mm": 1.0, "min_reusable_offcut_mm": 50.0, "stock_length_mm": 100.0}
+
+
+def quantize(name: str, v: float) -> float:
+    step = PARAM_STEPS_MM.get(name)
+    if step is None:
+        return v
+    q = round(round(float(v) / step) * step, 3)
+    return 0.0 if q == 0 else q
+
+
 def cutting_params(overrides: Optional[dict] = None) -> CuttingParams:
-    return CuttingParams(**{k: v for k, v in (overrides or {}).items() if v is not None})
+    return CuttingParams(**{k: quantize(k, v) for k, v in (overrides or {}).items() if v is not None})
 
 
 def materials_for(spec: BuildingSpec, model: GeneratedModel, price: dict, *, params: Optional[CuttingParams] = None,
@@ -138,12 +161,16 @@ def materials_for(spec: BuildingSpec, model: GeneratedModel, price: dict, *, par
         bp = bar_prices(price, lib, params.stock_length_mm)
     except (KeyError, MissingPriceError):
         bp = None
-    plan = optimize_cutting(model.logs, lib, params, bar_price_eur=bp,
-                            time_limit_s=get_settings().MATERIALS_TIME_LIMIT_S)
+    with heavy_compute():
+        hit = _materials.get(key)     # rinnakkainen pyyntö on voinut laskea saman odottaessamme
+        if hit is not None:
+            return hit
+        plan = optimize_cutting(model.logs, lib, params, bar_price_eur=bp,
+                                time_limit_s=get_settings().MATERIALS_TIME_LIMIT_S)
     balance = material_balance(plan, model.logs, lib)
     cost_error = None
     try:
-        costs = calculate_costs(model.logs, plan, price, openings_count=openings_count(spec), extras=extras,
+        costs = calculate_costs(model.logs, plan, price, openings_count=openings_count(spec, model), extras=extras,
                                 library=lib).model_dump(mode="json")
     except MissingPriceError as e:
         costs, cost_error = None, f"Hinta puuttuu: {e}"

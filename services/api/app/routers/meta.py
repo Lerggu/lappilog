@@ -6,7 +6,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends
 from logengine.model import BuildingSpec, CostBreakdown, CuttingPlan, GeneratedModel, Library
 from logengine.ops import TOOLS
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field, field_validator
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from ..db.models import Customer
 from ..errors import ApiError, not_found
 from ..services import engine as eng
 from ..services.audit import audit
+from ..validation import In, Name, check_address
 
 router = APIRouter(tags=["meta"])
 
@@ -56,12 +57,16 @@ def library(manufacturer: str, ctx: Ctx = Depends(get_ctx)):
     return eng.library_raw(manufacturer)
 
 
-class CustomerIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    name: str = Field(min_length=1, max_length=200)
+class CustomerIn(In):
+    name: Name
     email: Optional[str] = Field(None, max_length=320)
     phone: Optional[str] = Field(None, max_length=50)
     address: Optional[dict] = None
+
+    @field_validator("address")
+    @classmethod
+    def _address(cls, v):
+        return check_address(v)
 
 
 def _cust(c: Customer) -> dict:

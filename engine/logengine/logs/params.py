@@ -6,7 +6,7 @@ ja luetaan sieltä; tämä tiedosto on vain luonnostilan oletus.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 from ..model import CuttingParams
 
@@ -23,8 +23,10 @@ class LogRuleParams:
     opening_min_edge_distance_mm: float = 300.0
     # R-08 Lyhimmän hirsikappaleen raja (varoitus).
     min_log_segment_mm: float = 300.0
-    # R-09 Jatkokset: aihion päätyvarat vähennetään vakiopituudesta (oletus CuttingParams:sta, 2 × 20 mm).
-    stock_end_allowance_mm: float = 2 * CuttingParams().end_allowance_mm
+    # R-09 Jatkokset: hirsikappaleen enimmäispituus = aihio − 2 × päätyvara − terä. Katkaisuparametrit ovat
+    # SAMAT kuin optimoinnissa (CuttingParams; kapasiteetti lasketaan optimize/capacity.py:ssä), joten
+    # jatkettu hirsi mahtuu aina katkaisusuunnitelmaan (BUG-002). Oletus: 12 200 − 2 × 20 − 5 = 12 155 mm.
+    cutting: CuttingParams = field(default_factory=CuttingParams)
     # R-09 Jatkosten vähimmäisporrastus vierekkäisten kertojen välillä.
     splice_min_stagger_mm: float = 1000.0
     # R-09 Jatkoksen vähimmäisetäisyys salvoksesta (varoitus).
@@ -33,6 +35,11 @@ class LogRuleParams:
     gable_min_log_length_mm: float = 300.0
     # R-04 Jiirinurkan kulma.
     miter_angle_deg: float = 45.0
+
+
+    def with_cutting(self, cutting: CuttingParams | None) -> "LogRuleParams":
+        """Kopio annetuilla katkaisuparametreilla (None = ennallaan)."""
+        return self if cutting is None else replace(self, cutting=cutting)
 
 
 DEFAULT_PARAMS = LogRuleParams()

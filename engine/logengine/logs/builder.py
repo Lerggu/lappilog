@@ -13,6 +13,7 @@ from typing import Optional
 from ..geometry import CourseSlot, WallGeom, fmt_mm, r1, r6
 from ..model import (BuildingSpec, CornerType, Issue, Joint, JointKind, Library, Log, MachiningKind,
                      MachiningOperation, Point2, Point3, RoofType, Severity)
+from ..optimize.capacity import max_piece_length_mm
 from ..validate import EPS, FloorPrep
 from .params import LogRuleParams
 
@@ -44,30 +45,38 @@ class BuiltLog:
     log: Log
 
 
+FIT_TOL = 1e-6   # mm: vain liukulukukohina; pituudet ovat 0,1 mm:n monikertoja (optimointi pyöristää 1e-6:een)
+
+
 def usable_stock_length(g: WallGeom, lib: Library, params: LogRuleParams) -> Optional[float]:
+    """Pisin hirsikappale, joka mahtuu aihioon terineen (R-09). Sama laskenta kuin katkaisuoptimoinnissa:
+    aihio − 2 × päätyvara − terä (optimize/capacity.py). None = aihiota/vakiopituutta ei tunneta."""
     raw = next((r for r in lib.raw_materials if r.id == g.profile.raw_material_id), None)
-    if raw is None or not raw.standard_lengths_mm:
-        return None
-    return max(raw.standard_lengths_mm) - params.stock_end_allowance_mm
+    return max_piece_length_mm(raw, params.cutting)
 
 
 def splice_positions(a: float, b: float, usable: Optional[float], course: int,
-                     params: LogRuleParams) -> list[float]:
+                     params: LogRuleParams) -> Optional[list[float]]:
     """Jatkoskohdat välille [a, b]. Tasajako m osaan, siirto ±porrastus/2 kerran pariteetin mukaan,
-    jolloin vierekkäisten kertojen jatkokset ovat vähintään splice_min_stagger_mm erillään."""
+    jolloin vierekkäisten kertojen jatkokset ovat vähintään splice_min_stagger_mm erillään.
+    Jos porrastettua jakoa ei löydy (hyvin lyhyt aihio), yritetään ilman porrastusta. Jokainen kappale on
+    ≤ usable (ilman toleranssia: mahtuminen ratkaistaan samoin kuin optimoinnissa).
+    Palauttaa None, jos jakoa ei ole (aihio lyhyempi kuin lyhin sallittu kappale)."""
     length = b - a
-    if usable is None or length <= usable + EPS:
+    if usable is None or length <= usable + FIT_TOL:
         return []
-    shift = params.splice_min_stagger_mm / 2 * (-1 if course % 2 == 0 else 1)
-    m = math.ceil(length / usable)
-    while m < 1000:
-        pos = [r1(a + length * i / m + shift) for i in range(1, m)]
-        edges = [a, *pos, b]
-        pieces = [edges[i + 1] - edges[i] for i in range(m)]
-        if max(pieces) <= usable + EPS and min(pieces) >= params.min_log_segment_mm:
-            return pos
-        m += 1
-    raise RuntimeError("Jatkoskohtia ei löytynyt")  # ei pitäisi tapahtua
+    if usable < params.min_log_segment_mm:
+        return None
+    for shift in (params.splice_min_stagger_mm / 2 * (-1 if course % 2 == 0 else 1), 0.0):
+        m = math.ceil(length / usable)
+        while length / m >= params.min_log_segment_mm - FIT_TOL:
+            pos = [r1(a + length * i / m + shift) for i in range(1, m)]
+            edges = [a, *pos, b]
+            pieces = [edges[i + 1] - edges[i] for i in range(m)]
+            if max(pieces) <= usable + FIT_TOL and min(pieces) >= params.min_log_segment_mm - FIT_TOL:
+                return pos
+            m += 1
+    return None
 
 
 def _overlap(a0: float, a1: float, b0: float, b1: float) -> float:
@@ -119,6 +128,12 @@ def build_floor(spec: BuildingSpec, fp: FloorPrep, lib: Library, params: LogRule
 
         def make_pieces(course: int, a: float, b: float, lt: Tag, rt: Tag, counter: list[int]) -> list[tuple[float, float, Tag, Tag]]:
             pos = splice_positions(a, b, usable, course, params)
+            if pos is None:
+                issues.append(Issue(code="SPLICE_NOT_POSSIBLE", severity=Severity.error,
+                                    message=f"Seinän {g.id} kerran {course} hirttä ({fmt_mm(b - a)} mm) ei voi jatkaa: "
+                                            f"aihioon mahtuu enintään {fmt_mm(usable or 0)} mm, lyhin sallittu kappale "
+                                            f"{fmt_mm(params.min_log_segment_mm)} mm.", entity_id=g.id))
+                pos = []
             out = []
             edges = [a, *pos, b]
             tags = [lt]

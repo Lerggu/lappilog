@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .geometry import (Topology, WallGeom, WallLayout, analyze_topology, build_wall_geoms, compute_layouts,
+                       drop_overlapping_walls,
                        fmt_mm)
 from .logs.params import DEFAULT_PARAMS, LogRuleParams
 from .model import (BuildingSpec, CornerType, DataStatus, Floor, Issue, Library, Opening, RoofType, Severity)
@@ -143,6 +144,8 @@ def prepare(spec: BuildingSpec, lib: Library, params: LogRuleParams = DEFAULT_PA
             continue
         geoms, wall_issues = build_wall_geoms(f, lib)
         issues += wall_issues
+        geoms, overlap_issues = drop_overlapping_walls(geoms)
+        issues += overlap_issues
         topo = analyze_topology(geoms)
         issues += topo.issues
         layouts, lay_issues = compute_layouts(geoms, topo, spec)
@@ -170,6 +173,9 @@ def prepare(spec: BuildingSpec, lib: Library, params: LogRuleParams = DEFAULT_PA
     all_geoms = [g for fp in floors for g in fp.geoms]
     if not all_geoms:
         _issue(issues, "NO_WALLS", Severity.warning, "Speksissä ei ole yhtään kelvollista hirsiseinää.", spec.id)
+        # BUG-011: tyhjä malli ei ole "tuotanto sallittu" -tilassa.
+        _issue(issues, "EMPTY_MODEL", Severity.blocks_production,
+               "Mallissa ei ole hirsiä; tuotantoa, tilausluonnosta tai tarjousta ei voi muodostaa.", spec.id)
 
     # Profiilikohtaiset tiedot (kerran per käytetty profiili, tunnistejärjestyksessä)
     raw_ids = {r.id for r in lib.raw_materials}

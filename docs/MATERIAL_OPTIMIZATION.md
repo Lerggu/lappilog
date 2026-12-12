@@ -13,6 +13,13 @@ Moduulit: `logengine.optimize` ja `logengine.costs`. Kaikki mitat mm, tilavuudet
   `offcut_reusable = offcut_mm ≥ min_reusable_offcut_mm`.
 - Liian pitkä kappale (`length + kerf > usable`): `Issue PIECE_TOO_LONG` (error), kappale jätetään pois
   (jatkos kuuluu tehdä ylävirrassa). Tuntematon profiili: `UNKNOWN_PROFILE`.
+- **Yksi totuuden lähde (BUG-002):** `optimize/capacity.py` (`piece_units`, `bar_capacity_units`,
+  `stock_length_mm`, `max_piece_length_mm`, `piece_fits`) on yhteinen optimoinnille ja hirsien jatkoslogiikalle
+  (LOG_RULES R-09). Suurin kappale = `stock − 2 × end_allowance − kerf` (oletus 12 155 mm). Kun malli generoidaan
+  samoilla `CuttingParams`-arvoilla kuin optimointi (`generate_model(spec, lib, cutting=params)`), jokainen hirsi on
+  suunnitelmassa tasan kerran. Jos parametrit eroavat (esim. malli oletuksilla, optimointi `end_allowance_mm=500`),
+  `PIECE_TOO_LONG` voi edelleen syntyä → kutsujan (API) on generoitava malli samoilla parametreilla tai estettävä
+  tilaus/tarjous, kun `plan.issues` sisältää errorin.
 - Algoritmi: First-Fit-Decreasing (alkuratkaisu ja varaus) + OR-Tools CP-SAT -optimointi
   pituusluokittain aggregoituna (kokonaisluvut 0,01 mm:n yksikössä; ylöspäin pyöristys kappaleille).
   CP-SAT ajetaan vain jos FFD > alaraja `ceil(Σ/usable)`; hyväksytään vain jos aihioita on vähemmän kuin FFD:llä.
@@ -45,6 +52,11 @@ purchased = pieces_raw + kerf_and_allowances + reusable_offcuts + non_reusable_o
 - Höyläyshukka raportoidaan erikseen: `planing_loss = pieces_raw − nominal` (aihion ja valmiin profiilin
   ero; sisältää myös mahdollisen päätyviistoleikkauksen, jos `log.volume_m3` on pienempi kuin suorakulmio).
   Se on osa `pieces_raw`-termiä, ei tasevastaavuuden lisäerä. Tieto tulee myös `Issue PLANING_LOSS` (info).
+- **Kokonaishukka** (QA OBS-1): `waste_volume_m3` EI sisällä höyläyshukkaa. `material_balance` palauttaa
+  `total_loss_m3 = kerf_and_allowances + non_reusable_offcuts + planing_loss = purchased − nominal − reusable_offcuts`.
+  `PLANING_LOSS`-issuen teksti kertoo höyläyshukan, `waste_volume_m3`:n ja kokonaishukan luvut. Käyttöliittymän
+  tulee näyttää kokonaishukka (tai molemmat). Ehdotettu mallikenttä: `CuttingPlan.planing_loss_volume_m3` ja
+  `total_loss_volume_m3` (model.py-muutos odottaa hyväksyntää).
 
 ## Yhteisoptimointi ja ehdotukset
 
@@ -58,7 +70,11 @@ purchased = pieces_raw + kerf_and_allowances + reusable_offcuts + non_reusable_o
 
 ## Kustannuslaskenta (`costs`)
 
-`calculate_costs(logs, plan, pricing, openings_count=None, extras=None, library=None)`.
+`calculate_costs(logs, plan, pricing, openings_count=None, extras=None, library=None, spec=None)`.
+
+Aukot (BUG-009): anna `spec=` (suositus), jolloin ikkunat/ovet lasketaan `model_openings_count(spec, library)`:lla
+vain mallissa olevista kelvollisista aukoista (sama `validate.prepare` kuin generoinnissa; error-issuen saaneet
+aukot jäävät pois). `openings_count=` toimii taaksepäin yhteensopivasti; molempien antaminen → `ValueError`.
 
 Rivit: raaka-aine (ostettu m³ aihioittain × €/m³), höyläys (€/jm tai €/m³, profiilikohtainen tai `default`),
 katkaisu (€/katkaisu, 1 per kappale), CNC (€/työstö lajeittain `log.machining`), ikkunat/ovet (`openings_count`,

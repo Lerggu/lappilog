@@ -156,3 +156,9 @@ Testi: engine `test_degenerate_terrace_polygon_rejected`, `test_lock_path_must_r
   Ei vaaraa, mutta ristiriidassa skeeman kanssa; `strict=True` -kentät tai `StrictFloat` tiukentaisivat.
 - **OBS-7 Tuotantoesto toimii:** mikä tahansa ei-tyhjä malli on `production_blocked = true` (EFFECTIVE_HEIGHT_SIMULATED, PROFILE_DATA_UNVERIFIED,
   LOG_RULES_SIMULATED). Ei viennin endpointtia valmistustiedostoille (btlx/dxf/step/ifc → 404), työkalut → 409 + audit.
+
+
+## Korjaustila 2026-12-12
+Kaikki BUG-001…BUG-012 korjattu ja niiden QA-testit läpäisevät ilman xfail-merkintää (engine 421 passed, API 227 passed).
+- Moottori: BUG-002 (yhteinen kapasiteettisääntö optimize/capacity.py, suurin hirsi 12 155 mm), BUG-005 (WALL_OVERLAP), BUG-011 (EMPTY_MODEL), BUG-009 (moottoripuoli).
+- API/ops: BUG-001 (aukkoja rikkovat muutokset 422, update_building_dimensions opening_policy), BUG-003, 004, 006, 007, 008 (STALE-tilaukset), 009, 010, 012; OBS-3, OBS-4.

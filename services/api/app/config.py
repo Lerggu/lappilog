@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,6 +22,18 @@ class Settings(BaseSettings):
     ANTHROPIC_MODEL: str = ""
     CORS_ORIGINS: str = ""                     # pilkuin eroteltu lista
     MATERIALS_TIME_LIMIT_S: float = 2.0        # CP-SAT:n deterministinen aikaraja (s); FFD-varaus aina
+    API_DOCS: Optional[bool] = None            # /api/docs + /api/openapi.json; oletus: pois tuotannossa (SEC-014)
+
+    # Kovennus (docs/SECURITY.md "Sovellustason rajat"). Rajoittimet ovat prosessikohtaisia (muistissa).
+    MAX_BODY_BYTES: int = 1_048_576            # pyynnön rungon enimmäiskoko (SEC-006) → 413
+    LOGIN_MAX_FAILURES: int = 5                # epäonnistumisia per sähköposti ikkunassa → tilapäinen lukitus (SEC-004)
+    LOGIN_IP_MAX_FAILURES: int = 50            # epäonnistumisia per IP ikkunassa → 429
+    LOGIN_WINDOW_S: int = 900
+    LOGIN_LOCKOUT_S: int = 900
+    AI_DAILY_MESSAGES_PER_ORG: int = 200       # AI-chat-viestit per organisaatio per UTC-vuorokausi (SEC-008), 0 = ei rajaa
+    AI_MESSAGES_PER_MINUTE_PER_USER: int = 10  # AI-chat per käyttäjä per minuutti (SEC-008), 0 = ei rajaa
+    HEAVY_COMPUTE_CONCURRENCY: int = 2         # samanaikaiset raskaat laskennat (katkaisu, PDF) per prosessi (SEC-007)
+    HEAVY_COMPUTE_WAIT_S: float = 20.0         # odotus vapaaseen laskentapaikkaan, sitten 503 BUSY
 
     @model_validator(mode="after")
     def _defaults(self):
@@ -47,6 +59,10 @@ class Settings(BaseSettings):
     @property
     def is_dev(self) -> bool:
         return self.APP_ENV in ("dev", "test")
+
+    @property
+    def docs_enabled(self) -> bool:
+        return self.API_DOCS if self.API_DOCS is not None else self.APP_ENV != "production"
 
 
 @lru_cache

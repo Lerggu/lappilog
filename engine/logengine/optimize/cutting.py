@@ -7,7 +7,6 @@ Mittayksiköt: mm. Sisäinen laskenta kokonaislukuina yksikössä 0,01 mm (SCALE
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 from ortools.sat.python import cp_model
@@ -16,8 +15,8 @@ from ..library import profile as _profile, raw_material as _raw
 from ..model import (
     CutPiece, CuttingParams, CuttingPlan, Issue, Library, Log, Severity, StockBar,
 )
+from .capacity import SCALE, bar_capacity_units, piece_units, stock_length_mm
 
-SCALE = 100            # 1 mm = 100 sisäistä yksikköä
 PROJECT_SEP = "/"      # yhteisoptimoinnissa CutPiece.log_id = "<project_id>/<log_id>"
 MM3_TO_M3 = 1e-9
 
@@ -29,14 +28,9 @@ class _Piece:
     number: int
 
 
-def _w(length_mm: float, kerf: float) -> int:
-    """Kappaleen kuluttama pituus (pituus + terä), pyöristetty ylös 0,01 mm:iin."""
-    return math.ceil(round((length_mm + kerf) * SCALE, 6))
-
-
-def _cap(stock: float, allowance: float) -> int:
-    """Aihion käytettävä pituus = stock - 2*päätyvara, pyöristetty alas."""
-    return math.floor(round((stock - 2 * allowance) * SCALE, 6))
+# Kapasiteettilaskenta on yhteinen hirsien jatkoslogiikan kanssa (optimize/capacity.py, BUG-002).
+_w = piece_units
+_cap = bar_capacity_units
 
 
 # ------------------------------------------------------------------ heuristiikat
@@ -136,9 +130,7 @@ def _solve_group(pieces: list[_Piece], kerf: float, cap: int, time_limit_s: floa
 # ------------------------------------------------------------------ pääfunktio
 
 def _stock_length(params: CuttingParams, raw) -> float | None:
-    if params.stock_length_mm:
-        return params.stock_length_mm
-    return max(raw.standard_lengths_mm) if raw.standard_lengths_mm else None
+    return stock_length_mm(raw, params)
 
 
 def optimize_cutting(
@@ -182,8 +174,11 @@ def optimize_cutting(
             if _w(lg.length_mm, params.kerf_mm) > cap:
                 issues.append(Issue(
                     code="PIECE_TOO_LONG", severity=Severity.error,
-                    message=(f"Hirsi {lg.id} ({lg.length_mm:.0f} mm) ei mahdu aihioon "
-                             f"(käytettävä pituus {cap / SCALE:.0f} mm, sis. terä). Jatkos puuttuu."),
+                    message=(f"Hirsi {lg.id} ({lg.length_mm:.1f} mm) ei mahdu aihioon: suurin kappale "
+                             f"{cap / SCALE - params.kerf_mm:.1f} mm (aihio {stock:.0f} − 2 × päätyvara "
+                             f"{params.end_allowance_mm:g} − terä {params.kerf_mm:g} mm). Jatkos puuttuu; generoi malli "
+                             "samoilla katkaisuparametreilla (generate_model(..., cutting=params)). "
+                             "Hirsi puuttuu suunnitelmasta, ostomäärä on vajaa."),
                     entity_id=lg.id))
                 continue
             pieces.append(_Piece(lg.id, lg.length_mm, lg.number))
@@ -240,8 +235,11 @@ def optimize_cutting(
     bal = material_balance(plan, logs, library)
     plan.issues.append(Issue(
         code="PLANING_LOSS", severity=Severity.info,
-        message=(f"Höyläys-/muotoilu­hukka {bal['planing_loss_m3']:.4f} m³ "
-                 f"(aihion poikkileikkaus − valmis profiili); sisältyy kappaleiden aihiotilavuuteen.")))
+        message=(f"Höyläys-/muotoiluhukka {bal['planing_loss_m3']:.3f} m³ (aihion poikkileikkaus − valmis profiili) "
+                 f"EI sisälly hukkaan waste_volume_m3 = {waste_vol:.3f} m³ (terä, päätyvarat, ei-hyödynnettävät "
+                 f"jäännökset). Kokonaishukka = {bal['total_loss_m3']:.3f} m³ "
+                 f"(ostettu {bal['purchased_m3']:.3f} − valmis {bal['nominal_m3']:.3f} − hyödynnettävä ylijäämä "
+                 f"{bal['reusable_offcuts_m3']:.3f} m³).")))
     return plan
 
 
@@ -250,7 +248,9 @@ def optimize_cutting(
 def material_balance(plan: CuttingPlan, logs: list[Log], library: Library) -> dict[str, float]:
     """Materiaalitase (m³):
         purchased = pieces_raw + kerf_and_allowances + reusable_offcuts + non_reusable_offcuts
-    sekä erikseen planing_loss = pieces_raw − nominal (höyläys/muotoilu, ei lisähukka tasevastaavuuteen).
+    sekä erikseen planing_loss = pieces_raw − nominal (höyläys/muotoilu, ei lisähukka tasevastaavuuteen) ja
+    total_loss = kerf_and_allowances + non_reusable_offcuts + planing_loss = purchased − nominal − reusable.
+    HUOM: CuttingPlan.waste_volume_m3 = kerf_and_allowances + non_reusable_offcuts (EI höyläystä).
     `logs` annetaan nimellistilavuuden hakua varten (id -> volume_m3; monessa projektissa avain prefiksoituna)."""
     vol = {l.id: l.volume_m3 for l in logs}
     pieces_raw = kerf = reus = nonre = purchased = nominal_placed = 0.0
@@ -270,6 +270,9 @@ def material_balance(plan: CuttingPlan, logs: list[Log], library: Library) -> di
         "reusable_offcuts_m3": reus, "non_reusable_offcuts_m3": nonre,
         "balance_residual_m3": purchased - (pieces_raw + kerf + reus + nonre),
         "nominal_m3": nominal_placed, "planing_loss_m3": pieces_raw - nominal_placed,
+        # kokonaishukka = terä/päätyvarat + ei-hyödynnettävät jäännökset + höyläys
+        #               = ostettu − valmis nimellinen − hyödynnettävä ylijäämä
+        "total_loss_m3": kerf + nonre + (pieces_raw - nominal_placed),
     }
 
 

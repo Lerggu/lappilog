@@ -16,6 +16,8 @@ os.environ["DATABASE_URL"] = TEST_DB
 os.environ["APP_ENV"] = "test"
 os.environ["MATERIALS_TIME_LIMIT_S"] = "1"
 os.environ.pop("ANTHROPIC_API_KEY", None)
+# Testit lähettävät kymmeniä chat-viestejä peräkkäin (fuzz); minuuttiraja testataan erikseen (test_hardening.py).
+os.environ.setdefault("AI_MESSAGES_PER_MINUTE_PER_USER", "100000")
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
@@ -44,6 +46,14 @@ def reset_db(url: str) -> None:
 def _db():
     reset_db(TEST_DB)
     command.upgrade(alembic_cfg(TEST_DB), "head")
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    """Prosessikohtaiset rajoittimet (kirjautuminen, AI) nollataan jokaisen testin alussa."""
+    from app.ratelimit import reset_all
+    reset_all()
     yield
 
 

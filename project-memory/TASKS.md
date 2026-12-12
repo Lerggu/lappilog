@@ -12,9 +12,9 @@ Muoto: tunniste · vastuu · tila · riippuvuudet. Yksityiskohdat toimeksiannois
 - T-004 · frontend-developer · valmis · API.md · Next.js-käyttöliittymä (3D, 2D, paneelit, chat) fixture-datalla
 
 ## Aalto 2
-- T-005 · backend-developer + database-engineer · odottaa T-002 · FastAPI, PostgreSQL, työkalut, undo/redo, versiot, viennit (CSV/PDF)
-- T-006 · ai-engineer · odottaa T-005 · Claude tool calling + simulaattori
-- T-007 · frontend-developer · odottaa T-005 · integraatio oikeaan API:in
+- T-005 · backend-developer + database-engineer · valmis · FastAPI, PostgreSQL, työkalut, undo/redo, versiot, viennit (CSV/PDF)
+- T-006 · ai-engineer · valmis · Claude tool calling + simulaattori
+- T-007 · frontend-developer · valmis · integraatio oikeaan API:in
 
 ## Aalto 3
 - T-008 · qa-engineer · riippumaton katselmointi ja §17-testit

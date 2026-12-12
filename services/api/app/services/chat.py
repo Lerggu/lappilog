@@ -4,13 +4,16 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable, Optional
 
-from sqlalchemy import select
+from datetime import datetime, timezone
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..auth import Ctx
 from ..config import get_settings
-from ..db.models import AIConversation
+from ..db.models import AIConversation, AuditLog
 from ..errors import ApiError
+from ..ratelimit import check_ai_user_rate, too_many
 from . import engine as eng
 from . import projects as svc
 from .audit import audit
@@ -32,9 +35,34 @@ def _ai() -> tuple[Callable, Optional[Callable]]:
     return run_chat, build_context
 
 
+def channel_for(ctx: Ctx) -> str:
+    """AI-kanava päätetään palvelimella käyttäjän roolista ja organisaation lajista, ei koskaan viestistä (SEC-005):
+    owner/designer valmistajaorganisaatiossa → internal (myös tilausluonnos), muuten customer."""
+    kind = getattr(ctx.org, "kind", None) or "customer"
+    return "internal" if kind == "manufacturer" and ctx.role in ("owner", "designer") else "customer"
+
+
+def _check_quota(db: Session, ctx: Ctx) -> None:
+    """Per-organisaatio AI-viestikiintiö UTC-vuorokaudessa (SEC-008); laskuri = audit_logs 'ai.chat' (yhteinen
+    kaikille prosesseille). Lisäksi käyttäjäkohtainen minuuttiraja (prosessikohtainen)."""
+    limit = get_settings().AI_DAILY_MESSAGES_PER_ORG
+    if limit > 0:
+        now = datetime.now(timezone.utc)
+        start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        used = db.scalar(select(func.count()).select_from(AuditLog).where(
+            AuditLog.organization_id == ctx.org_id, AuditLog.action == "ai.chat", AuditLog.created_at >= start)) or 0
+        if used >= limit:
+            e = too_many(f"Organisaation päivittäinen AI-kiintiö ({limit} viestiä) on käytetty. Kiintiö nollautuu "
+                         "keskiyöllä (UTC).", (86400 - (now - start).total_seconds()), code="AI_QUOTA_EXCEEDED")
+            e.detail["limit"] = limit
+            raise e
+    check_ai_user_rate(str(ctx.user_id))
+
+
 def chat(db: Session, ctx: Ctx, project_id: str, message: str) -> dict[str, Any]:
     run_chat, build_context = _ai()
     project = svc.get_project(db, ctx, project_id)
+    _check_quota(db, ctx)
     conv = db.scalar(select(AIConversation).where(AIConversation.project_id == project.id,
                                                   AIConversation.user_id == ctx.user_id).with_for_update())
     if conv is None:
@@ -51,7 +79,10 @@ def chat(db: Session, ctx: Ctx, project_id: str, message: str) -> dict[str, Any]
     context = {**context, "project": {"id": str(project.id), "name": project.name,
                                       "version": project.current_version}, "role": ctx.role}
     s = get_settings()
-    settings = {"model": s.ANTHROPIC_MODEL} if s.ANTHROPIC_MODEL else None
+    channel = channel_for(ctx)
+    settings: dict[str, Any] = {"channel": channel}
+    if s.ANTHROPIC_MODEL:
+        settings["model"] = s.ANTHROPIC_MODEL
 
     executor = ProjectToolExecutor(db, ctx, str(project.id))
     try:
@@ -66,7 +97,8 @@ def chat(db: Session, ctx: Ctx, project_id: str, message: str) -> dict[str, Any]
     msgs = list(out.get("messages") or [])[-MAX_STORED_MESSAGES:]
     conv.messages = msgs
     audit(db, ctx, "ai.chat", "project", str(project.id),
-          {"tool_calls": [c.get("name") for c in out.get("tool_calls", [])], "mode": out.get("mode")})
+          {"tool_calls": [c.get("name") for c in out.get("tool_calls", [])], "mode": out.get("mode"),
+           "channel": channel, "usage": out.get("usage")})
     db.refresh(project)
     spec = svc.spec_of(svc.version_row(db, project))
     model = eng.model_for(spec)

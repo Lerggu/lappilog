@@ -19,22 +19,55 @@ Muutos palauttaa hyväksyntätilan luonnokseksi (CLAUDE.md §14: muutokset mitä
 from __future__ import annotations
 
 import json
+import re
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Any, Callable, Literal, Optional
+from typing import Annotated, Any, Callable, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from .library import load_library
 from .model import (BuildingSpec, CornerType, DesignStatus, Floor, Library, Opening, OpeningKind, Point2, Roof,
                     RoofType, Room, Terrace, Wall, WallKind)
+from .validate import validate_spec
 
 __all__ = ["ToolDef", "TOOLS", "ToolError", "ToolOutcome", "apply_tool", "validate_args", "blocked_error",
-           "DEFAULT_EXTERIOR_PROFILE", "DEFAULT_INTERIOR_PROFILE"]
+           "DEFAULT_EXTERIOR_PROFILE", "DEFAULT_INTERIOR_PROFILE", "LIMITS", "COST_EXTRA_KEYS", "opening_errors",
+           "has_control_chars"]
 
 DEFAULT_EXTERIOR_PROFILE = "vaara-stabil-202x260"
 DEFAULT_INTERIOR_PROFILE = "vaara-stabil-110x210"
 TOL = 1.0  # mm, pisteiden yhtenevyys (sama kuin geometria)
+COORD_MAX = 100_000.0   # mm, kaikkien koordinaattien itseisarvon yläraja (yhteinen rajaus, BUG-003)
+
+# Rakenteen kovat katot (SEC-001). Muutos, joka ylittää katon (ja kasvattaa määrää), hylätään VALIDATION_ERRORilla.
+LIMITS: dict[str, float] = {
+    "walls": 60,                 # seiniä per speksi (kaikki kerrokset)
+    "openings": 200,             # aukkoja per speksi
+    "rooms": 40,                 # huoneita per speksi
+    "terraces": 10,              # terasseja per speksi
+    "wall_length_mm": 30_000,    # yksittäisen seinän keskilinjan enimmäispituus
+    "extent_mm": 40_000,         # seinien ja terassien ulottuma (x- ja y-suunnassa)
+    "min_terrace_area_mm2": 10_000,   # 0,01 m²: tätä pienempi terassi on surkastunut (BUG-012)
+}
+MAX_EXTRA_QUANTITY = 100_000.0   # calculate_costs.extras: määrän yläraja (BUG-004)
+COST_EXTRA_KEYS = ("roof", "floor", "foundation", "insulation", "accessories", "hvac_electrical", "labour",
+                   "packaging", "transport")
+
+# Ohjausmerkit (C0 paitsi tab/LF/CR, sekä DEL). NUL kaataisi PostgreSQL:n tekstikentät (BUG-006).
+_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def has_control_chars(v: Any) -> bool:
+    """True, jos merkkijonossa tai sisäkkäisen rakenteen (dict/list) avaimissa/arvoissa on kiellettyjä ohjausmerkkejä."""
+    if isinstance(v, str):
+        return bool(_CTRL_RE.search(v))
+    if isinstance(v, dict):
+        return any(has_control_chars(k) or has_control_chars(x) for k, x in v.items())
+    if isinstance(v, (list, tuple)):
+        return any(has_control_chars(x) for x in v)
+    return False
 
 ToolKind = Literal["mutate", "compute", "blocked"]
 
@@ -68,12 +101,23 @@ class ToolOutcome:
 
 
 class _A(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    """Kaikkien argumenttimallien pohja: ei ylimääräisiä kenttiä, ei NaN/Infinity-lukuja, ei ohjausmerkkejä."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    @field_validator("*", mode="after")
+    @classmethod
+    def _no_control_chars(cls, v: Any) -> Any:
+        if has_control_chars(v):
+            raise ValueError("teksti sisältää kiellettyjä ohjausmerkkejä (esim. NUL)")
+        return v
+
+
+Coord = Annotated[float, Field(ge=-COORD_MAX, le=COORD_MAX, allow_inf_nan=False, description="mm")]
 
 
 class P2(_A):
-    x: float = Field(ge=-100_000, le=100_000, description="mm")
-    y: float = Field(ge=-100_000, le=100_000, description="mm")
+    x: Coord
+    y: Coord
 
 
 def _id_field():
@@ -98,6 +142,11 @@ class UpdateDimensionsArgs(_A):
     width_mm: Optional[float] = Field(None, ge=2000, le=30000, description="Uusi ulkoleveys (x), mm")
     depth_mm: Optional[float] = Field(None, ge=2000, le=30000, description="Uusi ulkosyvyys (y), mm")
     target_wall_height_mm: Optional[float] = Field(None, ge=1000, le=6000, description="Uusi tavoiteseinäkorkeus, mm")
+    opening_policy: Literal["reject", "relocate", "remove"] = Field(
+        "reject", description="Mitä tehdään aukoille, jotka muutoksen jälkeen eivät olisi kelvollisia (osuvat liitokseen, "
+                              "ulottuvat seinän yli tai päällekkäin): reject = muutos hylätään ja aukot luetellaan "
+                              "(oletus), relocate = aukko siirretään samalla seinällä lähimpään kelvolliseen kohtaan "
+                              "(50 mm askelin), remove = aukko poistetaan. Siirrot ja poistot kerrotaan yhteenvedossa.")
 
     @model_validator(mode="after")
     def _any(self):
@@ -193,8 +242,8 @@ class SetRoofPitchArgs(_A):
 
 class AddTerraceArgs(_A):
     polygon: Optional[list[P2]] = Field(None, min_length=3, max_length=64, description="Terassin monikulmio, mm")
-    x_mm: Optional[float] = Field(None, description="Suorakaiteen nurkka x (vaihtoehto monikulmiolle)")
-    y_mm: Optional[float] = None
+    x_mm: Optional[Coord] = Field(None, description="Suorakaiteen nurkka x (vaihtoehto monikulmiolle), mm")
+    y_mm: Optional[Coord] = Field(None, description="Suorakaiteen nurkka y, mm")
     width_mm: Optional[float] = Field(None, gt=0, le=30000)
     depth_mm: Optional[float] = Field(None, gt=0, le=30000)
     level_mm: float = Field(0, ge=-2000, le=5000)
@@ -207,6 +256,10 @@ class AddTerraceArgs(_A):
             raise ValueError("anna joko polygon tai x_mm, y_mm, width_mm ja depth_mm")
         if self.polygon is not None and any(v is not None for v in rect):
             raise ValueError("anna joko polygon tai suorakaide, ei molempia")
+        if self.polygon is None:
+            for v, d in ((self.x_mm, self.width_mm), (self.y_mm, self.depth_mm)):
+                if abs(v + d) > COORD_MAX:
+                    raise ValueError(f"terassi ulottuu koordinaattirajan ±{COORD_MAX:.0f} mm ulkopuolelle")
         return self
 
 
@@ -235,10 +288,14 @@ class CuttingArgs(_A):
     stock_length_mm: Optional[float] = Field(None, ge=1000, le=20000)
 
 
+ExtraKey = Literal["roof", "floor", "foundation", "insulation", "accessories", "hvac_electrical", "labour",
+                   "packaging", "transport"]
+
+
 class CostArgs(_A):
-    extras: Optional[dict[str, float]] = Field(
-        None, description="Lisärivien määrät: roof, floor, foundation, insulation, accessories, hvac_electrical, "
-                          "labour, packaging, transport")
+    extras: Optional[dict[ExtraKey, Annotated[float, Field(ge=0, le=MAX_EXTRA_QUANTITY)]]] = Field(
+        None, description="Lisärivien määrät (0–100 000): roof, floor, foundation, insulation, accessories, "
+                          "hvac_electrical, labour, packaging, transport")
 
 
 class QuotationArgs(_A):
@@ -760,8 +817,12 @@ def _t_add_terrace(s: BuildingSpec, a: AddTerraceArgs, lib: Library, ctx: dict) 
         x, y, w, d = a.x_mm, a.y_mm, a.width_mm, a.depth_mm
         poly = [Point2(x=_r(x), y=_r(y)), Point2(x=_r(x + w), y=_r(y)), Point2(x=_r(x + w), y=_r(y + d)),
                 Point2(x=_r(x), y=_r(y + d))]
-    area = abs(sum(poly[i].x * poly[(i + 1) % len(poly)].y - poly[(i + 1) % len(poly)].x * poly[i].y
-                   for i in range(len(poly)))) / 2 / 1e6
+    area_mm2 = abs(sum(poly[i].x * poly[(i + 1) % len(poly)].y - poly[(i + 1) % len(poly)].x * poly[i].y
+                       for i in range(len(poly)))) / 2
+    if area_mm2 < LIMITS["min_terrace_area_mm2"]:
+        raise ToolError("VALIDATION_ERROR", f"Terassin pinta-ala on {area_mm2 / 1e6:.2f} m² (monikulmio on surkastunut "
+                                            "tai pisteet ovat samalla suoralla).")
+    area = area_mm2 / 1e6
     tid = _next_id(s, "T", a.id)
     s.terraces = s.terraces + [Terrace(id=tid, polygon=poly, level_mm=a.level_mm)]
     return f"Lisättiin terassi {tid} ({area:.1f} m²)."
@@ -775,12 +836,41 @@ def _t_set_corner_type(s: BuildingSpec, a: SetCornerTypeArgs, lib: Library, ctx:
     return f"Nurkkatyypiksi asetettiin {names[a.corner_type]}."
 
 
+_SEG_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)((?:\[[A-Za-z0-9_\-]+\])*)")
+_SEL_RE = re.compile(r"\[([A-Za-z0-9_\-]+)\]")
+_UNLOCKABLE_ROOTS = ("id", "status", "locked_fields", "schema_version")
+
+
+def _path_exists(spec: BuildingSpec, path: str) -> bool:
+    """Onko lukituspolku (esim. `roof.pitch_deg`, `floors[F0].walls[W5]`) olemassa speksissä (BUG-012)."""
+    cur: Any = spec.model_dump(mode="json")
+    segs = path.split(".")
+    if not segs or segs[0].split("[")[0] in _UNLOCKABLE_ROOTS:
+        return False
+    for seg in segs:
+        m = _SEG_RE.fullmatch(seg)
+        if m is None or not isinstance(cur, dict) or m.group(1) not in cur:
+            return False
+        cur = cur[m.group(1)]
+        for sel in _SEL_RE.findall(m.group(2)):
+            if not isinstance(cur, list):
+                return False
+            cur = next((x for x in cur if isinstance(x, dict) and x.get("id") == sel), None)
+            if cur is None:
+                return False
+    return True
+
+
 def _t_set_lock(s: BuildingSpec, a: SetLockArgs, lib: Library, ctx: dict) -> str:
     state = "Lukittiin" if a.locked else "Avattiin lukitus:"
     if a.target == "field":
         if not a.path:
             raise ToolError("VALIDATION_ERROR", "Anna path, kun target on field.")
         if a.locked:
+            if not _path_exists(s, a.path):
+                raise ToolError("VALIDATION_ERROR",
+                                f"Polkua {a.path} ei ole suunnitelmassa. Esimerkkejä: roof.pitch_deg, "
+                                "target_wall_height_mm, floors[F0].walls[W1], terraces[T1].")
             if a.path not in s.locked_fields:
                 s.locked_fields = sorted(s.locked_fields + [a.path])
         else:
@@ -890,6 +980,150 @@ TOOLS: dict[str, ToolDef] = {
 _IMPL: dict[str, Callable] = {name: fn for name, _, _, _, fn in _REGISTRY if fn is not None}
 
 
+# ------------------------------------------------------------------ jälkitarkistukset (BUG-001, SEC-001)
+
+_OPENING_CHECK_CACHE: "OrderedDict[tuple, dict]" = OrderedDict()
+RELOCATE_STEP_MM = 50.0
+_RELOCATE_MAX_STEPS = 700
+
+
+def _opening_error_map(spec: BuildingSpec, lib: Library) -> dict[tuple[str, str], str]:
+    ids = {o.id for f in spec.floors for o in f.openings}
+    return {(i.entity_id, i.code): i.message for i in validate_spec(spec, lib)
+            if i.severity.value == "error" and i.entity_id in ids and i.code.startswith("OPENING_")}
+
+
+def opening_errors(spec: BuildingSpec, lib: Library) -> dict[tuple[str, str], str]:
+    """Aukkojen error-tason issuet moottorin validoinnista: {(aukon id, koodi): viesti}.
+    Samat säännöt kuin generate_model käyttää (aukko, jolla on error-issue, pudotetaan mallista)."""
+    key = (lib.manufacturer, lib.version, spec.model_dump_json())
+    hit = _OPENING_CHECK_CACHE.get(key)
+    if hit is not None:
+        _OPENING_CHECK_CACHE.move_to_end(key)
+        return hit
+    out = _opening_error_map(spec, lib)
+    _OPENING_CHECK_CACHE[key] = out
+    while len(_OPENING_CHECK_CACHE) > 64:
+        _OPENING_CHECK_CACHE.popitem(last=False)
+    return out
+
+
+def _relocate(spec: BuildingSpec, oid: str, before: dict, lib: Library) -> Optional[float]:
+    """Etsii aukolle samalta seinältä lähimmän offsetin (50 mm askelin nykyisestä), jolla ei synny uusia aukkovirheitä.
+    Ensin ilman OPENING_NEAR_JOINT-varoitusta, sitten ilman. Muuttaa `spec`-kopiota; palauttaa uuden offsetin tai None."""
+    _, o = _find_opening(spec, oid)
+    _, w = _find_wall(spec, o.wall_id)
+    base, hi = o.offset_mm, _wall_len(w) - o.width_mm
+    if hi < 0:
+        return None
+    cands: list[float] = []
+    for k in range(_RELOCATE_MAX_STEPS):
+        for sign in ((1,) if k == 0 else (-1, 1)):
+            off = _r(base + sign * k * RELOCATE_STEP_MM)
+            if 0 <= off <= hi and off not in cands:
+                cands.append(off)
+    for edge in (0.0, _r(hi)):
+        if edge not in cands:
+            cands.append(edge)
+    # sallitut virheet: alkuperäiset + muiden (vielä käsittelemättömien) aukkojen nykyiset virheet
+    allowed = set(before) | {k for k in _opening_error_map(spec, lib) if k[0] != oid}
+    for strict in (True, False):
+        for off in cands:
+            o.offset_mm = off
+            issues = validate_spec(spec, lib)
+            ids = {x.id for f in spec.floors for x in f.openings}
+            errs = {(i.entity_id, i.code) for i in issues
+                    if i.severity.value == "error" and i.entity_id in ids and i.code.startswith("OPENING_")}
+            if errs - allowed:
+                continue
+            if strict and any(i.entity_id == oid and i.code == "OPENING_NEAR_JOINT" for i in issues):
+                continue
+            return off
+    o.offset_mm = base
+    return None
+
+
+def _check_openings(old: BuildingSpec, new: BuildingSpec, lib: Library, summary: str, *,
+                    policy: str = "reject", has_policy: bool = False) -> tuple[BuildingSpec, str]:
+    """Hylkää muutoksen, joka tekee aukosta virheellisen (BUG-001). Aiemmin jo virheelliset aukot eivät estä muutosta.
+    update_building_dimensions.opening_policy: relocate = siirrä samalla seinällä, remove = poista."""
+    before = opening_errors(old, lib)
+    added = {k: v for k, v in opening_errors(new, lib).items() if k not in before}
+    if not added:
+        return new, summary
+    notes: list[str] = []
+    if policy in ("relocate", "remove"):
+        new = new.model_copy(deep=True)
+        failed: list[str] = []
+        for oid in sorted({oid for oid, _ in added}):
+            cur = {k for k in _opening_error_map(new, lib) if k not in before}
+            if not any(k[0] == oid for k in cur):
+                continue    # korjaantui jo toisen aukon siirron myötä
+            _, o = _find_opening(new, oid)
+            old_off = o.offset_mm
+            if policy == "relocate":
+                off = _relocate(new, oid, before, lib)
+                if off is None:
+                    failed.append(oid)
+                else:
+                    notes.append(f"aukko {oid} siirrettiin {_fmt(old_off)} → {_fmt(off)} mm")
+            else:
+                for f in new.floors:
+                    f.openings = [x for x in f.openings if x.id != oid]
+                notes.append(f"aukko {oid} poistettiin")
+        new = BuildingSpec.model_validate(new.model_dump(mode="json"))
+        added = {k: v for k, v in opening_errors(new, lib).items() if k not in before}
+        if failed and not added:   # pragma: no cover - turvaverkko
+            added = {(oid, "OPENING_NOT_RELOCATABLE"): f"Aukolle {oid} ei löytynyt kelvollista paikkaa." for oid in failed}
+    if added:
+        bad = sorted({oid for oid, _ in added})
+        details = [{"loc": ["openings", oid], "opening_id": oid, "type": code, "code": code, "msg": msg}
+                   for (oid, code), msg in sorted(added.items())]
+        hint = (" Siirrä tai poista aukot ensin, tai anna opening_policy: relocate / remove." if has_policy
+                else " Valitse aukolle kelvollinen paikka ja koko.")
+        raise ToolError("VALIDATION_ERROR",
+                        f"Muutos tekisi aukoista virheellisiä: {', '.join(bad)} – "
+                        + " ".join(m for _, m in sorted(added.items()))[:600] + hint, details=details)
+    if notes:
+        summary += " Aukot: " + "; ".join(notes) + "."
+    return new, summary
+
+
+def _counts(spec: BuildingSpec) -> dict[str, int]:
+    return {"walls": sum(len(f.walls) for f in spec.floors), "openings": sum(len(f.openings) for f in spec.floors),
+            "rooms": sum(len(f.rooms) for f in spec.floors), "terraces": len(spec.terraces)}
+
+
+def _extent(spec: BuildingSpec) -> tuple[float, float, float]:
+    """(suurin seinäpituus, x-ulottuma, y-ulottuma), mm."""
+    pts = [p for f in spec.floors for w in f.walls for p in (w.start, w.end)]
+    pts += [p for t in spec.terraces for p in t.polygon]
+    longest = max((_wall_len(w) for f in spec.floors for w in f.walls), default=0.0)
+    if not pts:
+        return longest, 0.0, 0.0
+    xs, ys = [p.x for p in pts], [p.y for p in pts]
+    return longest, max(xs) - min(xs), max(ys) - min(ys)
+
+
+def _check_limits(old: BuildingSpec, new: BuildingSpec) -> None:
+    """Kovat kokorajat (SEC-001). Vain kasvattava muutos hylätään, joten rajan ylittävää vanhaa speksiä voi pienentää."""
+    a, b = _counts(old), _counts(new)
+    names = {"walls": "seiniä", "openings": "aukkoja", "rooms": "huoneita", "terraces": "terasseja"}
+    for k, label in names.items():
+        if b[k] > LIMITS[k] and b[k] > a[k]:
+            raise ToolError("VALIDATION_ERROR", f"Suunnitelmassa saa olla enintään {LIMITS[k]:.0f} {label} "
+                                                f"(olisi {b[k]}).", details=[{"loc": [k], "type": "limit",
+                                                                              "msg": f"max {LIMITS[k]:.0f}"}])
+    (la, xa, ya), (lb, xb, yb) = _extent(old), _extent(new)
+    if lb > LIMITS["wall_length_mm"] + TOL and lb > la:
+        raise ToolError("VALIDATION_ERROR", f"Seinän enimmäispituus on {_fmt(LIMITS['wall_length_mm'])} mm "
+                                            f"(olisi {_fmt(lb)} mm).")
+    if max(xb, yb) > LIMITS["extent_mm"] + TOL and max(xb, yb) > max(xa, ya):
+        raise ToolError("VALIDATION_ERROR", f"Rakennuksen ja terassien ulottuma saa olla enintään "
+                                            f"{_fmt(LIMITS['extent_mm'])} mm kumpaankin suuntaan "
+                                            f"(olisi {_fmt(max(xb, yb))} mm).")
+
+
 def _pydantic_message(e: ValidationError) -> str:
     parts = []
     for err in e.errors()[:5]:
@@ -908,7 +1142,8 @@ def validate_args(name: str, args: dict | None) -> BaseModel:
         return td.args_model.model_validate(args or {})
     except ValidationError as e:
         raise ToolError("VALIDATION_ERROR", _pydantic_message(e),
-                        details=json.loads(e.json(include_url=False, include_context=False))) from None
+                        details=json.loads(e.json(include_url=False, include_context=False,
+                                                  include_input=False))) from None
 
 
 def blocked_error(name: str, production_blocked: bool) -> ToolError:
@@ -941,12 +1176,20 @@ def apply_tool(spec: BuildingSpec, name: str, args: dict | None, *, confirm_lock
         raise ToolError("VALIDATION_ERROR", _pydantic_message(e)) from None
 
     paths = changed_paths(spec, new)
-    hits = _locked_hits(spec, new, paths)
-    if hits and not confirm_locked:
-        raise ToolError("LOCKED_FIELD", "Muutos koskee lukittua ominaisuutta: " + "; ".join(hits[:5])
-                        + ". Vahvista muutos (confirm_locked).", details={"locked": hits})
+    for stage in ("change", "openings"):
+        hits = _locked_hits(spec, new, paths)
+        if hits and not confirm_locked:
+            raise ToolError("LOCKED_FIELD", "Muutos koskee lukittua ominaisuutta: " + "; ".join(hits[:5])
+                            + ". Vahvista muutos (confirm_locked).", details={"locked": hits})
+        if stage == "change" and paths:
+            # aukkojen kelpoisuus (BUG-001); relocate/remove voi muuttaa aukkoja → lukitukset tarkistetaan uudelleen
+            new, summary = _check_openings(spec, new, lib, summary,
+                                           policy=getattr(parsed, "opening_policy", "reject"),
+                                           has_policy=hasattr(parsed, "opening_policy"))
+            paths = changed_paths(spec, new)
     if not paths:
         return ToolOutcome(spec=new, changed_paths=[], summary=summary + " (ei muutosta)")
+    _check_limits(spec, new)
     if new.status != DesignStatus.draft:
         old_status = new.status.value
         new = new.model_copy(update={"status": DesignStatus.draft})

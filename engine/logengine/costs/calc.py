@@ -10,7 +10,8 @@ from pathlib import Path
 from typing import Any
 
 from ..library import DEFAULT_DIR, load_library
-from ..model import CostBreakdown, CostLine, CuttingPlan, Library, Log
+from ..validate import prepare
+from ..model import BuildingSpec, CostBreakdown, CostLine, CuttingPlan, Library, Log
 
 MM3_TO_M3 = 1e-9
 ITEM_ORDER = ["roof", "floor", "foundation", "insulation", "accessories", "hvac_electrical",
@@ -53,15 +54,39 @@ def _line(category, desc, qty, entry, pricing, override=None) -> CostLine:
                     unit_price_eur=price, total_eur=qty * price, is_example_price=bool(is_ex))
 
 
+def model_openings_count(spec: BuildingSpec, library: Library) -> dict[str, int]:
+    """Mallissa OLEVAT aukot lajeittain ({"window": n, "door": m}) – BUG-009.
+
+    Lasketaan samasta esikäsittelystä (validate.prepare) kuin generate_model, joten mukana ovat vain
+    kelvolliset aukot: error-issuen saaneet (OPENING_AT_JOINT, OPENING_OVERLAP, OPENING_OUTSIDE_WALL,
+    OPENING_ABOVE_WALL_TOP, DUPLICATE_ID, virheellisellä/päällekkäisellä seinällä olevat …) jäävät pois,
+    kuten ne jäävät pois hirsimallista."""
+    out = {"window": 0, "door": 0}
+    for fp in prepare(spec, library).floors:
+        for ops in fp.openings.values():
+            for o in ops:
+                out[o.kind.value] = out.get(o.kind.value, 0) + 1
+    return out
+
+
 def calculate_costs(
     logs: list[Log], plan: CuttingPlan, pricing: dict, *,
     openings_count: dict[str, int] | None = None,
     extras: dict[str, Any] | None = None,
     library: Library | None = None,
+    spec: BuildingSpec | None = None,
 ) -> CostBreakdown:
     """extras: avain (roof/floor/foundation/insulation/accessories/hvac_electrical/labour/packaging/transport)
-    -> määrä (luku) tai {"quantity":..,"unit_price_eur":..,"is_example_price":..}. Puuttuva avain = rivi ohitetaan."""
+    -> määrä (luku) tai {"quantity":..,"unit_price_eur":..,"is_example_price":..}. Puuttuva avain = rivi ohitetaan.
+
+    Aukot (ikkunat/ovet): anna joko `openings_count` (taaksepäin yhteensopiva, kutsuja vastaa luvuista) TAI
+    `spec`, jolloin luvut johdetaan mallissa olevista kelvollisista aukoista (`model_openings_count`, BUG-009).
+    Molempia ei saa antaa."""
     lib = library or load_library(pricing.get("manufacturer", "vaara"))
+    if spec is not None:
+        if openings_count is not None:
+            raise ValueError("Anna joko openings_count tai spec, ei molempia.")
+        openings_count = model_openings_count(spec, lib)
     lines: list[CostLine] = []
 
     # raaka-aine: ostettu tilavuus aihioittain

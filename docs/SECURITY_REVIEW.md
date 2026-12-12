@@ -15,6 +15,29 @@ Azurea ja GitHubin asetuksia ei voitu tarkistaa käytännössä (Bicep ei ole aj
 | low | 8 |
 | info | 4 |
 
+## Korjaustila (päivitetty 2026-12-12, T-010)
+
+| ID | Tila | Korjaus / perustelu |
+|---|---|---|
+| SEC-001 | korjattu | Rakennekatot `logengine.ops.LIMITS` (seinät 60, aukot 200, huoneet 40, terassit 10, seinä 30 m, ulottuma 40 m), raskaan laskennan semafori (2/prosessi, 503 `BUSY`), rungon koko 1 MB. Versioiden määrää ei rajata (avoin, ks. alla). |
+| SEC-002 | korjattu (lead) | Erilliset staging- ja tuotanto-identiteetit. |
+| SEC-003 | korjattu (lead) | PR-työt ilman Azure-kirjautumista. |
+| SEC-004 | korjattu (MVP) | Sähköpostikohtainen lukitus (5 / 15 min → 15 min) ja IP-raja (50 / 15 min), 429 `LOGIN_LOCKED`; `auth.login_failed` audit-lokiin. Prosessikohtainen muisti (docs/SECURITY.md). |
+| SEC-005 | korjattu | Kanava `services/chat.py: channel_for`: owner/designer + `organizations.kind = 'manufacturer'` → internal, muuten customer; `AI_CHANNEL` poistettu; migraatio 0002; testit `test_hardening.py`. |
+| SEC-006 | korjattu | ASGI-rajoitin 1 MB (413), asiakkaan `address` litteä ja rajattu, kaikki rungot `extra=forbid`. |
+| SEC-007 | korjattu | Katkaisuparametrit kvantisoidaan (0,5/1/50/100 mm), CP-SAT samanaikaisuusrajan takana; välimuisti tarkistetaan uudelleen semaforin sisällä. |
+| SEC-008 | korjattu | Päiväkiintiö per org (`AI_DAILY_MESSAGES_PER_ORG` = 200, DB-laskuri) ja minuuttiraja per käyttäjä (10); kanava ja `usage` audit-lokiin. `max_tokens` ennallaan (16 000). |
+| SEC-009 | avoin | Omistajan päätös (kustannus/infra): oma ei-superuser-rooli ja staging VNetiin. |
+| SEC-010 | avoin | Omistajan päätös: KV/ACR verkkorajaus tai private endpoint, diagnostiikka, kuvaskannaus. |
+| SEC-011 | avoin | Suositus: SHA-kiinnitys, Dependabot, CodeQL, gitleaks. |
+| SEC-012 | avoin | JWT TTL/kumoaminen ennallaan. |
+| SEC-013 | osittain | Turvaotsikot `apps/web/next.config.ts` (CSP, frame-ancestors/X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, HSTS tuotannossa). Token edelleen `localStorage`ssa. |
+| SEC-014 | korjattu | `/api/docs` ja `/api/openapi.json` pois kun `APP_ENV=production` (`API_DOCS` ohittaa). `/api/tools` ja `/api/schema` edelleen julkisia (työkalurekisteri, ei dataa). |
+| SEC-015 | korjattu | Vienti kirjataan kerran per käyttäjä + versio + muoto + sisältö; PDF raskaan laskennan rajan takana. |
+| SEC-016 | osittain | Epäonnistuneet kirjautumiset kirjataan; 403-tapahtumia ja pyyntötunnistetta ei vielä. |
+| SEC-017 | korjattu | Kontekstin `<`/`>` escapataan JSONissa, viestin lohkotagit neutraloidaan (`prompts.render_user_turn`). |
+| SEC-018 – SEC-020 | avoin | Infra/toimitusketju, ennallaan. |
+
 ## Löydökset
 
 | ID | Vakavuus | Komponentti | Kuvaus | Todiste | Suositus |

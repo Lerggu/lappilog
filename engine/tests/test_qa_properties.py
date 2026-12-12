@@ -185,7 +185,10 @@ def _generated(spec):
 def test_update_dimensions_returns_to_exact_geometry_when_restored(w, d):
     from logengine import fixtures as fx
     s0 = fx.test_building()
-    s1 = apply_tool(s0, "update_building_dimensions", {"width_mm": w, "depth_mm": d}, library=lib()).spec
+    # BUG-001: oletus hylkää aukkoja rikkovan mittamuutoksen; relocate siirtää aukot kelvollisiksi
+    s1 = apply_tool(s0, "update_building_dimensions", {"width_mm": w, "depth_mm": d, "opening_policy": "relocate"},
+                    library=lib()).spec
+    assert {o.id for o in s1.floors[0].openings} == {o.id for o in s0.floors[0].openings}
     ext = [x for x in s1.floors[0].walls if x.kind.value == "exterior"]
     xs = [p.x for x in ext for p in (x.start, x.end)]
     ys = [p.y for x in ext for p in (x.start, x.end)]
@@ -209,15 +212,14 @@ def test_update_dimensions_returns_to_exact_geometry_when_restored(w, d):
 SHRINKS = [(3000, 8000), (2400, 8000), (2200, 8000), (4000, 5000), (6000, 3000), (2000, 2000)]
 
 
+@pytest.mark.parametrize("policy", ["reject", "relocate", "remove"])
 @pytest.mark.parametrize("w,d", SHRINKS)
-@pytest.mark.xfail(strict=True, reason="BUG-001: update_building_dimensions hyväksyy mitat, joilla aukko jää "
-                                       "liitosalueelle (OPENING_AT_JOINT) ja pudotetaan mallista hiljaa")
-def test_shrink_must_not_silently_invalidate_openings(w, d):
+def test_shrink_must_not_silently_invalidate_openings(w, d, policy):
     """Odotus: työkalu joko hylkää muutoksen (ToolError) tai tuottaa spekin ilman error-tason issueita."""
     from logengine import fixtures as fx
     try:
-        s1 = apply_tool(fx.test_building(), "update_building_dimensions", {"width_mm": w, "depth_mm": d},
-                        library=lib()).spec
+        s1 = apply_tool(fx.test_building(), "update_building_dimensions",
+                        {"width_mm": w, "depth_mm": d, "opening_policy": policy}, library=lib()).spec
     except ToolError:
         return
     m = _generated(s1)
@@ -225,22 +227,27 @@ def test_shrink_must_not_silently_invalidate_openings(w, d):
                                                                       if i.severity == Severity.error]
 
 
-def test_shrink_outcome_is_at_least_reported_in_summary_and_issues():
-    """Nykykäyttäytyminen (dokumentoitu): aukon paikka rajataan ja siitä kerrotaan yhteenvedossa; error-issue näkyy."""
+def test_shrink_outcome_is_rejected_with_offending_openings_or_reported():
+    """BUG-001 korjattu: oletuksena hylkäys (aukot luetellaan); remove-politiikalla poistot kerrotaan yhteenvedossa."""
     from logengine import fixtures as fx
-    out = apply_tool(fx.test_building(), "update_building_dimensions", {"width_mm": 3000}, library=lib())
-    assert "rajattu" in out.summary
+    with pytest.raises(ToolError) as e:
+        apply_tool(fx.test_building(), "update_building_dimensions", {"width_mm": 3000}, library=lib())
+    assert e.value.code == "VALIDATION_ERROR"
+    assert {d["opening_id"] for d in e.value.details} == {"D1", "O3"}
+    assert all(d["code"] == "OPENING_AT_JOINT" for d in e.value.details)
+    out = apply_tool(fx.test_building(), "update_building_dimensions", {"width_mm": 3000, "opening_policy": "remove"},
+                     library=lib())
+    assert "rajattu" in out.summary and "D1 poistettiin" in out.summary and "O3 poistettiin" in out.summary
     m = _generated(out.spec)
     assert m.production_blocked
-    assert any(i.code == "OPENING_AT_JOINT" and i.severity == Severity.error for i in m.issues)
+    assert not [i for i in m.issues if i.severity == Severity.error]
 
 
 def test_dimension_change_is_deterministic_and_idempotent():
     from logengine import fixtures as fx
-    a = apply_tool(fx.test_building(), "update_building_dimensions", {"width_mm": 7000, "depth_mm": 9000},
-                   library=lib()).spec
-    b = apply_tool(fx.test_building(), "update_building_dimensions", {"width_mm": 7000, "depth_mm": 9000},
-                   library=lib()).spec
+    args = {"width_mm": 7000, "depth_mm": 9000, "opening_policy": "relocate"}
+    a = apply_tool(fx.test_building(), "update_building_dimensions", args, library=lib()).spec
+    b = apply_tool(fx.test_building(), "update_building_dimensions", args, library=lib()).spec
     assert a.model_dump_json() == b.model_dump_json()
     again = apply_tool(a, "update_building_dimensions", {"width_mm": 7000, "depth_mm": 9000}, library=lib())
     assert again.changed_paths == []

@@ -20,6 +20,9 @@ h = spec_hash(spec, library)                        # sha256 heksana
   Moottorin versio ei sisälly hashiin; se on erikseen kentässä `engine_version`.
 - Parametrit (`LogRuleParams`, `engine/logengine/logs/params.py`) ovat valinnainen avainsana-argumentti
   `params=`; oletukset ovat simulaatioarvoja (LOG_RULES.md).
+- `cutting=CuttingParams(...)` (valinnainen): katkaisuparametrit, joiden mukaan pitkät hirret jatketaan
+  (suurin kappale = aihio − 2 × päätyvara − terä, LOG_RULES R-09). Oletus `CuttingParams()`. Ei vaikuta
+  `spec_hash`iin. Generoi malli samoilla parametreilla kuin katkaisuoptimointi (BUG-002).
 
 ## Virheet
 
@@ -33,8 +36,9 @@ Valittu käytäntö: **generointi palauttaa aina mallin**, josta virheelliset ko
 
 Issue-koodit: `UNKNOWN_PROFILE`, `EFFECTIVE_HEIGHT_MISSING`, `WALL_ZERO_LENGTH`, `WALL_NOT_AXIS_ALIGNED`,
 `WALL_CROSSING_UNSUPPORTED`, `DUPLICATE_ID`, `FLOOR_LEVEL_UNSUPPORTED`, `MANUFACTURER_MISMATCH`,
-`OPENING_UNKNOWN_WALL`, `OPENING_OUTSIDE_WALL`, `OPENING_AT_JOINT`, `OPENING_ABOVE_WALL_TOP`, `OPENING_OVERLAP`
-(error); `EFFECTIVE_HEIGHT_SIMULATED`, `PROFILE_DATA_UNVERIFIED`, `LOG_RULES_SIMULATED` (blocks_production);
+`OPENING_UNKNOWN_WALL`, `OPENING_OUTSIDE_WALL`, `OPENING_AT_JOINT`, `OPENING_ABOVE_WALL_TOP`, `OPENING_OVERLAP`,
+`WALL_OVERLAP`, `SPLICE_NOT_POSSIBLE` (error); `EFFECTIVE_HEIGHT_SIMULATED`, `PROFILE_DATA_UNVERIFIED`,
+`LOG_RULES_SIMULATED`, `EMPTY_MODEL` (blocks_production);
 `OPENING_NEAR_JOINT`, `OPENING_NO_LOG_ABOVE`, `OPENING_ON_INVALID_WALL`, `T_JOINT_COURSE_MISMATCH`,
 `CORNER_COURSE_MISMATCH`, `MULTIPLE_WALLS_AT_NODE`, `SHORT_LOG_SEGMENT`, `SPLICE_NEAR_JOINT`, `DENSITY_MISSING`,
 `RAW_MATERIAL_UNKNOWN`, `ROOF_TYPE_NOT_IN_MVP`, `NO_WALLS` (warning); `WALL_HEIGHT_ROUNDED`, `FREE_WALL_END`,
@@ -59,7 +63,12 @@ Issue-koodit: `UNKNOWN_PROFILE`, `EFFECTIVE_HEIGHT_MISSING`, `WALL_ZERO_LENGTH`,
    Liitoksista syntyy `Joint` (`F0-JC-<A>-<B>`, `F0-JT-<isäntä>-<varsi>`) ja salvokset seinien akseleille.
 3. **Kertajako** (`geometry/courses.py`): kertamäärä tehollisesta nousukorkeudesta, puolikkaat ala- ja
    ylähirret harjan suuntaisiin seiniin (LOG_RULES R-01…R-03).
-4. **Validointi** (`validate.py`): aukot, liitosalueet, profiilitiedot, issuet.
+4. **Validointi** (`validate.py`): päällekkäiset seinät, aukot, liitosalueet, profiilitiedot, issuet.
+   - `WALL_OVERLAP` (BUG-005, `geometry/walls.py::drop_overlapping_walls`, ennen topologiaa): kaksi samansuuntaista
+     seinää, joiden hirsirungot leikkaavat (keskilinjojen etäisyys < (t₁ + t₂)/2 − 1 mm ja akselivälit limittyvät
+     > 1 mm). Myöhempi seinä (listajärjestys) on error ja jätetään pois kuten muut virheelliset seinät; sen aukot
+     saavat `OPENING_ON_INVALID_WALL`. Päistään toisiinsa jatkuvat kollineaariset seinät eivät ole päällekkäisiä.
+   - `EMPTY_MODEL` (BUG-011): ei yhtään kelvollista seinää → blocks_production (lisäksi `NO_WALLS` warning).
 5. **Hirret** (`logs/builder.py`), seinä kerrallaan, kerta kerrallaan:
    kerran koko ulottuvuus [s0, s1] nurkkien/T-liitosten mukaan → aukkojen kohdat poistetaan → liian pitkät
    kappaleet jatketaan → salvokset ja muut työstöt → tilavuus, paino, QR.

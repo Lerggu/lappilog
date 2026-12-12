@@ -40,8 +40,11 @@ def _user_fk(nullable: bool = True) -> Mapped[Optional[uuid.UUID]]:
 
 class Organization(Base):
     __tablename__ = "organizations"
+    __table_args__ = (CheckConstraint("kind in ('manufacturer','customer')", name="ck_organizations_kind"),)
     id: Mapped[uuid.UUID] = _pk()
     name: Mapped[str] = mapped_column(String(200), nullable=False)
+    # manufacturer = valmistaja/myyjä (sisäinen AI-kanava owner/designer-rooleille), customer = asiakasorganisaatio
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="customer", server_default="customer")
     created_at: Mapped[datetime] = _created()
 
 
@@ -195,7 +198,8 @@ class PriceList(Base):
 class Quotation(Base):
     __tablename__ = "quotations"
     __table_args__ = (UniqueConstraint("organization_id", "number"),
-                      CheckConstraint("status in ('draft','sent','accepted','rejected')", name="ck_quotations_status"))
+                      CheckConstraint("status in ('draft','stale','sent','accepted','rejected')",
+                                      name="ck_quotations_status"))
     id: Mapped[uuid.UUID] = _pk()
     organization_id: Mapped[uuid.UUID] = _org_fk()
     project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"),
@@ -215,7 +219,7 @@ class PurchaseOrder(Base):
     """Tilausluonnos valmistajalle. Ei koskaan lähetetä automaattisesti (CLAUDE.md §7, §22)."""
     __tablename__ = "purchase_orders"
     __table_args__ = (UniqueConstraint("organization_id", "number"),
-                      CheckConstraint("status in ('draft','approved')", name="ck_purchase_orders_status"))
+                      CheckConstraint("status in ('draft','stale','approved')", name="ck_purchase_orders_status"))
     id: Mapped[uuid.UUID] = _pk()
     organization_id: Mapped[uuid.UUID] = _org_fk()
     project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"),

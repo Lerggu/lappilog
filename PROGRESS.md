@@ -4,3 +4,6 @@
 - Aalto 0 valmis: repo-runko, 14 kehitysagenttia, projektimuisti, jaettu tietomalli, API-sopimus, siemenkirjasto, testirakennus.
 - Aalto 1 käynnistetty: Vaara-kirjasto, geometria ja hirret, optimointi ja kustannukset, käyttöliittymä.
 - Aalto 1 valmis: engine 52/52 testiä, käyttöliittymä build/lint/testit ok mock-tilassa. Kaikki hirsisäännöt ja nousukorkeudet simuloituja → tuotanto estetty, luonnostelu sallittu.
+- Aalto 2 valmis: API + PostgreSQL, validoidut työkalut, AI-chat (Claude/simulaattori), PDF/CSV, Azure-infra ja CI.
+- Aalto 3 valmis: käyttöliittymä kytketty API:in (e2e läpi), QA (12 bugia) ja tietoturvakatselmointi; kaikki bugit ja korkean riskin löydökset korjattu. Testit: engine 421, API 227, web 9, e2e 1.
+- Seuraavaksi: Azure staging (odottaa omistajan kertaskriptiä), Vaaran tiedot, mallikirjasto.
