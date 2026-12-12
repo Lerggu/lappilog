@@ -1,0 +1,146 @@
+"""Kustannuslaskenta (CLAUDE.md §7). Kaikki hinnat tulevat pricing-sanakirjasta; esimerkkihinnat merkitään.
+
+Järjestys: sisäiset rivit -> yleiskulut (% sisäisistä suorista kuluista, oma rivi)
+-> sisäinen yhteensä -> kate (% sisäisestä kustannuksesta, markup) -> asiakashinta ilman ALV -> ALV.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from ..library import DEFAULT_DIR, load_library
+from ..model import CostBreakdown, CostLine, CuttingPlan, Library, Log
+
+MM3_TO_M3 = 1e-9
+ITEM_ORDER = ["roof", "floor", "foundation", "insulation", "accessories", "hvac_electrical",
+              "labour", "packaging", "transport"]
+ITEM_LABEL = {
+    "roof": "Katto", "floor": "Lattia", "foundation": "Perustus", "insulation": "Eristeet",
+    "accessories": "Tarvikkeet", "hvac_electrical": "LVI-/sähkövaraukset", "labour": "Työ",
+    "packaging": "Pakkaus", "transport": "Kuljetus",
+}
+
+
+class MissingPriceError(ValueError):
+    """Tarvittavalle hinnalle ei ole hinnastoriviä."""
+
+
+def load_pricing(manufacturer: str = "vaara", base_dir: Path | None = None) -> dict:
+    p = (base_dir or DEFAULT_DIR) / manufacturer / "pricing.json"
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def bar_prices(pricing: dict, library: Library, stock_length_mm: float | None = None) -> dict[str, float]:
+    """Aihion (tangon) hinta raw_material_id -> € = €/m³ × aihion tilavuus. Syöte optimize_cutting:lle."""
+    out = {}
+    for r in library.raw_materials:
+        e = pricing.get("raw_material", {}).get(r.id)
+        if not e:
+            continue
+        L = stock_length_mm or max(r.standard_lengths_mm)
+        out[r.id] = e["price"] * r.width_mm * r.height_mm * L * MM3_TO_M3
+    return out
+
+
+def _line(category, desc, qty, entry, pricing, override=None) -> CostLine:
+    price = entry["price"]
+    is_ex = entry.get("is_example", pricing.get("is_example", True))
+    if isinstance(override, dict):
+        price = override.get("unit_price_eur", price)
+        is_ex = override.get("is_example_price", is_ex)
+    return CostLine(category=category, description=desc, quantity=qty, unit=entry["unit"],
+                    unit_price_eur=price, total_eur=qty * price, is_example_price=bool(is_ex))
+
+
+def calculate_costs(
+    logs: list[Log], plan: CuttingPlan, pricing: dict, *,
+    openings_count: dict[str, int] | None = None,
+    extras: dict[str, Any] | None = None,
+    library: Library | None = None,
+) -> CostBreakdown:
+    """extras: avain (roof/floor/foundation/insulation/accessories/hvac_electrical/labour/packaging/transport)
+    -> määrä (luku) tai {"quantity":..,"unit_price_eur":..,"is_example_price":..}. Puuttuva avain = rivi ohitetaan."""
+    lib = library or load_library(pricing.get("manufacturer", "vaara"))
+    lines: list[CostLine] = []
+
+    # raaka-aine: ostettu tilavuus aihioittain
+    vol: dict[str, float] = {}
+    raws = {r.id: r for r in lib.raw_materials}
+    for b in plan.bars:
+        r = raws[b.raw_material_id]
+        vol[r.id] = vol.get(r.id, 0.0) + r.width_mm * r.height_mm * b.stock_length_mm * MM3_TO_M3
+    for rid in sorted(vol):
+        e = pricing.get("raw_material", {}).get(rid)
+        if not e:
+            raise MissingPriceError(f"Aihiolle {rid} ei ole hintaa.")
+        lines.append(_line("raw_material", f"Aihio {rid}", vol[rid], e, pricing))
+
+    # höyläys: valmis jm profiileittain (ja hinnastossa joko profiilikohtainen tai default)
+    jm: dict[str, float] = {}
+    fin: dict[str, float] = {}
+    for lg in logs:
+        jm[lg.profile_id] = jm.get(lg.profile_id, 0.0) + lg.length_mm / 1000.0
+        fin[lg.profile_id] = fin.get(lg.profile_id, 0.0) + lg.volume_m3
+    pl = pricing.get("planing", {})
+    for pid in sorted(jm):
+        e = pl.get(pid) or pl.get("default")
+        if not e:
+            raise MissingPriceError(f"Höyläyshinta puuttuu profiililta {pid}.")
+        qty = jm[pid] if e["unit"] == "jm" else fin[pid]
+        lines.append(_line("planing", f"Höyläys {pid}", qty, e, pricing))
+
+    # katkaisu: yksi katkaisu per kappale
+    cuts = sum(len(b.pieces) for b in plan.bars)
+    if cuts and pricing.get("cross_cutting"):
+        lines.append(_line("cross_cutting", "Katkaisu", float(cuts), pricing["cross_cutting"], pricing))
+
+    # CNC: työstöt lajeittain
+    ops: dict[str, int] = {}
+    for lg in logs:
+        for m in lg.machining:
+            ops[m.kind.value] = ops.get(m.kind.value, 0) + 1
+    for k in sorted(ops):
+        e = pricing.get("cnc", {}).get(k)
+        if not e:
+            raise MissingPriceError(f"CNC-työstöhinta puuttuu: {k}.")
+        lines.append(_line("cnc", f"CNC {k}", float(ops[k]), e, pricing))
+
+    # ikkunat ja ovet
+    for k in sorted(openings_count or {}):
+        n = (openings_count or {})[k]
+        if not n:
+            continue
+        e = pricing.get("openings", {}).get(k)
+        if not e:
+            raise MissingPriceError(f"Aukkotuotteen hinta puuttuu: {k}.")
+        lines.append(_line("windows_doors", f"Aukko {k}", float(n), e, pricing))
+
+    # muut: vain jos määrä annettu extras-parametrissa
+    ex = extras or {}
+    for k in ITEM_ORDER:
+        if k not in ex or ex[k] is None:
+            continue
+        e = pricing.get("items", {}).get(k)
+        if not e:
+            raise MissingPriceError(f"Hinta puuttuu: {k}.")
+        o = ex[k]
+        qty = float(o["quantity"]) if isinstance(o, dict) else float(o)
+        if qty:
+            lines.append(_line(k, ITEM_LABEL[k], qty, e, pricing, o if isinstance(o, dict) else None))
+
+    direct = sum(l.total_eur for l in lines)
+    oh = float(pricing.get("overhead_pct", 0.0))
+    if oh:
+        lines.append(CostLine(category="overhead", description=f"Yleiskulut {oh:g} %", quantity=1.0, unit="erä",
+                              unit_price_eur=direct * oh / 100.0, total_eur=direct * oh / 100.0,
+                              is_example_price=bool(pricing.get("is_example", True))))
+    internal = sum(l.total_eur for l in lines)
+    margin = float(pricing.get("margin_pct", 0.0))
+    vat = float(pricing.get("vat_pct", 25.5))
+    excl = internal * (1 + margin / 100.0)
+    incl = excl * (1 + vat / 100.0)
+    return CostBreakdown(
+        internal_lines=lines, internal_total_eur=internal, margin_pct=margin, vat_pct=vat,
+        customer_total_excl_vat_eur=excl, customer_total_incl_vat_eur=incl,
+        contains_example_prices=any(l.is_example_price for l in lines))

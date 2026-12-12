@@ -1,0 +1,42 @@
+{
+  "manufacturer": "vaara",
+  "_meta": {
+    "source": "https://vaara.fi/yhteystiedot/; https://vaaranpalkki.fi/",
+    "version": "0.2",
+    "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+    "date": "2026-12-12",
+    "status": "preliminary"
+  },
+  "suppliers": [
+    {
+      "id": "vaaran-palkki-oy",
+      "name": "Vaaran Palkki Oy",
+      "role": "VAARA Stabil -valmistaja (ETA-haltija)",
+      "visiting_address": "Viiantie 72, 95300 Tervola",
+      "business_id": null,
+      "contacts": [
+        {
+          "name": "Janne Vaara",
+          "title": "toimitusjohtaja, sahatavaran myynti",
+          "email": "janne.vaara@vaara.fi",
+          "phone": "+358 40 078 4622"
+        },
+        {
+          "name": "Marko Pursiainen",
+          "title": "myynti- ja vientipäällikkö",
+          "email": "marko.pursiainen@vaara.fi",
+          "phone": "+358 40 775 7824"
+        }
+      ],
+      "general": {
+        "email": "asiakaspalvelu@vaara.fi",
+        "phone": "040 585 4930"
+      },
+      "quote_request": "https://vaaranpalkki.fi/pyyda-tarjous/",
+      "status": "verified",
+      "source": "https://vaaranpalkki.fi/; https://vaara.fi/yhteystiedot/",
+      "accessed": "2026-12-12",
+      "note": "Y-tunnusta ei ole merkitty sivulle; ei kirjata. Veljekset Vaara Oy (Viiantie 70b, Tervola) on emoyhtiö/sisaryhtiö; myyntinimi Vaaran Palkki. Ei tilaus-API:a vahvistettu; yhteistyösopimusta ei oleteta."
+    }
+  ]
+}

@@ -1,0 +1,431 @@
+{
+ "$defs": {
+  "CornerType": {
+   "enum": [
+    "cross",
+    "short",
+    "miter"
+   ],
+   "title": "CornerType",
+   "type": "string"
+  },
+  "DesignStatus": {
+   "description": "CLAUDE.md \u00a714. Muutos mit\u00e4t\u00f6i siihen liittyv\u00e4t hyv\u00e4ksynn\u00e4t (palautus 'draft'-tilaan).",
+   "enum": [
+    "draft",
+    "preliminary",
+    "in_review",
+    "structural_approved",
+    "manufacturing_approved",
+    "customer_approved",
+    "released_to_production"
+   ],
+   "title": "DesignStatus",
+   "type": "string"
+  },
+  "Floor": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "level": {
+     "default": 0,
+     "title": "Level",
+     "type": "integer"
+    },
+    "walls": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Wall"
+     },
+     "title": "Walls",
+     "type": "array"
+    },
+    "openings": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Opening"
+     },
+     "title": "Openings",
+     "type": "array"
+    },
+    "rooms": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Room"
+     },
+     "title": "Rooms",
+     "type": "array"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "title": "Floor",
+   "type": "object"
+  },
+  "Foundation": {
+   "additionalProperties": false,
+   "properties": {
+    "type": {
+     "default": "plinth",
+     "enum": [
+      "plinth",
+      "slab",
+      "strip"
+     ],
+     "title": "Type",
+     "type": "string"
+    }
+   },
+   "title": "Foundation",
+   "type": "object"
+  },
+  "Opening": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "wall_id": {
+     "title": "Wall Id",
+     "type": "string"
+    },
+    "kind": {
+     "$ref": "#/$defs/OpeningKind"
+    },
+    "offset_mm": {
+     "description": "Et\u00e4isyys sein\u00e4n alkupisteest\u00e4 aukon vasempaan reunaan (keskilinjalla)",
+     "title": "Offset Mm",
+     "type": "number"
+    },
+    "width_mm": {
+     "exclusiveMinimum": 0,
+     "title": "Width Mm",
+     "type": "number"
+    },
+    "height_mm": {
+     "exclusiveMinimum": 0,
+     "title": "Height Mm",
+     "type": "number"
+    },
+    "sill_mm": {
+     "default": 0,
+     "description": "Aukon alareunan korkeus z=0:sta; ovelle tyypillisesti 0",
+     "minimum": 0,
+     "title": "Sill Mm",
+     "type": "number"
+    },
+    "product_ref": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Product Ref"
+    },
+    "locked": {
+     "default": false,
+     "title": "Locked",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "id",
+    "wall_id",
+    "kind",
+    "offset_mm",
+    "width_mm",
+    "height_mm"
+   ],
+   "title": "Opening",
+   "type": "object"
+  },
+  "OpeningKind": {
+   "enum": [
+    "window",
+    "door"
+   ],
+   "title": "OpeningKind",
+   "type": "string"
+  },
+  "Point2": {
+   "additionalProperties": false,
+   "properties": {
+    "x": {
+     "title": "X",
+     "type": "number"
+    },
+    "y": {
+     "title": "Y",
+     "type": "number"
+    }
+   },
+   "required": [
+    "x",
+    "y"
+   ],
+   "title": "Point2",
+   "type": "object"
+  },
+  "Roof": {
+   "additionalProperties": false,
+   "properties": {
+    "type": {
+     "$ref": "#/$defs/RoofType",
+     "default": "gable"
+    },
+    "pitch_deg": {
+     "default": 30,
+     "exclusiveMaximum": 60,
+     "exclusiveMinimum": 0,
+     "title": "Pitch Deg",
+     "type": "number"
+    },
+    "ridge_axis": {
+     "default": "y",
+     "enum": [
+      "x",
+      "y"
+     ],
+     "title": "Ridge Axis",
+     "type": "string"
+    },
+    "overhang_mm": {
+     "default": 500,
+     "title": "Overhang Mm",
+     "type": "number"
+    },
+    "gable_logs": {
+     "default": true,
+     "title": "Gable Logs",
+     "type": "boolean"
+    },
+    "locked": {
+     "default": false,
+     "title": "Locked",
+     "type": "boolean"
+    }
+   },
+   "title": "Roof",
+   "type": "object"
+  },
+  "RoofType": {
+   "enum": [
+    "gable",
+    "shed",
+    "flat"
+   ],
+   "title": "RoofType",
+   "type": "string"
+  },
+  "Room": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "function": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Function"
+    },
+    "polygon": {
+     "items": {
+      "$ref": "#/$defs/Point2"
+     },
+     "title": "Polygon",
+     "type": "array"
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "polygon"
+   ],
+   "title": "Room",
+   "type": "object"
+  },
+  "Terrace": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "polygon": {
+     "items": {
+      "$ref": "#/$defs/Point2"
+     },
+     "title": "Polygon",
+     "type": "array"
+    },
+    "level_mm": {
+     "default": 0,
+     "title": "Level Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "id",
+    "polygon"
+   ],
+   "title": "Terrace",
+   "type": "object"
+  },
+  "Wall": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "start": {
+     "$ref": "#/$defs/Point2"
+    },
+    "end": {
+     "$ref": "#/$defs/Point2"
+    },
+    "kind": {
+     "$ref": "#/$defs/WallKind",
+     "default": "exterior"
+    },
+    "profile_id": {
+     "title": "Profile Id",
+     "type": "string"
+    },
+    "locked": {
+     "default": false,
+     "title": "Locked",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "id",
+    "start",
+    "end",
+    "profile_id"
+   ],
+   "title": "Wall",
+   "type": "object"
+  },
+  "WallKind": {
+   "enum": [
+    "exterior",
+    "interior"
+   ],
+   "title": "WallKind",
+   "type": "string"
+  }
+ },
+ "additionalProperties": false,
+ "description": "Suunnitelman tarkoitus. T\u00e4m\u00e4 on se, mit\u00e4 AI-ty\u00f6kalut muuttavat.",
+ "properties": {
+  "schema_version": {
+   "default": "1.0",
+   "title": "Schema Version",
+   "type": "string"
+  },
+  "id": {
+   "title": "Id",
+   "type": "string"
+  },
+  "name": {
+   "default": "Rakennus",
+   "title": "Name",
+   "type": "string"
+  },
+  "manufacturer": {
+   "default": "vaara",
+   "title": "Manufacturer",
+   "type": "string"
+  },
+  "status": {
+   "$ref": "#/$defs/DesignStatus",
+   "default": "draft"
+  },
+  "target_wall_height_mm": {
+   "default": 2600,
+   "exclusiveMinimum": 0,
+   "title": "Target Wall Height Mm",
+   "type": "number"
+  },
+  "corner_type": {
+   "$ref": "#/$defs/CornerType",
+   "default": "cross"
+  },
+  "corner_overhang_mm": {
+   "default": 250,
+   "description": "Ristinurkan ulkonema sein\u00e4n ulkopinnasta",
+   "minimum": 0,
+   "title": "Corner Overhang Mm",
+   "type": "number"
+  },
+  "floors": {
+   "items": {
+    "$ref": "#/$defs/Floor"
+   },
+   "title": "Floors",
+   "type": "array"
+  },
+  "roof": {
+   "$ref": "#/$defs/Roof",
+   "default": {
+    "type": "gable",
+    "pitch_deg": 30.0,
+    "ridge_axis": "y",
+    "overhang_mm": 500.0,
+    "gable_logs": true,
+    "locked": false
+   }
+  },
+  "foundation": {
+   "$ref": "#/$defs/Foundation",
+   "default": {
+    "type": "plinth"
+   }
+  },
+  "terraces": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Terrace"
+   },
+   "title": "Terraces",
+   "type": "array"
+  },
+  "locked_fields": {
+   "default": [],
+   "description": "Rakennustason lukitut ominaisuudet JSON-polkuina",
+   "items": {
+    "type": "string"
+   },
+   "title": "Locked Fields",
+   "type": "array"
+  }
+ },
+ "required": [
+  "id",
+  "floors"
+ ],
+ "title": "BuildingSpec",
+ "type": "object"
+}

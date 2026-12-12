@@ -1,0 +1,47 @@
+"use client";
+import dynamic from "next/dynamic";
+import { useStore } from "@/lib/store";
+import type { ViewTab } from "@/types";
+import Plan2D from "./Plan2D";
+import Elevations from "./Elevations";
+import LogDiagrams from "./LogDiagrams";
+
+const View3D = dynamic(() => import("./View3D"), { ssr: false, loading: () => <div className="p-4 text-sm">Ladataan 3D-näkymää…</div> });
+
+const TABS: [ViewTab, string][] = [["3d", "3D"], ["plan", "2D-pohja"], ["elevations", "Julkisivut"], ["diagrams", "Hirsikaaviot"], ["exploded", "Räjäytyskuva"]];
+
+export default function CenterTabs() {
+  const { tab, setTab, colorMode, setColorMode, explode, setExplode, model } = useStore();
+  const maxCourse = model ? Math.max(0, ...model.logs.map((l) => l.course)) : 0;
+  return (
+    <div className="flex flex-col h-full min-h-0">
+      <div className="flex items-center border-b bg-white text-sm">
+        {TABS.map(([k, l]) => (
+          <button key={k} onClick={() => setTab(k)} className={`px-3 py-2 ${tab === k ? "border-b-2 border-emerald-700 font-medium" : "text-slate-500"}`}>{l}</button>
+        ))}
+        {(tab === "3d" || tab === "exploded") && (
+          <div className="ml-auto flex items-center gap-3 pr-3 text-xs">
+            <label>Väritys{" "}
+              <select value={colorMode} onChange={(e) => setColorMode(e.target.value as "wall" | "course")} className="border rounded">
+                <option value="wall">seinän mukaan</option><option value="course">kerran mukaan</option>
+              </select>
+            </label>
+            {tab === "exploded" && (
+              <label className="flex items-center gap-1">Erotus
+                <input type="range" min={0} max={0.3} step={0.005} value={explode} onChange={(e) => setExplode(Number(e.target.value))} />
+                <span>{Math.round(explode * 1000)} mm/kerta</span>
+              </label>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="flex-1 min-h-0 relative">
+        {tab === "3d" && <div className="absolute inset-0"><View3D /></div>}
+        {tab === "exploded" && <div className="absolute inset-0"><View3D exploded key={`ex-${maxCourse}`} /></div>}
+        {tab === "plan" && <div className="absolute inset-0"><Plan2D /></div>}
+        {tab === "elevations" && <div className="absolute inset-0"><Elevations /></div>}
+        {tab === "diagrams" && <div className="absolute inset-0"><LogDiagrams /></div>}
+      </div>
+    </div>
+  );
+}

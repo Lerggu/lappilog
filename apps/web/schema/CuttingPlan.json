@@ -1,0 +1,240 @@
+{
+ "$defs": {
+  "CutPiece": {
+   "additionalProperties": false,
+   "properties": {
+    "log_id": {
+     "title": "Log Id",
+     "type": "string"
+    },
+    "length_mm": {
+     "title": "Length Mm",
+     "type": "number"
+    },
+    "offset_mm": {
+     "title": "Offset Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "log_id",
+    "length_mm",
+    "offset_mm"
+   ],
+   "title": "CutPiece",
+   "type": "object"
+  },
+  "CuttingParams": {
+   "additionalProperties": false,
+   "properties": {
+    "kerf_mm": {
+     "default": 5.0,
+     "title": "Kerf Mm",
+     "type": "number"
+    },
+    "end_allowance_mm": {
+     "default": 20.0,
+     "title": "End Allowance Mm",
+     "type": "number"
+    },
+    "min_reusable_offcut_mm": {
+     "default": 1000.0,
+     "title": "Min Reusable Offcut Mm",
+     "type": "number"
+    },
+    "stock_length_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Stock Length Mm"
+    }
+   },
+   "title": "CuttingParams",
+   "type": "object"
+  },
+  "Issue": {
+   "additionalProperties": false,
+   "properties": {
+    "code": {
+     "title": "Code",
+     "type": "string"
+    },
+    "severity": {
+     "$ref": "#/$defs/Severity"
+    },
+    "message": {
+     "title": "Message",
+     "type": "string"
+    },
+    "entity_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Entity Id"
+    }
+   },
+   "required": [
+    "code",
+    "severity",
+    "message"
+   ],
+   "title": "Issue",
+   "type": "object"
+  },
+  "Severity": {
+   "enum": [
+    "info",
+    "warning",
+    "error",
+    "blocks_production"
+   ],
+   "title": "Severity",
+   "type": "string"
+  },
+  "StockBar": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "raw_material_id": {
+     "title": "Raw Material Id",
+     "type": "string"
+    },
+    "profile_id": {
+     "title": "Profile Id",
+     "type": "string"
+    },
+    "stock_length_mm": {
+     "title": "Stock Length Mm",
+     "type": "number"
+    },
+    "pieces": {
+     "items": {
+      "$ref": "#/$defs/CutPiece"
+     },
+     "title": "Pieces",
+     "type": "array"
+    },
+    "waste_mm": {
+     "title": "Waste Mm",
+     "type": "number"
+    },
+    "offcut_mm": {
+     "title": "Offcut Mm",
+     "type": "number"
+    },
+    "offcut_reusable": {
+     "title": "Offcut Reusable",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "id",
+    "raw_material_id",
+    "profile_id",
+    "stock_length_mm",
+    "pieces",
+    "waste_mm",
+    "offcut_mm",
+    "offcut_reusable"
+   ],
+   "title": "StockBar",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "params": {
+   "$ref": "#/$defs/CuttingParams"
+  },
+  "bars": {
+   "items": {
+    "$ref": "#/$defs/StockBar"
+   },
+   "title": "Bars",
+   "type": "array"
+  },
+  "purchased_volume_m3": {
+   "title": "Purchased Volume M3",
+   "type": "number"
+  },
+  "nominal_volume_m3": {
+   "title": "Nominal Volume M3",
+   "type": "number"
+  },
+  "actual_volume_m3": {
+   "title": "Actual Volume M3",
+   "type": "number"
+  },
+  "waste_volume_m3": {
+   "title": "Waste Volume M3",
+   "type": "number"
+  },
+  "reusable_offcut_volume_m3": {
+   "title": "Reusable Offcut Volume M3",
+   "type": "number"
+  },
+  "baseline_bars": {
+   "title": "Baseline Bars",
+   "type": "integer"
+  },
+  "savings_eur": {
+   "anyOf": [
+    {
+     "type": "number"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Savings Eur"
+  },
+  "savings_pct": {
+   "anyOf": [
+    {
+     "type": "number"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Savings Pct"
+  },
+  "issues": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Issue"
+   },
+   "title": "Issues",
+   "type": "array"
+  }
+ },
+ "required": [
+  "params",
+  "bars",
+  "purchased_volume_m3",
+  "nominal_volume_m3",
+  "actual_volume_m3",
+  "waste_volume_m3",
+  "reusable_offcut_volume_m3",
+  "baseline_bars"
+ ],
+ "title": "CuttingPlan",
+ "type": "object"
+}

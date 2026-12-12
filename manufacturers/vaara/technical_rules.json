@@ -1,0 +1,44 @@
+{
+  "manufacturer": "vaara",
+  "_meta": {
+    "source": "Ei vahvistettuja sääntöjä",
+    "version": "0.2",
+    "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+    "date": "2026-12-12",
+    "status": "missing"
+  },
+  "note": "Mikään tekninen sääntö (nousukorkeus, liikevarat, toleranssit, minimi/maksimipituudet, aukkojen reunaetäisyydet, jatkosäännöt) ei ole vahvistettu valmistajalta. Ei keksittyjä arvoja. Luonnostilan simulaatiosäännöt ovat moottorissa ja merkitty simulated.",
+  "rules": [],
+  "missing_rules": [
+    {
+      "id": "TR-001",
+      "topic": "tehollinen nousukorkeus profiilikohtaisesti",
+      "status": "missing",
+      "source": null
+    },
+    {
+      "id": "TR-002",
+      "topic": "toleranssit (mitat, kosteus, suoruus)",
+      "status": "missing",
+      "source": null
+    },
+    {
+      "id": "TR-003",
+      "topic": "liikevarat (painuma/kosteusliike) aukoille ja rakenteille",
+      "status": "missing",
+      "source": null
+    },
+    {
+      "id": "TR-004",
+      "topic": "jatkosäännöt (sallitut jatkokset, minimipituus)",
+      "status": "missing",
+      "source": null
+    },
+    {
+      "id": "TR-005",
+      "topic": "maksimipituus ja kuljetusrajat",
+      "status": "missing",
+      "source": null
+    }
+  ]
+}

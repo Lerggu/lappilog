@@ -1,0 +1,63 @@
+{
+  "manufacturer": "vaara",
+  "_meta": {
+    "source": "https://www.eota.eu/etassessments/15978",
+    "version": "0.2",
+    "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+    "date": "2026-12-12",
+    "status": "preliminary"
+  },
+  "certificates": [
+    {
+      "id": "eta-22-0397",
+      "type": "ETA",
+      "number": "22/0397",
+      "version": "2",
+      "issued": "2022-11-27",
+      "valid_until": null,
+      "holder": "Vaaran Palkki Oy, Viiantie 72, FI-95300 Tervola",
+      "assessment_body": "Eurofins",
+      "ead": "EAD 130022-00-0304",
+      "avcp_system": "1",
+      "products": [
+        "Vaara Classic (Traditional log)",
+        "Vaara Stabil (Non-settling log)"
+      ],
+      "scope": "Monolithic or laminated beam and wall logs made of timber",
+      "status": "verified",
+      "source": "https://www.eota.eu/etassessments/15978",
+      "accessed": "2026-12-12",
+      "note": "Vain ETA-tietokannan metatietosivu luettu. Itse ETA-asiakirjaa (suoritustasot, mitat, tiheys, lämmönjohtavuus) ei saatu: sivulla ei ollut latauslinkkiä. Voimassaoloaika ei sivulla."
+    },
+    {
+      "id": "dop",
+      "type": "DoP",
+      "number": null,
+      "status": "missing",
+      "source": null,
+      "note": "Suoritustasoilmoitusta ei löytynyt julkisesti; pyydettävä."
+    },
+    {
+      "id": "ce",
+      "type": "CE",
+      "status": "verified",
+      "source": "https://vaaranpalkki.fi/",
+      "note": "CE-merkintä mainittu verkkosivulla; EN 14081-1 maininta. CE-sertifikaatin numeroa ei löydy."
+    },
+    {
+      "id": "pefc",
+      "type": "PEFC chain of custody",
+      "holder": "Veljekset Vaara Oy ja Vaaran Metsä Oy",
+      "status": "verified",
+      "source": "https://vaaranpalkki.fi/",
+      "note": "Sertifikaattinumeroa ei julkaistu"
+    },
+    {
+      "id": "fsc",
+      "type": "FSC",
+      "status": "preliminary",
+      "source": "https://vaaranpalkki.fi/; https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf",
+      "note": "Logo/maininta; haltijaa ja numeroa ei vahvistettu"
+    }
+  ]
+}

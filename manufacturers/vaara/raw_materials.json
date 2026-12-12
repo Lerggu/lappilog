@@ -1,6 +1,13 @@
 {
   "manufacturer": "vaara",
-  "library_version": "0.1-seed",
+  "library_version": "0.2",
+  "_meta": {
+    "source": "Katalogi 2023 + Puuinfo; ks. README.md",
+    "version": "0.2",
+    "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+    "date": "2026-12-12",
+    "status": "preliminary"
+  },
   "raw_materials": [
     {
       "id": "vaara-raw-116x237",
@@ -11,10 +18,15 @@
       ],
       "status": "preliminary",
       "_meta": {
-        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
-        "version": "0.1",
-        "reviewer": null,
-        "date": "2026-12-12"
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW); vakiopituus 12200: https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "version": "0.2",
+        "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+        "date": "2026-12-12",
+        "status": "preliminary"
+      },
+      "_sources": {
+        "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
       }
     },
     {
@@ -26,10 +38,15 @@
       ],
       "status": "preliminary",
       "_meta": {
-        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
-        "version": "0.1",
-        "reviewer": null,
-        "date": "2026-12-12"
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW); vakiopituus 12200: https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "version": "0.2",
+        "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+        "date": "2026-12-12",
+        "status": "preliminary"
+      },
+      "_sources": {
+        "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
       }
     },
     {
@@ -41,11 +58,17 @@
       ],
       "status": "preliminary",
       "_meta": {
-        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
-        "version": "0.1",
-        "reviewer": null,
-        "date": "2026-12-12"
-      }
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW); vakiopituus 12200: https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "version": "0.2",
+        "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+        "date": "2026-12-12",
+        "status": "preliminary"
+      },
+      "_sources": {
+        "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
+      },
+      "_note": "LÄHDE-ERO: katalogi s.6 antaa 237; Puuinfo-listaus (4.2.2025) antaa '141x238x12 200 mm'. Käytetään 237 (katalogi, valmistajan dokumentti) kunnes Vaara vahvistaa. Ks. OQ-V-001."
     },
     {
       "id": "vaara-raw-141x288",
@@ -56,10 +79,15 @@
       ],
       "status": "preliminary",
       "_meta": {
-        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
-        "version": "0.1",
-        "reviewer": null,
-        "date": "2026-12-12"
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW); vakiopituus 12200: https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "version": "0.2",
+        "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+        "date": "2026-12-12",
+        "status": "preliminary"
+      },
+      "_sources": {
+        "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
       }
     },
     {
@@ -71,10 +99,15 @@
       ],
       "status": "preliminary",
       "_meta": {
-        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
-        "version": "0.1",
-        "reviewer": null,
-        "date": "2026-12-12"
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW); vakiopituus 12200: https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "version": "0.2",
+        "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+        "date": "2026-12-12",
+        "status": "preliminary"
+      },
+      "_sources": {
+        "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
       }
     },
     {
@@ -86,10 +119,15 @@
       ],
       "status": "preliminary",
       "_meta": {
-        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
-        "version": "0.1",
-        "reviewer": null,
-        "date": "2026-12-12"
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW); vakiopituus 12200: https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "version": "0.2",
+        "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+        "date": "2026-12-12",
+        "status": "preliminary"
+      },
+      "_sources": {
+        "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
       }
     },
     {
@@ -101,10 +139,15 @@
       ],
       "status": "preliminary",
       "_meta": {
-        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
-        "version": "0.1",
-        "reviewer": null,
-        "date": "2026-12-12"
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW); vakiopituus 12200: https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "version": "0.2",
+        "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+        "date": "2026-12-12",
+        "status": "preliminary"
+      },
+      "_sources": {
+        "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
       }
     }
   ]

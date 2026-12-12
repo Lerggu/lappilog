@@ -1,0 +1,578 @@
+{
+ "cutting_plan": {
+  "params": {
+   "kerf_mm": 5,
+   "end_allowance_mm": 20,
+   "min_reusable_offcut_mm": 1000,
+   "stock_length_mm": null
+  },
+  "bars": [
+   {
+    "id": "B1",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W3-C00-S1",
+      "length_mm": 4298,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W3-C02-S1",
+      "length_mm": 4298,
+      "offset_mm": 4323
+     },
+     {
+      "log_id": "F0-W1-C12-S1",
+      "length_mm": 3498,
+      "offset_mm": 8626
+     }
+    ],
+    "waste_mm": 55,
+    "offcut_mm": 71,
+    "offcut_reusable": false
+   },
+   {
+    "id": "B2",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W1-C10-S1",
+      "length_mm": 4298,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W3-C10-S1",
+      "length_mm": 4298,
+      "offset_mm": 4323
+     },
+     {
+      "log_id": "F0-W3-C12-S1",
+      "length_mm": 3498,
+      "offset_mm": 8626
+     }
+    ],
+    "waste_mm": 55,
+    "offcut_mm": 71,
+    "offcut_reusable": false
+   },
+   {
+    "id": "B3",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W3-C01-S1",
+      "length_mm": 3798,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W1-C09-S1",
+      "length_mm": 3798,
+      "offset_mm": 3823
+     },
+     {
+      "log_id": "F0-W3-C09-S1",
+      "length_mm": 3798,
+      "offset_mm": 7626
+     }
+    ],
+    "waste_mm": 55,
+    "offcut_mm": 771,
+    "offcut_reusable": false
+   },
+   {
+    "id": "B4",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W1-C11-S1",
+      "length_mm": 3798,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W3-C11-S1",
+      "length_mm": 3798,
+      "offset_mm": 3823
+     },
+     {
+      "log_id": "F0-W2-C01-S1",
+      "length_mm": 3298,
+      "offset_mm": 7626
+     },
+     {
+      "log_id": "F0-W3-C03-S1",
+      "length_mm": 1200,
+      "offset_mm": 10929
+     }
+    ],
+    "waste_mm": 60,
+    "offcut_mm": 66,
+    "offcut_reusable": false
+   },
+   {
+    "id": "B5",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W4-C01-S1",
+      "length_mm": 3298,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W2-C03-S1",
+      "length_mm": 3298,
+      "offset_mm": 3323
+     },
+     {
+      "log_id": "F0-W4-C03-S1",
+      "length_mm": 3298,
+      "offset_mm": 6626
+     },
+     {
+      "log_id": "F0-W1-C13-S1",
+      "length_mm": 2198,
+      "offset_mm": 9929
+     }
+    ],
+    "waste_mm": 60,
+    "offcut_mm": 68,
+    "offcut_reusable": false
+   },
+   {
+    "id": "B6",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W2-C05-S1",
+      "length_mm": 3298,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W4-C05-S1",
+      "length_mm": 3298,
+      "offset_mm": 3323
+     },
+     {
+      "log_id": "F0-W2-C07-S1",
+      "length_mm": 3298,
+      "offset_mm": 6626
+     },
+     {
+      "log_id": "F0-W3-C13-S1",
+      "length_mm": 2198,
+      "offset_mm": 9929
+     }
+    ],
+    "waste_mm": 60,
+    "offcut_mm": 68,
+    "offcut_reusable": false
+   },
+   {
+    "id": "B7",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W4-C07-S1",
+      "length_mm": 3298,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W2-C09-S1",
+      "length_mm": 3298,
+      "offset_mm": 3323
+     },
+     {
+      "log_id": "F0-W4-C09-S1",
+      "length_mm": 3298,
+      "offset_mm": 6626
+     },
+     {
+      "log_id": "F0-W1-C14-S1",
+      "length_mm": 1898,
+      "offset_mm": 9929
+     }
+    ],
+    "waste_mm": 60,
+    "offcut_mm": 368,
+    "offcut_reusable": false
+   },
+   {
+    "id": "B8",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W2-C11-S1",
+      "length_mm": 3298,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W4-C11-S1",
+      "length_mm": 3298,
+      "offset_mm": 3323
+     },
+     {
+      "log_id": "F0-W2-C00-S1",
+      "length_mm": 2798,
+      "offset_mm": 6626
+     },
+     {
+      "log_id": "F0-W3-C14-S1",
+      "length_mm": 1898,
+      "offset_mm": 9429
+     }
+    ],
+    "waste_mm": 60,
+    "offcut_mm": 868,
+    "offcut_reusable": false
+   },
+   {
+    "id": "B9",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W4-C00-S1",
+      "length_mm": 2798,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W2-C02-S1",
+      "length_mm": 2798,
+      "offset_mm": 2823
+     },
+     {
+      "log_id": "F0-W4-C02-S1",
+      "length_mm": 2798,
+      "offset_mm": 5626
+     },
+     {
+      "log_id": "F0-W2-C04-S1",
+      "length_mm": 2798,
+      "offset_mm": 8429
+     }
+    ],
+    "waste_mm": 60,
+    "offcut_mm": 968,
+    "offcut_reusable": false
+   },
+   {
+    "id": "B10",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W4-C04-S1",
+      "length_mm": 2798,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W2-C06-S1",
+      "length_mm": 2798,
+      "offset_mm": 2823
+     },
+     {
+      "log_id": "F0-W4-C06-S1",
+      "length_mm": 2798,
+      "offset_mm": 5626
+     },
+     {
+      "log_id": "F0-W2-C08-S1",
+      "length_mm": 2798,
+      "offset_mm": 8429
+     }
+    ],
+    "waste_mm": 60,
+    "offcut_mm": 968,
+    "offcut_reusable": false
+   },
+   {
+    "id": "B11",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W4-C08-S1",
+      "length_mm": 2798,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W2-C10-S1",
+      "length_mm": 2798,
+      "offset_mm": 2823
+     },
+     {
+      "log_id": "F0-W4-C10-S1",
+      "length_mm": 2798,
+      "offset_mm": 5626
+     },
+     {
+      "log_id": "F0-W1-C00-S1",
+      "length_mm": 1650,
+      "offset_mm": 8429
+     },
+     {
+      "log_id": "F0-W1-C02-S1",
+      "length_mm": 1650,
+      "offset_mm": 10084
+     }
+    ],
+    "waste_mm": 65,
+    "offcut_mm": 461,
+    "offcut_reusable": false
+   },
+   {
+    "id": "B12",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W1-C04-S1",
+      "length_mm": 1650,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W1-C06-S1",
+      "length_mm": 1650,
+      "offset_mm": 1675
+     },
+     {
+      "log_id": "F0-W1-C08-S1",
+      "length_mm": 1650,
+      "offset_mm": 3330
+     },
+     {
+      "log_id": "F0-W1-C00-S2",
+      "length_mm": 1648,
+      "offset_mm": 4985
+     },
+     {
+      "log_id": "F0-W1-C02-S2",
+      "length_mm": 1648,
+      "offset_mm": 6638
+     },
+     {
+      "log_id": "F0-W1-C04-S2",
+      "length_mm": 1648,
+      "offset_mm": 8291
+     },
+     {
+      "log_id": "F0-W3-C04-S2",
+      "length_mm": 1648,
+      "offset_mm": 9944
+     }
+    ],
+    "waste_mm": 75,
+    "offcut_mm": 603,
+    "offcut_reusable": false
+   },
+   {
+    "id": "B13",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W1-C06-S2",
+      "length_mm": 1648,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W3-C06-S2",
+      "length_mm": 1648,
+      "offset_mm": 1673
+     },
+     {
+      "log_id": "F0-W1-C08-S2",
+      "length_mm": 1648,
+      "offset_mm": 3326
+     },
+     {
+      "log_id": "F0-W3-C08-S2",
+      "length_mm": 1648,
+      "offset_mm": 4979
+     },
+     {
+      "log_id": "F0-W3-C04-S1",
+      "length_mm": 1450,
+      "offset_mm": 6632
+     },
+     {
+      "log_id": "F0-W3-C06-S1",
+      "length_mm": 1450,
+      "offset_mm": 8087
+     },
+     {
+      "log_id": "F0-W3-C08-S1",
+      "length_mm": 1450,
+      "offset_mm": 9542
+     }
+    ],
+    "waste_mm": 75,
+    "offcut_mm": 1203,
+    "offcut_reusable": true
+   },
+   {
+    "id": "B14",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W1-C01-S1",
+      "length_mm": 1400,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W1-C03-S1",
+      "length_mm": 1400,
+      "offset_mm": 1425
+     },
+     {
+      "log_id": "F0-W1-C05-S1",
+      "length_mm": 1400,
+      "offset_mm": 2830
+     },
+     {
+      "log_id": "F0-W1-C07-S1",
+      "length_mm": 1400,
+      "offset_mm": 4235
+     },
+     {
+      "log_id": "F0-W1-C01-S2",
+      "length_mm": 1398,
+      "offset_mm": 5640
+     },
+     {
+      "log_id": "F0-W1-C03-S2",
+      "length_mm": 1398,
+      "offset_mm": 7043
+     },
+     {
+      "log_id": "F0-W3-C03-S2",
+      "length_mm": 1398,
+      "offset_mm": 8446
+     },
+     {
+      "log_id": "F0-W1-C05-S2",
+      "length_mm": 1398,
+      "offset_mm": 9849
+     }
+    ],
+    "waste_mm": 80,
+    "offcut_mm": 948,
+    "offcut_reusable": false
+   },
+   {
+    "id": "B15",
+    "raw_material_id": "vaara-raw-210x288",
+    "profile_id": "vaara-stabil-202x260",
+    "stock_length_mm": 12200,
+    "pieces": [
+     {
+      "log_id": "F0-W3-C05-S2",
+      "length_mm": 1398,
+      "offset_mm": 20
+     },
+     {
+      "log_id": "F0-W1-C07-S2",
+      "length_mm": 1398,
+      "offset_mm": 1423
+     },
+     {
+      "log_id": "F0-W3-C07-S2",
+      "length_mm": 1398,
+      "offset_mm": 2826
+     },
+     {
+      "log_id": "F0-W3-C05-S1",
+      "length_mm": 1200,
+      "offset_mm": 4229
+     },
+     {
+      "log_id": "F0-W3-C07-S1",
+      "length_mm": 1200,
+      "offset_mm": 5434
+     }
+    ],
+    "waste_mm": 65,
+    "offcut_mm": 5561,
+    "offcut_reusable": true
+   }
+  ],
+  "purchased_volume_m3": 11.0678,
+  "nominal_volume_m3": 8.8911,
+  "actual_volume_m3": 8.8911,
+  "waste_volume_m3": 1.7676,
+  "reusable_offcut_volume_m3": 0.4091,
+  "baseline_bars": 69,
+  "savings_eur": 1234.5,
+  "savings_pct": 78.3,
+  "issues": []
+ },
+ "costs": {
+  "currency": "EUR",
+  "internal_lines": [
+   {
+    "category": "raw_material",
+    "description": "VAARA-aihio 210 × 288 (ESIMERKKIHINTA)",
+    "quantity": 11.0678,
+    "unit": "m3",
+    "unit_price_eur": 900,
+    "total_eur": 9961.02,
+    "is_example_price": true
+   },
+   {
+    "category": "planing",
+    "description": "Höyläys",
+    "quantity": 8.8911,
+    "unit": "m3",
+    "unit_price_eur": 60,
+    "total_eur": 533.47,
+    "is_example_price": true
+   },
+   {
+    "category": "windows",
+    "description": "Ikkunat",
+    "quantity": 1,
+    "unit": "kpl",
+    "unit_price_eur": 450,
+    "total_eur": 450,
+    "is_example_price": true
+   },
+   {
+    "category": "doors",
+    "description": "Ovi",
+    "quantity": 1,
+    "unit": "kpl",
+    "unit_price_eur": 800,
+    "total_eur": 800,
+    "is_example_price": true
+   }
+  ],
+  "internal_total_eur": 11744.49,
+  "margin_pct": 20,
+  "vat_pct": 25.5,
+  "customer_total_excl_vat_eur": 14093.39,
+  "customer_total_incl_vat_eur": 17687.2,
+  "contains_example_prices": true
+ }
+}

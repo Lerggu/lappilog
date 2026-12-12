@@ -1,0 +1,2630 @@
+{
+ "schema_version": "1.0",
+ "engine_version": "fixture-0",
+ "spec_id": "small-demo",
+ "spec_hash": "fixture",
+ "library_version": "0.2",
+ "walls": [
+  {
+   "wall_id": "W1",
+   "length_mm": 3798,
+   "courses": 12,
+   "top_z_mm": 3000,
+   "effective_course_height_mm": 250,
+   "effective_course_height_status": "simulated"
+  },
+  {
+   "wall_id": "W2",
+   "length_mm": 2798,
+   "courses": 12,
+   "top_z_mm": 3000,
+   "effective_course_height_mm": 250,
+   "effective_course_height_status": "simulated"
+  },
+  {
+   "wall_id": "W3",
+   "length_mm": 3798,
+   "courses": 12,
+   "top_z_mm": 3000,
+   "effective_course_height_mm": 250,
+   "effective_course_height_status": "simulated"
+  },
+  {
+   "wall_id": "W4",
+   "length_mm": 2798,
+   "courses": 12,
+   "top_z_mm": 3000,
+   "effective_course_height_mm": 250,
+   "effective_course_height_status": "simulated"
+  }
+ ],
+ "logs": [
+  {
+   "id": "F0-W1-C00-S1",
+   "number": 1,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 0,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1650,
+   "start_mm": -250,
+   "origin": {
+    "x": -149,
+    "y": 101,
+    "z": 0
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.08666,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C00-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 1,
+   "qr_payload": "lappilog:small-demo:F0-W1-C00-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C00-S2",
+   "number": 2,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 0,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1648,
+   "start_mm": 2400,
+   "origin": {
+    "x": 2501,
+    "y": 101,
+    "z": 0
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.08655,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C00-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 2,
+   "qr_payload": "lappilog:small-demo:F0-W1-C00-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W2-C00-S1",
+   "number": 3,
+   "floor_id": "F0",
+   "wall_id": "W2",
+   "course": 0,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2798,
+   "start_mm": 0,
+   "origin": {
+    "x": 3899,
+    "y": 101,
+    "z": 0
+   },
+   "direction": {
+    "x": 0,
+    "y": 1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.14695,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W2-C00-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 3,
+   "qr_payload": "lappilog:small-demo:F0-W2-C00-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C00-S1",
+   "number": 4,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 0,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 4298,
+   "start_mm": -250,
+   "origin": {
+    "x": 4149,
+    "y": 2899,
+    "z": 0
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.22573,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C00-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 4,
+   "qr_payload": "lappilog:small-demo:F0-W3-C00-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W4-C00-S1",
+   "number": 5,
+   "floor_id": "F0",
+   "wall_id": "W4",
+   "course": 0,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2798,
+   "start_mm": 0,
+   "origin": {
+    "x": 101,
+    "y": 2899,
+    "z": 0
+   },
+   "direction": {
+    "x": 0,
+    "y": -1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.14695,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W4-C00-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 5,
+   "qr_payload": "lappilog:small-demo:F0-W4-C00-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C01-S1",
+   "number": 6,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 1,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1400,
+   "start_mm": 0,
+   "origin": {
+    "x": 101,
+    "y": 101,
+    "z": 250
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07353,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C01-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 6,
+   "qr_payload": "lappilog:small-demo:F0-W1-C01-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C01-S2",
+   "number": 7,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 1,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1398,
+   "start_mm": 2400,
+   "origin": {
+    "x": 2501,
+    "y": 101,
+    "z": 250
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07342,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C01-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 7,
+   "qr_payload": "lappilog:small-demo:F0-W1-C01-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W2-C01-S1",
+   "number": 8,
+   "floor_id": "F0",
+   "wall_id": "W2",
+   "course": 1,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3298,
+   "start_mm": -250,
+   "origin": {
+    "x": 3899,
+    "y": -149,
+    "z": 250
+   },
+   "direction": {
+    "x": 0,
+    "y": 1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.17321,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W2-C01-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 8,
+   "qr_payload": "lappilog:small-demo:F0-W2-C01-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C01-S1",
+   "number": 9,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 1,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3798,
+   "start_mm": 0,
+   "origin": {
+    "x": 3899,
+    "y": 2899,
+    "z": 250
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.19947,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C01-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 9,
+   "qr_payload": "lappilog:small-demo:F0-W3-C01-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W4-C01-S1",
+   "number": 10,
+   "floor_id": "F0",
+   "wall_id": "W4",
+   "course": 1,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3298,
+   "start_mm": -250,
+   "origin": {
+    "x": 101,
+    "y": 3149,
+    "z": 250
+   },
+   "direction": {
+    "x": 0,
+    "y": -1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.17321,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W4-C01-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 10,
+   "qr_payload": "lappilog:small-demo:F0-W4-C01-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C02-S1",
+   "number": 11,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 2,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1650,
+   "start_mm": -250,
+   "origin": {
+    "x": -149,
+    "y": 101,
+    "z": 500
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.08666,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C02-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 11,
+   "qr_payload": "lappilog:small-demo:F0-W1-C02-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C02-S2",
+   "number": 12,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 2,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1648,
+   "start_mm": 2400,
+   "origin": {
+    "x": 2501,
+    "y": 101,
+    "z": 500
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.08655,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C02-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 12,
+   "qr_payload": "lappilog:small-demo:F0-W1-C02-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W2-C02-S1",
+   "number": 13,
+   "floor_id": "F0",
+   "wall_id": "W2",
+   "course": 2,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2798,
+   "start_mm": 0,
+   "origin": {
+    "x": 3899,
+    "y": 101,
+    "z": 500
+   },
+   "direction": {
+    "x": 0,
+    "y": 1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.14695,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W2-C02-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 13,
+   "qr_payload": "lappilog:small-demo:F0-W2-C02-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C02-S1",
+   "number": 14,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 2,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 4298,
+   "start_mm": -250,
+   "origin": {
+    "x": 4149,
+    "y": 2899,
+    "z": 500
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.22573,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C02-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 14,
+   "qr_payload": "lappilog:small-demo:F0-W3-C02-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W4-C02-S1",
+   "number": 15,
+   "floor_id": "F0",
+   "wall_id": "W4",
+   "course": 2,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2798,
+   "start_mm": 0,
+   "origin": {
+    "x": 101,
+    "y": 2899,
+    "z": 500
+   },
+   "direction": {
+    "x": 0,
+    "y": -1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.14695,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W4-C02-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 15,
+   "qr_payload": "lappilog:small-demo:F0-W4-C02-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C03-S1",
+   "number": 16,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 3,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1400,
+   "start_mm": 0,
+   "origin": {
+    "x": 101,
+    "y": 101,
+    "z": 750
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07353,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C03-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 16,
+   "qr_payload": "lappilog:small-demo:F0-W1-C03-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C03-S2",
+   "number": 17,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 3,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1398,
+   "start_mm": 2400,
+   "origin": {
+    "x": 2501,
+    "y": 101,
+    "z": 750
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07342,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C03-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 17,
+   "qr_payload": "lappilog:small-demo:F0-W1-C03-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W2-C03-S1",
+   "number": 18,
+   "floor_id": "F0",
+   "wall_id": "W2",
+   "course": 3,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3298,
+   "start_mm": -250,
+   "origin": {
+    "x": 3899,
+    "y": -149,
+    "z": 750
+   },
+   "direction": {
+    "x": 0,
+    "y": 1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.17321,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W2-C03-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 18,
+   "qr_payload": "lappilog:small-demo:F0-W2-C03-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C03-S1",
+   "number": 19,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 3,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1200,
+   "start_mm": 0,
+   "origin": {
+    "x": 3899,
+    "y": 2899,
+    "z": 750
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.06302,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C03-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 19,
+   "qr_payload": "lappilog:small-demo:F0-W3-C03-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C03-S2",
+   "number": 20,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 3,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1398,
+   "start_mm": 2400,
+   "origin": {
+    "x": 1499,
+    "y": 2899,
+    "z": 750
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07342,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C03-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 20,
+   "qr_payload": "lappilog:small-demo:F0-W3-C03-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W4-C03-S1",
+   "number": 21,
+   "floor_id": "F0",
+   "wall_id": "W4",
+   "course": 3,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3298,
+   "start_mm": -250,
+   "origin": {
+    "x": 101,
+    "y": 3149,
+    "z": 750
+   },
+   "direction": {
+    "x": 0,
+    "y": -1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.17321,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W4-C03-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 21,
+   "qr_payload": "lappilog:small-demo:F0-W4-C03-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C04-S1",
+   "number": 22,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 4,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1650,
+   "start_mm": -250,
+   "origin": {
+    "x": -149,
+    "y": 101,
+    "z": 1000
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.08666,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C04-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 22,
+   "qr_payload": "lappilog:small-demo:F0-W1-C04-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C04-S2",
+   "number": 23,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 4,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1648,
+   "start_mm": 2400,
+   "origin": {
+    "x": 2501,
+    "y": 101,
+    "z": 1000
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.08655,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C04-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 23,
+   "qr_payload": "lappilog:small-demo:F0-W1-C04-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W2-C04-S1",
+   "number": 24,
+   "floor_id": "F0",
+   "wall_id": "W2",
+   "course": 4,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2798,
+   "start_mm": 0,
+   "origin": {
+    "x": 3899,
+    "y": 101,
+    "z": 1000
+   },
+   "direction": {
+    "x": 0,
+    "y": 1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.14695,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W2-C04-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 24,
+   "qr_payload": "lappilog:small-demo:F0-W2-C04-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C04-S1",
+   "number": 25,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 4,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1450,
+   "start_mm": -250,
+   "origin": {
+    "x": 4149,
+    "y": 2899,
+    "z": 1000
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07615,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C04-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 25,
+   "qr_payload": "lappilog:small-demo:F0-W3-C04-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C04-S2",
+   "number": 26,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 4,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1648,
+   "start_mm": 2400,
+   "origin": {
+    "x": 1499,
+    "y": 2899,
+    "z": 1000
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.08655,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C04-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 26,
+   "qr_payload": "lappilog:small-demo:F0-W3-C04-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W4-C04-S1",
+   "number": 27,
+   "floor_id": "F0",
+   "wall_id": "W4",
+   "course": 4,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2798,
+   "start_mm": 0,
+   "origin": {
+    "x": 101,
+    "y": 2899,
+    "z": 1000
+   },
+   "direction": {
+    "x": 0,
+    "y": -1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.14695,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W4-C04-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 27,
+   "qr_payload": "lappilog:small-demo:F0-W4-C04-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C05-S1",
+   "number": 28,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 5,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1400,
+   "start_mm": 0,
+   "origin": {
+    "x": 101,
+    "y": 101,
+    "z": 1250
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07353,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C05-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 28,
+   "qr_payload": "lappilog:small-demo:F0-W1-C05-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C05-S2",
+   "number": 29,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 5,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1398,
+   "start_mm": 2400,
+   "origin": {
+    "x": 2501,
+    "y": 101,
+    "z": 1250
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07342,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C05-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 29,
+   "qr_payload": "lappilog:small-demo:F0-W1-C05-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W2-C05-S1",
+   "number": 30,
+   "floor_id": "F0",
+   "wall_id": "W2",
+   "course": 5,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3298,
+   "start_mm": -250,
+   "origin": {
+    "x": 3899,
+    "y": -149,
+    "z": 1250
+   },
+   "direction": {
+    "x": 0,
+    "y": 1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.17321,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W2-C05-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 30,
+   "qr_payload": "lappilog:small-demo:F0-W2-C05-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C05-S1",
+   "number": 31,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 5,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1200,
+   "start_mm": 0,
+   "origin": {
+    "x": 3899,
+    "y": 2899,
+    "z": 1250
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.06302,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C05-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 31,
+   "qr_payload": "lappilog:small-demo:F0-W3-C05-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C05-S2",
+   "number": 32,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 5,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1398,
+   "start_mm": 2400,
+   "origin": {
+    "x": 1499,
+    "y": 2899,
+    "z": 1250
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07342,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C05-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 32,
+   "qr_payload": "lappilog:small-demo:F0-W3-C05-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W4-C05-S1",
+   "number": 33,
+   "floor_id": "F0",
+   "wall_id": "W4",
+   "course": 5,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3298,
+   "start_mm": -250,
+   "origin": {
+    "x": 101,
+    "y": 3149,
+    "z": 1250
+   },
+   "direction": {
+    "x": 0,
+    "y": -1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.17321,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W4-C05-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 33,
+   "qr_payload": "lappilog:small-demo:F0-W4-C05-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C06-S1",
+   "number": 34,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 6,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1650,
+   "start_mm": -250,
+   "origin": {
+    "x": -149,
+    "y": 101,
+    "z": 1500
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.08666,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C06-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 34,
+   "qr_payload": "lappilog:small-demo:F0-W1-C06-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C06-S2",
+   "number": 35,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 6,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1648,
+   "start_mm": 2400,
+   "origin": {
+    "x": 2501,
+    "y": 101,
+    "z": 1500
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.08655,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C06-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 35,
+   "qr_payload": "lappilog:small-demo:F0-W1-C06-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W2-C06-S1",
+   "number": 36,
+   "floor_id": "F0",
+   "wall_id": "W2",
+   "course": 6,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2798,
+   "start_mm": 0,
+   "origin": {
+    "x": 3899,
+    "y": 101,
+    "z": 1500
+   },
+   "direction": {
+    "x": 0,
+    "y": 1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.14695,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W2-C06-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 36,
+   "qr_payload": "lappilog:small-demo:F0-W2-C06-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C06-S1",
+   "number": 37,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 6,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1450,
+   "start_mm": -250,
+   "origin": {
+    "x": 4149,
+    "y": 2899,
+    "z": 1500
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07615,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C06-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 37,
+   "qr_payload": "lappilog:small-demo:F0-W3-C06-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C06-S2",
+   "number": 38,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 6,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1648,
+   "start_mm": 2400,
+   "origin": {
+    "x": 1499,
+    "y": 2899,
+    "z": 1500
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.08655,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C06-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 38,
+   "qr_payload": "lappilog:small-demo:F0-W3-C06-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W4-C06-S1",
+   "number": 39,
+   "floor_id": "F0",
+   "wall_id": "W4",
+   "course": 6,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2798,
+   "start_mm": 0,
+   "origin": {
+    "x": 101,
+    "y": 2899,
+    "z": 1500
+   },
+   "direction": {
+    "x": 0,
+    "y": -1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.14695,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W4-C06-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 39,
+   "qr_payload": "lappilog:small-demo:F0-W4-C06-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C07-S1",
+   "number": 40,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 7,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1400,
+   "start_mm": 0,
+   "origin": {
+    "x": 101,
+    "y": 101,
+    "z": 1750
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07353,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C07-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 40,
+   "qr_payload": "lappilog:small-demo:F0-W1-C07-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C07-S2",
+   "number": 41,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 7,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1398,
+   "start_mm": 2400,
+   "origin": {
+    "x": 2501,
+    "y": 101,
+    "z": 1750
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07342,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C07-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 41,
+   "qr_payload": "lappilog:small-demo:F0-W1-C07-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W2-C07-S1",
+   "number": 42,
+   "floor_id": "F0",
+   "wall_id": "W2",
+   "course": 7,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3298,
+   "start_mm": -250,
+   "origin": {
+    "x": 3899,
+    "y": -149,
+    "z": 1750
+   },
+   "direction": {
+    "x": 0,
+    "y": 1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.17321,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W2-C07-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 42,
+   "qr_payload": "lappilog:small-demo:F0-W2-C07-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C07-S1",
+   "number": 43,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 7,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1200,
+   "start_mm": 0,
+   "origin": {
+    "x": 3899,
+    "y": 2899,
+    "z": 1750
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.06302,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C07-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 43,
+   "qr_payload": "lappilog:small-demo:F0-W3-C07-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C07-S2",
+   "number": 44,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 7,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1398,
+   "start_mm": 2400,
+   "origin": {
+    "x": 1499,
+    "y": 2899,
+    "z": 1750
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07342,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C07-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 44,
+   "qr_payload": "lappilog:small-demo:F0-W3-C07-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W4-C07-S1",
+   "number": 45,
+   "floor_id": "F0",
+   "wall_id": "W4",
+   "course": 7,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3298,
+   "start_mm": -250,
+   "origin": {
+    "x": 101,
+    "y": 3149,
+    "z": 1750
+   },
+   "direction": {
+    "x": 0,
+    "y": -1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.17321,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W4-C07-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 45,
+   "qr_payload": "lappilog:small-demo:F0-W4-C07-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C08-S1",
+   "number": 46,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 8,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1650,
+   "start_mm": -250,
+   "origin": {
+    "x": -149,
+    "y": 101,
+    "z": 2000
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.08666,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C08-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 46,
+   "qr_payload": "lappilog:small-demo:F0-W1-C08-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C08-S2",
+   "number": 47,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 8,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1648,
+   "start_mm": 2400,
+   "origin": {
+    "x": 2501,
+    "y": 101,
+    "z": 2000
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.08655,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C08-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 47,
+   "qr_payload": "lappilog:small-demo:F0-W1-C08-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W2-C08-S1",
+   "number": 48,
+   "floor_id": "F0",
+   "wall_id": "W2",
+   "course": 8,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2798,
+   "start_mm": 0,
+   "origin": {
+    "x": 3899,
+    "y": 101,
+    "z": 2000
+   },
+   "direction": {
+    "x": 0,
+    "y": 1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.14695,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W2-C08-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 48,
+   "qr_payload": "lappilog:small-demo:F0-W2-C08-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C08-S1",
+   "number": 49,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 8,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1450,
+   "start_mm": -250,
+   "origin": {
+    "x": 4149,
+    "y": 2899,
+    "z": 2000
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.07615,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C08-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 49,
+   "qr_payload": "lappilog:small-demo:F0-W3-C08-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C08-S2",
+   "number": 50,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 8,
+   "segment": 1,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1648,
+   "start_mm": 2400,
+   "origin": {
+    "x": 1499,
+    "y": 2899,
+    "z": 2000
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.08655,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C08-S2-M0",
+     "kind": "opening_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 50,
+   "qr_payload": "lappilog:small-demo:F0-W3-C08-S2",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W4-C08-S1",
+   "number": 51,
+   "floor_id": "F0",
+   "wall_id": "W4",
+   "course": 8,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2798,
+   "start_mm": 0,
+   "origin": {
+    "x": 101,
+    "y": 2899,
+    "z": 2000
+   },
+   "direction": {
+    "x": 0,
+    "y": -1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.14695,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W4-C08-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 51,
+   "qr_payload": "lappilog:small-demo:F0-W4-C08-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C09-S1",
+   "number": 52,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 9,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3798,
+   "start_mm": 0,
+   "origin": {
+    "x": 101,
+    "y": 101,
+    "z": 2250
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.19947,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C09-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 52,
+   "qr_payload": "lappilog:small-demo:F0-W1-C09-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W2-C09-S1",
+   "number": 53,
+   "floor_id": "F0",
+   "wall_id": "W2",
+   "course": 9,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3298,
+   "start_mm": -250,
+   "origin": {
+    "x": 3899,
+    "y": -149,
+    "z": 2250
+   },
+   "direction": {
+    "x": 0,
+    "y": 1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.17321,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W2-C09-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 53,
+   "qr_payload": "lappilog:small-demo:F0-W2-C09-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C09-S1",
+   "number": 54,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 9,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3798,
+   "start_mm": 0,
+   "origin": {
+    "x": 3899,
+    "y": 2899,
+    "z": 2250
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.19947,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C09-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 54,
+   "qr_payload": "lappilog:small-demo:F0-W3-C09-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W4-C09-S1",
+   "number": 55,
+   "floor_id": "F0",
+   "wall_id": "W4",
+   "course": 9,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3298,
+   "start_mm": -250,
+   "origin": {
+    "x": 101,
+    "y": 3149,
+    "z": 2250
+   },
+   "direction": {
+    "x": 0,
+    "y": -1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.17321,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W4-C09-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 55,
+   "qr_payload": "lappilog:small-demo:F0-W4-C09-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C10-S1",
+   "number": 56,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 10,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 4298,
+   "start_mm": -250,
+   "origin": {
+    "x": -149,
+    "y": 101,
+    "z": 2500
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.22573,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C10-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 56,
+   "qr_payload": "lappilog:small-demo:F0-W1-C10-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W2-C10-S1",
+   "number": 57,
+   "floor_id": "F0",
+   "wall_id": "W2",
+   "course": 10,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2798,
+   "start_mm": 0,
+   "origin": {
+    "x": 3899,
+    "y": 101,
+    "z": 2500
+   },
+   "direction": {
+    "x": 0,
+    "y": 1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.14695,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W2-C10-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 57,
+   "qr_payload": "lappilog:small-demo:F0-W2-C10-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C10-S1",
+   "number": 58,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 10,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 4298,
+   "start_mm": -250,
+   "origin": {
+    "x": 4149,
+    "y": 2899,
+    "z": 2500
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.22573,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C10-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 58,
+   "qr_payload": "lappilog:small-demo:F0-W3-C10-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W4-C10-S1",
+   "number": 59,
+   "floor_id": "F0",
+   "wall_id": "W4",
+   "course": 10,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2798,
+   "start_mm": 0,
+   "origin": {
+    "x": 101,
+    "y": 2899,
+    "z": 2500
+   },
+   "direction": {
+    "x": 0,
+    "y": -1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.14695,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W4-C10-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 59,
+   "qr_payload": "lappilog:small-demo:F0-W4-C10-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C11-S1",
+   "number": 60,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 11,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3798,
+   "start_mm": 0,
+   "origin": {
+    "x": 101,
+    "y": 101,
+    "z": 2750
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.19947,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C11-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 60,
+   "qr_payload": "lappilog:small-demo:F0-W1-C11-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W2-C11-S1",
+   "number": 61,
+   "floor_id": "F0",
+   "wall_id": "W2",
+   "course": 11,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3298,
+   "start_mm": -250,
+   "origin": {
+    "x": 3899,
+    "y": -149,
+    "z": 2750
+   },
+   "direction": {
+    "x": 0,
+    "y": 1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.17321,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W2-C11-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 61,
+   "qr_payload": "lappilog:small-demo:F0-W2-C11-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C11-S1",
+   "number": 62,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 11,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3798,
+   "start_mm": 0,
+   "origin": {
+    "x": 3899,
+    "y": 2899,
+    "z": 2750
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.19947,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C11-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 62,
+   "qr_payload": "lappilog:small-demo:F0-W3-C11-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W4-C11-S1",
+   "number": 63,
+   "floor_id": "F0",
+   "wall_id": "W4",
+   "course": 11,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3298,
+   "start_mm": -250,
+   "origin": {
+    "x": 101,
+    "y": 3149,
+    "z": 2750
+   },
+   "direction": {
+    "x": 0,
+    "y": -1
+   },
+   "height_mm": 260,
+   "top_cut": null,
+   "volume_m3": 0.17321,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W4-C11-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 63,
+   "qr_payload": "lappilog:small-demo:F0-W4-C11-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C12-S1",
+   "number": 64,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 12,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3498,
+   "start_mm": 150,
+   "origin": {
+    "x": 251,
+    "y": 101,
+    "z": 3000
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": {
+    "start_height_mm": 126.6027852589572,
+    "end_height_mm": 126.6027852589572
+   },
+   "volume_m3": 0.18371,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C12-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 64,
+   "qr_payload": "lappilog:small-demo:F0-W1-C12-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C12-S1",
+   "number": 65,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 12,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 3498,
+   "start_mm": 150,
+   "origin": {
+    "x": 3749,
+    "y": 2899,
+    "z": 3000
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": {
+    "start_height_mm": 126.6027852589572,
+    "end_height_mm": 126.6027852589572
+   },
+   "volume_m3": 0.18371,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C12-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 65,
+   "qr_payload": "lappilog:small-demo:F0-W3-C12-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C13-S1",
+   "number": 66,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 13,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2198,
+   "start_mm": 800,
+   "origin": {
+    "x": 901,
+    "y": 101,
+    "z": 3250
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": {
+    "start_height_mm": 251.88152138110502,
+    "end_height_mm": 251.88152138110502
+   },
+   "volume_m3": 0.11544,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C13-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 66,
+   "qr_payload": "lappilog:small-demo:F0-W1-C13-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C13-S1",
+   "number": 67,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 13,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 2198,
+   "start_mm": 800,
+   "origin": {
+    "x": 3099,
+    "y": 2899,
+    "z": 3250
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": {
+    "start_height_mm": 251.88152138110502,
+    "end_height_mm": 251.88152138110502
+   },
+   "volume_m3": 0.11544,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C13-S1-M1",
+     "kind": "corner_notch",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 67,
+   "qr_payload": "lappilog:small-demo:F0-W3-C13-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W1-C14-S1",
+   "number": 68,
+   "floor_id": "F0",
+   "wall_id": "W1",
+   "course": 14,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1898,
+   "start_mm": 950,
+   "origin": {
+    "x": 1051,
+    "y": 101,
+    "z": 3500
+   },
+   "direction": {
+    "x": 1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": {
+    "start_height_mm": 88.48430664006219,
+    "end_height_mm": 88.48430664006219
+   },
+   "volume_m3": 0.09968,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W1-C14-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 68,
+   "qr_payload": "lappilog:small-demo:F0-W1-C14-S1",
+   "cost_eur": null
+  },
+  {
+   "id": "F0-W3-C14-S1",
+   "number": 69,
+   "floor_id": "F0",
+   "wall_id": "W3",
+   "course": 14,
+   "segment": 0,
+   "profile_id": "vaara-stabil-202x260",
+   "length_mm": 1898,
+   "start_mm": 950,
+   "origin": {
+    "x": 2949,
+    "y": 2899,
+    "z": 3500
+   },
+   "direction": {
+    "x": -1,
+    "y": 0
+   },
+   "height_mm": 260,
+   "top_cut": {
+    "start_height_mm": 88.48430664006219,
+    "end_height_mm": 88.48430664006219
+   },
+   "volume_m3": 0.09968,
+   "weight_kg": null,
+   "machining": [
+    {
+     "id": "F0-W3-C14-S1-M1",
+     "kind": "end_cut",
+     "position_mm": 0,
+     "length_mm": null,
+     "params": {}
+    }
+   ],
+   "joint_ids": [],
+   "assembly_order": 69,
+   "qr_payload": "lappilog:small-demo:F0-W3-C14-S1",
+   "cost_eur": null
+  }
+ ],
+ "joints": [],
+ "issues": [
+  {
+   "code": "EFFECTIVE_HEIGHT_SIMULATED",
+   "severity": "blocks_production",
+   "message": "Tehollinen nousukorkeus on simulaatioarvo (250 mm), ei valmistajan vahvistama.",
+   "entity_id": "vaara-stabil-202x260"
+  },
+  {
+   "code": "FIXTURE_DEMO",
+   "severity": "info",
+   "message": "Esittelyfixture: geometria ei ole moottorin tuottamaa.",
+   "entity_id": null
+  }
+ ],
+ "production_blocked": true
+}

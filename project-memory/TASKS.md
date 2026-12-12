@@ -6,10 +6,10 @@ Muoto: tunniste · vastuu · tila · riippuvuudet. Yksityiskohdat toimeksiannois
 - T-000 · pääagentti · valmis · repo-runko, agentit, muisti, model.py, API.md, siemenkirjasto, testirakennus
 
 ## Aalto 1 (rinnakkain)
-- T-001 · vaara-material-specialist · käynnissä · – · Vaara-kirjasto lähteineen, VAARA_MATERIALS.md, VAARA_VERIFIED_DATA.md, puuttuvat tiedot
-- T-002 · geometry-engineer (+ log-construction-specialistin säännöt) · käynnissä · model.py · spec → GeneratedModel: hirsikerrat, nurkat, T-liitokset, aukot, päätykolmiot, numerointi, testit, GEOMETRY_ENGINE.md, LOG_RULES.md
-- T-003 · optimization-engineer · käynnissä · model.py · katkaisuoptimointi + kustannukset + esimerkkihinnasto, testit, MATERIAL_OPTIMIZATION.md
-- T-004 · frontend-developer · käynnissä · API.md · Next.js-käyttöliittymä (3D, 2D, paneelit, chat) fixture-datalla
+- T-001 · vaara-material-specialist · valmis · – · Vaara-kirjasto lähteineen, VAARA_MATERIALS.md, VAARA_VERIFIED_DATA.md, puuttuvat tiedot
+- T-002 · geometry-engineer (+ log-construction-specialistin säännöt) · valmis · model.py · spec → GeneratedModel: hirsikerrat, nurkat, T-liitokset, aukot, päätykolmiot, numerointi, testit, GEOMETRY_ENGINE.md, LOG_RULES.md
+- T-003 · optimization-engineer · valmis · model.py · katkaisuoptimointi + kustannukset + esimerkkihinnasto, testit, MATERIAL_OPTIMIZATION.md
+- T-004 · frontend-developer · valmis · API.md · Next.js-käyttöliittymä (3D, 2D, paneelit, chat) fixture-datalla
 
 ## Aalto 2
 - T-005 · backend-developer + database-engineer · odottaa T-002 · FastAPI, PostgreSQL, työkalut, undo/redo, versiot, viennit (CSV/PDF)

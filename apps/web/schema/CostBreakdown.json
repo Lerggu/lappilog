@@ -1,0 +1,109 @@
+{
+ "$defs": {
+  "CostLine": {
+   "additionalProperties": false,
+   "properties": {
+    "category": {
+     "title": "Category",
+     "type": "string"
+    },
+    "description": {
+     "title": "Description",
+     "type": "string"
+    },
+    "quantity": {
+     "title": "Quantity",
+     "type": "number"
+    },
+    "unit": {
+     "enum": [
+      "m3",
+      "jm",
+      "m2",
+      "kpl",
+      "h",
+      "km",
+      "tyosto",
+      "er\u00e4"
+     ],
+     "title": "Unit",
+     "type": "string"
+    },
+    "unit_price_eur": {
+     "title": "Unit Price Eur",
+     "type": "number"
+    },
+    "total_eur": {
+     "title": "Total Eur",
+     "type": "number"
+    },
+    "is_example_price": {
+     "default": true,
+     "title": "Is Example Price",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "category",
+    "description",
+    "quantity",
+    "unit",
+    "unit_price_eur",
+    "total_eur"
+   ],
+   "title": "CostLine",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "currency": {
+   "const": "EUR",
+   "default": "EUR",
+   "title": "Currency",
+   "type": "string"
+  },
+  "internal_lines": {
+   "items": {
+    "$ref": "#/$defs/CostLine"
+   },
+   "title": "Internal Lines",
+   "type": "array"
+  },
+  "internal_total_eur": {
+   "title": "Internal Total Eur",
+   "type": "number"
+  },
+  "margin_pct": {
+   "title": "Margin Pct",
+   "type": "number"
+  },
+  "vat_pct": {
+   "title": "Vat Pct",
+   "type": "number"
+  },
+  "customer_total_excl_vat_eur": {
+   "title": "Customer Total Excl Vat Eur",
+   "type": "number"
+  },
+  "customer_total_incl_vat_eur": {
+   "title": "Customer Total Incl Vat Eur",
+   "type": "number"
+  },
+  "contains_example_prices": {
+   "title": "Contains Example Prices",
+   "type": "boolean"
+  }
+ },
+ "required": [
+  "internal_lines",
+  "internal_total_eur",
+  "margin_pct",
+  "vat_pct",
+  "customer_total_excl_vat_eur",
+  "customer_total_incl_vat_eur",
+  "contains_example_prices"
+ ],
+ "title": "CostBreakdown",
+ "type": "object"
+}

@@ -1,0 +1,167 @@
+"use client";
+import { useState, type ReactNode } from "react";
+import { useStore } from "@/lib/store";
+import { allOpenings, allWalls, fmtMm, profileWidth } from "@/lib/geometry";
+import { removeOpening, setLogProfile, setRoofPitch, updateDimensions, updateOpening, type ToolCall } from "@/lib/tools";
+import { CostsView, CuttingPlanView } from "./Materials";
+import type { Issue } from "@/types";
+
+function Section({ title, children, open = true }: { title: string; children: ReactNode; open?: boolean }) {
+  return (
+    <details open={open} className="border-b">
+      <summary className="px-3 py-2 font-medium cursor-pointer select-none bg-slate-50 hover:bg-slate-100">{title}</summary>
+      <div className="p-3">{children}</div>
+    </details>
+  );
+}
+
+function NumField({ label, value, onCommit, disabled, step = 1 }: { label: string; value: number; onCommit: (v: number) => void; disabled?: boolean; step?: number }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const v = draft ?? String(value);
+  const commit = () => { const n = Number((draft ?? "").replace(",", ".")); if (draft !== null && Number.isFinite(n) && n !== value) onCommit(n); setDraft(null); };
+  return (
+    <label className="flex items-center justify-between gap-2 text-sm py-0.5">
+      <span>{label}</span>
+      <input type="number" step={step} value={v} disabled={disabled} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+        className="w-24 border rounded px-1 py-0.5 text-right disabled:bg-slate-100" />
+    </label>
+  );
+}
+
+const SEV: Record<string, { cls: string; label: string }> = {
+  info: { cls: "bg-sky-50 border-sky-300 text-sky-900", label: "Tieto" },
+  warning: { cls: "bg-amber-50 border-amber-300 text-amber-900", label: "Varoitus" },
+  error: { cls: "bg-red-50 border-red-400 text-red-900", label: "Virhe" },
+  blocks_production: { cls: "bg-orange-50 border-orange-400 text-orange-900", label: "Estää tuotannon" },
+};
+
+export function IssueList({ issues }: { issues: Issue[] }) {
+  const select = useStore((s) => s.select);
+  if (!issues.length) return <p className="text-sm text-slate-500">Ei varoituksia.</p>;
+  return (
+    <ul className="space-y-1">
+      {issues.map((i, k) => (
+        <li key={k} className={`border rounded px-2 py-1 text-xs ${SEV[i.severity].cls}`}>
+          <span className="font-semibold">{SEV[i.severity].label}</span> <span className="opacity-70">{i.code}</span>
+          <div>{i.message}</div>
+          {i.entity_id && <button className="underline opacity-80" onClick={() => select({ kind: "opening", id: i.entity_id! })}>{i.entity_id}</button>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Selected() {
+  const { selection, model, spec, library, runTool } = useStore();
+  if (!selection || !model || !spec) return <p className="text-sm text-slate-500">Valitse hirsi, seinä tai aukko näkymästä.</p>;
+  const call = (c: ToolCall, locked?: { locked: boolean }) => runTool(c.tool, c.args, { lockedEntity: locked });
+
+  if (selection.kind === "log") {
+    const l = model.logs.find((x) => x.id === selection.id);
+    if (!l) return <p className="text-sm">Hirttä ei löydy.</p>;
+    return (
+      <div className="text-sm space-y-1">
+        <div className="text-lg font-semibold">Hirsi #{l.number}</div>
+        <dl className="grid grid-cols-2 gap-x-2">
+          <dt>Tunnus</dt><dd className="text-right break-all">{l.id}</dd>
+          <dt>Seinä</dt><dd className="text-right">{l.wall_id}</dd>
+          <dt>Hirsikerta</dt><dd className="text-right">{l.course + 1}</dd>
+          <dt>Profiili</dt><dd className="text-right break-all">{l.profile_id}</dd>
+          <dt>Pituus</dt><dd className="text-right">{fmtMm(l.length_mm)}</dd>
+          <dt>Tilavuus</dt><dd className="text-right">{l.volume_m3.toFixed(4)} m³</dd>
+          <dt>Asennusjärjestys</dt><dd className="text-right">{l.assembly_order}</dd>
+          <dt>Paino</dt><dd className="text-right">{l.weight_kg == null ? "–" : `${l.weight_kg} kg`}</dd>
+        </dl>
+        <div className="font-medium mt-2">Työstöt ({l.machining?.length ?? 0})</div>
+        {l.machining?.length ? (
+          <ul className="text-xs list-disc pl-4">
+            {l.machining.map((m) => <li key={m.id}>{m.kind} @ {m.position_mm} mm{m.length_mm ? `, ${m.length_mm} mm` : ""}</li>)}
+          </ul>
+        ) : <p className="text-xs text-slate-500">Ei työstöjä.</p>}
+        <div className="font-medium mt-2">QR-sisältö</div>
+        <code className="text-xs break-all block bg-slate-100 rounded p-1">{l.qr_payload}</code>
+      </div>
+    );
+  }
+  if (selection.kind === "wall") {
+    const w = allWalls(spec).find((x) => x.id === selection.id);
+    if (!w) return null;
+    return (
+      <div className="text-sm space-y-2">
+        <div className="text-lg font-semibold">Seinä {w.id} {w.locked && <span title="Lukittu">🔒</span>}</div>
+        <div>{w.kind === "exterior" ? "Ulkoseinä" : "Väliseinä"}</div>
+        <label className="block">Hirsiprofiili
+          <select className="block w-full border rounded px-1 py-1 mt-0.5" value={w.profile_id}
+            onChange={(e) => call(setLogProfile(w.id, e.target.value), w)}>
+            {library?.profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {!library?.profiles.some((p) => p.id === w.profile_id) && <option value={w.profile_id}>{w.profile_id}</option>}
+          </select>
+        </label>
+        <div>Paksuus {fmtMm(profileWidth(library, w.profile_id))}</div>
+      </div>
+    );
+  }
+  const o = allOpenings(spec).find((x) => x.id === selection.id);
+  if (!o) return null;
+  return (
+    <div className="text-sm space-y-1">
+      <div className="text-lg font-semibold">{o.kind === "door" ? "Ovi" : "Ikkuna"} {o.id} {o.locked && <span title="Lukittu">🔒</span>}</div>
+      <NumField label="Siirtymä (mm)" value={o.offset_mm} onCommit={(v) => call(updateOpening(o.id, { offset_mm: v }), o)} />
+      <NumField label="Leveys (mm)" value={o.width_mm} onCommit={(v) => call(updateOpening(o.id, { width_mm: v }), o)} />
+      <NumField label="Korkeus (mm)" value={o.height_mm} onCommit={(v) => call(updateOpening(o.id, { height_mm: v }), o)} />
+      <NumField label="Reunan korkeus (mm)" value={o.sill_mm} onCommit={(v) => call(updateOpening(o.id, { sill_mm: v }), o)} />
+      <button className="mt-2 text-red-700 border border-red-300 rounded px-2 py-1 hover:bg-red-50"
+        onClick={() => call(removeOpening(o.id), o)}>Poista aukko</button>
+    </div>
+  );
+}
+
+export default function RightPanel() {
+  const { spec, model, runTool, select, library, mock } = useStore();
+  if (!spec || !model) return <aside className="p-3 text-sm text-slate-500">Ladataan…</aside>;
+  const ext = allWalls(spec).filter((w) => w.kind === "exterior");
+  const xs = ext.flatMap((w) => [w.start.x, w.end.x]), ys = ext.flatMap((w) => [w.start.y, w.end.y]);
+  const t = ext.length ? profileWidth(library, ext[0].profile_id) : 0;
+  const outerW = xs.length ? Math.round(Math.max(...xs) - Math.min(...xs) + t) : 0;
+  const outerD = ys.length ? Math.round(Math.max(...ys) - Math.min(...ys) + t) : 0;
+  const run = (c: ToolCall) => runTool(c.tool, c.args);
+  const profileIds = Array.from(new Set(allWalls(spec).map((w) => w.profile_id)));
+  const openings = allOpenings(spec);
+  return (
+    <aside className="h-full overflow-auto text-slate-800">
+      <Section title="Valinta"><Selected /></Section>
+      <Section title="Mitat">
+        <NumField label="Ulkomitta leveys (mm)" value={outerW} onCommit={(v) => run(updateDimensions({ width_mm: v }))} />
+        <NumField label="Ulkomitta syvyys (mm)" value={outerD} onCommit={(v) => run(updateDimensions({ depth_mm: v }))} />
+        <NumField label="Tavoiteseinäkorkeus (mm)" value={spec.target_wall_height_mm} onCommit={(v) => run(updateDimensions({ target_wall_height_mm: v }))} />
+        <NumField label="Kattokaltevuus (°)" value={spec.roof.pitch_deg} onCommit={(v) => run(setRoofPitch(v))} />
+        <p className="text-xs text-slate-500 mt-1">Seinäkorkeus toteutuu: {model.walls.map((w) => `${w.wall_id} ${fmtMm(w.top_z_mm)}`).join(", ")}</p>
+        {mock && <p className="text-xs text-amber-700 mt-1">Esittelytila: muutokset vaativat palvelimen.</p>}
+      </Section>
+      <Section title="Materiaalit ja profiili">
+        <ul className="text-sm space-y-0.5">
+          {profileIds.map((id) => {
+            const p = library?.profiles.find((x) => x.id === id);
+            return (
+              <li key={id}>{p?.name ?? id}{p && <span className="text-xs text-slate-500"> · {p.width_mm}×{p.height_mm} · tehollinen nousu {p.effective_course_height.value ?? "–"} mm ({p.effective_course_height.status})</span>}</li>
+            );
+          })}
+        </ul>
+        <p className="text-xs text-slate-500 mt-1">Laji: {library?.profiles[0]?.species.join(" / ") || "–"} · kirjasto {library?.version ?? "–"}</p>
+      </Section>
+      <Section title={`Aukot (${openings.length})`}>
+        <ul className="text-sm space-y-0.5">
+          {openings.map((o) => (
+            <li key={o.id}><button className="hover:underline" onClick={() => select({ kind: "opening", id: o.id })}>
+              {o.locked ? "🔒 " : ""}{o.id} · {o.kind === "door" ? "ovi" : "ikkuna"} {o.width_mm}×{o.height_mm} · seinä {o.wall_id}
+            </button></li>
+          ))}
+        </ul>
+      </Section>
+      <Section title="Kustannukset"><CostsView /></Section>
+      <Section title="Hukka ja katkaisusuunnitelma"><CuttingPlanView /></Section>
+      <Section title={`Varoitukset (${model.issues.length})`}><IssueList issues={model.issues} /></Section>
+    </aside>
+  );
+}

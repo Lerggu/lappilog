@@ -1,0 +1,19 @@
+{
+  "manufacturer": "vaara",
+  "_meta": {
+    "source": "Ei vahvistettuja liitostietoja",
+    "version": "0.2",
+    "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+    "date": "2026-12-12",
+    "status": "missing"
+  },
+  "note": "Nurkka-, T- ja jatkosliitosten geometriaa ja sääntöjä ei löytynyt julkisista lähteistä. Pyydettävä Vaaralta (OQ-V-007).",
+  "joints": [],
+  "pontti": {
+    "value": null,
+    "unit": null,
+    "status": "missing",
+    "source": null,
+    "note": null
+  }
+}

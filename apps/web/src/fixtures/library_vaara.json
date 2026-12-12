@@ -1,0 +1,317 @@
+{
+ "manufacturer": "vaara",
+ "version": "0.2",
+ "profiles": [
+  {
+   "id": "vaara-stabil-110x210",
+   "product_code": null,
+   "name": "VAARA Stabil 110 × 210",
+   "width_mm": 110,
+   "height_mm": 210,
+   "effective_course_height": {
+    "value": 200,
+    "unit": "mm",
+    "status": "simulated",
+    "source": null,
+    "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla. Ei lähdettä löytynyt (katalogi, vaaranpalkki.fi, Puuinfo, ETA-sivu tarkistettu 2026-12-12)."
+   },
+   "raw_material_id": "vaara-raw-116x237",
+   "species": [
+    "mänty",
+    "kuusi"
+   ],
+   "density_kg_m3": {
+    "value": null,
+    "unit": "kg/m3",
+    "status": "missing",
+    "source": null,
+    "note": "Ei löydy tarkistetuista lähteistä."
+   },
+   "status": "preliminary",
+   "_sources": {
+    "nominal_dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED)",
+    "species": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6 ('mänty- tai kuusipintaisena'); https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/"
+   }
+  },
+  {
+   "id": "vaara-stabil-110x260",
+   "product_code": null,
+   "name": "VAARA Stabil 110 × 260",
+   "width_mm": 110,
+   "height_mm": 260,
+   "effective_course_height": {
+    "value": 250,
+    "unit": "mm",
+    "status": "simulated",
+    "source": null,
+    "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla. Ei lähdettä löytynyt (katalogi, vaaranpalkki.fi, Puuinfo, ETA-sivu tarkistettu 2026-12-12)."
+   },
+   "raw_material_id": "vaara-raw-116x288",
+   "species": [
+    "mänty",
+    "kuusi"
+   ],
+   "density_kg_m3": {
+    "value": null,
+    "unit": "kg/m3",
+    "status": "missing",
+    "source": null,
+    "note": "Ei löydy tarkistetuista lähteistä."
+   },
+   "status": "preliminary",
+   "_sources": {
+    "nominal_dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED)",
+    "species": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6 ('mänty- tai kuusipintaisena'); https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/"
+   }
+  },
+  {
+   "id": "vaara-stabil-134x210",
+   "product_code": null,
+   "name": "VAARA Stabil 134 × 210",
+   "width_mm": 134,
+   "height_mm": 210,
+   "effective_course_height": {
+    "value": 200,
+    "unit": "mm",
+    "status": "simulated",
+    "source": null,
+    "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla. Ei lähdettä löytynyt (katalogi, vaaranpalkki.fi, Puuinfo, ETA-sivu tarkistettu 2026-12-12)."
+   },
+   "raw_material_id": "vaara-raw-141x237",
+   "species": [
+    "mänty",
+    "kuusi"
+   ],
+   "density_kg_m3": {
+    "value": null,
+    "unit": "kg/m3",
+    "status": "missing",
+    "source": null,
+    "note": "Ei löydy tarkistetuista lähteistä."
+   },
+   "status": "preliminary",
+   "_sources": {
+    "nominal_dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED)",
+    "species": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6 ('mänty- tai kuusipintaisena'); https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/"
+   }
+  },
+  {
+   "id": "vaara-stabil-134x260",
+   "product_code": null,
+   "name": "VAARA Stabil 134 × 260",
+   "width_mm": 134,
+   "height_mm": 260,
+   "effective_course_height": {
+    "value": 250,
+    "unit": "mm",
+    "status": "simulated",
+    "source": null,
+    "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla. Ei lähdettä löytynyt (katalogi, vaaranpalkki.fi, Puuinfo, ETA-sivu tarkistettu 2026-12-12)."
+   },
+   "raw_material_id": "vaara-raw-141x288",
+   "species": [
+    "mänty",
+    "kuusi"
+   ],
+   "density_kg_m3": {
+    "value": null,
+    "unit": "kg/m3",
+    "status": "missing",
+    "source": null,
+    "note": "Ei löydy tarkistetuista lähteistä."
+   },
+   "status": "preliminary",
+   "_sources": {
+    "nominal_dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED); https://vaaranpalkki.fi/ (valmistajan verkkosivu)",
+    "species": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6 ('mänty- tai kuusipintaisena'); https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/"
+   }
+  },
+  {
+   "id": "vaara-stabil-202x260",
+   "product_code": null,
+   "name": "VAARA Stabil 202 × 260",
+   "width_mm": 202,
+   "height_mm": 260,
+   "effective_course_height": {
+    "value": 250,
+    "unit": "mm",
+    "status": "simulated",
+    "source": null,
+    "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla. Ei lähdettä löytynyt (katalogi, vaaranpalkki.fi, Puuinfo, ETA-sivu tarkistettu 2026-12-12)."
+   },
+   "raw_material_id": "vaara-raw-210x288",
+   "species": [
+    "mänty",
+    "kuusi"
+   ],
+   "density_kg_m3": {
+    "value": null,
+    "unit": "kg/m3",
+    "status": "missing",
+    "source": null,
+    "note": "Ei löydy tarkistetuista lähteistä."
+   },
+   "status": "preliminary",
+   "_sources": {
+    "nominal_dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED); https://vaaranpalkki.fi/ (valmistajan verkkosivu)",
+    "species": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6 ('mänty- tai kuusipintaisena'); https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/"
+   }
+  },
+  {
+   "id": "vaara-stabil-240x260",
+   "product_code": null,
+   "name": "VAARA Stabil 240 × 260",
+   "width_mm": 240,
+   "height_mm": 260,
+   "effective_course_height": {
+    "value": 250,
+    "unit": "mm",
+    "status": "simulated",
+    "source": null,
+    "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla. Ei lähdettä löytynyt (katalogi, vaaranpalkki.fi, Puuinfo, ETA-sivu tarkistettu 2026-12-12)."
+   },
+   "raw_material_id": "vaara-raw-248x288",
+   "species": [
+    "mänty",
+    "kuusi"
+   ],
+   "density_kg_m3": {
+    "value": null,
+    "unit": "kg/m3",
+    "status": "missing",
+    "source": null,
+    "note": "Ei löydy tarkistetuista lähteistä."
+   },
+   "status": "preliminary",
+   "_sources": {
+    "nominal_dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED)",
+    "species": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6 ('mänty- tai kuusipintaisena'); https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/"
+   }
+  },
+  {
+   "id": "vaara-stabil-270x260",
+   "product_code": null,
+   "name": "VAARA Stabil 270 × 260",
+   "width_mm": 270,
+   "height_mm": 260,
+   "effective_course_height": {
+    "value": 250,
+    "unit": "mm",
+    "status": "simulated",
+    "source": null,
+    "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla. Ei lähdettä löytynyt (katalogi, vaaranpalkki.fi, Puuinfo, ETA-sivu tarkistettu 2026-12-12)."
+   },
+   "raw_material_id": "vaara-raw-278x288",
+   "species": [
+    "mänty",
+    "kuusi"
+   ],
+   "density_kg_m3": {
+    "value": null,
+    "unit": "kg/m3",
+    "status": "missing",
+    "source": null,
+    "note": "Ei löydy tarkistetuista lähteistä."
+   },
+   "status": "preliminary",
+   "_sources": {
+    "nominal_dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED); https://vaaranpalkki.fi/ (valmistajan verkkosivu)",
+    "species": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6 ('mänty- tai kuusipintaisena'); https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/"
+   }
+  }
+ ],
+ "raw_materials": [
+  {
+   "id": "vaara-raw-116x237",
+   "width_mm": 116,
+   "height_mm": 237,
+   "standard_lengths_mm": [
+    12200
+   ],
+   "status": "preliminary",
+   "_sources": {
+    "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+    "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
+   }
+  },
+  {
+   "id": "vaara-raw-116x288",
+   "width_mm": 116,
+   "height_mm": 288,
+   "standard_lengths_mm": [
+    12200
+   ],
+   "status": "preliminary",
+   "_sources": {
+    "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+    "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
+   }
+  },
+  {
+   "id": "vaara-raw-141x237",
+   "width_mm": 141,
+   "height_mm": 237,
+   "standard_lengths_mm": [
+    12200
+   ],
+   "status": "preliminary",
+   "_sources": {
+    "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+    "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
+   },
+   "_note": "LÄHDE-ERO: katalogi s.6 antaa 237; Puuinfo-listaus (4.2.2025) antaa '141x238x12 200 mm'. Käytetään 237 (katalogi, valmistajan dokumentti) kunnes Vaara vahvistaa. Ks. OQ-V-001."
+  },
+  {
+   "id": "vaara-raw-141x288",
+   "width_mm": 141,
+   "height_mm": 288,
+   "standard_lengths_mm": [
+    12200
+   ],
+   "status": "preliminary",
+   "_sources": {
+    "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+    "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
+   }
+  },
+  {
+   "id": "vaara-raw-210x288",
+   "width_mm": 210,
+   "height_mm": 288,
+   "standard_lengths_mm": [
+    12200
+   ],
+   "status": "preliminary",
+   "_sources": {
+    "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+    "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
+   }
+  },
+  {
+   "id": "vaara-raw-248x288",
+   "width_mm": 248,
+   "height_mm": 288,
+   "standard_lengths_mm": [
+    12200
+   ],
+   "status": "preliminary",
+   "_sources": {
+    "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+    "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
+   }
+  },
+  {
+   "id": "vaara-raw-278x288",
+   "width_mm": 278,
+   "height_mm": 288,
+   "standard_lengths_mm": [
+    12200
+   ],
+   "status": "preliminary",
+   "_sources": {
+    "dimensions": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+    "standard_length": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/ (listaus '… x 12 200 mm'; ei valmistajan dokumentti)"
+   }
+  }
+ ]
+}

@@ -1,0 +1,123 @@
+import type {
+  ChatResponse, Library, Materials, Project, ProjectDetail, ToolName, ToolResult, VersionEntry,
+  GeneratedModel,
+} from "@/types";
+
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+export const FORCE_MOCK = process.env.NEXT_PUBLIC_MOCK === "1";
+const TOKEN_KEY = "lappilog.token";
+
+/** Tyypitetty virhe. code vastaa API:n `detail.code`-kenttää tai on paikallinen (NETWORK, UNAUTHORIZED ...). */
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string, public detail?: unknown) {
+    super(message);
+    this.name = "ApiError";
+  }
+  get isLocked() { return this.status === 409 && this.code === "LOCKED_FIELD"; }
+  get isNetwork() { return this.status === 0; }
+}
+
+export function getToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(TOKEN_KEY);
+}
+export function setToken(t: string | null) {
+  if (typeof window === "undefined") return;
+  if (t) window.localStorage.setItem(TOKEN_KEY, t); else window.localStorage.removeItem(TOKEN_KEY);
+}
+
+async function parseError(res: Response): Promise<ApiError> {
+  let code = `HTTP_${res.status}`;
+  let message = `Palvelinvirhe (${res.status})`;
+  let detail: unknown;
+  try {
+    const body = await res.json();
+    detail = body?.detail;
+    if (detail && typeof detail === "object" && "code" in detail) {
+      const d = detail as { code?: string; message?: string };
+      code = d.code ?? code;
+      message = d.message ?? message;
+    } else if (typeof detail === "string") message = detail;
+  } catch { /* ei JSON-runkoa */ }
+  if (res.status === 401 && code.startsWith("HTTP_")) code = "UNAUTHORIZED";
+  return new ApiError(res.status, code, message, detail);
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const tok = getToken();
+  if (tok) headers.Authorization = `Bearer ${tok}`;
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch {
+    throw new ApiError(0, "NETWORK", "Palvelimeen ei saatu yhteyttä");
+  }
+  if (!res.ok) throw await parseError(res);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export type ExportKind = "logs.csv" | "cutting.csv" | "report.pdf" | "model.json" | "purchase-order-draft.pdf";
+
+/** Yhteinen rajapinta, jonka sekä oikea API että mock toteuttavat. */
+export interface Backend {
+  readonly mock: boolean;
+  login(email: string, password: string): Promise<{ token: string }>;
+  listProjects(): Promise<Project[]>;
+  createProject(name: string, template?: "test_building" | "empty"): Promise<Project>;
+  getProject(id: string): Promise<ProjectDetail>;
+  getModel(id: string): Promise<GeneratedModel>;
+  getMaterials(id: string): Promise<Materials>;
+  getVersions(id: string): Promise<VersionEntry[]>;
+  undo(id: string): Promise<ToolResult>;
+  redo(id: string): Promise<ToolResult>;
+  callTool(id: string, tool: ToolName, args: Record<string, unknown>): Promise<ToolResult>;
+  chat(id: string, message: string): Promise<ChatResponse>;
+  getLibrary(manufacturer: string): Promise<Library>;
+  exportUrl(id: string, kind: ExportKind): string;
+}
+
+const P = (id: string) => `/api/projects/${encodeURIComponent(id)}`;
+
+export const realBackend: Backend = {
+  mock: false,
+  login: (email, password) => request("POST", "/api/auth/login", { email, password }),
+  listProjects: async () => {
+    const r = await request<Project[] | { projects: Project[] }>("GET", "/api/projects");
+    return Array.isArray(r) ? r : r.projects;
+  },
+  createProject: (name, template = "test_building") => request("POST", "/api/projects", { name, template }),
+  getProject: (id) => request("GET", P(id)),
+  getModel: (id) => request("GET", `${P(id)}/model`),
+  getMaterials: (id) => request("GET", `${P(id)}/materials`),
+  getVersions: async (id) => {
+    const r = await request<VersionEntry[] | { versions: VersionEntry[] }>("GET", `${P(id)}/versions`);
+    return Array.isArray(r) ? r : r.versions;
+  },
+  undo: (id) => request("POST", `${P(id)}/undo`),
+  redo: (id) => request("POST", `${P(id)}/redo`),
+  callTool: (id, tool, args) => request("POST", `${P(id)}/tools/${tool}`, args),
+  chat: (id, message) => request("POST", `${P(id)}/chat`, { message }),
+  getLibrary: (m) => request("GET", `/api/library/${encodeURIComponent(m)}`),
+  exportUrl: (id, kind) => `${API_URL}${P(id)}/export/${kind}`,
+};
+
+/** Lataa suojatun viennin (Bearer-tunnus) ja tallentaa tiedostona. */
+export async function downloadExport(url: string, filename: string): Promise<void> {
+  const tok = getToken();
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: tok ? { Authorization: `Bearer ${tok}` } : {} });
+  } catch {
+    throw new ApiError(0, "NETWORK", "Palvelimeen ei saatu yhteyttä");
+  }
+  if (!res.ok) throw await parseError(res);
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}

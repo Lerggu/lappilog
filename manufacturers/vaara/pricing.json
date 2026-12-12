@@ -1,0 +1,48 @@
+{
+  "_warning": "ESIMERKKIHINNAT – ei Vaaran hinnasto",
+  "is_example": true,
+  "manufacturer": "vaara",
+  "currency": "EUR",
+  "pricing_version": "0.1-example",
+  "vat_pct": 25.5,
+  "margin_pct": 18.0,
+  "overhead_pct": 8.0,
+  "raw_material": {
+    "_unit": "m3",
+    "vaara-raw-116x237": {"price": 520.0, "unit": "m3", "is_example": true},
+    "vaara-raw-116x288": {"price": 520.0, "unit": "m3", "is_example": true},
+    "vaara-raw-141x237": {"price": 520.0, "unit": "m3", "is_example": true},
+    "vaara-raw-141x288": {"price": 520.0, "unit": "m3", "is_example": true},
+    "vaara-raw-210x288": {"price": 540.0, "unit": "m3", "is_example": true},
+    "vaara-raw-248x288": {"price": 540.0, "unit": "m3", "is_example": true},
+    "vaara-raw-278x288": {"price": 540.0, "unit": "m3", "is_example": true}
+  },
+  "planing": {
+    "default": {"price": 2.4, "unit": "jm", "is_example": true}
+  },
+  "cross_cutting": {"price": 1.8, "unit": "kpl", "is_example": true, "_note": "€/katkaisu"},
+  "cnc": {
+    "corner_notch": {"price": 6.0, "unit": "tyosto", "is_example": true},
+    "t_notch": {"price": 6.0, "unit": "tyosto", "is_example": true},
+    "opening_cut": {"price": 4.0, "unit": "tyosto", "is_example": true},
+    "end_cut": {"price": 2.5, "unit": "tyosto", "is_example": true},
+    "gable_cut": {"price": 5.0, "unit": "tyosto", "is_example": true},
+    "dowel_hole": {"price": 1.2, "unit": "tyosto", "is_example": true},
+    "electrical": {"price": 3.5, "unit": "tyosto", "is_example": true}
+  },
+  "openings": {
+    "window": {"price": 420.0, "unit": "kpl", "is_example": true},
+    "door": {"price": 890.0, "unit": "kpl", "is_example": true}
+  },
+  "items": {
+    "roof": {"price": 95.0, "unit": "m2", "is_example": true},
+    "floor": {"price": 70.0, "unit": "m2", "is_example": true},
+    "foundation": {"price": 60.0, "unit": "m2", "is_example": true},
+    "insulation": {"price": 28.0, "unit": "m2", "is_example": true},
+    "accessories": {"price": 1.0, "unit": "erä", "is_example": true},
+    "hvac_electrical": {"price": 1.0, "unit": "erä", "is_example": true},
+    "labour": {"price": 52.0, "unit": "h", "is_example": true},
+    "packaging": {"price": 1.0, "unit": "erä", "is_example": true},
+    "transport": {"price": 2.2, "unit": "km", "is_example": true}
+  }
+}

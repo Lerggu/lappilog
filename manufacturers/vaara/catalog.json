@@ -1,0 +1,1331 @@
+{
+  "manufacturer": "vaara",
+  "catalog_version": "0.2",
+  "_meta": {
+    "source": "ks. documents/README.md",
+    "version": "0.2",
+    "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+    "date": "2026-12-12",
+    "status": "preliminary"
+  },
+  "product": {
+    "name": "VAARA Stabil™ (painumaton hirsi)",
+    "trade_name_eta": "Vaara Stabil (Non-settling log / Painumaton hirsi)",
+    "manufacturer": "Vaaran Palkki Oy",
+    "structure": {
+      "value": null,
+      "unit": null,
+      "status": "verified",
+      "source": "https://vaaranpalkki.fi/",
+      "note": "Liimapuupalkki: osa lamelleista pystyssä (painumista estävä 'selkäranka'), loput vaakasuorassa. Ei numeerista rakennetietoa (lamellimäärät, liimaus) julkisissa lähteissä."
+    },
+    "settlement": {
+      "value": null,
+      "unit": null,
+      "status": "preliminary",
+      "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+      "note": "Puuinfo: painumaa 'ei tarvitse huomioida tavanomaisilla painumisvaroilla'. Ei numeroarvoa. CLAUDE.md: painumaton ≠ täysin liikkumaton; liikevara jää suunnittelijan päätettäväksi."
+    },
+    "species": {
+      "value": null,
+      "unit": null,
+      "status": "preliminary",
+      "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf; https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+      "note": "Mänty tai kuusi (pintapuu), pohjoissuomalainen tiheäsyinen pienioksainen"
+    },
+    "density_kg_m3": {
+      "value": null,
+      "unit": null,
+      "status": "missing",
+      "source": null,
+      "note": null
+    },
+    "moisture_percent": {
+      "value": null,
+      "unit": "%",
+      "status": "missing",
+      "source": null,
+      "note": "Verkkosivu mainitsee kosteuden koneellisen valvonnan, ei arvoa. Katalogin 8 % koskee sahatavaraa, EI hirttä (s.13)."
+    },
+    "strength_class": {
+      "value": null,
+      "unit": null,
+      "status": "missing",
+      "source": null,
+      "note": "Katalogin C24–C35 koskee runkotavaraa (s.15), ei Stabil-hirttä"
+    },
+    "thermal_conductivity_W_mK": {
+      "value": null,
+      "unit": null,
+      "status": "missing",
+      "source": null,
+      "note": null
+    },
+    "standard_length_mm": {
+      "value": 12200,
+      "unit": "mm",
+      "status": "preliminary",
+      "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+      "note": null
+    },
+    "standards": {
+      "value": null,
+      "unit": null,
+      "status": "verified",
+      "source": "https://vaaranpalkki.fi/",
+      "note": "CE-merkintä, EN 14081-1, PEFC (verkkosivu)"
+    },
+    "quality_control": "Konenäkö ja kosteusmittarit; delaminaatiotestit tuotantoerittäin (vaaranpalkki.fi)",
+    "supply_forms": "Hirsiaihio (RAW) tai höylätty profiili (Puuinfo)"
+  },
+  "profiles": [
+    {
+      "id": "vaara-stabil-110x210",
+      "kind": "profile",
+      "product_code": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "nominal_width_mm": {
+        "value": 110,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED)",
+        "note": "Katalogi 2023, ajantasaisuutta ei vahvistettu valmistajalta"
+      },
+      "nominal_height_mm": {
+        "value": 210,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED)",
+        "note": null
+      },
+      "raw_material_id": "vaara-raw-116x237",
+      "effective_course_height_mm": {
+        "value": 200,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "Simulaatio, ei lähdettä"
+      },
+      "cross_section_area_mm2": {
+        "value": null,
+        "unit": "mm2",
+        "status": "missing",
+        "source": null,
+        "note": "Todellinen poikkileikkaus (laminointi, pontti) puuttuu; suorakulmio-oletus pw*ph vain luonnostilassa"
+      },
+      "tongue_groove": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "density_kg_m3": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "moisture_percent": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "strength_class": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "thermal_conductivity_W_mK": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "settlement_mm_per_m": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "tolerances": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "species": {
+        "value": null,
+        "unit": null,
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6; https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Pinta mänty tai kuusi (asiakas valitsee). Arvo on lista, ei numero."
+      },
+      "lengths_mm": {
+        "value": null,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Vakio 12 200 mm (Puuinfo, ei valmistajan dokumentti); max-pituus puuttuu"
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    },
+    {
+      "id": "vaara-stabil-110x260",
+      "kind": "profile",
+      "product_code": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "nominal_width_mm": {
+        "value": 110,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED)",
+        "note": "Katalogi 2023, ajantasaisuutta ei vahvistettu valmistajalta"
+      },
+      "nominal_height_mm": {
+        "value": 260,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED)",
+        "note": null
+      },
+      "raw_material_id": "vaara-raw-116x288",
+      "effective_course_height_mm": {
+        "value": 250,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "Simulaatio, ei lähdettä"
+      },
+      "cross_section_area_mm2": {
+        "value": null,
+        "unit": "mm2",
+        "status": "missing",
+        "source": null,
+        "note": "Todellinen poikkileikkaus (laminointi, pontti) puuttuu; suorakulmio-oletus pw*ph vain luonnostilassa"
+      },
+      "tongue_groove": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "density_kg_m3": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "moisture_percent": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "strength_class": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "thermal_conductivity_W_mK": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "settlement_mm_per_m": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "tolerances": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "species": {
+        "value": null,
+        "unit": null,
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6; https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Pinta mänty tai kuusi (asiakas valitsee). Arvo on lista, ei numero."
+      },
+      "lengths_mm": {
+        "value": null,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Vakio 12 200 mm (Puuinfo, ei valmistajan dokumentti); max-pituus puuttuu"
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    },
+    {
+      "id": "vaara-stabil-134x210",
+      "kind": "profile",
+      "product_code": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "nominal_width_mm": {
+        "value": 134,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED)",
+        "note": "Katalogi 2023, ajantasaisuutta ei vahvistettu valmistajalta"
+      },
+      "nominal_height_mm": {
+        "value": 210,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED)",
+        "note": null
+      },
+      "raw_material_id": "vaara-raw-141x237",
+      "effective_course_height_mm": {
+        "value": 200,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "Simulaatio, ei lähdettä"
+      },
+      "cross_section_area_mm2": {
+        "value": null,
+        "unit": "mm2",
+        "status": "missing",
+        "source": null,
+        "note": "Todellinen poikkileikkaus (laminointi, pontti) puuttuu; suorakulmio-oletus pw*ph vain luonnostilassa"
+      },
+      "tongue_groove": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "density_kg_m3": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "moisture_percent": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "strength_class": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "thermal_conductivity_W_mK": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "settlement_mm_per_m": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "tolerances": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "species": {
+        "value": null,
+        "unit": null,
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6; https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Pinta mänty tai kuusi (asiakas valitsee). Arvo on lista, ei numero."
+      },
+      "lengths_mm": {
+        "value": null,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Vakio 12 200 mm (Puuinfo, ei valmistajan dokumentti); max-pituus puuttuu"
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    },
+    {
+      "id": "vaara-stabil-134x260",
+      "kind": "profile",
+      "product_code": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "nominal_width_mm": {
+        "value": 134,
+        "unit": "mm",
+        "status": "verified",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED); https://vaaranpalkki.fi/ (valmistajan verkkosivu)",
+        "note": "Nimellismitta valmistajan verkkosivulla"
+      },
+      "nominal_height_mm": {
+        "value": 260,
+        "unit": "mm",
+        "status": "verified",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED); https://vaaranpalkki.fi/ (valmistajan verkkosivu)",
+        "note": null
+      },
+      "raw_material_id": "vaara-raw-141x288",
+      "effective_course_height_mm": {
+        "value": 250,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "Simulaatio, ei lähdettä"
+      },
+      "cross_section_area_mm2": {
+        "value": null,
+        "unit": "mm2",
+        "status": "missing",
+        "source": null,
+        "note": "Todellinen poikkileikkaus (laminointi, pontti) puuttuu; suorakulmio-oletus pw*ph vain luonnostilassa"
+      },
+      "tongue_groove": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "density_kg_m3": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "moisture_percent": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "strength_class": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "thermal_conductivity_W_mK": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "settlement_mm_per_m": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "tolerances": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "species": {
+        "value": null,
+        "unit": null,
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6; https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Pinta mänty tai kuusi (asiakas valitsee). Arvo on lista, ei numero."
+      },
+      "lengths_mm": {
+        "value": null,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Vakio 12 200 mm (Puuinfo, ei valmistajan dokumentti); max-pituus puuttuu"
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    },
+    {
+      "id": "vaara-stabil-202x260",
+      "kind": "profile",
+      "product_code": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "nominal_width_mm": {
+        "value": 202,
+        "unit": "mm",
+        "status": "verified",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED); https://vaaranpalkki.fi/ (valmistajan verkkosivu)",
+        "note": "Nimellismitta valmistajan verkkosivulla"
+      },
+      "nominal_height_mm": {
+        "value": 260,
+        "unit": "mm",
+        "status": "verified",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED); https://vaaranpalkki.fi/ (valmistajan verkkosivu)",
+        "note": null
+      },
+      "raw_material_id": "vaara-raw-210x288",
+      "effective_course_height_mm": {
+        "value": 250,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "Simulaatio, ei lähdettä"
+      },
+      "cross_section_area_mm2": {
+        "value": null,
+        "unit": "mm2",
+        "status": "missing",
+        "source": null,
+        "note": "Todellinen poikkileikkaus (laminointi, pontti) puuttuu; suorakulmio-oletus pw*ph vain luonnostilassa"
+      },
+      "tongue_groove": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "density_kg_m3": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "moisture_percent": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "strength_class": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "thermal_conductivity_W_mK": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "settlement_mm_per_m": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "tolerances": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "species": {
+        "value": null,
+        "unit": null,
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6; https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Pinta mänty tai kuusi (asiakas valitsee). Arvo on lista, ei numero."
+      },
+      "lengths_mm": {
+        "value": null,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Vakio 12 200 mm (Puuinfo, ei valmistajan dokumentti); max-pituus puuttuu"
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    },
+    {
+      "id": "vaara-stabil-240x260",
+      "kind": "profile",
+      "product_code": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "nominal_width_mm": {
+        "value": 240,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED)",
+        "note": "Katalogi 2023, ajantasaisuutta ei vahvistettu valmistajalta"
+      },
+      "nominal_height_mm": {
+        "value": 260,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED)",
+        "note": null
+      },
+      "raw_material_id": "vaara-raw-248x288",
+      "effective_course_height_mm": {
+        "value": 250,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "Simulaatio, ei lähdettä"
+      },
+      "cross_section_area_mm2": {
+        "value": null,
+        "unit": "mm2",
+        "status": "missing",
+        "source": null,
+        "note": "Todellinen poikkileikkaus (laminointi, pontti) puuttuu; suorakulmio-oletus pw*ph vain luonnostilassa"
+      },
+      "tongue_groove": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "density_kg_m3": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "moisture_percent": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "strength_class": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "thermal_conductivity_W_mK": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "settlement_mm_per_m": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "tolerances": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "species": {
+        "value": null,
+        "unit": null,
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6; https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Pinta mänty tai kuusi (asiakas valitsee). Arvo on lista, ei numero."
+      },
+      "lengths_mm": {
+        "value": null,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Vakio 12 200 mm (Puuinfo, ei valmistajan dokumentti); max-pituus puuttuu"
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    },
+    {
+      "id": "vaara-stabil-270x260",
+      "kind": "profile",
+      "product_code": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "nominal_width_mm": {
+        "value": 270,
+        "unit": "mm",
+        "status": "verified",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED); https://vaaranpalkki.fi/ (valmistajan verkkosivu)",
+        "note": "Nimellismitta valmistajan verkkosivulla"
+      },
+      "nominal_height_mm": {
+        "value": 260,
+        "unit": "mm",
+        "status": "verified",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5 (tuotekatalogi 2023, 'Saatavilla olevat vakiodimensiot', PROFILED); https://vaaranpalkki.fi/ (valmistajan verkkosivu)",
+        "note": null
+      },
+      "raw_material_id": "vaara-raw-278x288",
+      "effective_course_height_mm": {
+        "value": 250,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "Simulaatio, ei lähdettä"
+      },
+      "cross_section_area_mm2": {
+        "value": null,
+        "unit": "mm2",
+        "status": "missing",
+        "source": null,
+        "note": "Todellinen poikkileikkaus (laminointi, pontti) puuttuu; suorakulmio-oletus pw*ph vain luonnostilassa"
+      },
+      "tongue_groove": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "density_kg_m3": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "moisture_percent": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "strength_class": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "thermal_conductivity_W_mK": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "settlement_mm_per_m": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "tolerances": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "species": {
+        "value": null,
+        "unit": null,
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6; https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Pinta mänty tai kuusi (asiakas valitsee). Arvo on lista, ei numero."
+      },
+      "lengths_mm": {
+        "value": null,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Vakio 12 200 mm (Puuinfo, ei valmistajan dokumentti); max-pituus puuttuu"
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    }
+  ],
+  "raw_blanks": [
+    {
+      "id": "vaara-raw-116x237",
+      "kind": "raw_blank",
+      "width_mm": {
+        "value": 116,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": null
+      },
+      "height_mm": {
+        "value": 237,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": null
+      },
+      "standard_length_mm": {
+        "value": 12200,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": null
+      },
+      "max_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "min_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "planing_allowance_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    },
+    {
+      "id": "vaara-raw-116x288",
+      "kind": "raw_blank",
+      "width_mm": {
+        "value": 116,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": null
+      },
+      "height_mm": {
+        "value": 288,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": null
+      },
+      "standard_length_mm": {
+        "value": 12200,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": null
+      },
+      "max_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "min_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "planing_allowance_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    },
+    {
+      "id": "vaara-raw-141x237",
+      "kind": "raw_blank",
+      "width_mm": {
+        "value": 141,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": null
+      },
+      "height_mm": {
+        "value": 237,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": "LÄHDE-ERO: katalogi s.6 antaa 237; Puuinfo-listaus (4.2.2025) antaa '141x238x12 200 mm'. Käytetään 237 (katalogi, valmistajan dokumentti) kunnes Vaara vahvistaa. Ks. OQ-V-001."
+      },
+      "alt_height_mm_reported": {
+        "value": 238,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": "Puuinfo raportoi 238 vain tälle aihiolle (141×238)"
+      },
+      "standard_length_mm": {
+        "value": 12200,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": null
+      },
+      "max_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "min_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "planing_allowance_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    },
+    {
+      "id": "vaara-raw-141x288",
+      "kind": "raw_blank",
+      "width_mm": {
+        "value": 141,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": null
+      },
+      "height_mm": {
+        "value": 288,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": null
+      },
+      "standard_length_mm": {
+        "value": 12200,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": null
+      },
+      "max_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "min_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "planing_allowance_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    },
+    {
+      "id": "vaara-raw-210x288",
+      "kind": "raw_blank",
+      "width_mm": {
+        "value": 210,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": null
+      },
+      "height_mm": {
+        "value": 288,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": null
+      },
+      "standard_length_mm": {
+        "value": 12200,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": null
+      },
+      "max_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "min_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "planing_allowance_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    },
+    {
+      "id": "vaara-raw-248x288",
+      "kind": "raw_blank",
+      "width_mm": {
+        "value": 248,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": null
+      },
+      "height_mm": {
+        "value": 288,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": null
+      },
+      "standard_length_mm": {
+        "value": 12200,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": null
+      },
+      "max_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "min_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "planing_allowance_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    },
+    {
+      "id": "vaara-raw-278x288",
+      "kind": "raw_blank",
+      "width_mm": {
+        "value": 278,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": null
+      },
+      "height_mm": {
+        "value": 288,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.6 (tuotekatalogi 2023, RAW)",
+        "note": null
+      },
+      "standard_length_mm": {
+        "value": 12200,
+        "unit": "mm",
+        "status": "preliminary",
+        "source": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+        "note": null
+      },
+      "max_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "min_length_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "planing_allowance_mm": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "price": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "lead_time": {
+        "value": null,
+        "unit": null,
+        "status": "missing",
+        "source": null,
+        "note": null
+      }
+    }
+  ]
+}

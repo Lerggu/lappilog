@@ -1,0 +1,215 @@
+{
+ "$defs": {
+  "DataStatus": {
+   "description": "Teknisen tiedon vahvistusstatus (CLAUDE.md \u00a72, \u00a713).",
+   "enum": [
+    "verified",
+    "preliminary",
+    "simulated",
+    "missing"
+   ],
+   "title": "DataStatus",
+   "type": "string"
+  },
+  "LogProfile": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "product_code": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Product Code"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "width_mm": {
+     "title": "Width Mm",
+     "type": "number"
+    },
+    "height_mm": {
+     "title": "Height Mm",
+     "type": "number"
+    },
+    "effective_course_height": {
+     "$ref": "#/$defs/SourcedValue"
+    },
+    "raw_material_id": {
+     "title": "Raw Material Id",
+     "type": "string"
+    },
+    "species": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Species",
+     "type": "array"
+    },
+    "density_kg_m3": {
+     "$ref": "#/$defs/SourcedValue",
+     "default": {
+      "value": null,
+      "unit": null,
+      "status": "missing",
+      "source": null,
+      "note": null
+     }
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "preliminary"
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "width_mm",
+    "height_mm",
+    "effective_course_height",
+    "raw_material_id"
+   ],
+   "title": "LogProfile",
+   "type": "object"
+  },
+  "RawMaterialProfile": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "width_mm": {
+     "title": "Width Mm",
+     "type": "number"
+    },
+    "height_mm": {
+     "title": "Height Mm",
+     "type": "number"
+    },
+    "standard_lengths_mm": {
+     "items": {
+      "type": "number"
+     },
+     "title": "Standard Lengths Mm",
+     "type": "array"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "preliminary"
+    }
+   },
+   "required": [
+    "id",
+    "width_mm",
+    "height_mm",
+    "standard_lengths_mm"
+   ],
+   "title": "RawMaterialProfile",
+   "type": "object"
+  },
+  "SourcedValue": {
+   "additionalProperties": false,
+   "properties": {
+    "value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Value"
+    },
+    "unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unit"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "missing"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note"
+    }
+   },
+   "title": "SourcedValue",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "manufacturer": {
+   "title": "Manufacturer",
+   "type": "string"
+  },
+  "version": {
+   "title": "Version",
+   "type": "string"
+  },
+  "profiles": {
+   "items": {
+    "$ref": "#/$defs/LogProfile"
+   },
+   "title": "Profiles",
+   "type": "array"
+  },
+  "raw_materials": {
+   "items": {
+    "$ref": "#/$defs/RawMaterialProfile"
+   },
+   "title": "Raw Materials",
+   "type": "array"
+  }
+ },
+ "required": [
+  "manufacturer",
+  "version",
+  "profiles",
+  "raw_materials"
+ ],
+ "title": "Library",
+ "type": "object"
+}

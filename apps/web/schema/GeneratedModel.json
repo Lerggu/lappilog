@@ -1,0 +1,451 @@
+{
+ "$defs": {
+  "DataStatus": {
+   "description": "Teknisen tiedon vahvistusstatus (CLAUDE.md \u00a72, \u00a713).",
+   "enum": [
+    "verified",
+    "preliminary",
+    "simulated",
+    "missing"
+   ],
+   "title": "DataStatus",
+   "type": "string"
+  },
+  "Issue": {
+   "additionalProperties": false,
+   "properties": {
+    "code": {
+     "title": "Code",
+     "type": "string"
+    },
+    "severity": {
+     "$ref": "#/$defs/Severity"
+    },
+    "message": {
+     "title": "Message",
+     "type": "string"
+    },
+    "entity_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Entity Id"
+    }
+   },
+   "required": [
+    "code",
+    "severity",
+    "message"
+   ],
+   "title": "Issue",
+   "type": "object"
+  },
+  "Joint": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "kind": {
+     "$ref": "#/$defs/JointKind"
+    },
+    "wall_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Wall Ids",
+     "type": "array"
+    },
+    "position": {
+     "$ref": "#/$defs/Point2"
+    }
+   },
+   "required": [
+    "id",
+    "kind",
+    "wall_ids",
+    "position"
+   ],
+   "title": "Joint",
+   "type": "object"
+  },
+  "JointKind": {
+   "enum": [
+    "corner_cross",
+    "corner_short",
+    "corner_miter",
+    "t_joint",
+    "splice"
+   ],
+   "title": "JointKind",
+   "type": "string"
+  },
+  "Log": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "number": {
+     "title": "Number",
+     "type": "integer"
+    },
+    "floor_id": {
+     "title": "Floor Id",
+     "type": "string"
+    },
+    "wall_id": {
+     "title": "Wall Id",
+     "type": "string"
+    },
+    "course": {
+     "title": "Course",
+     "type": "integer"
+    },
+    "segment": {
+     "title": "Segment",
+     "type": "integer"
+    },
+    "profile_id": {
+     "title": "Profile Id",
+     "type": "string"
+    },
+    "length_mm": {
+     "title": "Length Mm",
+     "type": "number"
+    },
+    "start_mm": {
+     "title": "Start Mm",
+     "type": "number"
+    },
+    "origin": {
+     "$ref": "#/$defs/Point3"
+    },
+    "direction": {
+     "$ref": "#/$defs/Point2"
+    },
+    "height_mm": {
+     "title": "Height Mm",
+     "type": "number"
+    },
+    "top_cut": {
+     "anyOf": [
+      {
+       "additionalProperties": {
+        "type": "number"
+       },
+       "type": "object"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Top Cut"
+    },
+    "volume_m3": {
+     "title": "Volume M3",
+     "type": "number"
+    },
+    "weight_kg": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Weight Kg"
+    },
+    "machining": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/MachiningOperation"
+     },
+     "title": "Machining",
+     "type": "array"
+    },
+    "joint_ids": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Joint Ids",
+     "type": "array"
+    },
+    "assembly_order": {
+     "title": "Assembly Order",
+     "type": "integer"
+    },
+    "qr_payload": {
+     "title": "Qr Payload",
+     "type": "string"
+    },
+    "cost_eur": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Cost Eur"
+    }
+   },
+   "required": [
+    "id",
+    "number",
+    "floor_id",
+    "wall_id",
+    "course",
+    "segment",
+    "profile_id",
+    "length_mm",
+    "start_mm",
+    "origin",
+    "direction",
+    "height_mm",
+    "volume_m3",
+    "assembly_order",
+    "qr_payload"
+   ],
+   "title": "Log",
+   "type": "object"
+  },
+  "MachiningKind": {
+   "enum": [
+    "corner_notch",
+    "t_notch",
+    "opening_cut",
+    "end_cut",
+    "gable_cut",
+    "dowel_hole",
+    "electrical"
+   ],
+   "title": "MachiningKind",
+   "type": "string"
+  },
+  "MachiningOperation": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "kind": {
+     "$ref": "#/$defs/MachiningKind"
+    },
+    "position_mm": {
+     "title": "Position Mm",
+     "type": "number"
+    },
+    "length_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Length Mm"
+    },
+    "params": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ]
+     },
+     "default": {},
+     "title": "Params",
+     "type": "object"
+    }
+   },
+   "required": [
+    "id",
+    "kind",
+    "position_mm"
+   ],
+   "title": "MachiningOperation",
+   "type": "object"
+  },
+  "Point2": {
+   "additionalProperties": false,
+   "properties": {
+    "x": {
+     "title": "X",
+     "type": "number"
+    },
+    "y": {
+     "title": "Y",
+     "type": "number"
+    }
+   },
+   "required": [
+    "x",
+    "y"
+   ],
+   "title": "Point2",
+   "type": "object"
+  },
+  "Point3": {
+   "additionalProperties": false,
+   "properties": {
+    "x": {
+     "title": "X",
+     "type": "number"
+    },
+    "y": {
+     "title": "Y",
+     "type": "number"
+    },
+    "z": {
+     "title": "Z",
+     "type": "number"
+    }
+   },
+   "required": [
+    "x",
+    "y",
+    "z"
+   ],
+   "title": "Point3",
+   "type": "object"
+  },
+  "Severity": {
+   "enum": [
+    "info",
+    "warning",
+    "error",
+    "blocks_production"
+   ],
+   "title": "Severity",
+   "type": "string"
+  },
+  "WallResult": {
+   "additionalProperties": false,
+   "properties": {
+    "wall_id": {
+     "title": "Wall Id",
+     "type": "string"
+    },
+    "length_mm": {
+     "title": "Length Mm",
+     "type": "number"
+    },
+    "courses": {
+     "title": "Courses",
+     "type": "integer"
+    },
+    "top_z_mm": {
+     "title": "Top Z Mm",
+     "type": "number"
+    },
+    "effective_course_height_mm": {
+     "title": "Effective Course Height Mm",
+     "type": "number"
+    },
+    "effective_course_height_status": {
+     "$ref": "#/$defs/DataStatus"
+    }
+   },
+   "required": [
+    "wall_id",
+    "length_mm",
+    "courses",
+    "top_z_mm",
+    "effective_course_height_mm",
+    "effective_course_height_status"
+   ],
+   "title": "WallResult",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "schema_version": {
+   "default": "1.0",
+   "title": "Schema Version",
+   "type": "string"
+  },
+  "engine_version": {
+   "title": "Engine Version",
+   "type": "string"
+  },
+  "spec_id": {
+   "title": "Spec Id",
+   "type": "string"
+  },
+  "spec_hash": {
+   "title": "Spec Hash",
+   "type": "string"
+  },
+  "library_version": {
+   "title": "Library Version",
+   "type": "string"
+  },
+  "walls": {
+   "items": {
+    "$ref": "#/$defs/WallResult"
+   },
+   "title": "Walls",
+   "type": "array"
+  },
+  "logs": {
+   "items": {
+    "$ref": "#/$defs/Log"
+   },
+   "title": "Logs",
+   "type": "array"
+  },
+  "joints": {
+   "items": {
+    "$ref": "#/$defs/Joint"
+   },
+   "title": "Joints",
+   "type": "array"
+  },
+  "issues": {
+   "items": {
+    "$ref": "#/$defs/Issue"
+   },
+   "title": "Issues",
+   "type": "array"
+  },
+  "production_blocked": {
+   "title": "Production Blocked",
+   "type": "boolean"
+  }
+ },
+ "required": [
+  "engine_version",
+  "spec_id",
+  "spec_hash",
+  "library_version",
+  "walls",
+  "logs",
+  "joints",
+  "issues",
+  "production_blocked"
+ ],
+ "title": "GeneratedModel",
+ "type": "object"
+}
