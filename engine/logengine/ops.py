@@ -1,0 +1,955 @@
+"""Validoidut työkalut (CLAUDE.md §12): puhtaat, deterministiset BuildingSpec-muunnokset.
+
+Sama rajapinta palvelee käyttöliittymää (POST /api/projects/{id}/tools/{name}) ja AI:ta (tool calling).
+
+- `TOOLS`: työkalujen määrittelyt (nimi, suomenkielinen kuvaus, JSON Schema, laji).
+- `apply_tool(spec, name, args, *, confirm_locked=False, library=None) -> ToolOutcome` muokkaaville työkaluille
+  (`kind == "mutate"`). Syötettä ei koskaan muuteta; palautetaan uusi spec.
+- `validate_args(name, args)` validoi minkä tahansa työkalun argumentit (myös laskenta- ja estetyt työkalut).
+- `blocked_error(name, production_blocked)` palauttaa estetyn työkalun virheen (NOT_IN_MVP / PRODUCTION_BLOCKED).
+
+Lukitukset: seinän, aukon tai katon `locked = True` tai `BuildingSpec.locked_fields`-polku. Muutospolut
+ovat id-pohjaisia, esim. `floors[F0].walls[W1].profile_id`, `floors[F0].openings[O1].offset_mm`,
+`roof.pitch_deg`, `target_wall_height_mm`, `terraces[T1]`. `locked_fields`-polku lukitsee itsensä ja kaikki
+alipolkunsa (esim. `roof` lukitsee `roof.pitch_deg`:n). Aukon muutos lukitulla seinällä on lukittu muutos.
+Lukitun kohteen muutos → `ToolError("LOCKED_FIELD")`, ellei `confirm_locked=True`.
+
+Muutos palauttaa hyväksyntätilan luonnokseksi (CLAUDE.md §14: muutokset mitätöivät hyväksynnät).
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from functools import lru_cache
+from typing import Any, Callable, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from .library import load_library
+from .model import (BuildingSpec, CornerType, DesignStatus, Floor, Library, Opening, OpeningKind, Point2, Roof,
+                    RoofType, Room, Terrace, Wall, WallKind)
+
+__all__ = ["ToolDef", "TOOLS", "ToolError", "ToolOutcome", "apply_tool", "validate_args", "blocked_error",
+           "DEFAULT_EXTERIOR_PROFILE", "DEFAULT_INTERIOR_PROFILE"]
+
+DEFAULT_EXTERIOR_PROFILE = "vaara-stabil-202x260"
+DEFAULT_INTERIOR_PROFILE = "vaara-stabil-110x210"
+TOL = 1.0  # mm, pisteiden yhtenevyys (sama kuin geometria)
+
+ToolKind = Literal["mutate", "compute", "blocked"]
+
+
+# ------------------------------------------------------------------ perustyypit
+
+class ToolError(Exception):
+    """Työkalun virhe. code: UNKNOWN_TOOL, VALIDATION_ERROR, LOCKED_FIELD, NOT_FOUND, NOT_IN_MVP, PRODUCTION_BLOCKED."""
+
+    def __init__(self, code: str, message: str, details: Any = None):
+        super().__init__(f"{code}: {message}")
+        self.code = code
+        self.message = message
+        self.details = details
+
+
+@dataclass(frozen=True)
+class ToolDef:
+    name: str
+    description: str          # suomeksi, AI:lle ja käyttöliittymälle
+    input_schema: dict        # JSON Schema (Pydantic-argumenttimallista, $ref:t avattu)
+    kind: ToolKind
+    args_model: type[BaseModel] = field(repr=False, compare=False, default=None)  # type: ignore[assignment]
+
+
+@dataclass
+class ToolOutcome:
+    spec: BuildingSpec
+    changed_paths: list[str]
+    summary: str              # suomenkielinen yhden rivin yhteenveto
+
+
+class _A(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class P2(_A):
+    x: float = Field(ge=-100_000, le=100_000, description="mm")
+    y: float = Field(ge=-100_000, le=100_000, description="mm")
+
+
+def _id_field():
+    return Field(default=None, min_length=1, max_length=40, pattern=r"^[A-Za-z0-9_\-]+$",
+                 description="Valinnainen tunniste; oletuksena seuraava vapaa")
+
+
+# ------------------------------------------------------------------ argumenttimallit: muokkaavat
+
+class CreateBuildingArgs(_A):
+    width_mm: float = Field(ge=2000, le=30000, description="Ulkoleveys x-suunnassa (seinien ulkopinnat), mm")
+    depth_mm: float = Field(ge=2000, le=30000, description="Ulkosyvyys y-suunnassa (seinien ulkopinnat), mm")
+    target_wall_height_mm: float = Field(2600, ge=1000, le=6000, description="Tavoiteseinäkorkeus, mm")
+    exterior_profile_id: str = Field(DEFAULT_EXTERIOR_PROFILE, description="Ulkoseinien hirsiprofiili (kirjaston id)")
+    corner_type: CornerType = CornerType.cross
+    roof_pitch_deg: float = Field(30, gt=0, lt=60, description="Kattokaltevuus, astetta")
+    ridge_axis: Literal["x", "y"] = Field("y", description="Harjan suunta")
+    name: Optional[str] = Field(None, max_length=200)
+
+
+class UpdateDimensionsArgs(_A):
+    width_mm: Optional[float] = Field(None, ge=2000, le=30000, description="Uusi ulkoleveys (x), mm")
+    depth_mm: Optional[float] = Field(None, ge=2000, le=30000, description="Uusi ulkosyvyys (y), mm")
+    target_wall_height_mm: Optional[float] = Field(None, ge=1000, le=6000, description="Uusi tavoiteseinäkorkeus, mm")
+
+    @model_validator(mode="after")
+    def _any(self):
+        if self.width_mm is None and self.depth_mm is None and self.target_wall_height_mm is None:
+            raise ValueError("anna vähintään yksi: width_mm, depth_mm tai target_wall_height_mm")
+        return self
+
+
+class CreateRoomArgs(_A):
+    name: str = Field(min_length=1, max_length=100)
+    function: Optional[str] = Field(None, max_length=60, description="esim. sauna, makuuhuone, olohuone")
+    polygon: list[P2] = Field(min_length=3, max_length=64, description="Sisäpinnan monikulmio, mm")
+    floor_id: Optional[str] = None
+    id: Optional[str] = _id_field()
+
+
+class UpdateRoomArgs(_A):
+    room_id: str
+    name: Optional[str] = Field(None, min_length=1, max_length=100)
+    function: Optional[str] = Field(None, max_length=60)
+    polygon: Optional[list[P2]] = Field(None, min_length=3, max_length=64)
+
+
+class AddWallArgs(_A):
+    start: P2
+    end: P2
+    kind: WallKind = WallKind.interior
+    profile_id: Optional[str] = Field(None, description="Oletus: väliseinä 110×210, ulkoseinä 202×260")
+    floor_id: Optional[str] = None
+    id: Optional[str] = _id_field()
+
+
+class UpdateWallArgs(_A):
+    wall_id: str
+    start: Optional[P2] = None
+    end: Optional[P2] = None
+    kind: Optional[WallKind] = None
+    profile_id: Optional[str] = None
+
+
+class SetLogProfileArgs(_A):
+    wall_id: str = Field(description="Seinän id tai 'all_exterior' / 'all_interior'")
+    profile_id: str = Field(description="Kirjaston hirsiprofiili, esim. vaara-stabil-202x260")
+
+
+class _OpeningBase(_A):
+    wall_id: str
+    offset_mm: float = Field(ge=0, le=30000, description="Etäisyys seinän alusta aukon reunaan keskilinjalla, mm")
+    product_ref: Optional[str] = Field(None, max_length=100)
+    id: Optional[str] = _id_field()
+
+
+class AddWindowArgs(_OpeningBase):
+    width_mm: float = Field(1200, ge=200, le=6000)
+    height_mm: float = Field(1200, ge=200, le=3000)
+    sill_mm: float = Field(900, ge=0, le=3000, description="Alareunan korkeus z=0:sta")
+
+
+class AddDoorArgs(_OpeningBase):
+    width_mm: float = Field(1000, ge=500, le=4000)
+    height_mm: float = Field(2100, ge=1500, le=3000)
+    sill_mm: float = Field(0, ge=0, le=1000)
+
+
+class MoveOpeningArgs(_A):
+    opening_id: str
+    offset_mm: float = Field(ge=0, le=30000)
+    wall_id: Optional[str] = Field(None, description="Valinnainen: siirrä toiselle seinälle")
+
+
+class UpdateOpeningArgs(_A):
+    opening_id: str
+    width_mm: Optional[float] = Field(None, ge=200, le=6000)
+    height_mm: Optional[float] = Field(None, ge=200, le=3000)
+    sill_mm: Optional[float] = Field(None, ge=0, le=3000)
+    offset_mm: Optional[float] = Field(None, ge=0, le=30000)
+    product_ref: Optional[str] = Field(None, max_length=100)
+
+
+class RemoveOpeningArgs(_A):
+    opening_id: str
+
+
+class SetRoofTypeArgs(_A):
+    type: RoofType
+    ridge_axis: Optional[Literal["x", "y"]] = None
+    overhang_mm: Optional[float] = Field(None, ge=0, le=2000)
+
+
+class SetRoofPitchArgs(_A):
+    pitch_deg: float = Field(gt=0, lt=60)
+
+
+class AddTerraceArgs(_A):
+    polygon: Optional[list[P2]] = Field(None, min_length=3, max_length=64, description="Terassin monikulmio, mm")
+    x_mm: Optional[float] = Field(None, description="Suorakaiteen nurkka x (vaihtoehto monikulmiolle)")
+    y_mm: Optional[float] = None
+    width_mm: Optional[float] = Field(None, gt=0, le=30000)
+    depth_mm: Optional[float] = Field(None, gt=0, le=30000)
+    level_mm: float = Field(0, ge=-2000, le=5000)
+    id: Optional[str] = _id_field()
+
+    @model_validator(mode="after")
+    def _form(self):
+        rect = (self.x_mm, self.y_mm, self.width_mm, self.depth_mm)
+        if self.polygon is None and any(v is None for v in rect):
+            raise ValueError("anna joko polygon tai x_mm, y_mm, width_mm ja depth_mm")
+        if self.polygon is not None and any(v is not None for v in rect):
+            raise ValueError("anna joko polygon tai suorakaide, ei molempia")
+        return self
+
+
+class SetCornerTypeArgs(_A):
+    corner_type: CornerType
+    corner_overhang_mm: Optional[float] = Field(None, ge=0, le=1000)
+
+
+class SetLockArgs(_A):
+    target: Literal["wall", "opening", "roof", "field"]
+    id: Optional[str] = Field(None, description="Seinän tai aukon id (target wall/opening)")
+    path: Optional[str] = Field(None, max_length=200, description="Lukittava polku (target field), esim. roof.pitch_deg")
+    locked: bool = True
+
+
+# ------------------------------------------------------------------ argumenttimallit: laskenta ja estetyt
+
+class NoArgs(_A):
+    pass
+
+
+class CuttingArgs(_A):
+    kerf_mm: Optional[float] = Field(None, ge=0, le=20)
+    end_allowance_mm: Optional[float] = Field(None, ge=0, le=500)
+    min_reusable_offcut_mm: Optional[float] = Field(None, ge=0, le=12200)
+    stock_length_mm: Optional[float] = Field(None, ge=1000, le=20000)
+
+
+class CostArgs(_A):
+    extras: Optional[dict[str, float]] = Field(
+        None, description="Lisärivien määrät: roof, floor, foundation, insulation, accessories, hvac_electrical, "
+                          "labour, packaging, transport")
+
+
+class QuotationArgs(_A):
+    customer_name: Optional[str] = Field(None, max_length=200)
+    notes: Optional[str] = Field(None, max_length=2000)
+    valid_days: int = Field(30, ge=1, le=365)
+
+
+class PurchaseOrderArgs(_A):
+    delivery_address: Optional[str] = Field(None, max_length=500)
+    requested_delivery_date: Optional[str] = Field(None, max_length=40)
+    notes: Optional[str] = Field(None, max_length=2000)
+
+
+class ManufacturingExportArgs(_A):
+    format: Literal["json", "csv", "btlx", "dxf", "step", "ifc"] = "json"
+
+
+# ------------------------------------------------------------------ apufunktiot
+
+@lru_cache(maxsize=8)
+def _default_library(manufacturer: str) -> Library:
+    return load_library(manufacturer)
+
+
+def _r(v: float) -> float:
+    x = round(float(v), 1)
+    return 0.0 if x == 0 else x
+
+
+def _fmt(v: float) -> str:
+    return f"{v:,.0f}".replace(",", " ")
+
+
+def _profile_width(lib: Library, pid: str) -> float:
+    for p in lib.profiles:
+        if p.id == pid:
+            return float(p.width_mm)
+    raise ToolError("NOT_FOUND", f"Hirsiprofiilia '{pid}' ei löydy kirjastosta {lib.manufacturer} {lib.version}.")
+
+
+def _floor(spec: BuildingSpec, floor_id: Optional[str]) -> Floor:
+    if not spec.floors:
+        raise ToolError("NOT_FOUND", "Rakennuksella ei ole kerroksia; luo rakennus ensin (create_building).")
+    if floor_id is None:
+        return spec.floors[0]
+    for f in spec.floors:
+        if f.id == floor_id:
+            return f
+    raise ToolError("NOT_FOUND", f"Kerrosta {floor_id} ei löydy.")
+
+
+def _find_wall(spec: BuildingSpec, wall_id: str) -> tuple[Floor, Wall]:
+    for f in spec.floors:
+        for w in f.walls:
+            if w.id == wall_id:
+                return f, w
+    raise ToolError("NOT_FOUND", f"Seinää {wall_id} ei löydy.")
+
+
+def _find_opening(spec: BuildingSpec, opening_id: str) -> tuple[Floor, Opening]:
+    for f in spec.floors:
+        for o in f.openings:
+            if o.id == opening_id:
+                return f, o
+    raise ToolError("NOT_FOUND", f"Aukkoa {opening_id} ei löydy.")
+
+
+def _find_room(spec: BuildingSpec, room_id: str) -> tuple[Floor, Room]:
+    for f in spec.floors:
+        for r in f.rooms:
+            if r.id == room_id:
+                return f, r
+    raise ToolError("NOT_FOUND", f"Huonetta {room_id} ei löydy.")
+
+
+def _wall_len(w: Wall) -> float:
+    return abs(w.end.x - w.start.x) + abs(w.end.y - w.start.y)   # akselinsuuntainen
+
+
+def _all_ids(spec: BuildingSpec) -> set[str]:
+    ids: set[str] = set()
+    for f in spec.floors:
+        ids.add(f.id)
+        ids |= {w.id for w in f.walls} | {o.id for o in f.openings} | {r.id for r in f.rooms}
+    ids |= {t.id for t in spec.terraces}
+    return ids
+
+
+def _next_id(spec: BuildingSpec, prefix: str, wanted: Optional[str] = None) -> str:
+    ids = _all_ids(spec)
+    if wanted is not None:
+        if wanted in ids:
+            raise ToolError("VALIDATION_ERROR", f"Tunniste {wanted} on jo käytössä.")
+        return wanted
+    n = 1
+    while f"{prefix}{n}" in ids:
+        n += 1
+    return f"{prefix}{n}"
+
+
+def _check_axis_aligned(start: P2 | Point2, end: P2 | Point2) -> None:
+    dx, dy = abs(end.x - start.x), abs(end.y - start.y)
+    if dx < TOL and dy < TOL:
+        raise ToolError("VALIDATION_ERROR", "Seinän alku- ja loppupiste ovat samat.")
+    if dx >= TOL and dy >= TOL:
+        raise ToolError("VALIDATION_ERROR", "MVP tukee vain akselinsuuntaisia (x- tai y-suuntaisia) seiniä.")
+
+
+def _check_opening_fits(spec: BuildingSpec, o: Opening) -> None:
+    _, w = _find_wall(spec, o.wall_id)
+    L = _wall_len(w)
+    if o.offset_mm + o.width_mm > L + 0.05:
+        raise ToolError("VALIDATION_ERROR",
+                        f"Aukko {o.id} ({_fmt(o.offset_mm)}…{_fmt(o.offset_mm + o.width_mm)} mm) ei mahdu seinälle "
+                        f"{w.id} (keskilinjan pituus {_fmt(L)} mm).")
+
+
+# ------------------------------------------------------------------ suorakulmainen rakennus
+
+@dataclass
+class _Rect:
+    floor: Floor
+    x0: float
+    x1: float
+    y0: float
+    y1: float
+    t: dict[str, float]          # S, E, N, W -> seinän paksuus
+    side_wall: dict[str, str]    # S, E, N, W -> seinän id
+
+    @property
+    def width(self) -> float:
+        return self.x1 - self.x0 + (self.t["W"] + self.t["E"]) / 2
+
+    @property
+    def depth(self) -> float:
+        return self.y1 - self.y0 + (self.t["S"] + self.t["N"]) / 2
+
+
+def _rect(spec: BuildingSpec, lib: Library, *, required: bool = True) -> Optional[_Rect]:
+    """Tunnistaa suorakulmaisen rakennuksen: tasan neljä ulkoseinää suorakaiteen sivuilla."""
+    def fail(msg: str):
+        if required:
+            raise ToolError("VALIDATION_ERROR", msg)
+        return None
+
+    if not spec.floors:
+        return fail("Rakennuksella ei ole kerroksia; luo rakennus ensin (create_building).")
+    f = spec.floors[0]
+    ext = [w for w in f.walls if w.kind == WallKind.exterior]
+    if len(ext) != 4:
+        return fail("Mittamuutos tukee MVP:ssä vain suorakulmaista rakennusta (tasan 4 ulkoseinää).")
+    xs = [p.x for w in ext for p in (w.start, w.end)]
+    ys = [p.y for w in ext for p in (w.start, w.end)]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    sides: dict[str, Wall] = {}
+    for w in ext:
+        horiz = abs(w.start.y - w.end.y) < TOL and abs(w.start.x - w.end.x) >= TOL
+        vert = abs(w.start.x - w.end.x) < TOL and abs(w.start.y - w.end.y) >= TOL
+        spans_x = abs(min(w.start.x, w.end.x) - x0) < TOL and abs(max(w.start.x, w.end.x) - x1) < TOL
+        spans_y = abs(min(w.start.y, w.end.y) - y0) < TOL and abs(max(w.start.y, w.end.y) - y1) < TOL
+        if horiz and spans_x and abs(w.start.y - y0) < TOL:
+            sides.setdefault("S", w)
+        elif horiz and spans_x and abs(w.start.y - y1) < TOL:
+            sides.setdefault("N", w)
+        elif vert and spans_y and abs(w.start.x - x0) < TOL:
+            sides.setdefault("W", w)
+        elif vert and spans_y and abs(w.start.x - x1) < TOL:
+            sides.setdefault("E", w)
+    if len(sides) != 4:
+        return fail("Ulkoseinät eivät muodosta suorakaidetta; mittamuutos tukee MVP:ssä vain suorakulmaista rakennusta.")
+    t = {k: _profile_width(lib, w.profile_id) for k, w in sides.items()}
+    return _Rect(f, x0, x1, y0, y1, t, {k: w.id for k, w in sides.items()})
+
+
+def _map(v: float, a0: float, a1: float, b0: float, b1: float) -> float:
+    if abs(v - a0) <= TOL:
+        return b0
+    if abs(v - a1) <= TOL:
+        return b1
+    if v < a0:
+        return v + (b0 - a0)
+    if v > a1:
+        return v + (b1 - a1)
+    return b0 + (v - a0) * (b1 - b0) / (a1 - a0)
+
+
+def _refit(spec: BuildingSpec, rect: _Rect, width: float, depth: float, t_new: dict[str, float]) -> list[str]:
+    """Sovittaa suorakulmaisen rakennuksen uusiin ulkomittoihin ja seinäpaksuuksiin (mutatoi `spec`-kopiota).
+    Ulkopintojen vasen alanurkka pysyy paikallaan. Palauttaa huomautukset (aukkojen rajaus)."""
+    ox = rect.x0 - rect.t["W"] / 2
+    oy = rect.y0 - rect.t["S"] / 2
+    nx0, nx1 = ox + t_new["W"] / 2, ox + width - t_new["E"] / 2
+    ny0, ny1 = oy + t_new["S"] / 2, oy + depth - t_new["N"] / 2
+    if nx1 - nx0 < 1000 or ny1 - ny0 < 1000:
+        raise ToolError("VALIDATION_ERROR", "Rakennus on liian pieni valituille seinäpaksuuksille.")
+
+    def mp(p: Point2) -> Point2:
+        return Point2(x=_r(_map(p.x, rect.x0, rect.x1, nx0, nx1)), y=_r(_map(p.y, rect.y0, rect.y1, ny0, ny1)))
+
+    notes: list[str] = []
+    f = next(fl for fl in spec.floors if fl.id == rect.floor.id)
+    f.walls = [w.model_copy(update={"start": mp(w.start), "end": mp(w.end)}) for w in f.walls]
+    f.rooms = [r.model_copy(update={"polygon": [mp(p) for p in r.polygon]}) for r in f.rooms]
+    lens = {w.id: _wall_len(w) for w in f.walls}
+    new_openings = []
+    for o in f.openings:
+        L = lens.get(o.wall_id)
+        if L is not None:
+            mx = max(0.0, L - o.width_mm)
+            off = min(max(o.offset_mm, 0.0), mx)
+            if abs(off - o.offset_mm) > 0.05:
+                notes.append(f"aukon {o.id} paikka rajattu {_fmt(o.offset_mm)} → {_fmt(off)} mm")
+                o = o.model_copy(update={"offset_mm": _r(off)})
+            if o.width_mm > L:
+                notes.append(f"aukko {o.id} on leveämpi kuin seinä {o.wall_id}")
+        new_openings.append(o)
+    f.openings = new_openings
+    return notes
+
+
+# ------------------------------------------------------------------ diff ja lukitukset
+
+def _diff(a: Any, b: Any, path: str, out: list[str]) -> None:
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(set(a) | set(b)):
+            p = f"{path}.{k}" if path else k
+            if k not in a or k not in b:
+                out.append(p)
+            else:
+                _diff(a[k], b[k], p, out)
+        return
+    if (isinstance(a, list) and isinstance(b, list) and all(isinstance(x, dict) and "id" in x for x in a + b)
+            and (a or b)):
+        da = {x["id"]: x for x in a}
+        db = {x["id"]: x for x in b}
+        for i in [x["id"] for x in a] + [x["id"] for x in b if x["id"] not in da]:
+            p = f"{path}[{i}]"
+            if i not in da or i not in db:
+                if p not in out:
+                    out.append(p)
+            else:
+                _diff(da[i], db[i], p, out)
+        if [x["id"] for x in a if x["id"] in db] != [x["id"] for x in b if x["id"] in da]:
+            out.append(f"{path}#order")
+        return
+    if a != b:
+        out.append(path)
+
+
+def changed_paths(old: BuildingSpec, new: BuildingSpec) -> list[str]:
+    out: list[str] = []
+    _diff(old.model_dump(mode="json"), new.model_dump(mode="json"), "", out)
+    return out
+
+
+def _path_matches(locked: str, p: str) -> bool:
+    if locked == p:
+        return True
+    for sep in (".", "[", "#"):
+        if p.startswith(locked + sep) or locked.startswith(p + sep):
+            return True
+    return False
+
+
+def _locked_hits(old: BuildingSpec, new: BuildingSpec, paths: list[str]) -> list[str]:
+    hits: list[str] = []
+    locked_walls = {f"floors[{f.id}].walls[{w.id}]" for f in old.floors for w in f.walls if w.locked}
+    locked_wall_ids = {w.id for f in old.floors for w in f.walls if w.locked}
+    locked_openings = {f"floors[{f.id}].openings[{o.id}]" for f in old.floors for o in f.openings if o.locked}
+    opening_wall = {}
+    for s in (old, new):
+        for f in s.floors:
+            for o in f.openings:
+                opening_wall.setdefault(f"floors[{f.id}].openings[{o.id}]", set()).add(o.wall_id)
+    for p in paths:
+        if p == "status":
+            continue
+        why = None
+        for lw in locked_walls:
+            if p == lw or p.startswith(lw + "."):
+                why = f"seinä {lw.split('[')[-1][:-1]} on lukittu"
+        if why is None:
+            for lo in locked_openings:
+                if p == lo or p.startswith(lo + "."):
+                    why = f"aukko {lo.split('[')[-1][:-1]} on lukittu"
+        if why is None and ".openings[" in p:
+            key = p.split("]", 2)
+            okey = key[0] + "]" + key[1] + "]"
+            walls = opening_wall.get(okey, set()) & locked_wall_ids
+            if walls:
+                why = f"aukon seinä {sorted(walls)[0]} on lukittu"
+        if why is None and old.roof.locked and (p == "roof" or p.startswith("roof.")):
+            why = "katto on lukittu"
+        if why is None:
+            for lf in old.locked_fields:
+                if _path_matches(lf, p):
+                    why = f"ominaisuus {lf} on lukittu"
+                    break
+        if why is not None:
+            hits.append(f"{p} ({why})")
+    return hits
+
+
+# ------------------------------------------------------------------ muokkaavat toteutukset
+# Jokainen saa (spec-kopio, args, lib, ctx) ja muokkaa kopiota; palauttaa yhteenvedon.
+
+def _t_create_building(s: BuildingSpec, a: CreateBuildingArgs, lib: Library, ctx: dict) -> str:
+    t = _profile_width(lib, a.exterior_profile_id)
+    h = t / 2
+    x0, x1, y0, y1 = h, a.width_mm - h, h, a.depth_mm - h
+    P = lambda x, y: Point2(x=_r(x), y=_r(y))  # noqa: E731
+    pid = a.exterior_profile_id
+    walls = [
+        Wall(id="W1", start=P(x0, y0), end=P(x1, y0), profile_id=pid),
+        Wall(id="W2", start=P(x1, y0), end=P(x1, y1), profile_id=pid),
+        Wall(id="W3", start=P(x1, y1), end=P(x0, y1), profile_id=pid),
+        Wall(id="W4", start=P(x0, y1), end=P(x0, y0), profile_id=pid),
+    ]
+    s.floors = [Floor(id="F0", level=0, walls=walls)]
+    s.terraces = []
+    s.target_wall_height_mm = a.target_wall_height_mm
+    s.corner_type = a.corner_type
+    s.roof = s.roof.model_copy(update={"pitch_deg": a.roof_pitch_deg, "ridge_axis": a.ridge_axis})
+    if a.name:
+        s.name = a.name
+    return (f"Luotiin suorakulmainen rakennus {_fmt(a.width_mm)} × {_fmt(a.depth_mm)} mm "
+            f"({a.width_mm * a.depth_mm / 1e6:.1f} m² ulkomitoin), ulkoseinä {pid}, katto {a.roof_pitch_deg:g}°.")
+
+
+def _t_update_dimensions(s: BuildingSpec, a: UpdateDimensionsArgs, lib: Library, ctx: dict) -> str:
+    parts: list[str] = []
+    notes: list[str] = []
+    if a.width_mm is not None or a.depth_mm is not None:
+        rect = _rect(s, lib)
+        W = a.width_mm if a.width_mm is not None else rect.width
+        D = a.depth_mm if a.depth_mm is not None else rect.depth
+        notes = _refit(s, rect, W, D, rect.t)
+        parts.append(f"ulkomitat {_fmt(rect.width)} × {_fmt(rect.depth)} → {_fmt(W)} × {_fmt(D)} mm")
+    if a.target_wall_height_mm is not None:
+        parts.append(f"tavoiteseinäkorkeus {_fmt(s.target_wall_height_mm)} → {_fmt(a.target_wall_height_mm)} mm")
+        s.target_wall_height_mm = a.target_wall_height_mm
+    msg = "Muutettiin " + ", ".join(parts) + "."
+    if notes:
+        msg += " Huom: " + "; ".join(notes) + "."
+    return msg
+
+
+def _t_create_room(s: BuildingSpec, a: CreateRoomArgs, lib: Library, ctx: dict) -> str:
+    f = _floor(s, a.floor_id)
+    rid = _next_id(s, "R", a.id)
+    f.rooms = f.rooms + [Room(id=rid, name=a.name, function=a.function,
+                              polygon=[Point2(x=_r(p.x), y=_r(p.y)) for p in a.polygon])]
+    return f"Lisättiin huone {rid} ({a.name})."
+
+
+def _t_update_room(s: BuildingSpec, a: UpdateRoomArgs, lib: Library, ctx: dict) -> str:
+    f, r = _find_room(s, a.room_id)
+    upd: dict[str, Any] = {k: v for k, v in (("name", a.name), ("function", a.function)) if v is not None}
+    if a.polygon is not None:
+        upd["polygon"] = [Point2(x=_r(p.x), y=_r(p.y)) for p in a.polygon]
+    if not upd:
+        raise ToolError("VALIDATION_ERROR", "Ei muutettavia kenttiä.")
+    f.rooms = [x.model_copy(update=upd) if x.id == r.id else x for x in f.rooms]
+    return f"Päivitettiin huone {r.id}."
+
+
+def _t_add_wall(s: BuildingSpec, a: AddWallArgs, lib: Library, ctx: dict) -> str:
+    f = _floor(s, a.floor_id)
+    _check_axis_aligned(a.start, a.end)
+    pid = a.profile_id or (DEFAULT_INTERIOR_PROFILE if a.kind == WallKind.interior else DEFAULT_EXTERIOR_PROFILE)
+    _profile_width(lib, pid)
+    wid = _next_id(s, "W", a.id)
+    f.walls = f.walls + [Wall(id=wid, start=Point2(x=_r(a.start.x), y=_r(a.start.y)),
+                              end=Point2(x=_r(a.end.x), y=_r(a.end.y)), kind=a.kind, profile_id=pid)]
+    L = abs(a.end.x - a.start.x) + abs(a.end.y - a.start.y)
+    return f"Lisättiin {'väliseinä' if a.kind == WallKind.interior else 'ulkoseinä'} {wid} ({_fmt(L)} mm, {pid})."
+
+
+def _t_update_wall(s: BuildingSpec, a: UpdateWallArgs, lib: Library, ctx: dict) -> str:
+    f, w = _find_wall(s, a.wall_id)
+    upd: dict[str, Any] = {}
+    if a.start is not None:
+        upd["start"] = Point2(x=_r(a.start.x), y=_r(a.start.y))
+    if a.end is not None:
+        upd["end"] = Point2(x=_r(a.end.x), y=_r(a.end.y))
+    if a.kind is not None:
+        upd["kind"] = a.kind
+    if a.profile_id is not None:
+        _profile_width(lib, a.profile_id)
+        upd["profile_id"] = a.profile_id
+    if not upd:
+        raise ToolError("VALIDATION_ERROR", "Ei muutettavia kenttiä.")
+    nw = w.model_copy(update=upd)
+    _check_axis_aligned(nw.start, nw.end)
+    f.walls = [nw if x.id == w.id else x for x in f.walls]
+    for o in f.openings:
+        if o.wall_id == w.id:
+            _check_opening_fits(s, o)
+    return f"Päivitettiin seinä {w.id}."
+
+
+def _t_set_log_profile(s: BuildingSpec, a: SetLogProfileArgs, lib: Library, ctx: dict) -> str:
+    newt = _profile_width(lib, a.profile_id)
+    if a.wall_id in ("all_exterior", "all_interior"):
+        kind = WallKind.exterior if a.wall_id == "all_exterior" else WallKind.interior
+        targets = [w.id for f in s.floors for w in f.walls if w.kind == kind]
+        if not targets:
+            raise ToolError("NOT_FOUND", f"Rakennuksessa ei ole {'ulko' if kind == WallKind.exterior else 'väli'}seiniä.")
+    else:
+        _find_wall(s, a.wall_id)
+        targets = [a.wall_id]
+    rect = _rect(s, lib, required=False)
+    for f in s.floors:
+        f.walls = [w.model_copy(update={"profile_id": a.profile_id}) if w.id in targets else w for w in f.walls]
+    msg = f"Hirsiprofiiliksi {a.profile_id} vaihdettiin: {', '.join(targets)}."
+    if rect is not None:
+        t_new = dict(rect.t)
+        for side, wid in rect.side_wall.items():
+            if wid in targets:
+                t_new[side] = newt
+        if t_new != rect.t:
+            notes = _refit(s, rect, rect.width, rect.depth, t_new)
+            msg += f" Ulkomitat {_fmt(rect.width)} × {_fmt(rect.depth)} mm säilytettiin (keskilinjat siirretty)."
+            if notes:
+                msg += " Huom: " + "; ".join(notes) + "."
+    return msg
+
+
+def _add_opening(s: BuildingSpec, a: _OpeningBase, kind: OpeningKind, prefix: str) -> str:
+    f, w = _find_wall(s, a.wall_id)
+    oid = _next_id(s, prefix, a.id)
+    o = Opening(id=oid, wall_id=w.id, kind=kind, offset_mm=_r(a.offset_mm), width_mm=a.width_mm,
+                height_mm=a.height_mm, sill_mm=a.sill_mm, product_ref=a.product_ref)
+    f.openings = f.openings + [o]
+    _check_opening_fits(s, o)
+    name = "ikkuna" if kind == OpeningKind.window else "ovi"
+    return (f"Lisättiin {name} {oid} seinälle {w.id}: {_fmt(a.width_mm)} × {_fmt(a.height_mm)} mm, "
+            f"etäisyys seinän alusta {_fmt(a.offset_mm)} mm.")
+
+
+def _t_add_window(s: BuildingSpec, a: AddWindowArgs, lib: Library, ctx: dict) -> str:
+    return _add_opening(s, a, OpeningKind.window, "O")
+
+
+def _t_add_door(s: BuildingSpec, a: AddDoorArgs, lib: Library, ctx: dict) -> str:
+    return _add_opening(s, a, OpeningKind.door, "D")
+
+
+def _replace_opening(s: BuildingSpec, old: Opening, new: Opening) -> None:
+    for f in s.floors:
+        if any(o.id == old.id for o in f.openings):
+            if new.wall_id != old.wall_id:
+                nf, _ = _find_wall(s, new.wall_id)
+                if nf.id != f.id:
+                    f.openings = [o for o in f.openings if o.id != old.id]
+                    nf.openings = nf.openings + [new]
+                    return
+            f.openings = [new if o.id == old.id else o for o in f.openings]
+            return
+
+
+def _t_move_opening(s: BuildingSpec, a: MoveOpeningArgs, lib: Library, ctx: dict) -> str:
+    _, o = _find_opening(s, a.opening_id)
+    upd: dict[str, Any] = {"offset_mm": _r(a.offset_mm)}
+    if a.wall_id is not None:
+        _find_wall(s, a.wall_id)
+        upd["wall_id"] = a.wall_id
+    n = o.model_copy(update=upd)
+    _replace_opening(s, o, n)
+    _check_opening_fits(s, n)
+    where = f" seinälle {n.wall_id}" if n.wall_id != o.wall_id else ""
+    return f"Siirrettiin aukko {o.id}{where}: etäisyys seinän alusta {_fmt(o.offset_mm)} → {_fmt(n.offset_mm)} mm."
+
+
+def _t_update_opening(s: BuildingSpec, a: UpdateOpeningArgs, lib: Library, ctx: dict) -> str:
+    _, o = _find_opening(s, a.opening_id)
+    upd = {k: (_r(v) if isinstance(v, float) else v)
+           for k, v in a.model_dump(exclude={"opening_id"}, exclude_none=True).items()}
+    if not upd:
+        raise ToolError("VALIDATION_ERROR", "Ei muutettavia kenttiä.")
+    n = o.model_copy(update=upd)
+    _replace_opening(s, o, n)
+    _check_opening_fits(s, n)
+    desc = ", ".join(f"{k} {getattr(o, k)} → {v}" for k, v in upd.items())
+    return f"Päivitettiin aukko {o.id}: {desc}."
+
+
+def _t_remove_opening(s: BuildingSpec, a: RemoveOpeningArgs, lib: Library, ctx: dict) -> str:
+    f, o = _find_opening(s, a.opening_id)
+    f.openings = [x for x in f.openings if x.id != o.id]
+    return f"Poistettiin aukko {o.id} seinältä {o.wall_id}."
+
+
+def _t_set_roof_type(s: BuildingSpec, a: SetRoofTypeArgs, lib: Library, ctx: dict) -> str:
+    upd: dict[str, Any] = {"type": a.type}
+    if a.ridge_axis is not None:
+        upd["ridge_axis"] = a.ridge_axis
+    if a.overhang_mm is not None:
+        upd["overhang_mm"] = a.overhang_mm
+    s.roof = s.roof.model_copy(update=upd)
+    names = {RoofType.gable: "harjakatto", RoofType.shed: "pulpettikatto", RoofType.flat: "tasakatto"}
+    msg = f"Kattotyypiksi asetettiin {names[a.type]}."
+    if a.type == RoofType.shed:
+        msg += " Huom: pulpettikaton hirsipäätyjä ei generoida MVP:ssä."
+    return msg
+
+
+def _t_set_roof_pitch(s: BuildingSpec, a: SetRoofPitchArgs, lib: Library, ctx: dict) -> str:
+    old = s.roof.pitch_deg
+    s.roof = s.roof.model_copy(update={"pitch_deg": a.pitch_deg})
+    return f"Kattokaltevuus {old:g}° → {a.pitch_deg:g}°."
+
+
+def _t_add_terrace(s: BuildingSpec, a: AddTerraceArgs, lib: Library, ctx: dict) -> str:
+    if a.polygon is not None:
+        poly = [Point2(x=_r(p.x), y=_r(p.y)) for p in a.polygon]
+    else:
+        x, y, w, d = a.x_mm, a.y_mm, a.width_mm, a.depth_mm
+        poly = [Point2(x=_r(x), y=_r(y)), Point2(x=_r(x + w), y=_r(y)), Point2(x=_r(x + w), y=_r(y + d)),
+                Point2(x=_r(x), y=_r(y + d))]
+    area = abs(sum(poly[i].x * poly[(i + 1) % len(poly)].y - poly[(i + 1) % len(poly)].x * poly[i].y
+                   for i in range(len(poly)))) / 2 / 1e6
+    tid = _next_id(s, "T", a.id)
+    s.terraces = s.terraces + [Terrace(id=tid, polygon=poly, level_mm=a.level_mm)]
+    return f"Lisättiin terassi {tid} ({area:.1f} m²)."
+
+
+def _t_set_corner_type(s: BuildingSpec, a: SetCornerTypeArgs, lib: Library, ctx: dict) -> str:
+    s.corner_type = a.corner_type
+    if a.corner_overhang_mm is not None:
+        s.corner_overhang_mm = a.corner_overhang_mm
+    names = {CornerType.cross: "ristinurkka", CornerType.short: "lyhytnurkka", CornerType.miter: "jiirinurkka"}
+    return f"Nurkkatyypiksi asetettiin {names[a.corner_type]}."
+
+
+def _t_set_lock(s: BuildingSpec, a: SetLockArgs, lib: Library, ctx: dict) -> str:
+    state = "Lukittiin" if a.locked else "Avattiin lukitus:"
+    if a.target == "field":
+        if not a.path:
+            raise ToolError("VALIDATION_ERROR", "Anna path, kun target on field.")
+        if a.locked:
+            if a.path not in s.locked_fields:
+                s.locked_fields = sorted(s.locked_fields + [a.path])
+        else:
+            if a.path not in s.locked_fields:
+                raise ToolError("NOT_FOUND", f"Polkua {a.path} ei ole lukittu.")
+            if not ctx["confirm_locked"]:
+                raise ToolError("LOCKED_FIELD", f"Lukituksen {a.path} avaaminen vaatii vahvistuksen.")
+            s.locked_fields = [p for p in s.locked_fields if p != a.path]
+        return f"{state} {a.path}."
+    if a.target == "roof":
+        s.roof = s.roof.model_copy(update={"locked": a.locked})
+        return f"{state} katto."
+    if not a.id:
+        raise ToolError("VALIDATION_ERROR", "Anna id, kun target on wall tai opening.")
+    if a.target == "wall":
+        f, w = _find_wall(s, a.id)
+        f.walls = [x.model_copy(update={"locked": a.locked}) if x.id == w.id else x for x in f.walls]
+    else:
+        f, o = _find_opening(s, a.id)
+        f.openings = [x.model_copy(update={"locked": a.locked}) if x.id == o.id else x for x in f.openings]
+    return f"{state} {'seinä' if a.target == 'wall' else 'aukko'} {a.id}."
+
+
+# ------------------------------------------------------------------ rekisteri
+
+def _inline_refs(schema: dict) -> dict:
+    defs = schema.get("$defs", {})
+
+    def walk(n):
+        if isinstance(n, dict):
+            if "$ref" in n and n["$ref"].startswith("#/$defs/"):
+                target = dict(defs[n["$ref"].split("/")[-1]])
+                rest = {k: v for k, v in n.items() if k != "$ref"}
+                return walk({**target, **rest})
+            return {k: walk(v) for k, v in n.items() if k != "$defs"}
+        if isinstance(n, list):
+            return [walk(x) for x in n]
+        return n
+
+    out = walk(schema)
+    out.pop("title", None)
+    out["additionalProperties"] = False
+    return out
+
+
+_REGISTRY: list[tuple[str, ToolKind, type[BaseModel], str, Optional[Callable]]] = [
+    ("create_building", "mutate", CreateBuildingArgs,
+     "Luo (korvaa) suorakulmaisen yksikerroksisen rakennuksen ulkomittojen (seinien ulkopinnat) mukaan. "
+     "Poistaa nykyiset seinät, aukot, huoneet ja terassit.", _t_create_building),
+    ("update_building_dimensions", "mutate", UpdateDimensionsArgs,
+     "Muuttaa suorakulmaisen rakennuksen ulkomittoja ja/tai tavoiteseinäkorkeutta. Väliseinät skaalataan, "
+     "aukkojen paikat rajataan seinälle.", _t_update_dimensions),
+    ("create_room", "mutate", CreateRoomArgs, "Lisää huoneen (nimi, käyttötarkoitus, monikulmio mm).", _t_create_room),
+    ("update_room", "mutate", UpdateRoomArgs, "Muuttaa huoneen nimeä, käyttötarkoitusta tai monikulmiota.",
+     _t_update_room),
+    ("add_wall", "mutate", AddWallArgs,
+     "Lisää akselinsuuntaisen seinän keskilinjan alku- ja loppupisteillä (mm). Oletuksena väliseinä 110×210.",
+     _t_add_wall),
+    ("update_wall", "mutate", UpdateWallArgs, "Muuttaa seinän keskilinjaa, tyyppiä tai hirsiprofiilia.",
+     _t_update_wall),
+    ("set_log_profile", "mutate", SetLogProfileArgs,
+     "Vaihtaa seinän (tai kaikkien ulko-/väliseinien: all_exterior / all_interior) VAARA-hirsiprofiilin. "
+     "Suorakulmaisen rakennuksen ulkomitat säilytetään.", _t_set_log_profile),
+    ("add_window", "mutate", AddWindowArgs,
+     "Lisää ikkunan seinälle. offset_mm = etäisyys seinän alkupisteestä ikkunan reunaan keskilinjalla.",
+     _t_add_window),
+    ("add_door", "mutate", AddDoorArgs, "Lisää oven seinälle (oletus 1000 × 2100 mm).", _t_add_door),
+    ("move_opening", "mutate", MoveOpeningArgs, "Siirtää aukkoa seinällä (ja valinnaisesti toiselle seinälle).",
+     _t_move_opening),
+    ("update_opening", "mutate", UpdateOpeningArgs, "Muuttaa aukon leveyttä, korkeutta, kynnyskorkeutta tai paikkaa.",
+     _t_update_opening),
+    ("remove_opening", "mutate", RemoveOpeningArgs, "Poistaa aukon.", _t_remove_opening),
+    ("set_roof_type", "mutate", SetRoofTypeArgs, "Asettaa kattotyypin (gable = harja, shed = pulpetti, flat = tasa).",
+     _t_set_roof_type),
+    ("set_roof_pitch", "mutate", SetRoofPitchArgs, "Asettaa kattokaltevuuden asteina (0–60).", _t_set_roof_pitch),
+    ("add_terrace", "mutate", AddTerraceArgs,
+     "Lisää terassin monikulmiona tai suorakaiteena (x_mm, y_mm, width_mm, depth_mm).", _t_add_terrace),
+    ("set_corner_type", "mutate", SetCornerTypeArgs, "Asettaa nurkkatyypin (cross, short, miter).",
+     _t_set_corner_type),
+    ("set_lock", "mutate", SetLockArgs,
+     "Lukitsee tai avaa seinän, aukon, katon tai ominaisuuspolun. Lukituksen avaaminen vaatii käyttäjän vahvistuksen.",
+     _t_set_lock),
+    ("regenerate_geometry", "compute", NoArgs, "Generoi geometrian ja hirret uudelleen speksistä.", None),
+    ("generate_logs", "compute", NoArgs, "Muodostaa hirsiluettelon (numero, seinä, kerta, pituus, tilavuus).", None),
+    ("validate_design", "compute", NoArgs, "Tarkistaa suunnitelman ja palauttaa virheet ja varoitukset.", None),
+    ("calculate_materials", "compute", CuttingArgs,
+     "Laskee materiaalit: ostettava aihiotilavuus, nimellistilavuus, hukka ja materiaalitase.", None),
+    ("optimize_raw_material", "compute", CuttingArgs,
+     "Optimoi aihioiden katkaisun (cutting stock) ja näyttää säästön naiiviin ratkaisuun verrattuna.", None),
+    ("calculate_costs", "compute", CostArgs, "Laskee kustannukset (ESIMERKKIHINNAT) ja asiakashinnan.", None),
+    ("generate_quotation", "compute", QuotationArgs, "Luo tarjousluonnoksen nykyisestä versiosta (ei lähetetä).",
+     None),
+    ("generate_drawings", "compute", NoArgs, "Muodostaa piirustukset ja raportin (PDF) nykyisestä versiosta.", None),
+    ("create_purchase_order_draft", "compute", PurchaseOrderArgs,
+     "Luo Vaaralle tilausluonnoksen (aihiot, profiilit, määrät, m³). Luonnosta ei koskaan lähetetä automaattisesti.",
+     None),
+    ("generate_production_plan", "blocked", NoArgs, "Tuotantosuunnitelma – ei käytössä MVP:ssä.", None),
+    ("export_manufacturing_data", "blocked", ManufacturingExportArgs,
+     "Valmistustiedostojen vienti – estetty, kunnes validointi on hyväksytty (CLAUDE.md §9).", None),
+]
+
+TOOLS: dict[str, ToolDef] = {
+    name: ToolDef(name=name, description=desc, input_schema=_inline_refs(model.model_json_schema()), kind=kind,
+                  args_model=model)
+    for name, kind, model, desc, _ in _REGISTRY
+}
+_IMPL: dict[str, Callable] = {name: fn for name, _, _, _, fn in _REGISTRY if fn is not None}
+
+
+def _pydantic_message(e: ValidationError) -> str:
+    parts = []
+    for err in e.errors()[:5]:
+        loc = ".".join(str(x) for x in err.get("loc", ())) or "argumentit"
+        parts.append(f"{loc}: {err.get('msg')}")
+    return "Virheelliset argumentit – " + "; ".join(parts)
+
+
+def validate_args(name: str, args: dict | None) -> BaseModel:
+    td = TOOLS.get(name)
+    if td is None:
+        raise ToolError("UNKNOWN_TOOL", f"Tuntematon työkalu: {name}.")
+    if args is not None and not isinstance(args, dict):
+        raise ToolError("VALIDATION_ERROR", "Argumenttien on oltava JSON-objekti.")
+    try:
+        return td.args_model.model_validate(args or {})
+    except ValidationError as e:
+        raise ToolError("VALIDATION_ERROR", _pydantic_message(e),
+                        details=json.loads(e.json(include_url=False, include_context=False))) from None
+
+
+def blocked_error(name: str, production_blocked: bool) -> ToolError:
+    if production_blocked:
+        return ToolError("PRODUCTION_BLOCKED",
+                         f"{name}: tuotanto on estetty – suunnitelmassa on vahvistamattomia tai puuttuvia teknisiä "
+                         "tietoja (simuloitu nousukorkeus, simuloidut hirsisäännöt). Valmistustiedostoja ei vapauteta "
+                         "ilman hyväksyttyä validointia.")
+    return ToolError("NOT_IN_MVP", f"{name} ei ole käytössä MVP-versiossa.")
+
+
+def apply_tool(spec: BuildingSpec, name: str, args: dict | None, *, confirm_locked: bool = False,
+               library: Library | None = None) -> ToolOutcome:
+    """Soveltaa muokkaavan työkalun. Ei muuta `spec`-syötettä. Nostaa ToolErrorin."""
+    td = TOOLS.get(name)
+    if td is None:
+        raise ToolError("UNKNOWN_TOOL", f"Tuntematon työkalu: {name}.")
+    parsed = validate_args(name, args)
+    if td.kind == "blocked":
+        raise blocked_error(name, True)
+    if td.kind != "mutate":
+        raise ToolError("VALIDATION_ERROR", f"Työkalu {name} on laskentatyökalu eikä muuta suunnitelmaa.")
+    lib = library or _default_library(spec.manufacturer)
+
+    work = spec.model_copy(deep=True)
+    summary = _IMPL[name](work, parsed, lib, {"confirm_locked": confirm_locked})
+    try:
+        new = BuildingSpec.model_validate(work.model_dump(mode="json"))
+    except ValidationError as e:
+        raise ToolError("VALIDATION_ERROR", _pydantic_message(e)) from None
+
+    paths = changed_paths(spec, new)
+    hits = _locked_hits(spec, new, paths)
+    if hits and not confirm_locked:
+        raise ToolError("LOCKED_FIELD", "Muutos koskee lukittua ominaisuutta: " + "; ".join(hits[:5])
+                        + ". Vahvista muutos (confirm_locked).", details={"locked": hits})
+    if not paths:
+        return ToolOutcome(spec=new, changed_paths=[], summary=summary + " (ei muutosta)")
+    if new.status != DesignStatus.draft:
+        old_status = new.status.value
+        new = new.model_copy(update={"status": DesignStatus.draft})
+        paths.append("status")
+        summary += f" Hyväksynnät mitätöity: tila {old_status} → draft."
+    return ToolOutcome(spec=new, changed_paths=paths, summary=summary)

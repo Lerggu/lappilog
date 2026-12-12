@@ -1,0 +1,73 @@
+"""Viennit: logs.csv, cutting.csv, model.json, report.pdf, purchase-order-draft.pdf.
+Sisältö muodostetaan aina nykyisestä versiosta; metatiedot tallennetaan documents-tauluun."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..auth import Ctx, get_ctx
+from ..db import get_db
+from ..db.models import Document, PurchaseOrder
+from ..errors import not_found
+from ..exports.csv_export import cutting_csv, logs_csv
+from ..exports.pdf import purchase_order_pdf, report_pdf
+from ..services import engine as eng
+from ..services import projects as svc
+from ..services.audit import audit
+from ..services.purchasing import purchase_order_data
+
+router = APIRouter(prefix="/api/projects/{project_id}/export", tags=["exports"])
+
+KINDS = {"logs.csv": "text/csv; charset=utf-8", "cutting.csv": "text/csv; charset=utf-8",
+         "model.json": "application/json", "report.pdf": "application/pdf",
+         "purchase-order-draft.pdf": "application/pdf"}
+
+
+def _safe(name: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]+", "_", name).strip("_")[:60] or "projekti"
+
+
+@router.get("/{kind}")
+def export(project_id: str, kind: str, ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
+    if kind not in KINDS:
+        raise not_found("Vientimuotoa")
+    p = svc.get_project(db, ctx, project_id)
+    pv = svc.version_row(db, p)
+    spec = svc.spec_of(pv)
+    model = eng.model_for(spec)
+    lib = eng.library(spec.manufacturer)
+    if kind == "logs.csv":
+        body = logs_csv(model)
+    elif kind == "model.json":
+        body = json.dumps(model.model_dump(mode="json"), ensure_ascii=False, indent=1).encode("utf-8")
+    else:
+        mats = eng.materials_for(spec, model, eng.pricing(db, ctx.org_id, spec.manufacturer))
+        if kind == "cutting.csv":
+            body = cutting_csv(mats["cutting_plan"])
+        elif kind == "report.pdf":
+            body = report_pdf(project_name=p.name, version=pv.version, spec=spec, model=model, lib=lib,
+                              materials=mats)
+        else:
+            po = db.scalar(select(PurchaseOrder).where(PurchaseOrder.project_id == p.id,
+                                                       PurchaseOrder.organization_id == ctx.org_id,
+                                                       PurchaseOrder.version == pv.version)
+                           .order_by(PurchaseOrder.created_at.desc()).limit(1))
+            data = po.data if po is not None else purchase_order_data(spec, model, mats["cutting_plan"], lib)
+            body = purchase_order_pdf(project_name=p.name, version=pv.version, spec=spec, data=data,
+                                      number=po.number if po else None, status=po.status if po else "draft")
+    base, ext = kind.rsplit(".", 1)
+    filename = f"{_safe(p.name)}_v{pv.version}_{base}.{ext}"
+    db.add(Document(organization_id=ctx.org_id, project_id=p.id, version=pv.version, kind=kind, filename=filename,
+                    content_type=KINDS[kind], size_bytes=len(body), sha256=hashlib.sha256(body).hexdigest(),
+                    created_by=ctx.user_id))
+    audit(db, ctx, "export." + kind, "project", str(p.id), {"version": pv.version, "bytes": len(body)})
+    db.commit()
+    return Response(content=body, media_type=KINDS[kind],
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                             "X-Project-Version": str(pv.version), "Cache-Control": "no-store"})

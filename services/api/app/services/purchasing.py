@@ -1,0 +1,72 @@
+"""Tilausluonnos valmistajalle (CLAUDE.md §7). Luonnosta EI lähetetä: ei sähköpostia, ei API-kutsua."""
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from typing import Any
+
+from logengine.library import DEFAULT_DIR
+from logengine.model import BuildingSpec, GeneratedModel, Library
+
+MM3_TO_M3 = 1e-9
+
+
+@lru_cache(maxsize=8)
+def supplier(manufacturer: str) -> dict[str, Any]:
+    p = DEFAULT_DIR / manufacturer / "suppliers.json"
+    if p.is_file():
+        d = json.loads(p.read_text(encoding="utf-8"))
+        if d.get("suppliers"):
+            s = d["suppliers"][0]
+            return {"id": s.get("id", manufacturer), "name": s.get("name"), "address": s.get("visiting_address"),
+                    "quote_request": s.get("quote_request"), "status": s.get("status")}
+    return {"id": manufacturer, "name": manufacturer, "address": None, "quote_request": None, "status": "missing"}
+
+
+def purchase_order_data(spec: BuildingSpec, model: GeneratedModel, plan: dict, lib: Library) -> dict[str, Any]:
+    """Rivit katkaisusuunnitelmasta: aihiot (raw) määrineen ja valmiit profiilit vertailutietona."""
+    raws = {r.id: r for r in lib.raw_materials}
+    profs = {p.id: p for p in lib.profiles}
+    raw_lines: dict[tuple, dict] = {}
+    for b in plan["bars"]:
+        r = raws[b["raw_material_id"]]
+        key = (r.id, b["stock_length_mm"])
+        ln = raw_lines.setdefault(key, {
+            "raw_material_id": r.id, "raw_width_mm": r.width_mm, "raw_height_mm": r.height_mm,
+            "length_mm": b["stock_length_mm"], "quantity": 0, "volume_m3": 0.0, "for_profiles": [],
+            "species": None, "species_options": [], "data_status": r.status.value})
+        ln["quantity"] += 1
+        ln["volume_m3"] += r.width_mm * r.height_mm * b["stock_length_mm"] * MM3_TO_M3
+        if b["profile_id"] not in ln["for_profiles"]:
+            ln["for_profiles"].append(b["profile_id"])
+            ln["species_options"] = sorted(set(ln["species_options"]) | set(profs[b["profile_id"]].species))
+    prof_lines: dict[str, dict] = {}
+    for lg in model.logs:
+        p = profs.get(lg.profile_id)
+        ln = prof_lines.setdefault(lg.profile_id, {
+            "profile_id": lg.profile_id, "product_code": p.product_code if p else None,
+            "name": p.name if p else lg.profile_id, "width_mm": p.width_mm if p else None,
+            "height_mm": p.height_mm if p else None, "logs": 0, "total_length_m": 0.0, "nominal_volume_m3": 0.0})
+        ln["logs"] += 1
+        ln["total_length_m"] += lg.length_mm / 1000
+        ln["nominal_volume_m3"] += lg.volume_m3
+    rl = sorted(raw_lines.values(), key=lambda x: (x["raw_material_id"], x["length_mm"]))
+    for x in rl:
+        x["volume_m3"] = round(x["volume_m3"], 6)
+    pl = [dict(v, total_length_m=round(v["total_length_m"], 3), nominal_volume_m3=round(v["nominal_volume_m3"], 6))
+          for _, v in sorted(prof_lines.items())]
+    return {
+        "supplier": supplier(spec.manufacturer),
+        "manufacturer": spec.manufacturer,
+        "library_version": lib.version,
+        "spec_hash": model.spec_hash,
+        "raw_lines": rl,
+        "profile_lines": pl,
+        "total_purchased_volume_m3": round(sum(x["volume_m3"] for x in rl), 6),
+        "total_nominal_volume_m3": round(sum(x["nominal_volume_m3"] for x in pl), 6),
+        "delivery_time": None,          # ei tiedossa (OPEN_QUESTIONS: toimitusaika)
+        "minimum_order": None,          # ei tiedossa
+        "species_note": "Pintapuulaji (mänty/kuusi) valittava ennen tilausta.",
+        "production_blocked": model.production_blocked,
+        "status_note": "LUONNOS – ei lähetetty. Lähettäminen vaatii erillisen hyväksynnän (CLAUDE.md §7).",
+    }

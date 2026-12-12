@@ -1,0 +1,177 @@
+name: Julkaisu (uudelleenkäytettävä)
+
+# Yhteinen Azure-julkaisu staging- ja tuotantoympäristölle (kutsujat: deploy-staging.yml, deploy-prod.yml).
+# Kirjautuminen OIDC:llä (federoitu tunniste, ei salasanoja). Salaisuudet luodaan vain Key Vaultiin ja vain jos puuttuvat.
+# Vaiheet: 1) perusta (Bicep), 2) salaisuudet, 3) konttikuvat, 4) tietokanta ja sovellukset (Bicep), 5) savutesti.
+# Jos AZURE_*-muuttujia ei ole asetettu (bootstrap tekemättä), Azure-vaiheet ohitetaan.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      resource-group:
+        type: string
+        required: true
+      deploy-apps:
+        type: boolean
+        default: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: ${{ inputs.environment }}
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      RG: ${{ inputs.resource-group }}
+      ENV_NAME: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure-asetukset
+        id: cfg
+        run: |
+          if [ -z "$AZURE_CLIENT_ID" ] || [ -z "$AZURE_TENANT_ID" ] || [ -z "$AZURE_SUBSCRIPTION_ID" ]; then
+            echo "::notice::Azure-tunnisteita (vars.AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID) ei ole asetettu. Aja infra/bootstrap/setup-azure.sh (docs/DEPLOY_AZURE.md). Azure-vaiheet ohitetaan."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: azure/login@v2
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Azure-palveluntarjoajat ja resurssiryhmä kunnossa
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          # Julkaisijalla ei ole tilaustason oikeuksia: tarjoajat ja resurssiryhmät luo infra/bootstrap/setup-azure.sh.
+          missing=""
+          for ns in Microsoft.App Microsoft.ContainerRegistry Microsoft.DBforPostgreSQL Microsoft.KeyVault Microsoft.OperationalInsights Microsoft.ManagedIdentity Microsoft.Network; do
+            state=$(az provider show --namespace "$ns" --query registrationState -o tsv 2>/dev/null || echo unknown)
+            [ "$state" = "Registered" ] || missing="$missing $ns"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Tarjoajia ei ole rekisteröity:$missing. Aja kerran Cloud Shellissä infra/bootstrap/setup-azure.sh (docs/DEPLOY_AZURE.md)"
+            exit 1
+          fi
+          az group show --name "$RG" --query name -o tsv >/dev/null 2>&1 || { echo "::error::Resurssiryhmää $RG ei löydy. Aja infra/bootstrap/setup-azure.sh"; exit 1; }
+
+      - name: Perusta (vaihe 1)
+        id: base
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          out=$(az deployment group create --name "lappilog-${ENV_NAME}-base" --resource-group "$RG" \
+            --template-file infra/main.bicep --parameters environmentName="$ENV_NAME" deployApps=false \
+            --query properties.outputs -o json)
+          for k in acrName acrLoginServer keyVaultName pgHost pgAdminUser pgDatabase apiUrl webUrl; do
+            echo "$k=$(echo "$out" | jq -r ".$k.value")" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Salaisuudet Key Vaultiin (vain puuttuvat)
+        id: secrets
+        if: steps.cfg.outputs.enabled == 'true'
+        env:
+          KV: ${{ steps.base.outputs.keyVaultName }}
+          PG_HOST: ${{ steps.base.outputs.pgHost }}
+          PG_USER: ${{ steps.base.outputs.pgAdminUser }}
+          PG_DB: ${{ steps.base.outputs.pgDatabase }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          has() { az keyvault secret show --vault-name "$KV" --name "$1" --query id -o tsv >/dev/null 2>&1; }
+          put() { az keyvault secret set --vault-name "$KV" --name "$1" --value "$2" --query id -o none; }
+          # Roolimääritys (Secrets Officer) voi viipyä hetken: yritetään uudelleen, jos ensimmäinen kirjoitus kiellettiin.
+          for i in 1 2 3 4 5 6; do
+            if az keyvault secret list --vault-name "$KV" --query '[0].name' -o tsv >/dev/null 2>err.txt; then break; fi
+            [ "$i" = 6 ] && { cat err.txt >&2; echo "::error::Key Vaultin lukuoikeus puuttuu (Key Vault Secrets Officer, setup-azure.sh)"; exit 1; }
+            sleep 20
+          done
+          # Salasanassa vain URL-turvallisia merkkejä, Azuren sääntö: isoja, pieniä, numeroita ja erikoismerkki.
+          has pg-admin-password || put pg-admin-password "Ll-$(openssl rand -hex 24)"
+          has jwt-secret        || put jwt-secret "$(openssl rand -base64 48 | tr -d '\n')"
+          pw=$(az keyvault secret show --vault-name "$KV" --name pg-admin-password --query value -o tsv)
+          echo "::add-mask::$pw"
+          url="postgresql+psycopg://${PG_USER}:${pw}@${PG_HOST}:5432/${PG_DB}?sslmode=require"
+          echo "::add-mask::$url"
+          current=$(az keyvault secret show --vault-name "$KV" --name database-url --query value -o tsv 2>/dev/null || true)
+          [ "$current" = "$url" ] || put database-url "$url"
+          # Valinnainen Anthropic-avain: GitHubin salaisuudesta Key Vaultiin. Ilman avainta API käyttää simulaattoria.
+          if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+            echo "::add-mask::$ANTHROPIC_API_KEY"
+            current=$(az keyvault secret show --vault-name "$KV" --name anthropic-api-key --query value -o tsv 2>/dev/null || true)
+            [ "$current" = "$ANTHROPIC_API_KEY" ] || put anthropic-api-key "$ANTHROPIC_API_KEY"
+            echo "claude=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "claude=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.cfg.outputs.enabled == 'true' && inputs.deploy-apps
+      - name: Konttikuvat rekisteriin
+        if: steps.cfg.outputs.enabled == 'true' && inputs.deploy-apps
+        env:
+          REG: ${{ steps.base.outputs.acrLoginServer }}
+          TAG: ${{ github.sha }}
+          API_URL: ${{ steps.base.outputs.apiUrl }}
+        run: |
+          az acr login --name "${{ steps.base.outputs.acrName }}"
+          docker buildx build --target api -t "$REG/lappilog-api:$TAG" --push \
+            --cache-from type=gha,scope=api --cache-to type=gha,mode=max,scope=api .
+          # Selaimen API-osoite paistetaan kuvaan rakennusvaiheessa (osoite tunnetaan jo vaiheesta 1).
+          docker buildx build --target web --build-arg NEXT_PUBLIC_API_URL="$API_URL" -t "$REG/lappilog-web:$TAG" --push \
+            --cache-from type=gha,scope=web-$ENV_NAME --cache-to type=gha,mode=max,scope=web-$ENV_NAME .
+
+      - name: Tietokanta ja sovellukset (vaihe 2)
+        id: apps
+        if: steps.cfg.outputs.enabled == 'true' && inputs.deploy-apps
+        env:
+          KV: ${{ steps.base.outputs.keyVaultName }}
+          CLAUDE: ${{ steps.secrets.outputs.claude }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+        run: |
+          pw=$(az keyvault secret show --vault-name "$KV" --name pg-admin-password --query value -o tsv)
+          echo "::add-mask::$pw"
+          export PG_PW="$pw"
+          # PostgreSQL palauttaa ServerIsBusy, jos edellinen konfiguraatiomuutos on kesken: enintään kolme yritystä.
+          for attempt in 1 2 3; do
+            if out=$(az deployment group create --name "lappilog-${ENV_NAME}" --resource-group "$RG" \
+              --template-file infra/main.bicep \
+              --parameters environmentName="$ENV_NAME" deployApps=true imageTag="${{ github.sha }}" \
+                usesClaude="$CLAUDE" anthropicModel="${ANTHROPIC_MODEL:-}" pgAdminPassword="$PG_PW" \
+              --query properties.outputs -o json 2>err.txt); then break; fi
+            cat err.txt >&2
+            if [ "$attempt" = 3 ] || ! grep -q ServerIsBusy err.txt; then exit 1; fi
+            echo "::warning::Tietokantapalvelin varattu (ServerIsBusy), uusi yritys minuutin päästä ($attempt/3)"
+            sleep 60
+          done
+          for k in apiUrl webUrl; do
+            echo "$k=$(echo "$out" | jq -r ".$k.value")" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Savutesti
+        if: steps.cfg.outputs.enabled == 'true' && inputs.deploy-apps
+        run: |
+          # API käynnistyy ajamalla migraatiot, joten ensimmäinen vastaus voi kestää (staging skaalautuu nollaan).
+          for u in "${{ steps.apps.outputs.apiUrl }}/openapi.json" "${{ steps.apps.outputs.webUrl }}/"; do
+            code=000
+            for i in $(seq 1 30); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "$u" || true)
+              [ "$code" = "200" ] && break
+              sleep 10
+            done
+            [ "$code" = "200" ] || { echo "::error::$u ei vastaa (HTTP $code)"; exit 1; }
+          done
+          echo "::notice::Web: ${{ steps.apps.outputs.webUrl }}"
+          echo "::notice::API: ${{ steps.apps.outputs.apiUrl }}"

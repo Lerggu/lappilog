@@ -1,0 +1,46 @@
+name: Tuotanto
+
+# Tuotantoympäristö (resurssiryhmä rg-lappilog-prod).
+# - PR:    Bicep-käännös (ei julkaisua)
+# - käsin: julkaisu, joka odottaa hyväksyntää GitHubin production-ympäristössä (Required reviewers, vain main).
+#          Ei koskaan automaattisesti.
+
+on:
+  pull_request:
+    paths: ['infra/**', '.github/workflows/_deploy.yml', '.github/workflows/deploy-prod.yml']
+  workflow_dispatch:
+    inputs:
+      deploy_apps:
+        description: Myös tietokanta ja sovellukset (pois = vain perusta ja salaisuudet)
+        type: boolean
+        default: true
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: lappilog-prod-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bicep build (tuotantohaara)
+        run: |
+          az bicep build --file infra/main.bicep --stdout > /dev/null
+          az bicep build --file infra/apps.bicep --stdout > /dev/null
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: production
+      resource-group: rg-lappilog-prod
+      deploy-apps: ${{ inputs.deploy_apps }}
+    secrets: inherit

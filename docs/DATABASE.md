@@ -1,0 +1,56 @@
+# Tietokanta (PostgreSQL 16, SQLAlchemy 2, Alembic)
+
+Omistaja: database-engineer. Mallit: `services/api/app/db/models.py`. Migraatiot: `services/api/migrations/`
+(`alembic upgrade head` / `alembic downgrade base`; yhteys ympäristömuuttujasta `DATABASE_URL`, esim.
+`postgresql+psycopg://user:pass@host:5432/lappilog`).
+
+## Periaatteet
+- **Spec on totuus** (DECISIONS D-002): tallennetaan vain `BuildingSpec` versioina (`project_versions.spec`, JSONB).
+  Hirret, materiaalit, kustannukset ja viennit johdetaan aina speksistä (engine), eikä niitä tallenneta tauluihin.
+  Siksi CLAUDE.md §13:n rakennetaulut (Buildings, Walls, Logs …) ovat MVP:ssä JSONB-speksin osia.
+- **Moniasiakkuus**: jokaisella liiketoimintarivillä on `organization_id` (suoraan tai projektin kautta). Kaikki kyselyt
+  suodatetaan kutsujan organisaatiolla (`app/services/projects.get_project` ym.); vieraan organisaation rivi → 404.
+- **Versiot ovat muuttumattomia**: muutos, undo, redo ja palautus lisäävät uuden version; historiaa ei muokata.
+- **Tapahtumaloki** (`tool_events`) kirjaa jokaisen työkalukutsun (UI ja AI), luonnin, undo- ja redo-tapahtumat.
+  `seq` (identity) antaa kokonaisjärjestyksen. **Audit-loki** (`audit_logs`) kirjaa kirjautumiset, muutokset, viennit,
+  hyväksynnät ja estetyt tuotantotoiminnot.
+- Salasanat argon2id-tiivisteinä. Ei salaisuuksia kannassa (API-avaimet ympäristömuuttujissa / Key Vaultissa).
+
+## Taulut (migraatio 0001)
+
+| Taulu | Keskeiset sarakkeet | Huom. |
+|---|---|---|
+| organizations | id, name, created_at | |
+| users | id, email (uniikki, pienaakkosin), password_hash (argon2), display_name, is_active | |
+| memberships | user_id, organization_id, role (`owner`/`designer`/`viewer`, CHECK) | uniikki (user, org) |
+| customers | organization_id, name, email, phone, address (JSONB) | |
+| projects | organization_id, customer_id?, name, manufacturer, current_version, created_by, created/updated_at | |
+| project_versions | project_id, version (uniikki projektissa), spec (JSONB), spec_hash, status, event_id → tool_events, created_by | spec_hash = sha256(kanoninen spec + kirjastoversio) |
+| tool_events | seq (identity), project_id, organization_id, user_id, tool, kind (`create`/`mutate`/`compute`/`undo`/`redo`), source (`ui`/`ai`/`system`), args (JSONB), result_summary, changed_paths (JSONB), version_before/after, target_event_id, undone, redoable | undo/redo-pino: `undone`, `redoable` |
+| ai_conversations | organization_id, project_id, user_id, messages (JSONB) | uniikki (projekti, käyttäjä); max 200 viestiä |
+| audit_logs | id (identity), organization_id, user_id, action, entity_type, entity_id, data (JSONB), created_at | indeksi (org, created_at) |
+| documents | organization_id, project_id, version, kind, filename, content_type, size_bytes, sha256, created_by | vientien metatiedot; sisältö muodostetaan uudelleen |
+| price_lists | organization_id (NULL = yleinen), manufacturer, version, data (JSONB), is_example | haku: org → yleinen → `manufacturers/<id>/pricing.json` |
+| quotations | organization_id, project_id, version, number (`TAR-vvvv-nnnn`, uniikki org), status (`draft`/`sent`/`accepted`/`rejected`), data (JSONB: kustannukset, voimassaolo), totals, contains_example_prices | MVP luo vain luonnoksia |
+| purchase_orders | organization_id, project_id, version, number (`TIL-vvvv-nnnn`), supplier, status (`draft`/`approved`), data (JSONB: rivit), total_volume_m3, approved_by/at | **ei koskaan lähetetä automaattisesti**; `approved` = sisäinen hyväksyntä |
+
+Kaikki projektin alitaulut poistuvat `ON DELETE CASCADE`; käyttäjäviittaukset `SET NULL`.
+
+## CLAUDE.md §13 -tavoitelista ja tila
+
+| Taulu (§13) | Tila MVP:ssä |
+|---|---|
+| Users, Organizations, Customers, Projects, ProjectVersions, PriceLists, Quotations, PurchaseOrders, Documents, AIConversations, AuditLogs | **olemassa** |
+| Buildings, Floors, Rooms, Walls, Logs, Openings, Windows, Doors, Roofs, Foundations, Terraces | spec-JSONB:n osia (`project_versions.spec`) / johdettu malli; ei omia tauluja (D-002) |
+| Manufacturers, LogProfiles, RawMaterialProfiles, TechnicalRules, Joints, MachiningOperations, Certificates | tiedostoina `manufacturers/<id>/*.json` (versioitu, lähdemeta); taulut + hallintapaneeli myöhemmin |
+| Materials, Inventory, Orders, ProductionJobs, MachineProfiles, Shipments | ei vielä (vaiheet 3–4) |
+| (lisäksi) memberships, tool_events | olemassa (roolit, tapahtumaloki/undo) |
+
+## Kehityskanta testeille
+```bash
+export PATH=/usr/lib/postgresql/16/bin:$PATH
+mkdir -p /tmp/pgdata && initdb -D /tmp/pgdata -U postgres --auth=trust -E UTF8   # ei root-käyttäjänä
+pg_ctl -D /tmp/pgdata -o "-p 55432 -k /tmp" -l /tmp/pgdata.log start
+psql -h localhost -p 55432 -U postgres -c "create database lappilog" -c "create database lappilog_test" -c "create database lappilog_mig"
+```
+Testit (`services/api/tests`) tyhjentävät `TEST_DATABASE_URL`- ja `TEST_MIGRATION_DATABASE_URL`-kannat (oletukset portissa 55432).

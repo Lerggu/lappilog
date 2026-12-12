@@ -1,0 +1,141 @@
+name: CI
+
+# PR- ja main-tarkistukset: moottorin ja API:n testit, web (lint, tyypit, testit, rakennus), Bicep-käännös ja konttikuvat.
+# Ei Azure-kirjautumista eikä salaisuuksia.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: engine/pyproject.toml
+      - name: Moottorin testit
+        run: |
+          pip install -e "engine[dev]"
+          cd engine && python -m pytest -q
+
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: lappilog_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/lappilog_test
+      APP_ENV: dev
+      JWT_SECRET: ci-only-not-a-secret-ci-only-not-a-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: |
+            engine/pyproject.toml
+            services/api/pyproject.toml
+      - name: API:n testit (Postgres-palvelukontti)
+        run: |
+          pip install -e "engine[dev]" -e "services/api[dev]"
+          cd services/api && python -m pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000
+
+  bicep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bicep build
+        run: |
+          az bicep build --file infra/main.bicep --stdout > /dev/null
+          az bicep build --file infra/apps.bicep --stdout > /dev/null
+
+  docker:
+    # Konttikuvat rakentuvat ja käynnistyvät (savutesti). Ei julkaisua.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: lappilog_smoke
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Konttikuvat rakentuvat
+        run: |
+          docker buildx build --target api -t lappilog-api:ci --load .
+          docker buildx build --target web --build-arg NEXT_PUBLIC_API_URL=http://localhost:8000 -t lappilog-web:ci --load .
+      - name: API-kuva käynnistyy (migraatiot ajetaan)
+        run: |
+          docker run -d --name api-ci --network host \
+            -e APP_ENV=dev -e JWT_SECRET=ci-only-not-a-secret-ci-only-not-a-secret \
+            -e DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/lappilog_smoke \
+            lappilog-api:ci
+          code=000
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/openapi.json || true)
+            [ "$code" = "200" ] && break
+            sleep 2
+          done
+          docker logs api-ci | tail -30
+          [ "$code" = "200" ] || { echo "::error::API-kuva ei vastaa (HTTP $code)"; exit 1; }
+      - name: Web-kuva käynnistyy
+        run: |
+          docker run -d --name web-ci -p 3000:3000 lappilog-web:ci
+          code=000
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/ || true)
+            [ "$code" = "200" ] && break
+            sleep 2
+          done
+          docker logs web-ci | tail -20
+          [ "$code" = "200" ] || { echo "::error::Web-kuva ei vastaa (HTTP $code)"; exit 1; }

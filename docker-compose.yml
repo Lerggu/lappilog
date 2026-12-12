@@ -1,0 +1,43 @@
+# Paikallinen kehitysympäristö: docker compose up --build
+# Web http://localhost:3000, API http://localhost:8000 (kehitystunnus demo@lappilog.local / demo). Ei salaisuuksia: kaikki arvot ovat vain paikalliseen käyttöön.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: lappilog
+      POSTGRES_PASSWORD: lappilog
+      POSTGRES_DB: lappilog
+    ports: ['5432:5432']
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U lappilog -d lappilog']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      target: api
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: postgresql+psycopg://lappilog:lappilog@db:5432/lappilog
+      JWT_SECRET: dev-only-change-me-dev-only-change-me
+      CORS_ORIGINS: http://localhost:3000
+      # Tyhjä avain = sääntöpohjainen simulaattori. Aseta oma avain ympäristöön tai .env-tiedostoon (ei repoon).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports: ['8000:8000']
+
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    depends_on: [api]
+    ports: ['3000:3000']
+
+volumes:
+  dbdata:

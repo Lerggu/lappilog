@@ -1,0 +1,40 @@
+name: Claude
+
+# Claude vastaa, kun issueen tai PR:ään kirjoitetaan "@claude". Vain repon omistaja (Lerggu) voi käynnistää Clauden.
+# Vaatii GitHub-salaisuuden ANTHROPIC_API_KEY ja Claude GitHub App -asennuksen repoon.
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+  issues:
+    types: [opened, assigned]
+
+jobs:
+  claude:
+    if: |
+      github.actor == 'Lerggu' && (
+        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+        (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Claude tekee muutokset omaan haaraansa ja avaa PR:n. Se ei yhdistä PR:iä eikä julkaise tuotantoon.
