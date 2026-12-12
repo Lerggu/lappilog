@@ -209,17 +209,6 @@ def chat_history(project_id: str, ctx: Ctx = Depends(get_ctx), db: Session = Dep
     return {"messages": conv.messages if conv else []}
 
 
-@router.get("/projects/{project_id}/quotations")
-def list_quotations(project_id: str, ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
-    p = svc.get_project(db, ctx, project_id)
-    qs = db.scalars(select(Quotation).where(Quotation.project_id == p.id, Quotation.organization_id == ctx.org_id)
-                    .order_by(Quotation.created_at.desc())).all()
-    return [{"id": str(q.id), "number": q.number, "version": q.version, "status": q.status,
-             "total_excl_vat_eur": float(q.total_excl_vat_eur), "total_incl_vat_eur": float(q.total_incl_vat_eur),
-             "contains_example_prices": q.contains_example_prices, "data": q.data,
-             "created_at": q.created_at.isoformat()} for q in qs]
-
-
 def _po_json(po: PurchaseOrder) -> dict[str, Any]:
     return {"id": str(po.id), "project_id": str(po.project_id), "number": po.number, "version": po.version,
             "supplier": po.supplier, "status": po.status, "sent": False,

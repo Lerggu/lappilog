@@ -120,7 +120,7 @@ def sample_spec_dict() -> dict:
                 "sill_mm": sill, "product_ref": None, "locked": False}
 
     return {
-        "schema_version": "1.0", "id": "test-building-17", "name": "Testirakennus §17", "manufacturer": "vaara",
+        "schema_version": "1.1", "id": "test-building-17", "name": "Testirakennus §17", "manufacturer": "vaara",
         "status": "draft", "target_wall_height_mm": 2600, "corner_type": "cross", "corner_overhang_mm": 250,
         "floors": [{"id": "F0", "level": 0, "rooms": [], "walls": [
             wall("W1", (x0, y0), (x1, y0)), wall("W2", (x1, y0), (x1, y1)), wall("W3", (x1, y1), (x0, y1)),
@@ -129,6 +129,6 @@ def sample_spec_dict() -> dict:
                          op("O2", "W2", "window", 2000, 1200, 1200, 900), op("O3", "W3", "window", 2000, 1200, 1200, 900),
                          op("O4", "W4", "window", 4000, 1200, 1200, 900)]}],
         "roof": {"type": "gable", "pitch_deg": 30, "ridge_axis": "y", "overhang_mm": 500, "gable_logs": True,
-                 "locked": False},
+                 "shed_high_side": "max", "wings": [], "locked": False},
         "foundation": {"type": "plinth"}, "terraces": [], "locked_fields": [],
     }

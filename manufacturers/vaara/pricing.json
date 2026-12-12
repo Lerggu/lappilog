@@ -38,6 +38,12 @@
   },
   "items": {
     "roof": {"price": 95.0, "unit": "m2", "is_example": true},
+    "terrace": {"price": 120.0, "unit": "m2", "is_example": true, "note": "ESIMERKKI: terassi kokonaisuutena (kansi + runko + perustus), ks. terrace_*_example-erittely"},
+    "roof_truss_example": {"price": 38.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - kattoristikko/kannatinrakenne, EI Vaaran hinta"},
+    "roof_cladding_example": {"price": 42.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - kate ja aluskate, EI Vaaran hinta"},
+    "roof_insulation_example": {"price": 28.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - kattoeriste, EI Vaaran hinta"},
+    "terrace_deck_example": {"price": 85.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - terassin lautalattia ja runko, EI Vaaran hinta"},
+    "terrace_foundation_example": {"price": 30.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - terassin perustus/pilarit, EI Vaaran hinta"},
     "floor": {"price": 70.0, "unit": "m2", "is_example": true},
     "foundation": {"price": 60.0, "unit": "m2", "is_example": true},
     "insulation": {"price": 28.0, "unit": "m2", "is_example": true},

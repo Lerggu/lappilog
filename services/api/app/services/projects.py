@@ -88,10 +88,13 @@ def _new_version(db: Session, ctx: Ctx, project: Project, spec: BuildingSpec, ev
 
 def mark_drafts_stale(db: Session, project: Project, current_version: int) -> None:
     """Suunnitelman muutos mitätöi aiemmista versioista tehdyt avoimet luonnokset (CLAUDE.md §14, BUG-008):
-    draft-tilaiset tilaus- ja tarjousluonnokset → stale. Vanhentunutta luonnosta ei voi hyväksyä."""
-    for cls in (PurchaseOrder, Quotation):
-        db.execute(update(cls).where(cls.project_id == project.id, cls.status == "draft",
-                                     cls.version < current_version).values(status="stale"))
+    draft-tilaiset tilausluonnokset → stale; avoimet tarjoukset (draft/reviewed/sent) → stale.
+    Vanhentunutta luonnosta/tarjousta ei voi hyväksyä. Hyväksytty/hylätty tarjous säilyy ennallaan."""
+    db.execute(update(PurchaseOrder).where(PurchaseOrder.project_id == project.id, PurchaseOrder.status == "draft",
+                                           PurchaseOrder.version < current_version).values(status="stale"))
+    db.execute(update(Quotation).where(Quotation.project_id == project.id,
+                                       Quotation.status.in_(("draft", "reviewed", "sent")),
+                                       Quotation.version < current_version).values(status="stale"))
 
 
 def create_project(db: Session, ctx: Ctx, name: str, template: str = "test_building",
@@ -287,27 +290,17 @@ def _compute(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion, spec: 
         return (f"Sisäinen kustannus {c['internal_total_eur']:.0f} €, asiakashinta "
                 f"{c['customer_total_incl_vat_eur']:.0f} € sis. ALV{flag}."), c
     if name == "generate_quotation":
-        m = eng.materials_for(spec, model, price)
-        if m["costs"] is None:
-            raise ToolError("VALIDATION_ERROR", m["cost_error"] or "Kustannuksia ei voitu laskea.")
-        c = m["costs"]
-        valid_until = (datetime.now(timezone.utc) + timedelta(days=a.valid_days)).date().isoformat()
-        data = {"customer_name": a.customer_name, "notes": a.notes, "valid_until": valid_until,
-                "costs": c, "spec_hash": model.spec_hash, "production_blocked": model.production_blocked,
-                "disclaimer": "Tarjousluonnos. Ei sitova ennen tarkastusta ja hyväksyntää. Hinnat ovat esimerkkejä."
-                if c["contains_example_prices"] else "Tarjousluonnos. Ei sitova ennen tarkastusta ja hyväksyntää."}
-        q = _insert_numbered(db, ctx, Quotation, "TAR", lambda number: Quotation(
-            organization_id=ctx.org_id, project_id=project.id, version=pv.version, number=number,
-            status="draft", data=data, total_excl_vat_eur=round(c["customer_total_excl_vat_eur"], 2),
-            total_incl_vat_eur=round(c["customer_total_incl_vat_eur"], 2),
-            contains_example_prices=c["contains_example_prices"], created_by=ctx.user_id))
-        number = q.number
-        return (f"Tarjousluonnos {number} luotu: {c['customer_total_incl_vat_eur']:.0f} € sis. ALV"
-                f"{' (ESIMERKKIHINTOJA)' if c['contains_example_prices'] else ''}. Ei lähetetty."), \
-            {"quotation_id": str(q.id), "number": number, "status": "draft", "valid_until": valid_until,
-             "total_excl_vat_eur": c["customer_total_excl_vat_eur"],
-             "total_incl_vat_eur": c["customer_total_incl_vat_eur"],
-             "contains_example_prices": c["contains_example_prices"]}
+        from . import quotations as qsvc
+        q = qsvc.create_quotation(db, ctx, project, pv, spec, model, customer_name=a.customer_name, notes=a.notes,
+                                  valid_days=a.valid_days)
+        number, d = q.number, q.data
+        t = d["totals"]
+        incl = t["gross_cents"] / 100
+        return (f"Tarjousluonnos {number} luotu: {incl:.0f} € sis. ALV"
+                f"{' (ESIMERKKIHINTOJA)' if q.contains_example_prices else ''}. Ei lähetetty."), \
+            {"quotation_id": str(q.id), "number": number, "status": "draft", "valid_until": d["valid_until"],
+             "total_excl_vat_eur": t["net_cents"] / 100, "total_incl_vat_eur": incl,
+             "contains_example_prices": q.contains_example_prices}
     if name == "generate_drawings":
         docs = [{"kind": k, "url": f"{base}/export/{k}"} for k in ("report.pdf", "logs.csv", "cutting.csv",
                                                                    "model.json")]

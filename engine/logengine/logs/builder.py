@@ -12,7 +12,7 @@ from typing import Optional
 
 from ..geometry import CourseSlot, WallGeom, fmt_mm, r1, r6
 from ..model import (BuildingSpec, CornerType, Issue, Joint, JointKind, Library, Log, MachiningKind,
-                     MachiningOperation, Point2, Point3, RoofType, Severity)
+                     MachiningOperation, Point2, Point3, Severity)
 from ..optimize.capacity import max_piece_length_mm
 from ..validate import EPS, FloorPrep
 from .corners import CORNER_RULES
@@ -34,6 +34,8 @@ class GableCut:
     b: float          # ... ja loppu
     tan_p: float
     pitch_deg: float
+    left: bool = True     # alkupää viisto (False = pystysuora pää, pulpettipääty korkeaa seinää vasten)
+    right: bool = True    # loppupää viisto
 
 
 @dataclass
@@ -85,7 +87,7 @@ def _gable_profile(pa: float, pb: float, gc: GableCut, h: float) -> tuple[float,
     Pituus korkeudella t on paloittain lineaarinen; integroidaan tarkasti taitekohtien välillä."""
     def f(t: float) -> float:
         d = t / gc.tan_p
-        return max(0.0, min(pb, gc.b - d) - max(pa, gc.a + d))
+        return max(0.0, min(pb, gc.b - (d if gc.right else 0.0)) - max(pa, gc.a + (d if gc.left else 0.0)))
     cands = {0.0, h, (pa - gc.a) * gc.tan_p, (gc.b - pb) * gc.tan_p, (gc.b - gc.a) / 2 * gc.tan_p,
              (pb - gc.a) * gc.tan_p, (gc.b - pa) * gc.tan_p}
     ts = sorted(t for t in cands if 0.0 <= t <= h)
@@ -103,14 +105,16 @@ def build_floor(spec: BuildingSpec, fp: FloorPrep, lib: Library, params: LogRule
 
     crule = CORNER_RULES[spec.corner_type]
     for j in topo.joints:
-        kind = CORNER_JOINT_KIND[spec.corner_type] if j.kind == "corner" else JointKind.t_joint
+        kind = (CORNER_JOINT_KIND[spec.corner_type] if j.kind == "corner"
+                else JointKind.x_joint if j.kind == "x" else JointKind.t_joint)
         joints.append(Joint(id=j.id, kind=kind, wall_ids=list(j.wall_ids), position=Point2(x=r1(j.point[0]), y=r1(j.point[1]))))
 
     def end_extension(g: WallGeom, which: str) -> float:
         e = topo.end(g.id, which)
         if e.kind == "corner":
             o = by_id[e.other_id]
-            over = spec.corner_overhang_mm if crule.overhang else 0.0
+            # Sisänurkka (R-04g, vaihe 2): ei ulkonemaa, ettei hirren pää työnny huonetilaan.
+            over = spec.corner_overhang_mm if crule.overhang and (params.inner_corner_overhang or not e.inner) else 0.0
             return o.thickness / 2 + over
         if e.kind == "t_stem":
             h = by_id[e.other_id]
@@ -152,9 +156,10 @@ def build_floor(spec: BuildingSpec, fp: FloorPrep, lib: Library, params: LogRule
                 out.append((edges[i], edges[i + 1], tags[i], tags[i + 1]))
             return out
 
-        def emit(slot: CourseSlot, pieces: list[tuple[float, float, Tag, Tag]], gc: Optional[GableCut]) -> None:
+        def emit(slot: CourseSlot, pieces: list[tuple[float, float, Tag, Tag]], gc: Optional[GableCut],
+                 seg_start: int = 1) -> None:
             z0, z1 = slot.z_bottom, slot.z_bottom + slot.eff_height
-            for seg_no, (a, b, lt, rt) in enumerate(pieces, start=1):
+            for seg_no, (a, b, lt, rt) in enumerate(pieces, start=seg_start):
                 log_id = f"{g.floor_id}-{g.id}-C{slot.index:02d}-S{seg_no}"
                 length = r1(b - a)
                 ops: list[tuple[float, MachiningKind, Optional[float], dict]] = []
@@ -167,9 +172,16 @@ def build_floor(spec: BuildingSpec, fp: FloorPrep, lib: Library, params: LogRule
                     if ov <= EPS or zov <= EPS:
                         continue
                     pos = r1(max(a, lo) - a)
-                    if n.kind == "corner":
+                    if n.kind == "x":
+                        ops.append((pos, MachiningKind.cross_notch, r1(ov),
+                                    {"crossing_wall_id": n.other_id, "joint_id": n.joint_id, "joint": "x",
+                                     "z_from_mm": r1(max(z0, 0.0)), "z_to_mm": r1(min(z1, other_top)),
+                                     "dimensions_status": "missing", "rule_status": "simulated"}))
+                    elif n.kind == "corner":
                         prm: dict = {"corner_type": spec.corner_type.value, "crossing_wall_id": n.other_id,
                                      "joint_id": n.joint_id, "rule_status": "simulated"}
+                        if n.inner:
+                            prm["inner_corner"] = "yes"
                         if spec.corner_type == CornerType.miter:
                             prm["miter_deg"] = params.miter_angle_deg
                         if crule.machining_kind != MachiningKind.corner_notch:
@@ -212,6 +224,10 @@ def build_floor(spec: BuildingSpec, fp: FloorPrep, lib: Library, params: LogRule
                     elif tag.kind == "roof" and gc is not None:
                         ops.append((at_pos, MachiningKind.gable_cut, None,
                                     {"slope_deg": gc.pitch_deg, "log_end": side, "rule_status": "simulated"}))
+                    elif tag.kind in ("shed_abut", "shed_raise"):
+                        ops.append((at_pos, MachiningKind.end_cut, None,
+                                    {"reason": "shed_high_wall_abutment" if tag.kind == "shed_abut"
+                                     else "shed_raised_wall_end", "log_end": side, "rule_status": "simulated"}))
 
                 top_cut = None
                 if gc is not None:
@@ -222,8 +238,8 @@ def build_floor(spec: BuildingSpec, fp: FloorPrep, lib: Library, params: LogRule
                         "bottom_length_mm": length,
                         "top_length_mm": r1(top_len),
                         "cut_height_mm": r1(h),
-                        "start_setback_mm": r1(min(length, max(0.0, gc.a + h / gc.tan_p - a))),
-                        "end_setback_mm": r1(min(length, max(0.0, b - (gc.b - h / gc.tan_p)))),
+                        "start_setback_mm": r1(min(length, max(0.0, gc.a + h / gc.tan_p - a))) if gc.left else 0.0,
+                        "end_setback_mm": r1(min(length, max(0.0, b - (gc.b - h / gc.tan_p)))) if gc.right else 0.0,
                     }
                     volume = r6(g.thickness * area / 1e9)
                 else:
@@ -270,29 +286,53 @@ def build_floor(spec: BuildingSpec, fp: FloorPrep, lib: Library, params: LogRule
                 pieces += make_pieces(slot.index, cur, s1, ltag, Tag("wall_end", "end"), counter)
             emit(slot, pieces, None)
 
-        # --- päätykolmio (harjaa vastaan kohtisuorat ulkoseinät)
-        roof = spec.roof
-        if roof.type == RoofType.gable and roof.gable_logs and g.is_exterior and g.axis != roof.ridge_axis:
+        # --- päätykolmiot ja pulpettipäädyt (alueet geometry/roof.py:stä, R-10 / R-10b)
+        regions = fp.roof_regions.get(g.id, []) if g.is_exterior else []
+        if regions:
+            roof = spec.roof
             tan_p = math.tan(math.radians(roof.pitch_deg))
-            ends = topo.ends[g.id]
-            sl = -by_id[ends["start"].other_id].thickness / 2 if ends["start"].kind == "corner" else 0.0
-            sr = g.length + (by_id[ends["end"].other_id].thickness / 2 if ends["end"].kind == "corner" else 0.0)
             T, H = lay.top_z, lay.course_height
-            apex = T + (sr - sl) / 2 * tan_p
-            idx = lay.slots[-1].index + 1
-            j = 0
-            while True:
-                zb = T + j * H
-                d = (zb - T) / tan_p
-                a, b = r1(sl + d), r1(sr - d)
-                h = min(float(g.profile.height_mm), apex - zb)
-                if b - a < params.gable_min_log_length_mm or h <= EPS:
-                    break
-                slot = CourseSlot(idx, zb, min(H, apex - zb), h, "full")
-                gc = GableCut(sl + d, sr - d, tan_p, float(roof.pitch_deg))
-                counter = [0]
-                pieces = make_pieces(idx, a, b, Tag("roof"), Tag("roof"), counter)
-                emit(slot, pieces, gc)
-                j += 1
-                idx += 1
+            base_idx = lay.slots[-1].index + 1
+            next_seg: dict[int, int] = {}     # kerta → seuraava vapaa osanumero (useampi alue samalla seinällä)
+            sp_count: dict[int, list[int]] = {}   # kerta → jatkoslaskuri (jatkostunnisteet yksilöllisiä)
+            for reg in regions:
+                sl, sr = reg.s_left, reg.s_right
+                if reg.kind == "shed_raise":
+                    cap = float(reg.z_cap or T)
+                    j = 0
+                    while True:
+                        zb = T + j * H
+                        h = min(float(g.profile.height_mm), cap - zb)
+                        if h < params.shed_min_top_log_height_mm - EPS:
+                            break
+                        idx = base_idx + j
+                        slot = CourseSlot(idx, zb, min(H, cap - zb), h, "full")
+                        counter = sp_count.setdefault(idx, [0])
+                        pieces = make_pieces(idx, r1(sl), r1(sr), Tag("shed_raise"), Tag("shed_raise"), counter)
+                        emit(slot, pieces, None, next_seg.get(idx, 1))
+                        next_seg[idx] = next_seg.get(idx, 1) + len(pieces)
+                        j += 1
+                    continue
+                nslopes = int(reg.slope_left) + int(reg.slope_right)
+                apex = T + (sr - sl) / max(nslopes, 1) * tan_p
+                j = 0
+                while True:
+                    zb = T + j * H
+                    d = (zb - T) / tan_p
+                    a = r1(sl + d) if reg.slope_left else r1(sl)
+                    b = r1(sr - d) if reg.slope_right else r1(sr)
+                    h = min(float(g.profile.height_mm), apex - zb)
+                    if b - a < params.gable_min_log_length_mm or h <= EPS:
+                        break
+                    idx = base_idx + j
+                    slot = CourseSlot(idx, zb, min(H, apex - zb), h, "full")
+                    gc = GableCut(sl + d if reg.slope_left else sl, sr - d if reg.slope_right else sr, tan_p,
+                                  float(roof.pitch_deg), reg.slope_left, reg.slope_right)
+                    counter = sp_count.setdefault(idx, [0])
+                    lt = Tag("roof") if reg.slope_left else Tag("shed_abut")
+                    rt = Tag("roof") if reg.slope_right else Tag("shed_abut")
+                    pieces = make_pieces(idx, a, b, lt, rt, counter)
+                    emit(slot, pieces, gc, next_seg.get(idx, 1))
+                    next_seg[idx] = next_seg.get(idx, 1) + len(pieces)
+                    j += 1
     return built, joints, issues

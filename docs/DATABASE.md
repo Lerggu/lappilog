@@ -31,7 +31,7 @@ Omistaja: database-engineer. Mallit: `services/api/app/db/models.py`. Migraatiot
 | audit_logs | id (identity), organization_id, user_id, action, entity_type, entity_id, data (JSONB), created_at | indeksi (org, created_at) |
 | documents | organization_id, project_id, version, kind, filename, content_type, size_bytes, sha256, created_by | vientien metatiedot; sisältö muodostetaan uudelleen |
 | price_lists | organization_id (NULL = yleinen), manufacturer, version, data (JSONB), is_example | haku: org → yleinen → `manufacturers/<id>/pricing.json` |
-| quotations | organization_id, project_id, version, number (`TAR-vvvv-nnnn`, uniikki org), status (`draft`/`sent`/`accepted`/`rejected`), data (JSONB: kustannukset, voimassaolo), totals, contains_example_prices | MVP luo vain luonnoksia |
+| quotations | organization_id, project_id, version + spec_hash (sidonta ProjectVersioniin), number (`TAR-vvvv-nnnn`, uniikki org), revision, supersedes_id (itseviite), status (`draft`/`reviewed`/`sent`/`accepted`/`rejected`/`expired`/`stale`/`superseded`, CHECK), data (JSONB: rivit, summat sentteinä, ehdot, toimitussisältö, ALV, kate), total_excl/incl_vat_eur, contains_example_prices, valid_until, reviewed_by/at, sent_by/at, decided_by/at, decision_note, updated_at | migraatio 0003 (vaihe 2); tilakone ja serialisointi `app/services/quotations.py`; rahalaskenta `quotation_calc.py` (Decimal, sentit) |
 | purchase_orders | organization_id, project_id, version, number (`TIL-vvvv-nnnn`), supplier, status (`draft`/`approved`), data (JSONB: rivit), total_volume_m3, approved_by/at | **ei koskaan lähetetä automaattisesti**; `approved` = sisäinen hyväksyntä |
 
 Kaikki projektin alitaulut poistuvat `ON DELETE CASCADE`; käyttäjäviittaukset `SET NULL`.

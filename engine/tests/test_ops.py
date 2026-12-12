@@ -40,7 +40,9 @@ def test_registry_kinds_and_schemas():
     expected_mutate = {"create_building", "update_building_dimensions", "create_room", "update_room", "add_wall",
                        "update_wall", "set_log_profile", "add_window", "add_door", "move_opening", "update_opening",
                        "remove_opening", "set_roof_type", "set_roof_pitch", "add_terrace", "set_corner_type",
-                       "set_lock"}
+                       "set_lock",
+                       # vaihe 2
+                       "add_interior_wall", "remove_wall", "set_roof_overhang", "update_terrace", "remove_terrace"}
     expected_compute = {"regenerate_geometry", "generate_logs", "validate_design", "calculate_materials",
                         "optimize_raw_material", "calculate_costs", "generate_quotation", "generate_drawings",
                         "create_purchase_order_draft"}

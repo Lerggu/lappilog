@@ -11,20 +11,28 @@ from typing import Any
 
 from ..library import DEFAULT_DIR, load_library
 from ..validate import prepare
-from ..model import BuildingSpec, CostBreakdown, CostLine, CuttingPlan, Library, Log
+from ..model import BuildingSpec, CostBreakdown, CostLine, CuttingPlan, GeneratedModel, Library, Log
 
 MM3_TO_M3 = 1e-9
-ITEM_ORDER = ["roof", "floor", "foundation", "insulation", "accessories", "hvac_electrical",
+ITEM_ORDER = ["roof", "terrace", "floor", "foundation", "insulation", "accessories", "hvac_electrical",
               "labour", "packaging", "transport"]
 ITEM_LABEL = {
-    "roof": "Katto", "floor": "Lattia", "foundation": "Perustus", "insulation": "Eristeet",
+    "roof": "Katto", "terrace": "Terassi", "floor": "Lattia", "foundation": "Perustus", "insulation": "Eristeet",
     "accessories": "Tarvikkeet", "hvac_electrical": "LVI-/sähkövaraukset", "labour": "Työ",
     "packaging": "Pakkaus", "transport": "Kuljetus",
 }
 
+# Vaihe 2: katon ja terassin €/m²-oletukset, joita käytetään VAIN, jos hinnastossa ei ole riviä items.roof /
+# items.terrace. ESIMERKKIHINTOJA (eivät Vaaran tai minkään toimittajan hintoja); rivi merkitään aina is_example_price.
+EXAMPLE_ITEM_DEFAULTS = {
+    "roof": {"price": 95.0, "unit": "m2", "is_example": True},
+    "terrace": {"price": 120.0, "unit": "m2", "is_example": True},
+}
+
 
 # Uudet salvoslajit (D-007), joille vanhassa hinnastossa ei ole omaa riviä → nurkkasalvoksen hinta.
-CNC_PRICE_FALLBACK = {"dovetail_notch": "corner_notch", "city_notch": "corner_notch"}
+CNC_PRICE_FALLBACK = {"dovetail_notch": "corner_notch", "city_notch": "corner_notch",
+                      "cross_notch": "corner_notch"}   # vaihe 2: väliseinien X-liitos
 
 
 class MissingPriceError(ValueError):
@@ -79,9 +87,15 @@ def calculate_costs(
     extras: dict[str, Any] | None = None,
     library: Library | None = None,
     spec: BuildingSpec | None = None,
+    model: GeneratedModel | None = None,
 ) -> CostBreakdown:
-    """extras: avain (roof/floor/foundation/insulation/accessories/hvac_electrical/labour/packaging/transport)
+    """extras: avain (roof/terrace/floor/foundation/insulation/accessories/hvac_electrical/labour/packaging/transport)
     -> määrä (luku) tai {"quantity":..,"unit_price_eur":..,"is_example_price":..}. Puuttuva avain = rivi ohitetaan.
+
+    `model` (vaihe 2, valinnainen): katon lappeiden pinta-ala (model.roof.area_m2) ja terassien pinta-ala
+    (model.terraces) lisätään riveiksi kategorioihin "roof" ja "terrace" (€/m²), ellei extras anna samaa avainta
+    (extras ohittaa). Jos hinnastossa ei ole items.roof / items.terrace -riviä, käytetään koodin ESIMERKKI-oletusta
+    (EXAMPLE_ITEM_DEFAULTS) ja rivi on is_example_price = True.
 
     Aukot (ikkunat/ovet): anna joko `openings_count` (taaksepäin yhteensopiva, kutsuja vastaa luvuista) TAI
     `spec`, jolloin luvut johdetaan mallissa olevista kelvollisista aukoista (`model_openings_count`, BUG-009).
@@ -152,18 +166,33 @@ def calculate_costs(
             raise MissingPriceError(f"Aukkotuotteen hinta puuttuu: {k}.")
         lines.append(_line("windows_doors", f"Aukko {k}", float(n), e, pricing))
 
-    # muut: vain jos määrä annettu extras-parametrissa
+    # muut: extras-parametrin määrät; katto ja terassi myös mallista (vaihe 2)
     ex = extras or {}
+    auto: dict[str, tuple[float, str]] = {}
+    if model is not None:
+        if model.roof is not None and model.roof.area_m2 > 0:
+            auto["roof"] = (model.roof.area_m2, f"Katto, lappeiden pinta-ala ({model.roof.type.value}, mallista)")
+        t_area = round(sum(t.area_m2 for t in model.terraces), 3)
+        if t_area > 0:
+            auto["terrace"] = (t_area, f"Terassit ({len(model.terraces)} kpl, mallista)")
     for k in ITEM_ORDER:
-        if k not in ex or ex[k] is None:
+        from_extras = k in ex and ex[k] is not None
+        if not from_extras and k not in auto:
             continue
         e = pricing.get("items", {}).get(k)
+        label = ITEM_LABEL[k] if from_extras else auto[k][1]
+        if not e and k in EXAMPLE_ITEM_DEFAULTS:
+            e = EXAMPLE_ITEM_DEFAULTS[k]
+            label += " (ESIMERKKI-oletushinta, hinnastossa ei riviä)"
         if not e:
             raise MissingPriceError(f"Hinta puuttuu: {k}.")
-        o = ex[k]
-        qty = float(o["quantity"]) if isinstance(o, dict) else float(o)
-        if qty:
-            lines.append(_line(k, ITEM_LABEL[k], qty, e, pricing, o if isinstance(o, dict) else None))
+        if from_extras:
+            o = ex[k]
+            qty = float(o["quantity"]) if isinstance(o, dict) else float(o)
+            if qty:
+                lines.append(_line(k, label, qty, e, pricing, o if isinstance(o, dict) else None))
+        else:
+            lines.append(_line(k, label, auto[k][0], e, pricing))
 
     direct = sum(l.total_eur for l in lines)
     oh = float(pricing.get("overhead_pct", 0.0))

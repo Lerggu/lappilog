@@ -67,10 +67,17 @@ def compute_layouts(geoms: list[WallGeom], topo: Topology, spec: BuildingSpec) -
         ids = [e.other_id for e in topo.ends[g.id].values() if e.other_id]
         return [by_id[i] for i in ids if by_id[i].is_exterior]
 
+    def x_partners(g: WallGeom) -> list[str]:
+        return [n.other_id for n in topo.notches[g.id] if n.kind == "x"]
+
     pending: list[WallGeom] = []
+    x_only: list[WallGeom] = []
     for g in geoms:
         if not g.is_exterior and exterior_hosts(g):
             pending.append(g)
+            continue
+        if not g.is_exterior and x_partners(g):
+            x_only.append(g)      # vaihe 2: väliseinä, joka liittyy muihin vain ristiliitoksella
             continue
         n = nearest_count(spec.target_wall_height_mm, g.course_height)
         layouts[g.id] = make(g, n)
@@ -89,5 +96,17 @@ def compute_layouts(geoms: list[WallGeom], topo: Topology, spec: BuildingSpec) -
                 code="WALL_HEIGHT_ROUNDED", severity=Severity.info,
                 message=f"Väliseinän {g.id} korkeus {fmt_mm(n * g.course_height)} mm ({n} × "
                         f"{fmt_mm(g.course_height)} mm) jää alle ulkoseinän yläpinnan {fmt_mm(host_top)} mm.",
+                entity_id=g.id))
+    for g in x_only:
+        # Ristiliitoksen kumppani on jo laskettu, jos se liittyy ulkoseinään: ei nousta sitä korkeammaksi.
+        caps = [layouts[o].top_z for o in x_partners(g) if o in layouts]
+        target = min(caps) if caps else spec.target_wall_height_mm
+        n = max(1, int(math.floor(target / g.course_height + 1e-9))) if caps else nearest_count(target, g.course_height)
+        layouts[g.id] = make(g, n)
+        if abs(n * g.course_height - target) > 0.05:
+            issues.append(Issue(
+                code="WALL_HEIGHT_ROUNDED", severity=Severity.info,
+                message=f"Väliseinän {g.id} korkeus pyöristyy hirsikertoihin: tavoite {fmt_mm(target)} mm, "
+                        f"toteutuu {fmt_mm(n * g.course_height)} mm ({n} × {fmt_mm(g.course_height)} mm).",
                 entity_id=g.id))
     return layouts, issues

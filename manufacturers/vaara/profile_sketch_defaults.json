@@ -1,0 +1,44 @@
+{
+  "_warning": "SIMULOITU LUONNOSMUOTO - EI VAARAN TIETO. Vain luonnosvisualisointiin, kun profiles.json cross_section-arvo puuttuu. Ei saa kayttaa tuotantoon, tarjoukseen eika valmistustiedostoihin.",
+  "manufacturer": "vaara",
+  "is_simulated": true,
+  "status": "simulated",
+  "_meta": {
+    "source": "Ei lahdetta; yleinen suunnittelutason oletus luonnosvisualisointiin. Vaaran julkisista lahteista ei loytynyt pontin muotoa (2026-12-12).",
+    "version": "0.1",
+    "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
+    "date": "2026-12-12",
+    "status": "simulated"
+  },
+  "usage_rule": "Moottori kayttaa naita vain jos profiles.json cross_section_status != verified_from_source. Jokainen tuloste, joka kayttaa naita, merkitaan 'luonnos / simuloitu pontti'.",
+  "defaults": {
+    "single_tongue_groove": {
+      "description": "Yksi pontti ylapinnalla, vastaava ura alapinnalla, keskitetty",
+      "status": "simulated",
+      "tongue_count": 1,
+      "tongue_height_mm": 12,
+      "tongue_width_mm": "0.3 x profiilin leveys (pyoristetaan lahimpaan 1 mm)",
+      "groove_depth_mm": 14,
+      "seal_grooves": 0,
+      "chamfer_mm": 0,
+      "is_simulated": true
+    },
+    "double_tongue_groove": {
+      "description": "Kaksi pontti-ura-paria ylapinnalla leveilla profiileilla (leveys >= 202 mm)",
+      "status": "simulated",
+      "tongue_count": 2,
+      "tongue_height_mm": 12,
+      "tongue_width_mm": 20,
+      "groove_depth_mm": 14,
+      "seal_grooves": 0,
+      "chamfer_mm": 0,
+      "is_simulated": true
+    },
+    "selection_by_width_mm": {
+      "status": "simulated",
+      "lt_202": "single_tongue_groove",
+      "gte_202": "double_tongue_groove"
+    }
+  },
+  "effective_course_height_note": "Tehollinen nousukorkeus on edelleen erillinen simulaatioarvo profiles.json:ssa (nimelliskorkeus - 10 mm). Taman tiedoston pontin korkeus ei maarita nousukorkeutta."
+}

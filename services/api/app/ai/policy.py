@@ -14,6 +14,7 @@ DESIGN_TOOLS = frozenset({
     "create_project", "create_building", "update_building_dimensions", "create_room", "update_room",
     "add_wall", "update_wall", "set_log_profile", "add_window", "add_door", "move_opening",
     "update_opening", "remove_opening", "set_roof_type", "set_roof_pitch", "add_terrace", "set_corner_type",
+    "add_interior_wall", "remove_wall", "set_roof_overhang", "update_terrace", "remove_terrace",
 })
 # set_lock ei ole AI:n käytössä: lukitseminen ja avaaminen ovat käyttäjän omia toimia käyttöliittymässä.
 CALC_TOOLS = frozenset({

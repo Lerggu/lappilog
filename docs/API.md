@@ -68,7 +68,7 @@ Kehitystilassa (`APP_ENV=dev`, `python -m app.seed`) on käyttäjä `demo@lappil
 | POST | /api/projects/{id}/versions/{n}/restore | designer+ | palauttaa version n sisällön uutena versiona (kumottavissa) → ToolResult |
 | GET | /api/projects/{id}/events | kaikki | tapahtumaloki (uusin ensin), `?limit=` |
 | POST | /api/projects/{id}/undo, /redo | designer+ | → ToolResult; ei mitään → 409 `NOTHING_TO_UNDO`/`NOTHING_TO_REDO` |
-| GET | /api/projects/{id}/quotations | kaikki | tarjousluonnokset |
+| GET | /api/projects/{id}/quotations | kaikki | tarjoukset, ks. luku "Tarjoukset" |
 | GET | /api/projects/{id}/purchase-orders | kaikki | tilausluonnokset (`status` draft\|stale\|approved, `sent` aina `false`) |
 | POST | /api/purchase-orders/{po_id}/approve | owner | sisäinen hyväksyntä; **ei lähetä** tilausta; vanhentunut → 409 `STALE` |
 | GET/POST | /api/customers | kaikki / designer+ | asiakkaat `{name, email?, phone?, address?}` |
@@ -81,6 +81,57 @@ Jokainen muutos luo uuden `ProjectVersion`in ja `ToolEvent`in. Undo kumoaa uusim
 uuden version, jonka sisältö = kumotun muutoksen `version_before`; redo luo uuden version = `version_after`.
 Undo/redo-tapahtuma osoittaa kohteeseen (`target_event_id`). Uusi muutos tyhjentää redo-pinon. Versiohistoria ei
 koskaan muutu (vain lisätään).
+
+## Tarjoukset (vaihe 2)
+Tarjous sidotaan projektin versioon (`version`) ja `spec_hash`iin; mallin muutos → `stale`. Raha on kokonaislukusentteinä
+(`*_cents`, `Decimal`-laskenta, ROUND_HALF_UP riveittäin; summat = rivien summat); prosentit ja määrät ovat merkkijonoja
+(`"25.50"`). Esimerkkihinnoilla tarjous kantaa merkinnän **`ESIMERKKIHINTA – EI SITOVA`** (`example_price_notice`, rivillä
+`is_example_price`, PDF-leima). Mitään ei lähetetä: `send` on pelkkä tilamerkintä.
+
+| Metodi | Polku | Rooli | Kuvaus |
+|---|---|---|---|
+| POST | /api/projects/{id}/quotations | designer+ | luo tarjouksen nykyisestä versiosta (201, sisäinen näkymä) |
+| GET | /api/projects/{id}/quotations | kaikki | lista (uusin ensin); `?variant=customer\|internal` |
+| GET | /api/projects/{id}/quotations/{qid} | kaikki | yksi tarjous; `?variant=` |
+| PATCH | /api/projects/{id}/quotations/{qid} | designer+ | muokkaus, vain `draft` (muuten 409 `INVALID_STATE`) |
+| POST | .../{qid}/review | owner | draft → reviewed (sisäinen tarkastus) |
+| POST | .../{qid}/send | owner | reviewed → sent (vain tila) |
+| POST | .../{qid}/accept | designer+ | reviewed/sent → accepted; body `{note?}` |
+| POST | .../{qid}/reject | designer+ | reviewed/sent → rejected; body `{note?}` |
+| GET | .../{qid}/pdf | kaikki | PDF; `?variant=customer\|internal` (liite) |
+
+`variant`: oletus `internal` owner/designer-roolille ja `customer` viewer-roolille; viewerin `variant=internal` → 403.
+Asiakasversio ei sisällä kustannuksia, katteita, sisäisiä huomautuksia, moottorin CostBreakdownia eikä käyttäjätunnisteita
+(erillinen serialisointi `customer_data`; asiakas-PDF muodostetaan siitä). Muut organisaatiot: 404.
+
+Tilat: `draft`, `reviewed`, `sent`, `accepted`, `rejected`, `expired` (voimassaolo päättynyt; päivitetään luku- ja
+tilasiirtymäpyynnöissä), `stale` (malli muuttui), `superseded` (korvattu uudella revisiolla). Virheet: 409 `INVALID_STATE`,
+`STALE`, `EXPIRED`; 403 rooli; 422 `VALIDATION_ERROR`. Jokainen siirtymä kirjataan `audit_logs`iin
+(`quotation.create|update|review|send|accept|reject|expire|stale|supersede|pdf`).
+
+**POST-body** (`QuotationCreate`, kaikki valinnaisia): `customer_name`, `notes` (asiakkaalle), `internal_notes`, `valid_days`
+(1–365, oletus 30), `terms` (ehdot), `delivery_scope {code, label, description?, includes[], excludes[]}` (vapaa, ei
+oletettua valikoimaa; ehdotetut koodit `log_package`, `weathertight`, `turnkey`), `vat_pct` (0–100; oletus hinnaston ALV,
+esimerkkihinnastossa 25,5), `margin_pct` (yleinen kate; oletus hinnaston kate), `extras` (kuten `calculate_costs.extras`),
+`manual_lines[{category, description, quantity, unit, unit_cost_eur, margin_pct?, vat_pct?, is_example_price?}]`,
+`supersedes_id` (uusi revisio; vanha → `superseded`). **PATCH-body**: `customer_name, notes, internal_notes, terms,
+delivery_scope, valid_until | valid_days, vat_pct, margin_pct, line_margins {rivi-id: pct|null}, manual_lines[]` (korvaa
+kaikki käsinrivit). Kategoriat: `raw_material, planing, cross_cutting, cnc, openings, windows, doors, roof, floor,
+foundation, insulation, accessories, hvac_electrical, labour, packaging, transport, terrace, overhead, other`.
+Moottorin rivit luetaan `CostBreakdown.internal_lines`ista kategorian mukaan; tuntematon kategoria → `other`.
+
+**Vastaus (`QuotationView`)**: `{id, project_id, number, version, revision, supersedes_id, status, status_label, variant,
+valid_until, spec_hash, total_excl_vat_eur, total_incl_vat_eur, contains_example_prices, example_price_notice, created_at,
+updated_at, sent_at, decided_at, data}`; internal lisäksi `reviewed_at, reviewed_by, sent_by, decided_by, decision_note,
+created_by`. `data` (customer): `{customer_name, notes, terms, delivery_scope, valid_until, vat_pct, currency,
+lines[{id, category, category_label, description, quantity, unit, net_cents, vat_pct, is_example_price}],
+category_totals[{category, label, net_cents}], totals{net_cents, vat_cents, gross_cents, vat_breakdown[{vat_pct,
+net_cents, vat_cents, gross_cents}]}, project_version, design_status, production_blocked, contains_example_prices,
+example_price_notice, disclaimer, disclaimers[]}`. `data` (internal) lisäksi: rivillä `source` (`engine`|`manual`),
+`unit_cost_eur`, `cost_cents`, `margin_pct`, `margin_overridden`; `totals.cost_cents`, `totals.margin_cents`,
+`general_margin_pct`, `internal_notes`, `warnings[]` (`EXAMPLE_PRICES, PRODUCTION_BLOCKED, NO_TERMS, NO_DELIVERY_SCOPE,
+NO_CUSTOMER_NAME`), `pricing`, `costs` (moottorin CostBreakdown, vain sisäinen). Rivi-id: `E<n>` moottoririvi, `M<n>` käsinrivi.
+Työkalu `generate_quotation` luo saman rakenteen (draft) ja palauttaa kuten ennen.
 
 ## Työkalut (sama rajapinta käyttöliittymälle ja AI:lle)
 `GET /api/tools` → `[{name, description, input_schema, kind: "mutate"|"compute"|"blocked"}]` (ei vaadi kirjautumista).
@@ -99,7 +150,7 @@ säännöillä (`OPENING_AT_JOINT`, `OPENING_OVERLAP`, `OPENING_OUTSIDE_WALL`, `
 aukot (vanha data) eivät estä muita muutoksia. Lukitustarkistus (409) tehdään ennen kelpoisuustarkistusta.
 
 Luonnosten vanheneminen (BUG-008): jokainen uusi versio (muutos, undo, redo, palautus) merkitsee projektin vanhemmista
-versioista tehdyt `draft`-tilaiset tilaus- ja tarjousluonnokset tilaan `stale`. `POST /purchase-orders/{id}/approve`
+versioista tehdyt `draft`-tilaiset tilausluonnokset ja avoimet (`draft`/`reviewed`/`sent`) tarjoukset tilaan `stale`. `POST /purchase-orders/{id}/approve`
 vaatii, että luonnoksen `version` ja `data.spec_hash` vastaavat nykyistä versiota; muuten 409 `STALE`.
 Kustannusten ikkuna-/ovirivit lasketaan vain mallissa olevista (kelvollisista) aukoista (BUG-009).
 

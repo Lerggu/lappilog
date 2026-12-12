@@ -29,5 +29,13 @@ ETA 22/0397 (versio 2, 27.11.2022, haltija Vaaran Palkki Oy, Eurofins, EAD 13002
 Tuotetunnukset, tehollinen nousukorkeus (kaikki simulated), tiheys, kosteus (Stabil-hirrelle), lujuusluokka, lämmönjohtavuus, painuman numeroarvo, pontti ja poikkileikkaus, toleranssit, maksimipituus, työstösäännöt, liitokset, hinnat, minimitilaus, toimitusajat, DoP, ETA-asiakirjan sisältö, DXF/STEP, API.
 Huom: katalogin 8 % kosteus (s.13) ja C24–C35 (s.15) koskevat muita tuotteita, ei Stabil-hirttä.
 
+## Vaihe 2 (kirjasto 0.3, 2026-12-12)
+- Poikkileikkaus: `profiles.json` sisältää nyt `cross_section`-kentät (pontti, ura, tiivisteurat, viiste, lamelli) - kaikki null / status missing; vain lamellirakenne kuvattu laadullisesti (vaaranpalkki.fi). Julkisista lähteistä ei löytynyt pontin muotoa.
+- Luonnosoletukset: `profile_sketch_defaults.json` (simulated, vain visualisointiin).
+- Nurkkatyypit: Vaara ei nimeä niitä; jatkojalostaja salvoo nurkat (vaaranpalkki.fi). `joints.json` vaara_supported = null.
+- DXF/STEP: ei löytynyt; ks. `manufacturers/vaara/geometry/README.md`.
+- Esimerkkihinnat katolle ja terassille: `pricing.json` items.*_example (ei Vaaran hintoja).
+- Yksityiskohdat ja uudet avoimet kysymykset: `docs/VAARA_PHASE2_FINDINGS.md`.
+
 ## Lähteiden saatavuus
 vaara.fi/vaaran-palkki/ ei latautunut. Tekniset tiedot ovat vaaranpalkki.fi:ssä lomakkeen takana (ei luettu). ETA-PDF:ää ei löytynyt julkisesta hausta.

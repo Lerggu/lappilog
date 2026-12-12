@@ -2,10 +2,15 @@
   "manufacturer": "vaara",
   "_meta": {
     "source": "Ei vahvistettuja liitostietoja",
-    "version": "0.3",
+    "version": "0.4",
     "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
     "date": "2026-12-12",
     "status": "missing"
+  },
+  "phase2_check": {
+    "date": "2026-12-12",
+    "result": "Vaaran julkisista lahteista (vaaranpalkki.fi, tuotekatalogi 2023, Puuinfo, ETA-sivu eota.eu/etassessments/15978) ei loytynyt yhtaan nimettya nurkkatyyppia (risti/lyhyt/city/lohenpyrstö/jiiri). vaaranpalkki.fi: nurkat salvotaan ja liitokset tyostetaan CNC:lla puurakenneosien valmistajan (jatkojalostajan) toimesta; Vaara toimittaa aihiot. Siksi vaara_supported = null kaikille (ei false, koska ei kiellettyakaan). Tekninen dokumentaatio on lomakkeen takana (ei luettu).",
+    "implication": "Nurkkatyyppi on jatkojalostajan/valmistuslinjan ominaisuus, ei Vaaran profiilin. Vahvistettava Vaaralta ja valitulta jatkojalostajalta (OQ-V-007, OQ-V-013)."
   },
   "note": "Nurkka-, T- ja jatkosliitosten geometriaa ja sääntöjä ei löytynyt Vaaran julkisista lähteistä. Pyydettävä Vaaralta (OQ-V-007, OQ-V-009…011). corner_types listaa sovelluksen tukemat nurkkatyypit; mikään ei ole Vaaran vahvistama.",
   "joints": [],

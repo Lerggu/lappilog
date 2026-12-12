@@ -17,7 +17,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"  # 1.1 (vaihe 2): footprint, roof.wings/shed_high_side, GeneratedModel.roof/rooms/terraces
 
 
 class _M(BaseModel):
@@ -117,12 +117,31 @@ class RoofType(str, Enum):
     flat = "flat"
 
 
+class RoofWing(_M):
+    """Katon siipi (vaihe 2): suorakaide seinien ULKOPINTOJEN mukaan (ilman räystäitä) ja oma harjan suunta.
+
+    Ensimmäinen siipi (role = main) on päärunko, jonka harja kulkee koko rungon läpi. Muut siivet (role = wing)
+    liittyvät päärungon räystäänpuoleiseen sivuun ristipäätynä: harja kohtisuoraan päärungon harjaa vastaan, kattolaaksot
+    liittymäkohdassa. Tyhjä lista = katto johdetaan ulkoseinien suorakaiteesta (MVP-käytös)."""
+    id: str
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+    ridge_axis: Literal["x", "y"]
+    role: Literal["main", "wing"] = "wing"
+
+
 class Roof(_M):
     type: RoofType = RoofType.gable
     pitch_deg: float = Field(30, gt=0, lt=60)
-    ridge_axis: Literal["x", "y"] = "y"     # harjan suunta
-    overhang_mm: float = 500
-    gable_logs: bool = True                 # päätykolmiot hirrestä
+    ridge_axis: Literal["x", "y"] = "y"     # harjan suunta (pulpetissa räystäslinjojen suunta); siivillä päärungon harja
+    overhang_mm: float = 500                # räystään vaakaulottuma seinän ulkopinnasta (myös päätyräystäs)
+    gable_logs: bool = True                 # päätykolmiot (pulpetissa päätyseinien vinot kerrat) hirrestä
+    shed_high_side: Literal["min", "max"] = Field(
+        "max", description="Pulpettikatto: korkea räystäs harjaa vastaan kohtisuoran akselin pienemmällä (min) vai "
+                           "suuremmalla (max) koordinaatilla")
+    wings: list[RoofWing] = []              # vaihe 2: L/T/U-muotojen siivet (create_building shape)
     locked: bool = False
 
 
@@ -147,6 +166,31 @@ class Floor(_M):
     rooms: list[Room] = []
 
 
+class FootprintShape(str, Enum):
+    rectangle = "rectangle"
+    L = "L"
+    T = "T"
+    U = "U"
+
+
+class Footprint(_M):
+    """Pohjamuoto, josta create_building muodosti ulkoseinät (vaihe 2). Informatiivinen + mittamuutosten pohja.
+
+    Kanoninen kehys: päärunko (leveys = koko pituus u-suunnassa, syvyys main_depth_mm) ja siivet, jotka ulkonevat
+    suuntaan wing_direction. outline = ulkopintojen monikulmio vastapäivään lounaisimmasta kulmasta; outline[i] →
+    outline[i+1] on seinän wall_ids[i] ulkopinta."""
+    shape: FootprintShape = FootprintShape.rectangle
+    width_mm: float                          # kokonaisleveys x (ulkopinnat)
+    depth_mm: float                          # kokonaissyvyys y (ulkopinnat)
+    main_depth_mm: Optional[float] = None    # päärungon syvyys siipien suunnassa
+    wing_width_mm: Optional[float] = None    # siiven leveys päärungon suunnassa
+    wing_position: Optional[Literal["left", "right"]] = None   # L: siipi päärungon alku- vai loppupäässä
+    wing_offset_mm: Optional[float] = None   # T: siiven reunan etäisyys päärungon alusta
+    wing_direction: Literal["north", "south", "east", "west"] = "north"
+    outline: list[Point2] = []
+    wall_ids: list[str] = []
+
+
 class Foundation(_M):
     type: Literal["plinth", "slab", "strip"] = "plinth"   # pilari, laatta, antura
 
@@ -165,6 +209,7 @@ class BuildingSpec(_M):
     roof: Roof = Roof()
     foundation: Foundation = Foundation()
     terraces: list[Terrace] = []
+    footprint: Optional[Footprint] = None   # vaihe 2: L/T/U-pohja (None = vapaa / suorakaide MVP-tapaan)
     locked_fields: list[str] = Field([], description="Rakennustason lukitut ominaisuudet JSON-polkuina")
 
 
@@ -220,6 +265,7 @@ class MachiningKind(str, Enum):
     dovetail_notch = "dovetail_notch"  # lohenpyrstösalvos (lohenpyrstönurkka), mitat simuloitu/puuttuu
     city_notch = "city_notch"        # citynurkan piilosalvos, mitat simuloitu/puuttuu
     t_notch = "t_notch"              # T-liitoksen salvos
+    cross_notch = "cross_notch"      # väliseinien ristiliitoksen (X) salvos, vaihe 2, mitat simuloitu
     opening_cut = "opening_cut"      # aukon katkaisu
     end_cut = "end_cut"              # päätykatkaisu
     gable_cut = "gable_cut"          # päätykolmion viisto
@@ -242,6 +288,7 @@ class JointKind(str, Enum):
     corner_dovetail = "corner_dovetail"   # lohenpyrstönurkka
     corner_city = "corner_city"           # citynurkka
     t_joint = "t_joint"
+    x_joint = "x_joint"              # kahden väliseinän ristiliitos (vaihe 2)
     splice = "splice"                # jatkos
 
 
@@ -284,6 +331,80 @@ class WallResult(_M):
     effective_course_height_status: DataStatus
 
 
+class RoomResult(_M):
+    room_id: str
+    floor_id: str
+    name: str
+    function: Optional[str] = None
+    area_m2: float                   # monikulmion pinta-ala (sisäpinnat, kuten annettu)
+    perimeter_mm: float
+
+
+class RoofPlane(_M):
+    id: str                          # esim. "RF-A-S1"
+    wing_id: Optional[str] = None
+    kind: Literal["slope", "flat"]
+    polygon: list[Point3]            # vastapäivään ylhäältä katsottuna, räystäät mukaan
+    slope_deg: float
+    plan_area_m2: float              # vaakaprojektio
+    area_m2: float                   # todellinen (kalteva) pinta-ala
+
+
+class RoofLine(_M):
+    id: str
+    kind: Literal["ridge", "valley", "eave", "verge"]
+    wing_id: Optional[str] = None
+    start: Point3
+    end: Point3
+    length_mm: float
+
+
+class RafterLayout(_M):
+    """Kattotuolien/vasojen ALUSTAVA jako. Luonnosarvo: status aina simulated (ei rakennelaskentaa)."""
+    wing_id: str
+    kind: Literal["rafter_pair", "rafter", "joist"]
+    axis: Literal["x", "y"]          # kattotuolien jakosuunta (= harjan suunta)
+    spacing_mm: float
+    count: int
+    length_mm: float                 # yhden kattotuolin/vasan pituus lappeen suunnassa räystäineen
+    status: DataStatus = DataStatus.simulated
+    note: str = ""
+
+
+class RoofResult(_M):
+    type: RoofType
+    pitch_deg: float
+    overhang_mm: float
+    base_z_mm: float                 # kattolinjan taso seinän ulkopinnan kohdalla (= ulkoseinien yläpinta)
+    eave_z_mm: float                 # räystään reuna
+    ridge_z_mm: float                # ylin kohta (harja / pulpetin korkea räystäs)
+    planes: list[RoofPlane]
+    lines: list[RoofLine]
+    area_m2: float                   # lappeiden todellinen pinta-ala yhteensä
+    plan_area_m2: float
+    rafters: list[RafterLayout] = []
+    gable_wall_ids: list[str] = []   # seinät, joille muodostettiin päätykolmio- tai pulpettipäätyhirsiä
+    status: DataStatus = DataStatus.simulated
+
+
+class TerraceMaterial(_M):
+    item: str                        # "decking", "joists", "posts", "edge_boards"
+    description: str
+    quantity: float
+    unit: Literal["m2", "jm", "kpl"]
+    status: DataStatus = DataStatus.simulated
+    note: str = ""
+
+
+class TerraceResult(_M):
+    terrace_id: str
+    area_m2: float
+    perimeter_mm: float
+    level_mm: float                  # korko z=0:sta
+    bbox: list[Point2]               # [min, max]
+    materials: list[TerraceMaterial] = []
+
+
 class GeneratedModel(_M):
     schema_version: str = SCHEMA_VERSION
     engine_version: str
@@ -295,6 +416,10 @@ class GeneratedModel(_M):
     joints: list[Joint]
     issues: list[Issue]
     production_blocked: bool         # True jos yksikin blocks_production/error-issue
+    # vaihe 2 (schema 1.1): katto, huoneet ja terassit (luonnosarvoja; ei vaikuta hirsiin muuten kuin päätykolmioina)
+    roof: Optional[RoofResult] = None
+    rooms: list[RoomResult] = []
+    terraces: list[TerraceResult] = []
 
 
 # ---------------------------------------------------------------- optimointi ja kustannukset

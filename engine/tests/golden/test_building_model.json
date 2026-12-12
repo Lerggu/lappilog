@@ -1,9 +1,9 @@
 {
- "schema_version": "1.0",
- "engine_version": "0.1.0",
+ "schema_version": "1.1",
+ "engine_version": "0.2.0",
  "spec_id": "test-building-17",
- "spec_hash": "20f7d2b3d182e5568367e7e312eb65b26e3234e1d6c2d961fdf52d8d3dc9edff",
- "library_version": "0.2",
+ "spec_hash": "34a560d231ab9de465bae8691b93bc9e4b6db576a2d3b161c5283b593fcff9ad",
+ "library_version": "0.3",
  "walls": [
   {
    "wall_id": "W1",
@@ -6061,7 +6061,218 @@
    "severity": "blocks_production",
    "message": "Hirsisäännöt (nurkkasalvokset, T-liitoksen syvyys, jatkosten porrastus, aukkojen liikevara, päätykolmion kattolinja) ovat simuloituja; vahvistettava valmistajalta (docs/LOG_RULES.md).",
    "entity_id": "test-building-17"
+  },
+  {
+   "code": "ROOF_GEOMETRY_SIMULATED",
+   "severity": "info",
+   "message": "Katon geometria, pinta-alat ja kattotuolien jako ovat luonnosarvoja (kattolinja seinän ulkopinnasta, rakennepaksuutta ei mallinneta, ei rakennelaskentaa).",
+   "entity_id": "test-building-17"
   }
  ],
- "production_blocked": true
+ "production_blocked": true,
+ "roof": {
+  "type": "gable",
+  "pitch_deg": 30.0,
+  "overhang_mm": 500.0,
+  "base_z_mm": 2500.0,
+  "eave_z_mm": 2211.3,
+  "ridge_z_mm": 4232.1,
+  "planes": [
+   {
+    "id": "RF-A-S1",
+    "wing_id": "A",
+    "kind": "slope",
+    "polygon": [
+     {
+      "x": -500.0,
+      "y": -500.0,
+      "z": 2211.3
+     },
+     {
+      "x": 3000.0,
+      "y": -500.0,
+      "z": 4232.1
+     },
+     {
+      "x": 3000.0,
+      "y": 8500.0,
+      "z": 4232.1
+     },
+     {
+      "x": -500.0,
+      "y": 8500.0,
+      "z": 2211.3
+     }
+    ],
+    "slope_deg": 30.0,
+    "plan_area_m2": 31.5,
+    "area_m2": 36.373
+   },
+   {
+    "id": "RF-A-S2",
+    "wing_id": "A",
+    "kind": "slope",
+    "polygon": [
+     {
+      "x": 3000.0,
+      "y": -500.0,
+      "z": 4232.1
+     },
+     {
+      "x": 6500.0,
+      "y": -500.0,
+      "z": 2211.3
+     },
+     {
+      "x": 6500.0,
+      "y": 8500.0,
+      "z": 2211.3
+     },
+     {
+      "x": 3000.0,
+      "y": 8500.0,
+      "z": 4232.1
+     }
+    ],
+    "slope_deg": 30.0,
+    "plan_area_m2": 31.5,
+    "area_m2": 36.373
+   }
+  ],
+  "lines": [
+   {
+    "id": "RL-A-E1",
+    "kind": "eave",
+    "wing_id": "A",
+    "start": {
+     "x": -500.0,
+     "y": 8500.0,
+     "z": 2211.3
+    },
+    "end": {
+     "x": -500.0,
+     "y": -500.0,
+     "z": 2211.3
+    },
+    "length_mm": 9000.0
+   },
+   {
+    "id": "RL-A-G1",
+    "kind": "verge",
+    "wing_id": "A",
+    "start": {
+     "x": -500.0,
+     "y": -500.0,
+     "z": 2211.3
+    },
+    "end": {
+     "x": 3000.0,
+     "y": -500.0,
+     "z": 4232.1
+    },
+    "length_mm": 4041.5
+   },
+   {
+    "id": "RL-A-G2",
+    "kind": "verge",
+    "wing_id": "A",
+    "start": {
+     "x": -500.0,
+     "y": 8500.0,
+     "z": 2211.3
+    },
+    "end": {
+     "x": 3000.0,
+     "y": 8500.0,
+     "z": 4232.1
+    },
+    "length_mm": 4041.5
+   },
+   {
+    "id": "RL-A-E2",
+    "kind": "eave",
+    "wing_id": "A",
+    "start": {
+     "x": 6500.0,
+     "y": 8500.0,
+     "z": 2211.3
+    },
+    "end": {
+     "x": 6500.0,
+     "y": -500.0,
+     "z": 2211.3
+    },
+    "length_mm": 9000.0
+   },
+   {
+    "id": "RL-A-G3",
+    "kind": "verge",
+    "wing_id": "A",
+    "start": {
+     "x": 6500.0,
+     "y": -500.0,
+     "z": 2211.3
+    },
+    "end": {
+     "x": 3000.0,
+     "y": -500.0,
+     "z": 4232.1
+    },
+    "length_mm": 4041.5
+   },
+   {
+    "id": "RL-A-G4",
+    "kind": "verge",
+    "wing_id": "A",
+    "start": {
+     "x": 6500.0,
+     "y": 8500.0,
+     "z": 2211.3
+    },
+    "end": {
+     "x": 3000.0,
+     "y": 8500.0,
+     "z": 4232.1
+    },
+    "length_mm": 4041.5
+   },
+   {
+    "id": "RL-A-R1",
+    "kind": "ridge",
+    "wing_id": "A",
+    "start": {
+     "x": 3000.0,
+     "y": -500.0,
+     "z": 4232.1
+    },
+    "end": {
+     "x": 3000.0,
+     "y": 8500.0,
+     "z": 4232.1
+    },
+    "length_mm": 9000.0
+   }
+  ],
+  "area_m2": 72.746,
+  "plan_area_m2": 63.0,
+  "rafters": [
+   {
+    "wing_id": "A",
+    "kind": "rafter_pair",
+    "axis": "y",
+    "spacing_mm": 900.0,
+    "count": 11,
+    "length_mm": 4041.5,
+    "status": "simulated",
+    "note": "Luonnos: tasajako harjan pituudelle räystäineen. Ei rakennelaskentaa."
+   }
+  ],
+  "gable_wall_ids": [
+   "W1",
+   "W3"
+  ],
+  "status": "simulated"
+ },
+ "rooms": [],
+ "terraces": []
 }

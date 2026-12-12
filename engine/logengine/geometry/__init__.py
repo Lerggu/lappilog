@@ -1,4 +1,5 @@
-"""Parametrinen geometria (mm): seinien geometria, liitostopologia ja hirsikertojen korkeusjako.
+"""Parametrinen geometria (mm): seinien geometria, liitostopologia, hirsikertojen korkeusjako, pohjamuodot,
+katto ja pinta-alat.
 
 Ks. docs/GEOMETRY_ENGINE.md. Moduulit ovat puhtaita funktioita: ei satunnaisuutta, ei I/O:ta.
 """

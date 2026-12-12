@@ -526,11 +526,13 @@ def test_quotation_is_draft_example_flagged_and_matches_costs(client, owner, pro
     assert r.status_code == 200
     res = r.json()["result"]
     assert res["status"] == "draft" and res["contains_example_prices"] is True
-    assert res["total_incl_vat_eur"] == pytest.approx(c["customer_total_incl_vat_eur"], rel=1e-9)
+    # vaihe 2: tarjous pyöristää rivi kerrallaan senteiksi (Decimal), joten ero moottorin float-summaan on < 1 €
+    assert res["total_incl_vat_eur"] == pytest.approx(c["customer_total_incl_vat_eur"], abs=1.0)
     q = client.get(P(pid) + "/quotations", headers=h).json()[0]
     assert q["status"] == "draft" and q["contains_example_prices"] is True
-    assert q["total_excl_vat_eur"] == round(c["customer_total_excl_vat_eur"], 2)
-    assert q["total_incl_vat_eur"] == round(c["customer_total_incl_vat_eur"], 2)
+    assert q["total_excl_vat_eur"] == pytest.approx(c["customer_total_excl_vat_eur"], abs=1.0)
+    assert q["total_incl_vat_eur"] == pytest.approx(c["customer_total_incl_vat_eur"], abs=1.0)
+    assert q["total_incl_vat_eur"] == q["data"]["totals"]["gross_cents"] / 100
     assert "esimerk" in q["data"]["disclaimer"].lower() and "sitova" in q["data"]["disclaimer"].lower()
     assert q["data"]["production_blocked"] is True
     assert "Ei lähetetty" in r.json()["summary"]

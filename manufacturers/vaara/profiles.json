@@ -1,9 +1,9 @@
 {
   "manufacturer": "vaara",
-  "library_version": "0.2",
+  "library_version": "0.3",
   "_meta": {
-    "source": "Katalogi 2023 + vaaranpalkki.fi + Puuinfo; ks. README.md",
-    "version": "0.2",
+    "source": "Katalogi 2023 + vaaranpalkki.fi + Puuinfo; ks. README.md; cross_section lisatty 0.3 (kaikki arvot null, ks. docs/VAARA_PHASE2_FINDINGS.md)",
+    "version": "0.3",
     "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
     "date": "2026-12-12",
     "status": "preliminary"
@@ -11,6 +11,8 @@
   "profiles": [
     {
       "id": "vaara-stabil-110x210",
+      "cross_section_status": "missing",
+      "cross_section": {"tongue_count": null, "tongue_height_mm": null, "tongue_width_mm": null, "groove_depth_mm": null, "groove_width_mm": null, "seal_grooves": null, "chamfer_mm": null, "lamella_count": null, "lamella_layout": "osa lamelleista pystyssa (selkaranka), vaakalamellit hirsipinnassa; maara ja mitat null", "lamella_layout_status": "verified_from_source", "lamella_layout_source": "https://vaaranpalkki.fi/ (painumaton hirsi)", "status": "missing", "source": null, "checked": "2026-12-12", "sources_checked": ["https://vaaranpalkki.fi/", "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6", "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/", "https://www.eota.eu/etassessments/15978"], "note": "Ei pontti-/uramittoja julkisissa lahteissa. Pyydettava Vaaralta (OQ-V-006, OQ-V-012). Luonnos: profile_sketch_defaults.json (simulated)."},
       "product_code": null,
       "name": "VAARA Stabil 110 × 210",
       "width_mm": 110,
@@ -49,6 +51,8 @@
     },
     {
       "id": "vaara-stabil-110x260",
+      "cross_section_status": "missing",
+      "cross_section": {"tongue_count": null, "tongue_height_mm": null, "tongue_width_mm": null, "groove_depth_mm": null, "groove_width_mm": null, "seal_grooves": null, "chamfer_mm": null, "lamella_count": null, "lamella_layout": "osa lamelleista pystyssa (selkaranka), vaakalamellit hirsipinnassa; maara ja mitat null", "lamella_layout_status": "verified_from_source", "lamella_layout_source": "https://vaaranpalkki.fi/ (painumaton hirsi)", "status": "missing", "source": null, "checked": "2026-12-12", "sources_checked": ["https://vaaranpalkki.fi/", "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6", "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/", "https://www.eota.eu/etassessments/15978"], "note": "Ei pontti-/uramittoja julkisissa lahteissa. Pyydettava Vaaralta (OQ-V-006, OQ-V-012). Luonnos: profile_sketch_defaults.json (simulated)."},
       "product_code": null,
       "name": "VAARA Stabil 110 × 260",
       "width_mm": 110,
@@ -87,6 +91,8 @@
     },
     {
       "id": "vaara-stabil-134x210",
+      "cross_section_status": "missing",
+      "cross_section": {"tongue_count": null, "tongue_height_mm": null, "tongue_width_mm": null, "groove_depth_mm": null, "groove_width_mm": null, "seal_grooves": null, "chamfer_mm": null, "lamella_count": null, "lamella_layout": "osa lamelleista pystyssa (selkaranka), vaakalamellit hirsipinnassa; maara ja mitat null", "lamella_layout_status": "verified_from_source", "lamella_layout_source": "https://vaaranpalkki.fi/ (painumaton hirsi)", "status": "missing", "source": null, "checked": "2026-12-12", "sources_checked": ["https://vaaranpalkki.fi/", "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6", "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/", "https://www.eota.eu/etassessments/15978"], "note": "Ei pontti-/uramittoja julkisissa lahteissa. Pyydettava Vaaralta (OQ-V-006, OQ-V-012). Luonnos: profile_sketch_defaults.json (simulated)."},
       "product_code": null,
       "name": "VAARA Stabil 134 × 210",
       "width_mm": 134,
@@ -125,6 +131,8 @@
     },
     {
       "id": "vaara-stabil-134x260",
+      "cross_section_status": "missing",
+      "cross_section": {"tongue_count": null, "tongue_height_mm": null, "tongue_width_mm": null, "groove_depth_mm": null, "groove_width_mm": null, "seal_grooves": null, "chamfer_mm": null, "lamella_count": null, "lamella_layout": "osa lamelleista pystyssa (selkaranka), vaakalamellit hirsipinnassa; maara ja mitat null", "lamella_layout_status": "verified_from_source", "lamella_layout_source": "https://vaaranpalkki.fi/ (painumaton hirsi)", "status": "missing", "source": null, "checked": "2026-12-12", "sources_checked": ["https://vaaranpalkki.fi/", "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6", "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/", "https://www.eota.eu/etassessments/15978"], "note": "Ei pontti-/uramittoja julkisissa lahteissa. Pyydettava Vaaralta (OQ-V-006, OQ-V-012). Luonnos: profile_sketch_defaults.json (simulated)."},
       "product_code": null,
       "name": "VAARA Stabil 134 × 260",
       "width_mm": 134,
@@ -163,6 +171,8 @@
     },
     {
       "id": "vaara-stabil-202x260",
+      "cross_section_status": "missing",
+      "cross_section": {"tongue_count": null, "tongue_height_mm": null, "tongue_width_mm": null, "groove_depth_mm": null, "groove_width_mm": null, "seal_grooves": null, "chamfer_mm": null, "lamella_count": null, "lamella_layout": "osa lamelleista pystyssa (selkaranka), vaakalamellit hirsipinnassa; maara ja mitat null", "lamella_layout_status": "verified_from_source", "lamella_layout_source": "https://vaaranpalkki.fi/ (painumaton hirsi)", "status": "missing", "source": null, "checked": "2026-12-12", "sources_checked": ["https://vaaranpalkki.fi/", "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6", "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/", "https://www.eota.eu/etassessments/15978"], "note": "Ei pontti-/uramittoja julkisissa lahteissa. Pyydettava Vaaralta (OQ-V-006, OQ-V-012). Luonnos: profile_sketch_defaults.json (simulated)."},
       "product_code": null,
       "name": "VAARA Stabil 202 × 260",
       "width_mm": 202,
@@ -201,6 +211,8 @@
     },
     {
       "id": "vaara-stabil-240x260",
+      "cross_section_status": "missing",
+      "cross_section": {"tongue_count": null, "tongue_height_mm": null, "tongue_width_mm": null, "groove_depth_mm": null, "groove_width_mm": null, "seal_grooves": null, "chamfer_mm": null, "lamella_count": null, "lamella_layout": "osa lamelleista pystyssa (selkaranka), vaakalamellit hirsipinnassa; maara ja mitat null", "lamella_layout_status": "verified_from_source", "lamella_layout_source": "https://vaaranpalkki.fi/ (painumaton hirsi)", "status": "missing", "source": null, "checked": "2026-12-12", "sources_checked": ["https://vaaranpalkki.fi/", "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6", "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/", "https://www.eota.eu/etassessments/15978"], "note": "Ei pontti-/uramittoja julkisissa lahteissa. Pyydettava Vaaralta (OQ-V-006, OQ-V-012). Luonnos: profile_sketch_defaults.json (simulated)."},
       "product_code": null,
       "name": "VAARA Stabil 240 × 260",
       "width_mm": 240,
@@ -239,6 +251,8 @@
     },
     {
       "id": "vaara-stabil-270x260",
+      "cross_section_status": "missing",
+      "cross_section": {"tongue_count": null, "tongue_height_mm": null, "tongue_width_mm": null, "groove_depth_mm": null, "groove_width_mm": null, "seal_grooves": null, "chamfer_mm": null, "lamella_count": null, "lamella_layout": "osa lamelleista pystyssa (selkaranka), vaakalamellit hirsipinnassa; maara ja mitat null", "lamella_layout_status": "verified_from_source", "lamella_layout_source": "https://vaaranpalkki.fi/ (painumaton hirsi)", "status": "missing", "source": null, "checked": "2026-12-12", "sources_checked": ["https://vaaranpalkki.fi/", "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf s.5-6", "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/", "https://www.eota.eu/etassessments/15978"], "note": "Ei pontti-/uramittoja julkisissa lahteissa. Pyydettava Vaaralta (OQ-V-006, OQ-V-012). Luonnos: profile_sketch_defaults.json (simulated)."},
       "product_code": null,
       "name": "VAARA Stabil 270 × 260",
       "width_mm": 270,

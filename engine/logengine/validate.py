@@ -12,13 +12,15 @@ Virhekäytäntö (ks. docs/GEOMETRY_ENGINE.md §Virheet):
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Optional
 
 from .geometry import (Topology, WallGeom, WallLayout, analyze_topology, build_wall_geoms, compute_layouts,
                        drop_overlapping_walls,
                        fmt_mm)
+from .geometry.roof import GableRegion, RoofComputation, compute_roof
 from .logs.corners import CORNER_RULES
 from .logs.params import DEFAULT_PARAMS, LogRuleParams
-from .model import (BuildingSpec, DataStatus, Floor, Issue, Library, Opening, RoofType, Severity)
+from .model import (BuildingSpec, DataStatus, Floor, Issue, Library, Opening, Severity)
 
 EPS = 0.05  # mm, vertailutoleranssi
 
@@ -39,12 +41,14 @@ class FloorPrep:
     topo: Topology
     layouts: dict[str, WallLayout]
     openings: dict[str, list[Opening]] = field(default_factory=dict)   # kelvolliset aukot seinittäin
+    roof_regions: dict[str, list[GableRegion]] = field(default_factory=dict)  # päätykolmio-/pulpettialueet
 
 
 @dataclass
 class Prepared:
     floors: list[FloorPrep]
     issues: list[Issue]
+    roof: Optional[RoofComputation] = None
 
 
 def _issue(issues: list[Issue], code: str, sev: Severity, msg: str, entity: str | None = None) -> None:
@@ -165,11 +169,20 @@ def prepare(spec: BuildingSpec, lib: Library, params: LogRuleParams = DEFAULT_PA
         for j in topo.joints:
             a, b = (by_id[w] for w in j.wall_ids)
             if abs(a.course_height - b.course_height) > EPS:
-                code = "T_JOINT_COURSE_MISMATCH" if j.kind == "t" else "CORNER_COURSE_MISMATCH"
+                code = {"t": "T_JOINT_COURSE_MISMATCH", "x": "X_JOINT_COURSE_MISMATCH"}.get(j.kind, "CORNER_COURSE_MISMATCH")
                 _issue(issues, code, Severity.warning,
                        f"Liitoksessa {j.id} seinien {a.id} ({fmt_mm(a.course_height)} mm) ja {b.id} "
                        f"({fmt_mm(b.course_height)} mm) nousukorkeudet eroavat; kerrat lasketaan erikseen. "
                        "Todellinen sovitus vaatii valmistajan liitossäännön.", j.id)
+
+        if any(j.kind == "x" for j in topo.joints):
+            _issue(issues, "X_JOINT_PRELIMINARY", Severity.info,
+                   "Väliseinien ristiliitos (X): molemmat seinät jatkuvat, salvos kummassakin; liitossääntö ja salvoksen "
+                   "mitat ovat simuloituja (vahvistettava valmistajalta).", f.id)
+        if any(e.inner for ends in topo.ends.values() for e in ends.values()):
+            _issue(issues, "INNER_CORNER_NO_OVERHANG", Severity.info,
+                   "Sisänurkissa (L/T/U-muodon sisäkulma) hirret päättyvät risteävän seinän sisäpintaan ilman "
+                   "nurkkaulkonemaa, jotta päät eivät työnny huonetilaan (simuloitu sääntö R-04g).", f.id)
 
     all_geoms = [g for fp in floors for g in fp.geoms]
     if not all_geoms:
@@ -214,10 +227,15 @@ def prepare(spec: BuildingSpec, lib: Library, params: LogRuleParams = DEFAULT_PA
             _issue(issues, "CORNER_COURSE_LEVEL_SIMPLIFIED", Severity.info,
                    f"Lähteiden (RT 103762) mukaan nurkkatyypissä {crule.name_fi} hirsikerrat ovat tyypillisesti samassa tasossa; "
                    "luonnosmoottori käyttää puolen kerran lomitusta kaikille nurkkatyypeille (yksinkertaistus).", spec.id)
-    if spec.roof.type == RoofType.shed and spec.roof.gable_logs:
-        _issue(issues, "ROOF_TYPE_NOT_IN_MVP", Severity.warning,
-               "Pulpettikaton hirsipäätyjä ei generoida MVP:ssä.", spec.id)
-    return Prepared(floors, issues)
+    # Katto (vaihe 2): lasketaan ensimmäisestä (tason 0) kerroksesta.
+    roof_comp: Optional[RoofComputation] = None
+    if floors and floors[0].geoms:
+        fp0 = floors[0]
+        roof_comp = compute_roof(spec, fp0.geoms, fp0.topo, fp0.layouts)
+        fp0.roof_regions = roof_comp.regions
+        issues += roof_comp.issues
+
+    return Prepared(floors, issues, roof_comp)
 
 
 def validate_spec(spec: BuildingSpec, library: Library) -> list[Issue]:

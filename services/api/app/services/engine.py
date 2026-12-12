@@ -171,7 +171,7 @@ def materials_for(spec: BuildingSpec, model: GeneratedModel, price: dict, *, par
     cost_error = None
     try:
         costs = calculate_costs(model.logs, plan, price, openings_count=openings_count(spec, model), extras=extras,
-                                library=lib).model_dump(mode="json")
+                                library=lib, model=model).model_dump(mode="json")
     except MissingPriceError as e:
         costs, cost_error = None, f"Hinta puuttuu: {e}"
     out = {

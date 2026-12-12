@@ -12,6 +12,7 @@ import json
 
 from . import ENGINE_VERSION
 from .geometry import r1
+from .geometry.areas import room_results, terrace_results
 from .logs.builder import BuiltLog, build_floor
 from .logs.params import DEFAULT_PARAMS, LogRuleParams
 from .model import BuildingSpec, CuttingParams, GeneratedModel, Issue, Joint, Library, Severity, WallResult
@@ -88,4 +89,7 @@ def generate_model(spec: BuildingSpec, library: Library, *, strict: bool = False
         joints=joints,
         issues=issues,
         production_blocked=has_blocking(issues),
+        roof=prep.roof.result if prep.roof is not None else None,
+        rooms=room_results(spec),
+        terraces=terrace_results(spec),
     )

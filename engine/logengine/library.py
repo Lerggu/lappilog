@@ -13,8 +13,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DIR = REPO_ROOT / "manufacturers"
 
 
-def _strip_meta(d: dict) -> dict:
-    return {k: v for k, v in d.items() if not k.startswith("_")}
+def _strip_meta(d: dict, model: type | None = None) -> dict:
+    """Poistaa `_`-metakentät. Jos `model` annetaan, myös kentät, joita moottorin malli ei tunne (esim. kirjastoon
+    lisätyt poikkileikkaus- tai lähdetiedot): ne säilyvät JSONissa ja hallintapaneelissa, mutta moottori ei käytä niitä.
+    Näin kirjaston laajentaminen ei kaada generointia (vaihe 2)."""
+    out = {k: v for k, v in d.items() if not k.startswith("_")}
+    if model is not None:
+        out = {k: v for k, v in out.items() if k in model.model_fields}
+    return out
 
 
 def load_library(manufacturer: str = "vaara", base_dir: Path | None = None) -> Library:
@@ -24,8 +30,8 @@ def load_library(manufacturer: str = "vaara", base_dir: Path | None = None) -> L
     return Library(
         manufacturer=manufacturer,
         version=str(prof.get("library_version", "unknown")),
-        profiles=[LogProfile(**_strip_meta(p)) for p in prof["profiles"]],
-        raw_materials=[RawMaterialProfile(**_strip_meta(r)) for r in raw["raw_materials"]],
+        profiles=[LogProfile(**_strip_meta(p, LogProfile)) for p in prof["profiles"]],
+        raw_materials=[RawMaterialProfile(**_strip_meta(r, RawMaterialProfile)) for r in raw["raw_materials"]],
     )
 
 

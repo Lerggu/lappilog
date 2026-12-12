@@ -33,6 +33,12 @@ class LogRuleParams:
     splice_min_dist_to_notch_mm: float = 300.0
     # R-10 Päätykolmion lyhin hirsi (alapinnan pituus); lyhyemmät jätetään pois (harjapalkki täyttää).
     gable_min_log_length_mm: float = 300.0
+    # R-10b Pulpettikaton korkean seinän lisäkerrat: ylin (kattolinjaan katkaistu) hirsi jätetään pois, jos sen
+    # korkeus jäisi tätä pienemmäksi (rako täytetään kattorakenteella).
+    shed_min_top_log_height_mm: float = 50.0
+    # R-04g Sisänurkan ulkonema: False = sisänurkissa ei ulkonemaa ristinurkassakaan (hirren pää risteävän seinän
+    # sisäpintaan), jotta päät eivät työnny huonetilaan.
+    inner_corner_overhang: bool = False
     # R-04 Jiirinurkan kulma.
     miter_angle_deg: float = 45.0
 

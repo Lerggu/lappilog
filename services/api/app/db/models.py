@@ -6,10 +6,10 @@ jokainen kysely suodatetaan kutsujan organisaatiolla (app/services/access.py).
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Optional
 
-from sqlalchemy import (BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Identity, Index, Integer,
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Identity, Index, Integer,
                         Numeric, String, Text, UniqueConstraint, func)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -195,24 +195,42 @@ class PriceList(Base):
     created_at: Mapped[datetime] = _created()
 
 
+QUOTATION_STATUSES = ("draft", "reviewed", "sent", "accepted", "rejected", "expired", "stale", "superseded")
+
+
 class Quotation(Base):
+    """Tarjous (vaihe 2). Sidottu ProjectVersioniin (version + spec_hash); mallin muutos → stale.
+    Rivit ja summat ovat data-JSONB:ssä kokonaislukusentteinä; sarakkeet ovat haku- ja tilakoneen käyttöön."""
     __tablename__ = "quotations"
     __table_args__ = (UniqueConstraint("organization_id", "number"),
-                      CheckConstraint("status in ('draft','stale','sent','accepted','rejected')",
-                                      name="ck_quotations_status"))
+                      CheckConstraint("status in ('draft','reviewed','sent','accepted','rejected','expired','stale',"
+                                      "'superseded')", name="ck_quotations_status"))
     id: Mapped[uuid.UUID] = _pk()
     organization_id: Mapped[uuid.UUID] = _org_fk()
     project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"),
                                                   nullable=False, index=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
+    spec_hash: Mapped[Optional[str]] = mapped_column(String(64))
     number: Mapped[str] = mapped_column(String(40), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    supersedes_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                               ForeignKey("quotations.id", ondelete="SET NULL"))
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft", server_default="draft")
     data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     total_excl_vat_eur: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False)
     total_incl_vat_eur: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False)
     contains_example_prices: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    valid_until: Mapped[Optional[date]] = mapped_column(Date)
     created_by: Mapped[Optional[uuid.UUID]] = _user_fk()
     created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    reviewed_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    sent_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[Optional[uuid.UUID]] = _user_fk()     # hyväksyjä/hylkääjä
+    decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    decision_note: Mapped[Optional[str]] = mapped_column(Text)
 
 
 class PurchaseOrder(Base):

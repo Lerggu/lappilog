@@ -27,11 +27,12 @@ from typing import Annotated, Any, Callable, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from .geometry.footprint import ShapeError, centerline_loop, make_shape, polygon_area
 from .library import load_library
-from .model import (BuildingSpec, CornerType, DesignStatus, Floor, Library, Opening, OpeningKind, Point2, Roof,
-                    RoofType, Room, Terrace, Wall, WallKind)
+from .model import (BuildingSpec, CornerType, DesignStatus, Floor, Footprint, FootprintShape, Library, Opening,
+                    OpeningKind, Point2, Roof, RoofType, RoofWing, Room, Severity, Terrace, Wall, WallKind)
 from .logs.corners import CORNER_NAMES_FI
-from .validate import validate_spec
+from .validate import prepare, validate_spec
 
 __all__ = ["ToolDef", "TOOLS", "ToolError", "ToolOutcome", "apply_tool", "validate_args", "blocked_error",
            "DEFAULT_EXTERIOR_PROFILE", "DEFAULT_INTERIOR_PROFILE", "LIMITS", "COST_EXTRA_KEYS", "opening_errors",
@@ -53,7 +54,7 @@ LIMITS: dict[str, float] = {
     "min_terrace_area_mm2": 10_000,   # 0,01 m²: tätä pienempi terassi on surkastunut (BUG-012)
 }
 MAX_EXTRA_QUANTITY = 100_000.0   # calculate_costs.extras: määrän yläraja (BUG-004)
-COST_EXTRA_KEYS = ("roof", "floor", "foundation", "insulation", "accessories", "hvac_electrical", "labour",
+COST_EXTRA_KEYS = ("roof", "terrace", "floor", "foundation", "insulation", "accessories", "hvac_electrical", "labour",
                    "packaging", "transport")
 
 # Ohjausmerkit (C0 paitsi tab/LF/CR, sekä DEL). NUL kaataisi PostgreSQL:n tekstikentät (BUG-006).
@@ -129,15 +130,49 @@ def _id_field():
 # ------------------------------------------------------------------ argumenttimallit: muokkaavat
 
 class CreateBuildingArgs(_A):
-    width_mm: float = Field(ge=2000, le=30000, description="Ulkoleveys x-suunnassa (seinien ulkopinnat), mm")
-    depth_mm: float = Field(ge=2000, le=30000, description="Ulkosyvyys y-suunnassa (seinien ulkopinnat), mm")
+    width_mm: float = Field(ge=2000, le=30000, description="Ulkoleveys x-suunnassa (seinien ulkopinnat), mm. "
+                                                           "L/T/U: kokonaisleveys")
+    depth_mm: float = Field(ge=2000, le=30000, description="Ulkosyvyys y-suunnassa (seinien ulkopinnat), mm. "
+                                                           "L/T/U: kokonaissyvyys")
+    shape: Literal["rectangle", "L", "T", "U"] = Field(
+        "rectangle", description="Pohjamuoto: rectangle (oletus), L, T tai U. L/T/U: päärunko + siivet, jotka ulkonevat "
+                                 "suuntaan wing_direction; harjakatto siivittäin (ristipääty, kattolaaksot).")
+    main_depth_mm: Optional[float] = Field(None, ge=1500, le=30000, description=(
+        "L/T/U: päärungon syvyys siipien suunnassa (ulkopinnat), mm. Siipi ulkonee kokonaismitta − main_depth_mm."))
+    wing_width_mm: Optional[float] = Field(None, ge=1500, le=30000, description=(
+        "L/T/U: siiven leveys päärungon suunnassa (ulkopinnat), mm. U: molemmat siivet."))
+    wing_position: Optional[Literal["left", "right"]] = Field(None, description=(
+        "L: siipi päärungon vasemmassa (pienempi koordinaatti: länsi tai etelä, oletus) tai oikeassa päässä"))
+    wing_offset_mm: Optional[float] = Field(None, ge=0, le=30000, description=(
+        "T: siiven reunan etäisyys päärungon alusta, mm (oletus: keskellä)"))
+    wing_direction: Literal["north", "south", "east", "west"] = Field(
+        "north", description="L/T/U: suunta, johon siivet ulkonevat päärungosta (north = +y)")
     target_wall_height_mm: float = Field(2600, ge=1000, le=6000, description="Tavoiteseinäkorkeus, mm")
     exterior_profile_id: str = Field(DEFAULT_EXTERIOR_PROFILE, description="Ulkoseinien hirsiprofiili (kirjaston id)")
     corner_type: CornerType = Field(CornerType.cross, description=("Nurkkatyyppi: cross = ristinurkka (päät ulkonevat), short = lyhytnurkka, miter = jiirinurkka, "
                   "dovetail = lohenpyrstönurkka, city = citynurkka (piilosalvos). Muut kuin cross ovat tasanurkkia."))
     roof_pitch_deg: float = Field(30, gt=0, lt=60, description="Kattokaltevuus, astetta")
-    ridge_axis: Literal["x", "y"] = Field("y", description="Harjan suunta")
+    ridge_axis: Optional[Literal["x", "y"]] = Field(
+        None, description="Harjan suunta (suorakaide; oletus y). L/T/U: määräytyy muodosta (päärungon harja "
+                          "päärungon suuntaan, siipien harjat kohtisuoraan).")
     name: Optional[str] = Field(None, max_length=200)
+
+    @model_validator(mode="after")
+    def _shape_params(self):
+        extra = {"main_depth_mm": self.main_depth_mm, "wing_width_mm": self.wing_width_mm,
+                 "wing_position": self.wing_position, "wing_offset_mm": self.wing_offset_mm}
+        if self.shape == "rectangle":
+            given = [k for k, v in extra.items() if v is not None]
+            if given:
+                raise ValueError(f"parametrit {', '.join(given)} koskevat vain muotoja L, T ja U")
+        else:
+            if self.main_depth_mm is None or self.wing_width_mm is None:
+                raise ValueError(f"muoto {self.shape} vaatii main_depth_mm ja wing_width_mm")
+            if self.wing_position is not None and self.shape != "L":
+                raise ValueError("wing_position koskee vain L-muotoa")
+            if self.wing_offset_mm is not None and self.shape != "T":
+                raise ValueError("wing_offset_mm koskee vain T-muotoa")
+        return self
 
 
 class UpdateDimensionsArgs(_A):
@@ -179,6 +214,24 @@ class AddWallArgs(_A):
     profile_id: Optional[str] = Field(None, description="Oletus: väliseinä 110×210, ulkoseinä 202×260")
     floor_id: Optional[str] = None
     id: Optional[str] = _id_field()
+
+
+class AddInteriorWallArgs(_A):
+    start: P2 = Field(description="Keskilinjan alkupiste, mm")
+    end: P2 = Field(description="Keskilinjan loppupiste, mm")
+    profile_id: Optional[str] = Field(None, description="Oletus väliseinä vaara-stabil-110x210")
+    snap_mm: float = Field(300, ge=0, le=1000, description=(
+        "Pää kiinnitetään lähimmän kohtisuoran seinän keskilinjaan, jos se on enintään näin kaukana seinän "
+        "suunnassa (T-liitos). 0 = ei kiinnitystä."))
+    require_attached: bool = Field(True, description=(
+        "True: molempien päiden on liityttävä seinään (T-liitos tai nurkka), muuten virhe. False: vapaa pää sallittu."))
+    floor_id: Optional[str] = None
+    id: Optional[str] = _id_field()
+
+
+class RemoveWallArgs(_A):
+    wall_id: str
+    remove_openings: bool = Field(True, description="Poista seinän aukot samalla (False: virhe, jos seinällä on aukkoja)")
 
 
 class UpdateWallArgs(_A):
@@ -236,6 +289,13 @@ class SetRoofTypeArgs(_A):
     type: RoofType
     ridge_axis: Optional[Literal["x", "y"]] = None
     overhang_mm: Optional[float] = Field(None, ge=0, le=2000)
+    shed_high_side: Optional[Literal["min", "max"]] = Field(
+        None, description="Pulpetti: korkea räystäs harjaa vastaan kohtisuoran akselin pienemmällä (min) tai suuremmalla "
+                          "(max, oletus) koordinaatilla")
+
+
+class SetRoofOverhangArgs(_A):
+    overhang_mm: float = Field(ge=0, le=2000, description="Räystään vaakaulottuma seinän ulkopinnasta, mm")
 
 
 class SetRoofPitchArgs(_A):
@@ -265,6 +325,35 @@ class AddTerraceArgs(_A):
         return self
 
 
+class UpdateTerraceArgs(_A):
+    terrace_id: str
+    polygon: Optional[list[P2]] = Field(None, min_length=3, max_length=64, description="Uusi monikulmio, mm")
+    x_mm: Optional[Coord] = Field(None, description="Suorakaiteen nurkka x (vaihtoehto monikulmiolle), mm")
+    y_mm: Optional[Coord] = Field(None, description="Suorakaiteen nurkka y, mm")
+    width_mm: Optional[float] = Field(None, gt=0, le=30000)
+    depth_mm: Optional[float] = Field(None, gt=0, le=30000)
+    level_mm: Optional[float] = Field(None, ge=-2000, le=5000, description="Terassin korko z=0:sta, mm")
+
+    @model_validator(mode="after")
+    def _form(self):
+        rect = (self.x_mm, self.y_mm, self.width_mm, self.depth_mm)
+        if any(v is not None for v in rect) and any(v is None for v in rect):
+            raise ValueError("suorakaiteelle anna kaikki: x_mm, y_mm, width_mm ja depth_mm")
+        if self.polygon is not None and any(v is not None for v in rect):
+            raise ValueError("anna joko polygon tai suorakaide, ei molempia")
+        if self.polygon is None and rect[0] is None and self.level_mm is None:
+            raise ValueError("anna vähintään yksi muutos: polygon, suorakaide tai level_mm")
+        if rect[0] is not None:
+            for v, d in ((self.x_mm, self.width_mm), (self.y_mm, self.depth_mm)):
+                if abs(v + d) > COORD_MAX:
+                    raise ValueError(f"terassi ulottuu koordinaattirajan ±{COORD_MAX:.0f} mm ulkopuolelle")
+        return self
+
+
+class RemoveTerraceArgs(_A):
+    terrace_id: str
+
+
 class SetCornerTypeArgs(_A):
     corner_type: CornerType = Field(description=("Nurkkatyyppi: cross = ristinurkka (päät ulkonevat), short = lyhytnurkka, miter = jiirinurkka, "
                   "dovetail = lohenpyrstönurkka, city = citynurkka (piilosalvos). Muut kuin cross ovat tasanurkkia."))
@@ -292,13 +381,13 @@ class CuttingArgs(_A):
     stock_length_mm: Optional[float] = Field(None, ge=1000, le=20000)
 
 
-ExtraKey = Literal["roof", "floor", "foundation", "insulation", "accessories", "hvac_electrical", "labour",
+ExtraKey = Literal["roof", "terrace", "floor", "foundation", "insulation", "accessories", "hvac_electrical", "labour",
                    "packaging", "transport"]
 
 
 class CostArgs(_A):
     extras: Optional[dict[ExtraKey, Annotated[float, Field(ge=0, le=MAX_EXTRA_QUANTITY)]]] = Field(
-        None, description="Lisärivien määrät (0–100 000): roof, floor, foundation, insulation, accessories, "
+        None, description="Lisärivien määrät (0–100 000): roof, terrace, floor, foundation, insulation, accessories, "
                           "hvac_electrical, labour, packaging, transport")
 
 
@@ -607,33 +696,77 @@ def _locked_hits(old: BuildingSpec, new: BuildingSpec, paths: list[str]) -> list
 # ------------------------------------------------------------------ muokkaavat toteutukset
 # Jokainen saa (spec-kopio, args, lib, ctx) ja muokkaa kopiota; palauttaa yhteenvedon.
 
+_SHAPE_NAMES = {"rectangle": "suorakulmainen", "L": "L-muotoinen", "T": "T-muotoinen", "U": "U-muotoinen"}
+
+
 def _t_create_building(s: BuildingSpec, a: CreateBuildingArgs, lib: Library, ctx: dict) -> str:
     t = _profile_width(lib, a.exterior_profile_id)
-    h = t / 2
-    x0, x1, y0, y1 = h, a.width_mm - h, h, a.depth_mm - h
-    P = lambda x, y: Point2(x=_r(x), y=_r(y))  # noqa: E731
     pid = a.exterior_profile_id
-    walls = [
-        Wall(id="W1", start=P(x0, y0), end=P(x1, y0), profile_id=pid),
-        Wall(id="W2", start=P(x1, y0), end=P(x1, y1), profile_id=pid),
-        Wall(id="W3", start=P(x1, y1), end=P(x0, y1), profile_id=pid),
-        Wall(id="W4", start=P(x0, y1), end=P(x0, y0), profile_id=pid),
-    ]
+    try:
+        shp = make_shape(a.shape, a.width_mm, a.depth_mm, main_depth=a.main_depth_mm, wing_width=a.wing_width_mm,
+                         wing_position=a.wing_position or "left", wing_offset=a.wing_offset_mm,
+                         wing_direction=a.wing_direction)
+    except ShapeError as e:
+        raise ToolError("VALIDATION_ERROR", str(e)) from None
+    notes: list[str] = []
+    if a.shape != "rectangle":
+        if s.roof.type == RoofType.shed:
+            raise ToolError("VALIDATION_ERROR", "Pulpettikattoa ei tueta L/T/U-muodoille; vaihda ensin kattotyypiksi "
+                                                "harja- tai tasakatto (set_roof_type).")
+        main = shp.wings[0]
+        main_depth = (main.y1 - main.y0) if main.ridge_axis == "x" else (main.x1 - main.x0)
+        if s.roof.type == RoofType.gable and a.wing_width_mm > main_depth + TOL:
+            raise ToolError("VALIDATION_ERROR",
+                            f"Siiven leveys {_fmt(a.wing_width_mm)} mm on suurempi kuin päärungon syvyys "
+                            f"{_fmt(main_depth)} mm: siiven harja nousisi päärungon harjaa korkeammalle. Kavenna siipeä "
+                            "tai syvennä päärunkoa.")
+        if a.ridge_axis is not None and a.ridge_axis != shp.main_ridge_axis:
+            notes.append(f"harjan suunta määräytyy muodosta (päärunko {shp.main_ridge_axis})")
+    walls = []
+    for i, ((x0, y0), (x1, y1)) in enumerate(centerline_loop(shp.outline, [t] * len(shp.outline)), start=1):
+        walls.append(Wall(id=f"W{i}", start=Point2(x=_r(x0), y=_r(y0)), end=Point2(x=_r(x1), y=_r(y1)), profile_id=pid))
     s.floors = [Floor(id="F0", level=0, walls=walls)]
     s.terraces = []
     s.target_wall_height_mm = a.target_wall_height_mm
     s.corner_type = a.corner_type
-    s.roof = s.roof.model_copy(update={"pitch_deg": a.roof_pitch_deg, "ridge_axis": a.ridge_axis})
+    if a.shape == "rectangle":
+        s.footprint = None
+        s.roof = s.roof.model_copy(update={"pitch_deg": a.roof_pitch_deg, "ridge_axis": a.ridge_axis or "y",
+                                           "wings": []})
+    else:
+        s.footprint = Footprint(
+            shape=FootprintShape(a.shape), width_mm=a.width_mm, depth_mm=a.depth_mm, main_depth_mm=a.main_depth_mm,
+            wing_width_mm=a.wing_width_mm, wing_position=(a.wing_position or "left") if a.shape == "L" else None,
+            wing_offset_mm=a.wing_offset_mm, wing_direction=a.wing_direction,
+            outline=[Point2(x=_r(x), y=_r(y)) for x, y in shp.outline], wall_ids=[w.id for w in walls])
+        s.roof = s.roof.model_copy(update={
+            "pitch_deg": a.roof_pitch_deg, "ridge_axis": shp.main_ridge_axis,
+            "wings": [RoofWing(id=w.id, x0=_r(w.x0), y0=_r(w.y0), x1=_r(w.x1), y1=_r(w.y1), ridge_axis=w.ridge_axis,
+                               role=w.role) for w in shp.wings]})
     if a.name:
         s.name = a.name
-    return (f"Luotiin suorakulmainen rakennus {_fmt(a.width_mm)} × {_fmt(a.depth_mm)} mm "
-            f"({a.width_mm * a.depth_mm / 1e6:.1f} m² ulkomitoin), ulkoseinä {pid}, katto {a.roof_pitch_deg:g}°.")
+    area = abs(polygon_area(shp.outline)) / 1e6
+    dims = f"{_fmt(a.width_mm)} × {_fmt(a.depth_mm)} mm"
+    if a.shape != "rectangle":
+        dims += (f", päärungon syvyys {_fmt(a.main_depth_mm)} mm, siiven leveys {_fmt(a.wing_width_mm)} mm, "
+                 f"siivet suuntaan {a.wing_direction}, {len(walls)} ulkoseinää")
+    msg = (f"Luotiin {_SHAPE_NAMES[a.shape]} rakennus {dims} ({area:.1f} m² ulkomitoin), ulkoseinä {pid}, "
+           f"katto {a.roof_pitch_deg:g}°.")
+    if notes:
+        msg += " Huom: " + "; ".join(notes) + "."
+    return msg
 
 
 def _t_update_dimensions(s: BuildingSpec, a: UpdateDimensionsArgs, lib: Library, ctx: dict) -> str:
     parts: list[str] = []
     notes: list[str] = []
     if a.width_mm is not None or a.depth_mm is not None:
+        if s.footprint is not None and s.footprint.shape != FootprintShape.rectangle:
+            raise ToolError("VALIDATION_ERROR",
+                            f"Leveyden/syvyyden muutos tukee vain suorakulmaista rakennusta; tämä rakennus on "
+                            f"{s.footprint.shape.value}-muotoinen. Luo rakennus uudelleen uusilla mitoilla "
+                            "(create_building, shape ja siipien mitat) tai siirrä yksittäisiä seiniä (update_wall). "
+                            "Tavoiteseinäkorkeuden voi muuttaa.")
         rect = _rect(s, lib)
         W = a.width_mm if a.width_mm is not None else rect.width
         D = a.depth_mm if a.depth_mm is not None else rect.depth
@@ -702,6 +835,78 @@ def _t_update_wall(s: BuildingSpec, a: UpdateWallArgs, lib: Library, ctx: dict) 
     return f"Päivitettiin seinä {w.id}."
 
 
+def _snap_end(f: Floor, p: P2, axis: str, snap: float) -> tuple[Optional[float], Optional[str]]:
+    """Etsii kohtisuoran seinän, jonka keskilinja on enintään `snap` päässä pisteestä seinän omalla akselilla ja jonka
+    keskilinjan väli kattaa pisteen. Palauttaa (uusi akselikoordinaatti, seinän id) tai (None, None)."""
+    best: Optional[tuple[float, int, float, str]] = None
+    for i, w in enumerate(f.walls):
+        horiz = abs(w.start.y - w.end.y) < TOL
+        if (axis == "x") == horiz:
+            continue            # samansuuntainen
+        if axis == "x":         # uusi seinä x-suuntainen → isäntä y-suuntainen, keskilinja x = vakio
+            c, lo, hi, q, other = w.start.x, *sorted((w.start.y, w.end.y)), p.x, p.y
+        else:
+            c, lo, hi, q, other = w.start.y, *sorted((w.start.x, w.end.x)), p.y, p.x
+        d = abs(q - c)
+        if d <= snap + 1e-9 and lo - TOL <= other <= hi + TOL:
+            cand = (d, i, c, w.id)
+            if best is None or cand[:2] < best[:2]:
+                best = cand
+    return (best[2], best[3]) if best else (None, None)
+
+
+def _t_add_interior_wall(s: BuildingSpec, a: AddInteriorWallArgs, lib: Library, ctx: dict) -> str:
+    f = _floor(s, a.floor_id)
+    _check_axis_aligned(a.start, a.end)
+    axis = "x" if abs(a.end.x - a.start.x) >= TOL else "y"
+    pid = a.profile_id or DEFAULT_INTERIOR_PROFILE
+    _profile_width(lib, pid)
+    pts = {"start": a.start, "end": a.end}
+    hosts: dict[str, Optional[str]] = {}
+    for which, p in pts.items():
+        c, host = _snap_end(f, p, axis, a.snap_mm)
+        hosts[which] = host
+        if c is not None:
+            pts[which] = P2(x=c, y=p.y) if axis == "x" else P2(x=p.x, y=c)
+    missing = [w for w in ("start", "end") if hosts[w] is None]
+    if a.require_attached and missing:
+        names = {"start": "alkupää", "end": "loppupää"}
+        raise ToolError("VALIDATION_ERROR",
+                        f"Väliseinän {' ja '.join(names[m] for m in missing)} ei osu kohtisuoraan seinään "
+                        f"(etsintäetäisyys {_fmt(a.snap_mm)} mm). Anna päät seinien keskilinjoille, kasvata snap_mm "
+                        "tai salli vapaa pää (require_attached: false).")
+    _check_axis_aligned(pts["start"], pts["end"])
+    wid = _next_id(s, "W", a.id)
+    f.walls = f.walls + [Wall(id=wid, start=Point2(x=_r(pts["start"].x), y=_r(pts["start"].y)),
+                              end=Point2(x=_r(pts["end"].x), y=_r(pts["end"].y)), kind=WallKind.interior,
+                              profile_id=pid)]
+    # Moottorin validointi: uusi seinä ei saa olla virheellinen (päällekkäin, ulkoseinän läpi tms.).
+    prep = prepare(s, lib)
+    errs = [i for i in prep.issues if i.severity == Severity.error and i.entity_id == wid]
+    if errs:
+        raise ToolError("VALIDATION_ERROR", "Väliseinää ei voi lisätä: " + " ".join(i.message for i in errs[:3]))
+    joints = [j for fp in prep.floors for j in fp.topo.joints if wid in j.wall_ids]
+    kinds = {"t": "T-liitos", "corner": "nurkka", "x": "ristiliitos"}
+    desc = ", ".join(f"{kinds[j.kind]} {'/'.join(x for x in j.wall_ids if x != wid)}" for j in joints)
+    L = abs(pts["end"].x - pts["start"].x) + abs(pts["end"].y - pts["start"].y)
+    return f"Lisättiin väliseinä {wid} ({_fmt(L)} mm, {pid})" + (f": {desc}." if desc else ", ei liitoksia.")
+
+
+def _t_remove_wall(s: BuildingSpec, a: RemoveWallArgs, lib: Library, ctx: dict) -> str:
+    f, w = _find_wall(s, a.wall_id)
+    ops = [o.id for o in f.openings if o.wall_id == w.id]
+    if ops and not a.remove_openings:
+        raise ToolError("VALIDATION_ERROR", f"Seinällä {w.id} on aukkoja ({', '.join(ops)}); poista ne ensin tai anna "
+                                            "remove_openings: true.")
+    f.walls = [x for x in f.walls if x.id != w.id]
+    f.openings = [o for o in f.openings if o.wall_id != w.id]
+    msg = f"Poistettiin {'väliseinä' if w.kind == WallKind.interior else 'ulkoseinä'} {w.id}"
+    msg += f" ja sen aukot {', '.join(ops)}." if ops else "."
+    if s.footprint is not None and w.id in s.footprint.wall_ids:
+        msg += " Huom: pohjamuodon ulkoseinä poistettiin; katon siivet eivät enää vastaa seiniä."
+    return msg
+
+
 def _t_set_log_profile(s: BuildingSpec, a: SetLogProfileArgs, lib: Library, ctx: dict) -> str:
     newt = _profile_width(lib, a.profile_id)
     if a.wall_id in ("all_exterior", "all_interior"):
@@ -716,6 +921,9 @@ def _t_set_log_profile(s: BuildingSpec, a: SetLogProfileArgs, lib: Library, ctx:
     for f in s.floors:
         f.walls = [w.model_copy(update={"profile_id": a.profile_id}) if w.id in targets else w for w in f.walls]
     msg = f"Hirsiprofiiliksi {a.profile_id} vaihdettiin: {', '.join(targets)}."
+    if rect is None and s.footprint is not None and s.footprint.outline:
+        if _refit_footprint(s, lib):
+            msg += " Ulkomitat säilytettiin (pohjamuodon keskilinjat siirretty)."
     if rect is not None:
         t_new = dict(rect.t)
         for side, wid in rect.side_wall.items():
@@ -727,6 +935,61 @@ def _t_set_log_profile(s: BuildingSpec, a: SetLogProfileArgs, lib: Library, ctx:
             if notes:
                 msg += " Huom: " + "; ".join(notes) + "."
     return msg
+
+
+def _refit_footprint(s: BuildingSpec, lib: Library) -> bool:
+    """L/T/U-pohja: siirtää pohjamuodon ulkoseinien keskilinjat niin, että ulkopinnat pysyvät pohjamuodon monikulmiolla
+    (seinäpaksuus muuttunut). Väliseinien päät, jotka olivat siirtyneen seinän keskilinjalla, siirretään mukana ja
+    aukkojen paikka seinällä säilytetään. Palauttaa False, jos seinät eivät enää vastaa pohjamuotoa (ei muutosta)."""
+    fp = s.footprint
+    f = s.floors[0] if s.floors else None
+    if fp is None or f is None or len(fp.wall_ids) != len(fp.outline):
+        return False
+    by_id = {w.id: w for w in f.walls}
+    if any(wid not in by_id or by_id[wid].kind != WallKind.exterior for wid in fp.wall_ids):
+        return False
+    old = {wid: by_id[wid] for wid in fp.wall_ids}
+    th = [_profile_width(lib, old[wid].profile_id) for wid in fp.wall_ids]
+    lines = centerline_loop([(p.x, p.y) for p in fp.outline], th)
+    new: dict[str, Wall] = {}
+    for wid, ((x0, y0), (x1, y1)) in zip(fp.wall_ids, lines):
+        new[wid] = old[wid].model_copy(update={"start": Point2(x=_r(x0), y=_r(y0)), "end": Point2(x=_r(x1), y=_r(y1))})
+
+    def moved(p: Point2) -> Point2:
+        for wid, ow in old.items():
+            nw = new[wid]
+            if abs(ow.start.y - ow.end.y) < TOL:     # vaakaseinä
+                lo, hi = sorted((ow.start.x, ow.end.x))
+                if abs(p.y - ow.start.y) <= TOL and lo - TOL <= p.x <= hi + TOL:
+                    return Point2(x=p.x, y=nw.start.y)
+            else:
+                lo, hi = sorted((ow.start.y, ow.end.y))
+                if abs(p.x - ow.start.x) <= TOL and lo - TOL <= p.y <= hi + TOL:
+                    return Point2(x=nw.start.x, y=p.y)
+        return p
+
+    walls = []
+    for w in f.walls:
+        if w.id in new:
+            walls.append(new[w.id])
+        elif w.kind == WallKind.interior:
+            walls.append(w.model_copy(update={"start": moved(w.start), "end": moved(w.end)}))
+        else:
+            walls.append(w)
+    f.walls = walls
+    nb = {w.id: w for w in walls}
+    ops_new = []
+    for o in f.openings:
+        ow, nw = by_id.get(o.wall_id), nb.get(o.wall_id)
+        if ow is not None and nw is not None and ow != nw:
+            L = _wall_len(nw)
+            ux = (nw.end.x - nw.start.x) / L if L else 0.0
+            uy = (nw.end.y - nw.start.y) / L if L else 0.0
+            delta = (nw.start.x - ow.start.x) * ux + (nw.start.y - ow.start.y) * uy
+            o = o.model_copy(update={"offset_mm": _r(max(0.0, o.offset_mm - delta))})
+        ops_new.append(o)
+    f.openings = ops_new
+    return True
 
 
 def _add_opening(s: BuildingSpec, a: _OpeningBase, kind: OpeningKind, prefix: str) -> str:
@@ -796,16 +1059,42 @@ def _t_remove_opening(s: BuildingSpec, a: RemoveOpeningArgs, lib: Library, ctx: 
 
 def _t_set_roof_type(s: BuildingSpec, a: SetRoofTypeArgs, lib: Library, ctx: dict) -> str:
     upd: dict[str, Any] = {"type": a.type}
+    wings = s.roof.wings
+    if wings and a.type == RoofType.shed:
+        raise ToolError("VALIDATION_ERROR", "Pulpettikattoa ei tueta L/T/U-muotoiselle rakennukselle; valitse harja- "
+                                            "(gable) tai tasakatto (flat).")
+    if wings and a.ridge_axis is not None and a.ridge_axis != s.roof.ridge_axis:
+        raise ToolError("VALIDATION_ERROR", "L/T/U-muotoisen rakennuksen harjojen suunnat määräytyvät muodosta "
+                                            "(päärunko ja siivet); ridge_axis-arvoa ei voi muuttaa.")
+    if wings and a.type == RoofType.gable:
+        main = next((w for w in wings if w.role == "main"), wings[0])
+        md = (main.y1 - main.y0) if main.ridge_axis == "x" else (main.x1 - main.x0)
+        for w in wings:
+            if w is main:
+                continue
+            ww = (w.x1 - w.x0) if w.ridge_axis == "y" else (w.y1 - w.y0)
+            if ww > md + TOL:
+                raise ToolError("VALIDATION_ERROR", f"Siipi {w.id} ({_fmt(ww)} mm) on leveämpi kuin päärungon syvyys "
+                                                    f"({_fmt(md)} mm); harjakattoa ei voi muodostaa ristipäätynä.")
     if a.ridge_axis is not None:
         upd["ridge_axis"] = a.ridge_axis
     if a.overhang_mm is not None:
         upd["overhang_mm"] = a.overhang_mm
+    if a.shed_high_side is not None:
+        upd["shed_high_side"] = a.shed_high_side
     s.roof = s.roof.model_copy(update=upd)
     names = {RoofType.gable: "harjakatto", RoofType.shed: "pulpettikatto", RoofType.flat: "tasakatto"}
     msg = f"Kattotyypiksi asetettiin {names[a.type]}."
     if a.type == RoofType.shed:
-        msg += " Huom: pulpettikaton hirsipäätyjä ei generoida MVP:ssä."
+        msg += (f" Korkea räystäs: {s.roof.shed_high_side}-puoli. Huom: pulpettikaton hirsipäädyt ja korkean seinän "
+                "lisäkerrat ovat simuloitu luonnos.")
     return msg
+
+
+def _t_set_roof_overhang(s: BuildingSpec, a: SetRoofOverhangArgs, lib: Library, ctx: dict) -> str:
+    old = s.roof.overhang_mm
+    s.roof = s.roof.model_copy(update={"overhang_mm": a.overhang_mm})
+    return f"Räystään ulottuma {_fmt(old)} → {_fmt(a.overhang_mm)} mm."
 
 
 def _t_set_roof_pitch(s: BuildingSpec, a: SetRoofPitchArgs, lib: Library, ctx: dict) -> str:
@@ -814,7 +1103,7 @@ def _t_set_roof_pitch(s: BuildingSpec, a: SetRoofPitchArgs, lib: Library, ctx: d
     return f"Kattokaltevuus {old:g}° → {a.pitch_deg:g}°."
 
 
-def _t_add_terrace(s: BuildingSpec, a: AddTerraceArgs, lib: Library, ctx: dict) -> str:
+def _terrace_polygon(a: AddTerraceArgs | UpdateTerraceArgs) -> tuple[list[Point2], float]:
     if a.polygon is not None:
         poly = [Point2(x=_r(p.x), y=_r(p.y)) for p in a.polygon]
     else:
@@ -826,7 +1115,39 @@ def _t_add_terrace(s: BuildingSpec, a: AddTerraceArgs, lib: Library, ctx: dict) 
     if area_mm2 < LIMITS["min_terrace_area_mm2"]:
         raise ToolError("VALIDATION_ERROR", f"Terassin pinta-ala on {area_mm2 / 1e6:.2f} m² (monikulmio on surkastunut "
                                             "tai pisteet ovat samalla suoralla).")
-    area = area_mm2 / 1e6
+    return poly, area_mm2 / 1e6
+
+
+def _find_terrace(s: BuildingSpec, tid: str) -> Terrace:
+    for t in s.terraces:
+        if t.id == tid:
+            return t
+    raise ToolError("NOT_FOUND", f"Terassia {tid} ei löydy.")
+
+
+def _t_update_terrace(s: BuildingSpec, a: UpdateTerraceArgs, lib: Library, ctx: dict) -> str:
+    t = _find_terrace(s, a.terrace_id)
+    upd: dict[str, Any] = {}
+    parts: list[str] = []
+    if a.polygon is not None or a.x_mm is not None:
+        poly, area = _terrace_polygon(a)
+        upd["polygon"] = poly
+        parts.append(f"muoto ({area:.1f} m²)")
+    if a.level_mm is not None:
+        upd["level_mm"] = a.level_mm
+        parts.append(f"korko {_fmt(t.level_mm)} → {_fmt(a.level_mm)} mm")
+    s.terraces = [x.model_copy(update=upd) if x.id == t.id else x for x in s.terraces]
+    return f"Päivitettiin terassi {t.id}: {', '.join(parts)}."
+
+
+def _t_remove_terrace(s: BuildingSpec, a: RemoveTerraceArgs, lib: Library, ctx: dict) -> str:
+    t = _find_terrace(s, a.terrace_id)
+    s.terraces = [x for x in s.terraces if x.id != t.id]
+    return f"Poistettiin terassi {t.id}."
+
+
+def _t_add_terrace(s: BuildingSpec, a: AddTerraceArgs, lib: Library, ctx: dict) -> str:
+    poly, area = _terrace_polygon(a)
     tid = _next_id(s, "T", a.id)
     s.terraces = s.terraces + [Terrace(id=tid, polygon=poly, level_mm=a.level_mm)]
     return f"Lisättiin terassi {tid} ({area:.1f} m²)."
@@ -921,11 +1242,14 @@ def _inline_refs(schema: dict) -> dict:
 
 _REGISTRY: list[tuple[str, ToolKind, type[BaseModel], str, Optional[Callable]]] = [
     ("create_building", "mutate", CreateBuildingArgs,
-     "Luo (korvaa) suorakulmaisen yksikerroksisen rakennuksen ulkomittojen (seinien ulkopinnat) mukaan. "
-     "Poistaa nykyiset seinät, aukot, huoneet ja terassit.", _t_create_building),
+     "Luo (korvaa) yksikerroksisen rakennuksen ulkomittojen (seinien ulkopinnat) mukaan: suorakaide (oletus) tai "
+     "L-, T- tai U-muoto (shape, main_depth_mm, wing_width_mm, wing_direction; L: wing_position, T: wing_offset_mm). "
+     "L/T/U saa harjakaton siivittäin (ristipääty, kattolaaksot). Poistaa nykyiset seinät, aukot, huoneet ja terassit.",
+     _t_create_building),
     ("update_building_dimensions", "mutate", UpdateDimensionsArgs,
      "Muuttaa suorakulmaisen rakennuksen ulkomittoja ja/tai tavoiteseinäkorkeutta. Väliseinät skaalataan, "
-     "aukkojen paikat rajataan seinälle.", _t_update_dimensions),
+     "aukkojen paikat rajataan seinälle. L/T/U-muodolle vain tavoiteseinäkorkeus (mitat: create_building uudelleen).",
+     _t_update_dimensions),
     ("create_room", "mutate", CreateRoomArgs, "Lisää huoneen (nimi, käyttötarkoitus, monikulmio mm).", _t_create_room),
     ("update_room", "mutate", UpdateRoomArgs, "Muuttaa huoneen nimeä, käyttötarkoitusta tai monikulmiota.",
      _t_update_room),
@@ -934,6 +1258,11 @@ _REGISTRY: list[tuple[str, ToolKind, type[BaseModel], str, Optional[Callable]]] 
      _t_add_wall),
     ("update_wall", "mutate", UpdateWallArgs, "Muuttaa seinän keskilinjaa, tyyppiä tai hirsiprofiilia.",
      _t_update_wall),
+    ("add_interior_wall", "mutate", AddInteriorWallArgs,
+     "Lisää väliseinän (oletus 110×210), jonka päät kiinnitetään T-liitoksella lähimpään kohtisuoraan seinään "
+     "(snap_mm). Toisen väliseinän läpi menevä väliseinä muodostaa ristiliitoksen (X). Ulkoseinän läpi ei sallita.",
+     _t_add_interior_wall),
+    ("remove_wall", "mutate", RemoveWallArgs, "Poistaa seinän (oletuksena myös sen aukot).", _t_remove_wall),
     ("set_log_profile", "mutate", SetLogProfileArgs,
      "Vaihtaa seinän (tai kaikkien ulko-/väliseinien: all_exterior / all_interior) VAARA-hirsiprofiilin. "
      "Suorakulmaisen rakennuksen ulkomitat säilytetään.", _t_set_log_profile),
@@ -946,11 +1275,17 @@ _REGISTRY: list[tuple[str, ToolKind, type[BaseModel], str, Optional[Callable]]] 
     ("update_opening", "mutate", UpdateOpeningArgs, "Muuttaa aukon leveyttä, korkeutta, kynnyskorkeutta tai paikkaa.",
      _t_update_opening),
     ("remove_opening", "mutate", RemoveOpeningArgs, "Poistaa aukon.", _t_remove_opening),
-    ("set_roof_type", "mutate", SetRoofTypeArgs, "Asettaa kattotyypin (gable = harja, shed = pulpetti, flat = tasa).",
-     _t_set_roof_type),
+    ("set_roof_type", "mutate", SetRoofTypeArgs,
+     "Asettaa kattotyypin (gable = harja, shed = pulpetti, flat = tasa). Pulpetti vain suorakaiteelle "
+     "(shed_high_side = korkean räystään puoli).", _t_set_roof_type),
     ("set_roof_pitch", "mutate", SetRoofPitchArgs, "Asettaa kattokaltevuuden asteina (0–60).", _t_set_roof_pitch),
+    ("set_roof_overhang", "mutate", SetRoofOverhangArgs,
+     "Asettaa räystään vaakaulottuman seinän ulkopinnasta (0–2000 mm, myös päätyräystäs).", _t_set_roof_overhang),
     ("add_terrace", "mutate", AddTerraceArgs,
      "Lisää terassin monikulmiona tai suorakaiteena (x_mm, y_mm, width_mm, depth_mm).", _t_add_terrace),
+    ("update_terrace", "mutate", UpdateTerraceArgs,
+     "Muuttaa terassin muotoa (monikulmio tai suorakaide) ja/tai korkoa (level_mm).", _t_update_terrace),
+    ("remove_terrace", "mutate", RemoveTerraceArgs, "Poistaa terassin.", _t_remove_terrace),
     ("set_corner_type", "mutate", SetCornerTypeArgs, "Asettaa nurkkatyypin: cross = ristinurkka (pitkänurkka, ulkonevat päät), "
      "short = lyhytnurkka, miter = jiirinurkka, dovetail = lohenpyrstönurkka, city = citynurkka (liitos piilossa). "
      "Salvosmitat ovat simuloituja; Vaara ei ole vahvistanut nurkkatyyppejä.",
