@@ -38,11 +38,11 @@ Issue-koodit: `UNKNOWN_PROFILE`, `EFFECTIVE_HEIGHT_MISSING`, `WALL_ZERO_LENGTH`,
 `WALL_CROSSING_UNSUPPORTED`, `DUPLICATE_ID`, `FLOOR_LEVEL_UNSUPPORTED`, `MANUFACTURER_MISMATCH`,
 `OPENING_UNKNOWN_WALL`, `OPENING_OUTSIDE_WALL`, `OPENING_AT_JOINT`, `OPENING_ABOVE_WALL_TOP`, `OPENING_OVERLAP`,
 `WALL_OVERLAP`, `SPLICE_NOT_POSSIBLE` (error); `EFFECTIVE_HEIGHT_SIMULATED`, `PROFILE_DATA_UNVERIFIED`,
-`LOG_RULES_SIMULATED`, `EMPTY_MODEL` (blocks_production);
+`LOG_RULES_SIMULATED`, `EMPTY_MODEL`, `CORNER_JOINT_UNVERIFIED` (blocks_production; lohenpyrstö- ja citynurkka);
 `OPENING_NEAR_JOINT`, `OPENING_NO_LOG_ABOVE`, `OPENING_ON_INVALID_WALL`, `T_JOINT_COURSE_MISMATCH`,
 `CORNER_COURSE_MISMATCH`, `MULTIPLE_WALLS_AT_NODE`, `SHORT_LOG_SEGMENT`, `SPLICE_NEAR_JOINT`, `DENSITY_MISSING`,
 `RAW_MATERIAL_UNKNOWN`, `ROOF_TYPE_NOT_IN_MVP`, `NO_WALLS` (warning); `WALL_HEIGHT_ROUNDED`, `FREE_WALL_END`,
-`CORNER_RULES_PRELIMINARY` (info).
+`CORNER_RULES_PRELIMINARY`, `CORNER_COURSE_LEVEL_SIMPLIFIED` (info).
 
 ## Koordinaatisto (DECISIONS D-003)
 
@@ -70,7 +70,8 @@ Issue-koodit: `UNKNOWN_PROFILE`, `EFFECTIVE_HEIGHT_MISSING`, `WALL_ZERO_LENGTH`,
      saavat `OPENING_ON_INVALID_WALL`. Päistään toisiinsa jatkuvat kollineaariset seinät eivät ole päällekkäisiä.
    - `EMPTY_MODEL` (BUG-011): ei yhtään kelvollista seinää → blocks_production (lisäksi `NO_WALLS` warning).
 5. **Hirret** (`logs/builder.py`), seinä kerrallaan, kerta kerrallaan:
-   kerran koko ulottuvuus [s0, s1] nurkkien/T-liitosten mukaan → aukkojen kohdat poistetaan → liian pitkät
+   kerran koko ulottuvuus [s0, s1] nurkkien/T-liitosten mukaan (nurkkatyypin säännöt `logs/corners.py`: vain
+   ristinurkka ulkonee, muut päättyvät risteävän seinän ulkopintaan; docs/LOG_RULES.md "Nurkkatyypit") → aukkojen kohdat poistetaan → liian pitkät
    kappaleet jatketaan → salvokset ja muut työstöt → tilavuus, paino, QR.
    Päätyseinille lisätään päätykolmion kerrat kattolinjaan asti.
 6. **Numerointi** (`generate.py`): asennusjärjestys = lajittelu avaimella

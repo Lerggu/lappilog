@@ -15,13 +15,10 @@ from ..model import (BuildingSpec, CornerType, Issue, Joint, JointKind, Library,
                      MachiningOperation, Point2, Point3, RoofType, Severity)
 from ..optimize.capacity import max_piece_length_mm
 from ..validate import EPS, FloorPrep
+from .corners import CORNER_RULES
 from .params import LogRuleParams
 
-CORNER_JOINT_KIND = {
-    CornerType.cross: JointKind.corner_cross,
-    CornerType.short: JointKind.corner_short,
-    CornerType.miter: JointKind.corner_miter,
-}
+CORNER_JOINT_KIND = {ct: r.joint_kind for ct, r in CORNER_RULES.items()}
 
 
 @dataclass(frozen=True)
@@ -104,6 +101,7 @@ def build_floor(spec: BuildingSpec, fp: FloorPrep, lib: Library, params: LogRule
     built: list[BuiltLog] = []
     joints: list[Joint] = []
 
+    crule = CORNER_RULES[spec.corner_type]
     for j in topo.joints:
         kind = CORNER_JOINT_KIND[spec.corner_type] if j.kind == "corner" else JointKind.t_joint
         joints.append(Joint(id=j.id, kind=kind, wall_ids=list(j.wall_ids), position=Point2(x=r1(j.point[0]), y=r1(j.point[1]))))
@@ -112,7 +110,7 @@ def build_floor(spec: BuildingSpec, fp: FloorPrep, lib: Library, params: LogRule
         e = topo.end(g.id, which)
         if e.kind == "corner":
             o = by_id[e.other_id]
-            over = spec.corner_overhang_mm if spec.corner_type == CornerType.cross else 0.0
+            over = spec.corner_overhang_mm if crule.overhang else 0.0
             return o.thickness / 2 + over
         if e.kind == "t_stem":
             h = by_id[e.other_id]
@@ -174,7 +172,16 @@ def build_floor(spec: BuildingSpec, fp: FloorPrep, lib: Library, params: LogRule
                                      "joint_id": n.joint_id, "rule_status": "simulated"}
                         if spec.corner_type == CornerType.miter:
                             prm["miter_deg"] = params.miter_angle_deg
-                        ops.append((pos, MachiningKind.corner_notch, r1(ov), prm))
+                        if crule.machining_kind != MachiningKind.corner_notch:
+                            # Uudet nurkkatyypit (D-007): muoto lähteiden tasolla, mitat puuttuvat → simuloitu.
+                            prm.update({
+                                "status": "simulated", "shape": crule.shape,
+                                "log_end": "start" if lo <= a + EPS else ("end" if hi >= b - EPS else "middle"),
+                                "flush_with_outer_face": "yes", "end_grain_visible": crule.end_grain_visible,
+                                "joint_concealed": crule.joint_concealed, "dimensions_status": "missing",
+                                "notch_width_mm": r1(n.width),
+                            })
+                        ops.append((pos, crule.machining_kind, r1(ov), prm))
                     else:
                         ops.append((pos, MachiningKind.t_notch, r1(ov),
                                     {"stem_wall_id": n.other_id, "joint_id": n.joint_id,

@@ -1,6 +1,8 @@
 // Tietokanta ja sovellukset (kutsutaan main.bicep-tiedostosta, deployApps=true).
 
 param location string
+@description('PostgreSQL-palvelimen alue (voi poiketa muista kapasiteetin vuoksi)')
+param pgLocation string = location
 param environmentName string
 param suffix string
 param tags object
@@ -42,8 +44,8 @@ resource appIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-3
 // Staging: pienin Burstable-koko, julkinen pääsy vain Azuren palveluista (Container Appsin lähtöosoitteet eivät ole kiinteitä).
 // Tuotanto: Burstable B2s yksityisessä verkossa, 35 päivän varmuuskopiot. Yhteys aina TLS:llä.
 resource pg 'Microsoft.DBforPostgreSQL/flexibleServers@2022-12-01' = {
-  name: 'psql-lappilog-${envShort}-${suffix}'
-  location: location
+  name: pgLocation == location ? 'psql-lappilog-${envShort}-${suffix}' : 'psql-lappilog-${envShort}-ne-${suffix}'
+  location: pgLocation
   tags: tags
   sku: {
     name: isProd ? 'Standard_B2s' : 'Standard_B1ms'

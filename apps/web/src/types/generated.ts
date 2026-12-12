@@ -16,9 +16,15 @@ export type DesignStatus =
   | "customer_approved"
   | "released_to_production";
 export type TargetWallHeightMm = number;
-export type CornerType = "cross" | "short" | "miter";
 /**
- * Ristinurkan ulkonema seinän ulkopinnasta
+ * Nurkkatyyppi (docs/LOG_RULES.md "Nurkkatyypit", D-007). Arvot ovat pysyviä tunnisteita: vanhoja ei muuteta.
+ *
+ * Ulkonema vain ristinurkassa; muut ovat tasanurkkia (hirsi päättyy risteävän seinän ulkopintaan).
+ * Yksikään nurkkatyyppi ei ole Vaaran vahvistama VAARA Stabil -hirrelle (joints.json, OQ-V-009).
+ */
+export type CornerType = "cross" | "short" | "miter" | "dovetail" | "city";
+/**
+ * Ristinurkan ulkonema seinän ulkopinnasta (vain corner_type = cross; tasanurkissa 0)
  */
 export type CornerOverhangMm = number;
 export type Id1 = string;
@@ -146,7 +152,15 @@ export type VolumeM3 = number;
 export type WeightKg = number | null;
 export type Id8 = string;
 export type MachiningKind =
-  "corner_notch" | "t_notch" | "opening_cut" | "end_cut" | "gable_cut" | "dowel_hole" | "electrical";
+  | "corner_notch"
+  | "dovetail_notch"
+  | "city_notch"
+  | "t_notch"
+  | "opening_cut"
+  | "end_cut"
+  | "gable_cut"
+  | "dowel_hole"
+  | "electrical";
 export type PositionMm = number;
 export type LengthMm3 = number | null;
 export type Machining = MachiningOperation[];
@@ -156,7 +170,8 @@ export type QrPayload = string;
 export type CostEur = number | null;
 export type Logs = Log[];
 export type Id9 = string;
-export type JointKind = "corner_cross" | "corner_short" | "corner_miter" | "t_joint" | "splice";
+export type JointKind =
+  "corner_cross" | "corner_short" | "corner_miter" | "corner_dovetail" | "corner_city" | "t_joint" | "splice";
 export type WallIds = string[];
 export type Joints = Joint[];
 export type Issues1 = Issue[];

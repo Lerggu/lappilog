@@ -23,6 +23,10 @@ ITEM_LABEL = {
 }
 
 
+# Uudet salvoslajit (D-007), joille vanhassa hinnastossa ei ole omaa riviä → nurkkasalvoksen hinta.
+CNC_PRICE_FALLBACK = {"dovetail_notch": "corner_notch", "city_notch": "corner_notch"}
+
+
 class MissingPriceError(ValueError):
     """Tarvittavalle hinnalle ei ole hinnastoriviä."""
 
@@ -127,9 +131,16 @@ def calculate_costs(
             ops[m.kind.value] = ops.get(m.kind.value, 0) + 1
     for k in sorted(ops):
         e = pricing.get("cnc", {}).get(k)
+        desc = f"CNC {k}"
+        if not e and k in CNC_PRICE_FALLBACK:
+            # Vanhat (organisaation) hinnastot eivät tunne D-007:n uusia salvoslajeja: käytetään nurkkasalvoksen
+            # hintaa ja kerrotaan se rivillä. Ei koske muita puuttuvia hintoja (virhe kuten ennenkin).
+            fb = CNC_PRICE_FALLBACK[k]
+            e = pricing.get("cnc", {}).get(fb)
+            desc = f"CNC {k} (hinta: {fb}, oma hinta puuttuu hinnastosta)"
         if not e:
             raise MissingPriceError(f"CNC-työstöhinta puuttuu: {k}.")
-        lines.append(_line("cnc", f"CNC {k}", float(ops[k]), e, pricing))
+        lines.append(_line("cnc", desc, float(ops[k]), e, pricing))
 
     # ikkunat ja ovet
     for k in sorted(openings_count or {}):

@@ -1,10 +1,13 @@
 {
  "$defs": {
   "CornerType": {
+   "description": "Nurkkatyyppi (docs/LOG_RULES.md \"Nurkkatyypit\", D-007). Arvot ovat pysyvi\u00e4 tunnisteita: vanhoja ei muuteta.\n\nUlkonema vain ristinurkassa; muut ovat tasanurkkia (hirsi p\u00e4\u00e4ttyy riste\u00e4v\u00e4n sein\u00e4n ulkopintaan).\nYksik\u00e4\u00e4n nurkkatyyppi ei ole Vaaran vahvistama VAARA Stabil -hirrelle (joints.json, OQ-V-009).",
    "enum": [
     "cross",
     "short",
-    "miter"
+    "miter",
+    "dovetail",
+    "city"
    ],
    "title": "CornerType",
    "type": "string"
@@ -375,7 +378,7 @@
   },
   "corner_overhang_mm": {
    "default": 250,
-   "description": "Ristinurkan ulkonema sein\u00e4n ulkopinnasta",
+   "description": "Ristinurkan ulkonema sein\u00e4n ulkopinnasta (vain corner_type = cross; tasanurkissa 0)",
    "minimum": 0,
    "title": "Corner Overhang Mm",
    "type": "number"

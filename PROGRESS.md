@@ -7,3 +7,5 @@
 - Aalto 2 valmis: API + PostgreSQL, validoidut työkalut, AI-chat (Claude/simulaattori), PDF/CSV, Azure-infra ja CI.
 - Aalto 3 valmis: käyttöliittymä kytketty API:in (e2e läpi), QA (12 bugia) ja tietoturvakatselmointi; kaikki bugit ja korkean riskin löydökset korjattu. Testit: engine 421, API 227, web 9, e2e 1.
 - Seuraavaksi: Azure staging (odottaa omistajan kertaskriptiä), Vaaran tiedot, mallikirjasto.
+- Nurkkatyypit: lohenpyrstönurkka (dovetail) ja citynurkka (city) lisätty ristinurkan, lyhytnurkan ja jiirinurkan rinnalle; lähteet docs/LOG_RULES.md, mitat simuloituja (OQ-V-009…011). Testit: engine 461, API 245, web 13.
+- Azure staging: perusta, Key Vault ja konttikuvat luotu; tietokanta siirretty Pohjois-Eurooppaan kapasiteettipulan vuoksi.

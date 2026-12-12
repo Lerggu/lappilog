@@ -1,5 +1,5 @@
 /** Työkalukutsujen argumenttien rakentajat. Argumenttien nimet noudattavat docs/API.md:tä ja GET /api/tools -skeemoja. */
-import type { ToolName } from "@/types";
+import type { CornerType, ToolName } from "@/types";
 
 export interface ToolCall { tool: ToolName; args: Record<string, unknown> }
 
@@ -24,3 +24,6 @@ export const addOpening = (kind: "window" | "door", wall_id: string, offset_mm: 
 
 export const setLock = (target: "wall" | "opening" | "roof", id: string | undefined, locked: boolean): ToolCall =>
   ({ tool: "set_lock", args: id ? { target, id, locked } : { target, locked } });
+
+export const setCornerType = (corner_type: CornerType, corner_overhang_mm?: number): ToolCall =>
+  ({ tool: "set_corner_type", args: corner_overhang_mm === undefined ? { corner_type } : { corner_type, corner_overhang_mm } });

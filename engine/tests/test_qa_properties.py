@@ -18,13 +18,13 @@ from test_qa_helpers import TOL, build, expected_slots, gable_course_count, lib,
 
 SIZES = [(3000, 3000), (4500, 7200), (6000, 8000), (9000, 4000), (12000, 11000), (15000, 6000)]
 PITCHES = [5, 18, 30, 45, 59]
-CORNERS = ["cross", "short", "miter"]
+CORNERS = ["cross", "short", "miter", "dovetail", "city"]   # D-007: myös lohenpyrstö- ja citynurkka
 EXT_T = 202.0
 H = 250.0
 
 
 def ext_start(corner: str) -> float:
-    """Hirren ulkonema keskilinjan päästä: ristinurkka 101 + 250; lyhyt/jiiri: hirsi päättyy risteävän seinän ulkopintaan
+    """Hirren ulkonema keskilinjan päästä: ristinurkka 101 + 250; tasanurkat (lyhyt/jiiri/lohenpyrstö/city): hirsi päättyy risteävän seinän ulkopintaan
     (= keskilinja + puolipaksuus 101)."""
     return 101.0 + (250.0 if corner == "cross" else 0.0)
 

@@ -30,6 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from .library import load_library
 from .model import (BuildingSpec, CornerType, DesignStatus, Floor, Library, Opening, OpeningKind, Point2, Roof,
                     RoofType, Room, Terrace, Wall, WallKind)
+from .logs.corners import CORNER_NAMES_FI
 from .validate import validate_spec
 
 __all__ = ["ToolDef", "TOOLS", "ToolError", "ToolOutcome", "apply_tool", "validate_args", "blocked_error",
@@ -132,7 +133,8 @@ class CreateBuildingArgs(_A):
     depth_mm: float = Field(ge=2000, le=30000, description="Ulkosyvyys y-suunnassa (seinien ulkopinnat), mm")
     target_wall_height_mm: float = Field(2600, ge=1000, le=6000, description="Tavoiteseinäkorkeus, mm")
     exterior_profile_id: str = Field(DEFAULT_EXTERIOR_PROFILE, description="Ulkoseinien hirsiprofiili (kirjaston id)")
-    corner_type: CornerType = CornerType.cross
+    corner_type: CornerType = Field(CornerType.cross, description=("Nurkkatyyppi: cross = ristinurkka (päät ulkonevat), short = lyhytnurkka, miter = jiirinurkka, "
+                  "dovetail = lohenpyrstönurkka, city = citynurkka (piilosalvos). Muut kuin cross ovat tasanurkkia."))
     roof_pitch_deg: float = Field(30, gt=0, lt=60, description="Kattokaltevuus, astetta")
     ridge_axis: Literal["x", "y"] = Field("y", description="Harjan suunta")
     name: Optional[str] = Field(None, max_length=200)
@@ -264,8 +266,10 @@ class AddTerraceArgs(_A):
 
 
 class SetCornerTypeArgs(_A):
-    corner_type: CornerType
-    corner_overhang_mm: Optional[float] = Field(None, ge=0, le=1000)
+    corner_type: CornerType = Field(description=("Nurkkatyyppi: cross = ristinurkka (päät ulkonevat), short = lyhytnurkka, miter = jiirinurkka, "
+                  "dovetail = lohenpyrstönurkka, city = citynurkka (piilosalvos). Muut kuin cross ovat tasanurkkia."))
+    corner_overhang_mm: Optional[float] = Field(None, ge=0, le=1000,
+                                                description="Ristinurkan ulkonema ulkopinnasta, mm (vain cross)")
 
 
 class SetLockArgs(_A):
@@ -832,8 +836,7 @@ def _t_set_corner_type(s: BuildingSpec, a: SetCornerTypeArgs, lib: Library, ctx:
     s.corner_type = a.corner_type
     if a.corner_overhang_mm is not None:
         s.corner_overhang_mm = a.corner_overhang_mm
-    names = {CornerType.cross: "ristinurkka", CornerType.short: "lyhytnurkka", CornerType.miter: "jiirinurkka"}
-    return f"Nurkkatyypiksi asetettiin {names[a.corner_type]}."
+    return f"Nurkkatyypiksi asetettiin {CORNER_NAMES_FI[a.corner_type]}."
 
 
 _SEG_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)((?:\[[A-Za-z0-9_\-]+\])*)")
@@ -948,7 +951,9 @@ _REGISTRY: list[tuple[str, ToolKind, type[BaseModel], str, Optional[Callable]]] 
     ("set_roof_pitch", "mutate", SetRoofPitchArgs, "Asettaa kattokaltevuuden asteina (0–60).", _t_set_roof_pitch),
     ("add_terrace", "mutate", AddTerraceArgs,
      "Lisää terassin monikulmiona tai suorakaiteena (x_mm, y_mm, width_mm, depth_mm).", _t_add_terrace),
-    ("set_corner_type", "mutate", SetCornerTypeArgs, "Asettaa nurkkatyypin (cross, short, miter).",
+    ("set_corner_type", "mutate", SetCornerTypeArgs, "Asettaa nurkkatyypin: cross = ristinurkka (pitkänurkka, ulkonevat päät), "
+     "short = lyhytnurkka, miter = jiirinurkka, dovetail = lohenpyrstönurkka, city = citynurkka (liitos piilossa). "
+     "Salvosmitat ovat simuloituja; Vaara ei ole vahvistanut nurkkatyyppejä.",
      _t_set_corner_type),
     ("set_lock", "mutate", SetLockArgs,
      "Lukitsee tai avaa seinän, aukon, katon tai ominaisuuspolun. Lukituksen avaaminen vaatii käyttäjän vahvistuksen.",

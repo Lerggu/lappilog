@@ -19,6 +19,9 @@ param environmentName string
 @description('Alue (EU). Oletus on resurssiryhmän alue.')
 param location string = resourceGroup().location
 
+@description('PostgreSQL-palvelimen alue. Ruotsin keskisestä loppui B1ms-kapasiteetti 2026-12-12, joten staging käyttää Pohjois-Eurooppaa (EU). Tuotannossa sama kuin muut (yksityinen verkko vaatii saman alueen).')
+param pgLocation string = environmentName == 'production' ? location : 'northeurope'
+
 @description('Vaihe 2: tietokanta ja sovellukset.')
 param deployApps bool = false
 
@@ -185,6 +188,7 @@ module apps 'apps.bicep' = if (deployApps) {
   name: 'lappilog-${envShort}-apps'
   params: {
     location: location
+    pgLocation: pgLocation
     environmentName: environmentName
     suffix: suffix
     tags: tags

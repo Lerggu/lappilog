@@ -68,9 +68,16 @@ class Point3(_M):
 # ---------------------------------------------------------------- spec (suunnitelma)
 
 class CornerType(str, Enum):
-    cross = "cross"     # ristinurkka (ulkonevat päät)
-    short = "short"     # lyhytnurkka
-    miter = "miter"     # jiirinurkka
+    """Nurkkatyyppi (docs/LOG_RULES.md "Nurkkatyypit", D-007). Arvot ovat pysyviä tunnisteita: vanhoja ei muuteta.
+
+    Ulkonema vain ristinurkassa; muut ovat tasanurkkia (hirsi päättyy risteävän seinän ulkopintaan).
+    Yksikään nurkkatyyppi ei ole Vaaran vahvistama VAARA Stabil -hirrelle (joints.json, OQ-V-009).
+    """
+    cross = "cross"         # ristinurkka / pitkänurkka: päät jatkuvat nurkan yli (corner_overhang_mm)
+    short = "short"         # lyhytnurkka (lyhyt ristinurkka, mininurkka): päättyy ulkopintaan
+    miter = "miter"         # jiirinurkka (esim. Kontio "Neo-nurkka"): tasanurkka, 45° jiiri
+    dovetail = "dovetail"   # lohenpyrstönurkka (lohenpyrstösalvos): tasanurkka, päätypuu näkyvissä
+    city = "city"           # citynurkka: tasanurkka, liitos piilossa rakenteen sisällä (esim. nollanurkka)
 
 
 class WallKind(str, Enum):
@@ -153,7 +160,7 @@ class BuildingSpec(_M):
     status: DesignStatus = DesignStatus.draft
     target_wall_height_mm: float = Field(2600, gt=0)
     corner_type: CornerType = CornerType.cross
-    corner_overhang_mm: float = Field(250, ge=0, description="Ristinurkan ulkonema seinän ulkopinnasta")
+    corner_overhang_mm: float = Field(250, ge=0, description="Ristinurkan ulkonema seinän ulkopinnasta (vain corner_type = cross; tasanurkissa 0)")
     floors: list[Floor]
     roof: Roof = Roof()
     foundation: Foundation = Foundation()
@@ -209,7 +216,9 @@ class Issue(_M):
 
 
 class MachiningKind(str, Enum):
-    corner_notch = "corner_notch"    # nurkkasalvos
+    corner_notch = "corner_notch"    # nurkkasalvos (ristinurkka, lyhytnurkka, jiirinurkka)
+    dovetail_notch = "dovetail_notch"  # lohenpyrstösalvos (lohenpyrstönurkka), mitat simuloitu/puuttuu
+    city_notch = "city_notch"        # citynurkan piilosalvos, mitat simuloitu/puuttuu
     t_notch = "t_notch"              # T-liitoksen salvos
     opening_cut = "opening_cut"      # aukon katkaisu
     end_cut = "end_cut"              # päätykatkaisu
@@ -230,6 +239,8 @@ class JointKind(str, Enum):
     corner_cross = "corner_cross"
     corner_short = "corner_short"
     corner_miter = "corner_miter"
+    corner_dovetail = "corner_dovetail"   # lohenpyrstönurkka
+    corner_city = "corner_city"           # citynurkka
     t_joint = "t_joint"
     splice = "splice"                # jatkos
 

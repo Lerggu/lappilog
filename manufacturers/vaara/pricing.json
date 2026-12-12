@@ -23,6 +23,8 @@
   "cross_cutting": {"price": 1.8, "unit": "kpl", "is_example": true, "_note": "€/katkaisu"},
   "cnc": {
     "corner_notch": {"price": 6.0, "unit": "tyosto", "is_example": true},
+    "dovetail_notch": {"price": 6.0, "unit": "tyosto", "is_example": true, "_note": "esimerkki; lohenpyrstösalvoksen hinta ei tiedossa"},
+    "city_notch": {"price": 6.0, "unit": "tyosto", "is_example": true, "_note": "esimerkki; citynurkan salvoksen hinta ei tiedossa"},
     "t_notch": {"price": 6.0, "unit": "tyosto", "is_example": true},
     "opening_cut": {"price": 4.0, "unit": "tyosto", "is_example": true},
     "end_cut": {"price": 2.5, "unit": "tyosto", "is_example": true},

@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from logengine.logs.corners import CORNER_NAMES_FI
 from logengine.model import BuildingSpec, GeneratedModel, Library, OpeningKind, WallKind
 from reportlab.graphics.shapes import Drawing, Line, Polygon, Rect, String, Wedge
 from reportlab.lib import colors
@@ -319,7 +320,7 @@ def report_pdf(*, project_name: str, version: int, spec: BuildingSpec, model: Ge
                ["Tavoiteseinäkorkeus", f"{fmt(spec.target_wall_height_mm)} mm"],
                ["Hirsiprofiilit", ", ".join(profs) or "–"],
                ["Katto", f"{spec.roof.type.value}, {fmt(spec.roof.pitch_deg, 1)}°, harja {spec.roof.ridge_axis}"],
-               ["Nurkkatyyppi", spec.corner_type.value],
+               ["Nurkkatyyppi", f"{CORNER_NAMES_FI[spec.corner_type]} ({spec.corner_type.value}, simuloitu)"],
                ["Hirsiä / liitoksia", f"{len(model.logs)} / {len(model.joints)}"],
                ["Nimellinen valmis tilavuus", f"{fmt(nom, 3)} m³"],
                ["Ostettavat aihiot", f"{len(plan['bars'])} kpl, {fmt(plan['purchased_volume_m3'], 3)} m³"],

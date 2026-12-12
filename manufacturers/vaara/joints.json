@@ -2,12 +2,12 @@
   "manufacturer": "vaara",
   "_meta": {
     "source": "Ei vahvistettuja liitostietoja",
-    "version": "0.2",
+    "version": "0.3",
     "reviewer": "vaara-material-specialist (ei valmistajan tarkastama)",
     "date": "2026-12-12",
     "status": "missing"
   },
-  "note": "Nurkka-, T- ja jatkosliitosten geometriaa ja sääntöjä ei löytynyt julkisista lähteistä. Pyydettävä Vaaralta (OQ-V-007).",
+  "note": "Nurkka-, T- ja jatkosliitosten geometriaa ja sääntöjä ei löytynyt Vaaran julkisista lähteistä. Pyydettävä Vaaralta (OQ-V-007, OQ-V-009…011). corner_types listaa sovelluksen tukemat nurkkatyypit; mikään ei ole Vaaran vahvistama.",
   "joints": [],
   "pontti": {
     "value": null,
@@ -15,5 +15,98 @@
     "status": "missing",
     "source": null,
     "note": null
-  }
+  },
+  "corner_types_sources_checked": [
+    {
+      "url": "https://vaaranpalkki.fi/",
+      "accessed": "2026-12-12",
+      "finding": "Osio 'Puurakenneosien valmistajat': \"Hirsiaihioiden jatkojalostus on tehokasta: nurkat salvotaan ja CNC-työstöllä tehdään aukotukset ...\" – sivun mukaan jatkojalostuksen (nurkkasalvokset) tekee puurakenneosien valmistaja, Vaara toimittaa aihiot. Nurkkatyyppejä ei nimetä eikä mitoiteta."
+    },
+    {
+      "url": "https://vaara.fi/wp-content/uploads/2023/02/tuotekatalogivaara.pdf",
+      "accessed": "2026-12-12",
+      "finding": "ei mainintaa nurkista, salvoksista tai CNC-työstöstä"
+    },
+    {
+      "url": "https://puuinfo.fi/tuotteet/insinooripuutuotteet/painumaton-vaara-stabil-hirsi/",
+      "accessed": "2026-12-12",
+      "finding": "ei mainintaa nurkista; tuote saatavilla aihiona ja profiiliin höylättynä"
+    }
+  ],
+  "corner_types": [
+    {
+      "corner_type": "cross",
+      "name_fi": "ristinurkka (pitkänurkka)",
+      "overhang": true,
+      "vaara_supported": null,
+      "vaara_status": "missing",
+      "rule_status": "simulated",
+      "dimensions": null,
+      "general_sources": [
+        "RT 103762 (2025) s. 5, 11",
+        "https://www.puuinfo.fi/node/3333"
+      ],
+      "note": "Ei vahvistettu Vaaralta. Sovellus generoi luonnoksen simuloidulla säännöllä (docs/LOG_RULES.md)."
+    },
+    {
+      "corner_type": "short",
+      "name_fi": "lyhytnurkka",
+      "overhang": false,
+      "vaara_supported": null,
+      "vaara_status": "missing",
+      "rule_status": "simulated",
+      "dimensions": null,
+      "general_sources": [
+        "https://www.puuinfo.fi/node/3333",
+        "https://kuusamohirsitalot.fi/?p=20248"
+      ],
+      "note": "Ei vahvistettu Vaaralta. Sovellus generoi luonnoksen simuloidulla säännöllä (docs/LOG_RULES.md)."
+    },
+    {
+      "corner_type": "miter",
+      "name_fi": "jiirinurkka",
+      "overhang": false,
+      "vaara_supported": null,
+      "vaara_status": "missing",
+      "rule_status": "simulated",
+      "dimensions": null,
+      "general_sources": [
+        "RT 103762 (2025) s. 5, 11, 21",
+        "https://timberframe.fi/mitka-ovat-perinteisimmat-hirsitalon-liitostyypit/",
+        "https://www.kontio.com/hubfs/Website/Images/PDF/Designing_a_log_building_Architectural_guide.pdf"
+      ],
+      "note": "Ei vahvistettu Vaaralta. Sovellus generoi luonnoksen simuloidulla säännöllä (docs/LOG_RULES.md)."
+    },
+    {
+      "corner_type": "dovetail",
+      "name_fi": "lohenpyrstönurkka",
+      "overhang": false,
+      "vaara_supported": null,
+      "vaara_status": "missing",
+      "rule_status": "simulated",
+      "dimensions": null,
+      "general_sources": [
+        "RT 103762 (2025) s. 5, 17, 21",
+        "https://www.puuinfo.fi/node/3333",
+        "https://timberframe.fi/mitka-ovat-perinteisimmat-hirsitalon-liitostyypit/"
+      ],
+      "note": "Ei vahvistettu Vaaralta. Sovellus generoi luonnoksen simuloidulla säännöllä (docs/LOG_RULES.md)."
+    },
+    {
+      "corner_type": "city",
+      "name_fi": "citynurkka",
+      "overhang": false,
+      "vaara_supported": null,
+      "vaara_status": "missing",
+      "rule_status": "simulated",
+      "dimensions": null,
+      "general_sources": [
+        "https://www.puuinfo.fi/node/3333",
+        "https://timberframe.fi/mitka-ovat-perinteisimmat-hirsitalon-liitostyypit/",
+        "https://www.honka.fi/fi/hirsivaihtoehdot/nollanurkka/",
+        "https://kuusamohirsitalot.fi/?p=20248"
+      ],
+      "note": "Ei vahvistettu Vaaralta. Sovellus generoi luonnoksen simuloidulla säännöllä (docs/LOG_RULES.md)."
+    }
+  ]
 }

@@ -33,6 +33,7 @@ HELP = (
     "- lisää ikkuna 1200 x 1200 itäseinään / lisää ovi länsiseinään\n"
     "- siirrä ikkunaa O1 300 mm oikealle\n"
     "- vaihda ulkoseinien profiiliksi 240 × 260\n"
+    "- vaihda nurkat citynurkiksi / lohenpyrstönurkka / ristinurkka / jiirinurkka / lyhytnurkka\n"
     "- laske materiaalit / optimoi katkaisu / paljonko maksaa / tarkista suunnitelma"
 )
 
@@ -106,6 +107,24 @@ class Plan:
     stop_on_error: bool = True
 
 
+# Nurkkatyypit (D-007): suomenkieliset ilmaisut → CornerType. Järjestys ratkaisee (tarkin ensin).
+CORNER_PATTERNS: list[tuple[str, str, str]] = [
+    (r"city[ -]?nurk|citynurk|\bcity\b|nollanurk", "city", "citynurkka"),
+    (r"lohenpyrst|lohipyrst|dovetail", "dovetail", "lohenpyrstönurkka"),
+    (r"jiiri|\bmiter|neo[ -]?nurk", "miter", "jiirinurkka"),
+    (r"lyhy\w*[ -]?nurk|lyhyt[ -]?risti|mininurk", "short", "lyhytnurkka"),
+    (r"risti[ -]?nurk|ristinurk|ristikulm|pitkä\w*[ -]?nurk|pitki\w*[ -]?nurk|ulkonev\w* nurk", "cross", "ristinurkka"),
+]
+OVERHANG_RE = re.compile(r"ulkonem\w*\D{0,15}?(\d+(?:[.,]\d+)?)\s*(mm|cm|m)?\b")
+
+
+def corner_type_in(t: str) -> tuple[str, str] | None:
+    for pat, value, name in CORNER_PATTERNS:
+        if re.search(pat, t):
+            return value, name
+    return None
+
+
 class Simulator:
     def __init__(self, executor: Any, context: dict | None, cfg: AISettings):
         self.executor = executor
@@ -166,6 +185,8 @@ class Simulator:
                 and re.search(r"mökki|talo|sauna|rakennu|huvila|vierasmaja|aitta|autotalli|varasto|toimisto|majoitus|\bm²|\bm2", t) \
                 and not re.search(r"\b(ikkun|ovi\b|oven\b)", t):
             return self.plan_create(t)
+        if corner_type_in(t) or (re.search(r"\bnurk", t) and OVERHANG_RE.search(t)):
+            return self.plan_corner(t)
         if re.search(r"kalte|katon kulma|kattokulm", t) or (re.search(r"\bkat(to|on)\b", t) and ANGLE_RE.search(t)):
             return self.plan_roof(t)
         if re.search(r"\b(siirrä|siirra|liikuta)\b", t):
@@ -235,12 +256,13 @@ class Simulator:
         am = ANGLE_RE.search(t)
         if am and re.search(r"kat(to|on)|kalte", t):
             args["roof_pitch_deg"] = _f(am.group(1))
-        if re.search(r"lyhytnurk", t):
-            args["corner_type"] = "short"
-        elif re.search(r"jiiri", t):
-            args["corner_type"] = "miter"
-        elif re.search(r"ristinurk|ristikulm", t):
-            args["corner_type"] = "cross"
+        ct = corner_type_in(t)
+        if ct:
+            enum = self.prop("create_building", "corner_type").get("enum")
+            if enum and ct[0] not in enum:
+                p.notes.append(f"Nurkkatyyppiä {ct[1]} ei tueta tässä rekisterissä; käytetään oletusnurkkaa.")
+            else:
+                args["corner_type"] = ct[0]
         p.steps.append(Step("create_building", args, "rakennuksen luonti"))
 
         # Huoneet: vain jos rekisteri hyväksyy huoneen ilman geometriaa (simulaattori ei sijoittele huoneita).
@@ -311,6 +333,33 @@ class Simulator:
             return Step("add_terrace", {"polygon": poly},
                         f"terassi {W:.0f} × {depth:.0f} mm eteläsivulle ({W * depth / 1e6:.1f} m²)")
         return "Terassityökalun argumentit eivät vastaa simulaattorin tuntemia (width_mm/depth_mm tai polygon)."
+
+    def plan_corner(self, t: str) -> Plan:
+        if not self.has("set_corner_type", "corner_type"):
+            return Plan(reply="Nurkkatyypin vaihto ei ole käytettävissä tässä ympäristössä.")
+        ct = corner_type_in(t)
+        cur = self.ctx.get("corner_type")
+        args: dict[str, Any] = {}
+        if ct:
+            enum = self.prop("set_corner_type", "corner_type").get("enum")
+            if enum and ct[0] not in enum:
+                return Plan(reply=f"Nurkkatyyppiä {ct[1]} ei tueta. Vaihtoehdot: {', '.join(enum)}.")
+            args["corner_type"] = ct[0]
+        elif cur:
+            args["corner_type"] = cur
+        else:
+            return Plan(reply="Kerro nurkkatyyppi: ristinurkka, lyhytnurkka, jiirinurkka, lohenpyrstönurkka tai citynurkka.")
+        om = OVERHANG_RE.search(t)
+        if om and args["corner_type"] == "cross":
+            v = _f(om.group(1))
+            args["corner_overhang_mm"] = _to_mm(v, om.group(2), "mm")
+        notes = []
+        if args["corner_type"] != "cross":
+            notes.append("Nurkkasalvoksen mitat ovat simuloituja; Vaara ei ole vahvistanut nurkkatyyppiä VAARA Stabil "
+                         "-hirrelle (tuotanto estetty, luonnostelu sallittu).")
+        name = ct[1] if ct else "nykyinen nurkkatyyppi"
+        return Plan(steps=[Step("set_corner_type", self.fit_args("set_corner_type", args), f"nurkkatyyppi: {name}")],
+                    notes=notes)
 
     def plan_roof(self, t: str) -> Plan:
         m = ANGLE_RE.search(t) or re.search(r"kalte\w*\D{0,25}?" + NUM, t)

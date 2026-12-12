@@ -2,9 +2,10 @@
 import { useState, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
 import { allOpenings, allWalls, fmtMm, profileWidth, wallLength } from "@/lib/geometry";
-import { addOpening, removeOpening, setLock, setLogProfile, updateDimensions, updateOpening, type ToolCall } from "@/lib/tools";
+import { addOpening, removeOpening, setCornerType, setLock, setLogProfile, updateDimensions, updateOpening, type ToolCall } from "@/lib/tools";
+import { CORNER_OPTIONS, cornerGlyph } from "@/lib/corners";
 import { CostsView, CuttingPlanView } from "./Materials";
-import type { Issue } from "@/types";
+import type { CornerType, Issue } from "@/types";
 
 function Section({ title, children, open = true }: { title: string; children: ReactNode; open?: boolean }) {
   return (
@@ -144,6 +145,49 @@ function Selected() {
   );
 }
 
+function CornerIcon({ id }: { id: CornerType }) {
+  const g = cornerGlyph(id);
+  return (
+    <svg viewBox="-2 -2 44 44" width={36} height={36} aria-hidden="true" className="shrink-0">
+      {g.fills.map((f, i) => (
+        <polygon key={i} points={f.points} fill={f.tone === "a" ? "#d6a868" : "#b98546"} stroke="#5b3d16" strokeWidth={0.8} />
+      ))}
+      {g.lines.map((l, i) => (
+        <path key={`l${i}`} d={l.d} fill="none" stroke="#5b3d16" strokeWidth={0.9} strokeDasharray={l.dashed ? "2 1.5" : undefined} />
+      ))}
+    </svg>
+  );
+}
+
+/** Nurkkatyypin valitsin (D-007). Kutsuu set_corner_type-työkalua; lukittu corner_type vaatii vahvistuksen. */
+export function CornerSelector() {
+  const { spec, runTool, busy, mock } = useStore();
+  if (!spec) return null;
+  const locked = spec.locked_fields.includes("corner_type");
+  return (
+    <div role="radiogroup" aria-label="Nurkkatyyppi" data-testid="corner-selector" className="space-y-1">
+      {CORNER_OPTIONS.map((o) => {
+        const active = spec.corner_type === o.id;
+        return (
+          <button key={o.id} role="radio" aria-checked={active} disabled={busy || mock} data-corner={o.id}
+            onClick={() => { if (!active) { const c = setCornerType(o.id); void runTool(c.tool, c.args, { lockedEntity: { locked } }); } }}
+            className={`w-full flex items-center gap-2 text-left border rounded px-2 py-1 disabled:opacity-60 ${active ? "border-amber-600 bg-amber-50" : "hover:bg-slate-50"}`}>
+            <CornerIcon id={o.id} />
+            <span className="text-sm">
+              <span className="font-medium">{o.label}</span>{active && <span className="text-xs text-amber-800"> · valittu</span>}
+              <span className="block text-xs text-slate-600">{o.description}</span>
+            </span>
+          </button>
+        );
+      })}
+      <p className="text-xs text-slate-500">
+        {spec.corner_type === "cross" ? `Ulkonema ${spec.corner_overhang_mm} mm ulkopinnasta. ` : "Tasanurkka: hirret päättyvät seinän ulkopintaan. "}
+        Salvosmitat simuloituja – Vaara ei ole vahvistanut nurkkatyyppejä (estää tuotannon, ei luonnostelua).
+      </p>
+    </div>
+  );
+}
+
 export default function RightPanel() {
   const { spec, model, runTool, select, library, mock } = useStore();
   if (!spec || !model) return <aside className="p-3 text-sm text-slate-500">Ladataan…</aside>;
@@ -170,6 +214,7 @@ export default function RightPanel() {
         <p className="text-xs text-slate-500 mt-1">Seinäkorkeus toteutuu: {model.walls.map((w) => `${w.wall_id} ${fmtMm(w.top_z_mm)}`).join(", ")}</p>
         {mock && <p className="text-xs text-amber-700 mt-1">Esittelytila: muutokset vaativat palvelimen.</p>}
       </Section>
+      <Section title="Nurkkatyyppi"><CornerSelector /></Section>
       <Section title="Materiaalit ja profiili">
         <ul className="text-sm space-y-0.5">
           {profileIds.map((id) => {

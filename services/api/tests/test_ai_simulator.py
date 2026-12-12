@@ -210,3 +210,44 @@ def test_context_unchanged_by_simulator(ctx):
     before = copy.deepcopy(ctx)
     chat("lisää ikkuna itäseinään", FakeExecutor(), ctx)
     assert ctx == before
+
+
+# ---------------------------------------------------------------- nurkkatyypit (D-007)
+
+@pytest.mark.parametrize("msg,ct", [
+    ("vaihda nurkat citynurkiksi", "city"),
+    ("Haluan citynurkat", "city"),
+    ("tee nurkista lohenpyrstönurkat", "dovetail"),
+    ("lohenpyrstönurkka", "dovetail"),
+    ("vaihda ristinurkka", "cross"),
+    ("haluan pitkät nurkat", "cross"),
+    ("vaihda nurkat jiirinurkiksi", "miter"),
+    ("jiirinurkka", "miter"),
+    ("lyhytnurkka", "short"),
+    ("tee lyhyet nurkat", "short"),
+])
+def test_corner_type_phrases(msg, ct, ctx):
+    ex = FakeExecutor()
+    out = chat(msg, ex, ctx)
+    assert ex.calls == [("set_corner_type", {"corner_type": ct})]
+    assert out["tool_calls"][0]["ok"] is True
+    if ct != "cross":
+        assert "simuloitu" in out["reply"]
+
+
+def test_corner_overhang(ctx):
+    ex = FakeExecutor()
+    chat("vaihda ristinurkka, ulkonema 300 mm", ex, ctx)
+    assert ex.calls == [("set_corner_type", {"corner_type": "cross", "corner_overhang_mm": 300.0})]
+
+
+def test_create_with_city_corner():
+    ex = FakeExecutor()
+    chat("Suunnittele 6 x 8 m mökki citynurkilla", ex)
+    assert ex.calls == [("create_building", {"width_mm": 6000.0, "depth_mm": 8000.0, "corner_type": "city"})]
+
+
+def test_corner_tool_missing(ctx):
+    ex = FakeExecutor(drop_tools={"set_corner_type"})
+    out = chat("vaihda nurkat citynurkiksi", ex, ctx)
+    assert ex.calls == [] and "ei ole käytettävissä" in out["reply"]

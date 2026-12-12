@@ -109,7 +109,7 @@ Muutos → 409 `LOCKED_FIELD`, ellei bodyssa ole `"confirm_locked": true` (vain 
 
 | Työkalu | Laji | Argumentit (mm, astetta) |
 |---|---|---|
-| create_building | mutate | `width_mm, depth_mm` (2000–30000, ulkomitat), `target_wall_height_mm?`=2600, `exterior_profile_id?`, `corner_type?` cross\|short\|miter, `roof_pitch_deg?`=30, `ridge_axis?` x\|y, `name?` – korvaa kerrokset/terassit |
+| create_building | mutate | `width_mm, depth_mm` (2000–30000, ulkomitat), `target_wall_height_mm?`=2600, `exterior_profile_id?`, `corner_type?` cross\|short\|miter\|dovetail\|city (ristinurkka, lyhytnurkka, jiirinurkka, lohenpyrstönurkka, citynurkka; docs/LOG_RULES.md), `roof_pitch_deg?`=30, `ridge_axis?` x\|y, `name?` – korvaa kerrokset/terassit |
 | update_building_dimensions | mutate | `width_mm?, depth_mm?, target_wall_height_mm?` (vähintään yksi), `opening_policy?` = `reject` \| `relocate` \| `remove`; vain suorakulmainen rakennus; väliseinät skaalataan, aukkojen `offset_mm` rajataan seinälle; jos aukko jäisi virheelliseksi: `reject` (oletus) → 422, `relocate` → siirto samalla seinällä lähimpään kelvolliseen kohtaan 50 mm askelin (ensisijaisesti ilman `OPENING_NEAR_JOINT`-varoitusta; ellei löydy → 422), `remove` → aukko poistetaan; siirrot/poistot summaryssä |
 | create_room | mutate | `name, function?, polygon: [{x,y}]≥3, floor_id?, id?` |
 | update_room | mutate | `room_id, name?, function?, polygon?` |
@@ -124,7 +124,7 @@ Muutos → 409 `LOCKED_FIELD`, ellei bodyssa ole `"confirm_locked": true` (vain 
 | set_roof_type | mutate | `type` gable\|shed\|flat, `ridge_axis?, overhang_mm?` |
 | set_roof_pitch | mutate | `pitch_deg` (0 < x < 60) |
 | add_terrace | mutate | `polygon` **tai** `x_mm, y_mm, width_mm, depth_mm`; `level_mm?, id?` |
-| set_corner_type | mutate | `corner_type, corner_overhang_mm?` |
+| set_corner_type | mutate | `corner_type` (cross\|short\|miter\|dovetail\|city), `corner_overhang_mm?` (vain cross) |
 | set_lock | mutate | `target` wall\|opening\|roof\|field, `id?`, `path?`, `locked?`=true; avaus vaatii `confirm_locked` |
 | regenerate_geometry, generate_logs, validate_design, generate_drawings | compute | – |
 | calculate_materials, optimize_raw_material | compute | `kerf_mm?, end_allowance_mm?, min_reusable_offcut_mm?, stock_length_mm?` |

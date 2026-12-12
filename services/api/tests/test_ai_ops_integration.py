@@ -110,3 +110,13 @@ def test_ai_tool_list_excludes_lock_and_production_tools():
     assert {"create_building", "add_window", "move_opening", "set_log_profile", "calculate_costs"} <= names
     unknown = set(ops.TOOLS) - policy.allowed_tool_names("internal") - policy.PRODUCTION_TOOLS - {"set_lock"}
     assert not unknown, f"rekisterissä työkaluja, joita policy ei luokittele: {unknown}"
+
+
+@pytest.mark.parametrize("msg,ct", [("vaihda nurkat citynurkiksi", "city"), ("lohenpyrstönurkka", "dovetail"),
+                                    ("ristinurkka", "cross"), ("jiirinurkka", "miter"), ("lyhytnurkka", "short")])
+def test_corner_types_against_real_registry(msg, ct):
+    ex = OpsExecutor(fixtures.test_building())
+    out = run_chat(msg, [], build_context(ex.spec.model_dump(mode="json")), ex)
+    assert ex.calls and ex.calls[0][0] == "set_corner_type"
+    assert ex.spec.corner_type.value == ct
+    assert out["tool_calls"][0]["ok"] is True

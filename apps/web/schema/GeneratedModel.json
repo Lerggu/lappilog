@@ -81,6 +81,8 @@
     "corner_cross",
     "corner_short",
     "corner_miter",
+    "corner_dovetail",
+    "corner_city",
     "t_joint",
     "splice"
    ],
@@ -227,6 +229,8 @@
   "MachiningKind": {
    "enum": [
     "corner_notch",
+    "dovetail_notch",
+    "city_notch",
     "t_notch",
     "opening_cut",
     "end_cut",

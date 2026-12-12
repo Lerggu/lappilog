@@ -16,8 +16,9 @@ from dataclasses import dataclass, field
 from .geometry import (Topology, WallGeom, WallLayout, analyze_topology, build_wall_geoms, compute_layouts,
                        drop_overlapping_walls,
                        fmt_mm)
+from .logs.corners import CORNER_RULES
 from .logs.params import DEFAULT_PARAMS, LogRuleParams
-from .model import (BuildingSpec, CornerType, DataStatus, Floor, Issue, Library, Opening, RoofType, Severity)
+from .model import (BuildingSpec, DataStatus, Floor, Issue, Library, Opening, RoofType, Severity)
 
 EPS = 0.05  # mm, vertailutoleranssi
 
@@ -199,10 +200,20 @@ def prepare(spec: BuildingSpec, lib: Library, params: LogRuleParams = DEFAULT_PA
         _issue(issues, "LOG_RULES_SIMULATED", Severity.blocks_production,
                "Hirsisäännöt (nurkkasalvokset, T-liitoksen syvyys, jatkosten porrastus, aukkojen liikevara, "
                "päätykolmion kattolinja) ovat simuloituja; vahvistettava valmistajalta (docs/LOG_RULES.md).", spec.id)
-        if spec.corner_type in (CornerType.short, CornerType.miter):
+        crule = CORNER_RULES[spec.corner_type]
+        if crule.preliminary:
             _issue(issues, "CORNER_RULES_PRELIMINARY", Severity.info,
                    f"Nurkkatyypin '{spec.corner_type.value}' liitossääntö on alustava yksinkertaistus "
                    "(hirsi päättyy risteävän seinän ulkopintaan).", spec.id)
+        if crule.unverified_new_type:
+            _issue(issues, "CORNER_JOINT_UNVERIFIED", Severity.blocks_production,
+                   f"Nurkkatyyppi {crule.name_fi} ('{spec.corner_type.value}'): Vaara ei ole vahvistanut, että "
+                   "liitos voidaan työstää VAARA Stabil -hirteen; salvoksen mitat puuttuvat (simuloitu, OQ-V-009).",
+                   spec.id)
+        if crule.courses_level_note:
+            _issue(issues, "CORNER_COURSE_LEVEL_SIMPLIFIED", Severity.info,
+                   f"Lähteiden (RT 103762) mukaan nurkkatyypissä {crule.name_fi} hirsikerrat ovat tyypillisesti samassa tasossa; "
+                   "luonnosmoottori käyttää puolen kerran lomitusta kaikille nurkkatyypeille (yksinkertaistus).", spec.id)
     if spec.roof.type == RoofType.shed and spec.roof.gable_logs:
         _issue(issues, "ROOF_TYPE_NOT_IN_MVP", Severity.warning,
                "Pulpettikaton hirsipäätyjä ei generoida MVP:ssä.", spec.id)
