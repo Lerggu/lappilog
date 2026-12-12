@@ -1,0 +1,237 @@
+{
+  "manufacturer": "vaara",
+  "library_version": "0.1-seed",
+  "profiles": [
+    {
+      "id": "vaara-stabil-110x210",
+      "product_code": null,
+      "name": "VAARA Stabil 110 × 210",
+      "width_mm": 110,
+      "height_mm": 210,
+      "effective_course_height": {
+        "value": 200,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla."
+      },
+      "raw_material_id": "vaara-raw-116x237",
+      "species": [
+        "mänty",
+        "kuusi"
+      ],
+      "density_kg_m3": {
+        "value": null,
+        "unit": "kg/m3",
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "vaara-stabil-110x260",
+      "product_code": null,
+      "name": "VAARA Stabil 110 × 260",
+      "width_mm": 110,
+      "height_mm": 260,
+      "effective_course_height": {
+        "value": 250,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla."
+      },
+      "raw_material_id": "vaara-raw-116x288",
+      "species": [
+        "mänty",
+        "kuusi"
+      ],
+      "density_kg_m3": {
+        "value": null,
+        "unit": "kg/m3",
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "vaara-stabil-134x210",
+      "product_code": null,
+      "name": "VAARA Stabil 134 × 210",
+      "width_mm": 134,
+      "height_mm": 210,
+      "effective_course_height": {
+        "value": 200,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla."
+      },
+      "raw_material_id": "vaara-raw-141x237",
+      "species": [
+        "mänty",
+        "kuusi"
+      ],
+      "density_kg_m3": {
+        "value": null,
+        "unit": "kg/m3",
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "vaara-stabil-134x260",
+      "product_code": null,
+      "name": "VAARA Stabil 134 × 260",
+      "width_mm": 134,
+      "height_mm": 260,
+      "effective_course_height": {
+        "value": 250,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla."
+      },
+      "raw_material_id": "vaara-raw-141x288",
+      "species": [
+        "mänty",
+        "kuusi"
+      ],
+      "density_kg_m3": {
+        "value": null,
+        "unit": "kg/m3",
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "vaara-stabil-202x260",
+      "product_code": null,
+      "name": "VAARA Stabil 202 × 260",
+      "width_mm": 202,
+      "height_mm": 260,
+      "effective_course_height": {
+        "value": 250,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla."
+      },
+      "raw_material_id": "vaara-raw-210x288",
+      "species": [
+        "mänty",
+        "kuusi"
+      ],
+      "density_kg_m3": {
+        "value": null,
+        "unit": "kg/m3",
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "vaara-stabil-240x260",
+      "product_code": null,
+      "name": "VAARA Stabil 240 × 260",
+      "width_mm": 240,
+      "height_mm": 260,
+      "effective_course_height": {
+        "value": 250,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla."
+      },
+      "raw_material_id": "vaara-raw-248x288",
+      "species": [
+        "mänty",
+        "kuusi"
+      ],
+      "density_kg_m3": {
+        "value": null,
+        "unit": "kg/m3",
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "vaara-stabil-270x260",
+      "product_code": null,
+      "name": "VAARA Stabil 270 × 260",
+      "width_mm": 270,
+      "height_mm": 260,
+      "effective_course_height": {
+        "value": 250,
+        "unit": "mm",
+        "status": "simulated",
+        "source": null,
+        "note": "SIMULAATIOARVO (nimelliskorkeus − 10 mm). Ei valmistajan tieto; korvattava vahvistetulla arvolla."
+      },
+      "raw_material_id": "vaara-raw-278x288",
+      "species": [
+        "mänty",
+        "kuusi"
+      ],
+      "density_kg_m3": {
+        "value": null,
+        "unit": "kg/m3",
+        "status": "missing",
+        "source": null,
+        "note": null
+      },
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    }
+  ]
+}

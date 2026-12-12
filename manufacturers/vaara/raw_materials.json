@@ -1,0 +1,111 @@
+{
+  "manufacturer": "vaara",
+  "library_version": "0.1-seed",
+  "raw_materials": [
+    {
+      "id": "vaara-raw-116x237",
+      "width_mm": 116,
+      "height_mm": 237,
+      "standard_lengths_mm": [
+        12200
+      ],
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "vaara-raw-116x288",
+      "width_mm": 116,
+      "height_mm": 288,
+      "standard_lengths_mm": [
+        12200
+      ],
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "vaara-raw-141x237",
+      "width_mm": 141,
+      "height_mm": 237,
+      "standard_lengths_mm": [
+        12200
+      ],
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "vaara-raw-141x288",
+      "width_mm": 141,
+      "height_mm": 288,
+      "standard_lengths_mm": [
+        12200
+      ],
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "vaara-raw-210x288",
+      "width_mm": 210,
+      "height_mm": 288,
+      "standard_lengths_mm": [
+        12200
+      ],
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "vaara-raw-248x288",
+      "width_mm": 248,
+      "height_mm": 288,
+      "standard_lengths_mm": [
+        12200
+      ],
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "vaara-raw-278x288",
+      "width_mm": 278,
+      "height_mm": 288,
+      "standard_lengths_mm": [
+        12200
+      ],
+      "status": "preliminary",
+      "_meta": {
+        "source": "CLAUDE.md §2 (alustava katalogi, vahvistettava valmistajalta)",
+        "version": "0.1",
+        "reviewer": null,
+        "date": "2026-12-12"
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+"""Valmistajakirjaston lataus (manufacturers/<id>/profiles.json + raw_materials.json).
+
+`_meta`-kentät (lähde, versio, tarkastaja, päivämäärä) säilytetään JSONissa, mutta moottori käyttää vain mallin kenttiä.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from .model import Library, LogProfile, RawMaterialProfile
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_DIR = REPO_ROOT / "manufacturers"
+
+
+def _strip_meta(d: dict) -> dict:
+    return {k: v for k, v in d.items() if not k.startswith("_")}
+
+
+def load_library(manufacturer: str = "vaara", base_dir: Path | None = None) -> Library:
+    root = (base_dir or DEFAULT_DIR) / manufacturer
+    prof = json.loads((root / "profiles.json").read_text(encoding="utf-8"))
+    raw = json.loads((root / "raw_materials.json").read_text(encoding="utf-8"))
+    return Library(
+        manufacturer=manufacturer,
+        version=str(prof.get("library_version", "unknown")),
+        profiles=[LogProfile(**_strip_meta(p)) for p in prof["profiles"]],
+        raw_materials=[RawMaterialProfile(**_strip_meta(r)) for r in raw["raw_materials"]],
+    )
+
+
+def profile(lib: Library, profile_id: str) -> LogProfile:
+    for p in lib.profiles:
+        if p.id == profile_id:
+            return p
+    raise KeyError(f"Tuntematon hirsiprofiili: {profile_id}")
+
+
+def raw_material(lib: Library, raw_id: str) -> RawMaterialProfile:
+    for r in lib.raw_materials:
+        if r.id == raw_id:
+            return r
+    raise KeyError(f"Tuntematon aihio: {raw_id}")
