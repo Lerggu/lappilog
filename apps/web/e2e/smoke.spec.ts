@@ -41,7 +41,7 @@ test("savutesti: kirjautuminen, 3D, muokkaus, kumoa, chat, materiaalit, CSV", as
   await page.mouse.down();
   await expect(offsetInput(page)).toBeVisible();
   const before = Number(await offsetInput(page).inputValue());
-  await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.move(box.x + box.width / 2 + 25, box.y + box.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect(async () => expect(Number(await offsetInput(page).inputValue())).not.toBe(before)).toPass({ timeout: 15_000 });
   const moved = Number(await offsetInput(page).inputValue());

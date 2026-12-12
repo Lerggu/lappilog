@@ -46,20 +46,37 @@ ROLE_TOOLS: dict[str, frozenset[str]] = {
 # Argumentit, joita AI ei saa koskaan asettaa itse: hyväksyntä kuuluu ihmiselle.
 APPROVAL_ARGS = ("confirm_locked",)
 
+# Työkalukohtaiset argumentit, joita AI ei saa asettaa (D-010, CLAUDE.md §7): käsinrivit sisältävät
+# yksikköhintoja (AI ei keksi hintoja), rivikohtaiset katteet ja revisiot ovat käyttöliittymän toimia.
+# Nämä poistetaan mallille näytettävästä skeemasta ja kutsu hylätään (ARG_NOT_ALLOWED).
+AI_DENIED_ARGS: dict[str, frozenset[str]] = {
+    "generate_quotation": frozenset({"manual_lines", "line_margins", "supersedes_id"}),
+}
+# Lisäksi asiakkaan kanavassa: kate, ALV ja sisäiset huomautukset ovat myyjän päätöksiä (sisäinen vs. asiakashinta).
+CHANNEL_DENIED_ARGS: dict[str, dict[str, frozenset[str]]] = {
+    "customer": {"generate_quotation": frozenset({"margin_pct", "vat_pct", "internal_notes"})},
+    "internal": {},
+}
+
 
 def allowed_tool_names(channel: str) -> frozenset[str]:
     return CHANNEL_TOOLS.get(channel, CHANNEL_TOOLS["customer"])
 
 
-def _strip_approval_args(schema: dict) -> dict:
+def denied_args(name: str, channel: str) -> frozenset[str]:
+    ch = CHANNEL_DENIED_ARGS.get(channel, CHANNEL_DENIED_ARGS["customer"])
+    return frozenset(APPROVAL_ARGS) | AI_DENIED_ARGS.get(name, frozenset()) | ch.get(name, frozenset())
+
+
+def _strip_args(schema: dict, denied: frozenset[str]) -> dict:
     s = copy.deepcopy(schema) if isinstance(schema, dict) else {"type": "object"}
     props = s.get("properties")
     if isinstance(props, dict):
-        for a in APPROVAL_ARGS:
+        for a in denied:
             props.pop(a, None)
     req = s.get("required")
     if isinstance(req, list):
-        s["required"] = [r for r in req if r not in APPROVAL_ARGS]
+        s["required"] = [r for r in req if r not in denied]
     return s
 
 
@@ -74,7 +91,7 @@ def filter_tools(tools: list[dict], channel: str) -> list[dict]:
         out.append({
             "name": name,
             "description": str(t.get("description") or name),
-            "input_schema": _strip_approval_args(t.get("input_schema") or {"type": "object"}),
+            "input_schema": _strip_args(t.get("input_schema") or {"type": "object"}, denied_args(name, channel)),
         })
     return out
 
@@ -93,4 +110,10 @@ def check_call(name: str, args: dict, channel: str) -> dict | None:
         if isinstance(args, dict) and a in args:
             return {"code": "APPROVAL_REQUIRED",
                     "message": "AI ei voi hyväksyä lukitun ominaisuuden muutosta. Kysy hyväksyntä käyttäjältä."}
+    if isinstance(args, dict):
+        bad = sorted(set(args) & (denied_args(name, channel) - frozenset(APPROVAL_ARGS)))
+        if bad:
+            return {"code": "ARG_NOT_ALLOWED",
+                    "message": f"AI ei voi asettaa kenttiä {', '.join(bad)} tässä kanavassa; ne asetetaan "
+                               "käyttöliittymässä (kate ja ALV myyjän päätöksiä, hinnat vain hinnastosta)."}
     return None

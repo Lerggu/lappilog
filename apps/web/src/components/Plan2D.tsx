@@ -1,20 +1,32 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import {
-  allOpenings, allWalls, dragOffset, fmtMm, openingPlanRect, planBounds, profileWidth, projectOnWall, wallDir,
-  wallLength, wallPlanRect,
+  allOpenings, allWalls, constrainAxis, dragOffset, fmtM2, fmtMm, openingPlanRect, planViewBounds, polygonCentroid, profileWidth,
+  projectOnWall, snapPoint, wallDir, wallLength, wallPlanRect,
 } from "@/lib/geometry";
-import { moveOpening } from "@/lib/tools";
+import { addInteriorWall, moveOpening, removeWall } from "@/lib/tools";
 
 const pts = (poly: [number, number][]) => poly.map(([x, y]) => `${x},${-y}`).join(" ");
 
 export default function Plan2D() {
-  const { spec, library, selection, select, runTool, mock } = useStore();
+  const { spec, model, library, selection, select, runTool, mock, role, busy, showRoof, setShowRoof, ask } = useStore();
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ id: string; offset: number; grab: number } | null>(null);
+  const [drawing, setDrawing] = useState(false);
+  const [first, setFirst] = useState<{ x: number; y: number } | null>(null);
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") { setFirst(null); setDrawing(false); } };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
   if (!spec) return null;
-  const b = planBounds(spec, 900);
+  const canEdit = role !== "viewer" && !mock;
+  const b = planViewBounds(spec, model, 900);
+  const rooms = spec.floors.flatMap((f) => f.rooms);
+  const roomArea = new Map((model?.rooms ?? []).map((r) => [r.room_id, r.area_m2]));
+  const selWall = selection?.kind === "wall" ? allWalls(spec).find((w) => w.id === selection.id) : undefined;
   const walls = allWalls(spec);
   const openings = allOpenings(spec);
   const font = Math.max(b.w, b.h) / 55;
@@ -27,10 +39,55 @@ export default function Plan2D() {
     return { x: p.x, y: -p.y };
   };
 
+  const drawPoint = (e: React.PointerEvent) => {
+    const raw = snapPoint(spec, toWorld(e));
+    return first ? constrainAxis(first, raw) : raw;
+  };
+  const onDrawClick = (e: React.PointerEvent) => {
+    const p = drawPoint(e);
+    if (!first) { setFirst(p); setCursor(p); return; }
+    if (Math.hypot(p.x - first.x, p.y - first.y) < 300) return; // liian lyhyt
+    const c = addInteriorWall(first, p);
+    setFirst(null); setDrawing(false); setCursor(null);
+    void runTool(c.tool, c.args);
+  };
+  const askRemove = (id: string) => ask({
+    title: `Poista seinä ${id}?`,
+    message: `Seinä ${id} ja sen aukot poistetaan. Muutos on kumottavissa (Kumoa).`,
+    confirmLabel: "Poista seinä", danger: true,
+    onConfirm: () => { const c = removeWall(id, true); void runTool(c.tool, c.args, { lockedEntity: spec.floors.flatMap((f) => f.walls).find((w) => w.id === id) }); },
+  });
+
   return (
     <div className="h-full w-full relative">
       <svg ref={svgRef} viewBox={`${b.x} ${-(b.y + b.h)} ${b.w} ${b.h}`} className="h-full w-full bg-white select-none"
         style={{ touchAction: "none" }} onPointerDown={(e) => { if (e.target === e.currentTarget) select(null); }}>
+        {spec.terraces.map((tr) => {
+          const sel = selection?.kind === "terrace" && selection.id === tr.id;
+          const c = polygonCentroid(tr.polygon);
+          const area = model?.terraces.find((x) => x.terrace_id === tr.id)?.area_m2;
+          return (
+            <g key={tr.id} data-terrace={tr.id}>
+              <polygon points={pts(tr.polygon.map((p) => [p.x, p.y] as [number, number]))} fill="#d9c3a5" fillOpacity={0.7}
+                stroke={sel ? "#d97706" : "#8a6d4b"} strokeWidth={sel ? font * 0.25 : font * 0.1} className="cursor-pointer"
+                onPointerDown={(e) => { if (drawing) return; e.stopPropagation(); select({ kind: "terrace", id: tr.id }); }} />
+              <text x={c.x} y={-c.y} fontSize={font} textAnchor="middle" fill="#5b4527" pointerEvents="none">Terassi {tr.id}{area != null ? ` · ${fmtM2(area)}` : ""}</text>
+            </g>
+          );
+        })}
+        {rooms.map((r) => {
+          const c = polygonCentroid(r.polygon);
+          const sel = selection?.kind === "room" && selection.id === r.id;
+          return (
+            <g key={r.id} data-room={r.id}>
+              <polygon points={pts(r.polygon.map((p) => [p.x, p.y] as [number, number]))} fill="#fef3c7" fillOpacity={0.55}
+                stroke={sel ? "#d97706" : "none"} strokeWidth={font * 0.2}
+                onPointerDown={(e) => { if (drawing) return; e.stopPropagation(); select({ kind: "room", id: r.id }); }} />
+              <text x={c.x} y={-c.y - font * 0.2} fontSize={font * 1.1} textAnchor="middle" fill="#1f2937" fontWeight={600} pointerEvents="none">{r.name}</text>
+              <text x={c.x} y={-c.y + font * 1.1} fontSize={font} textAnchor="middle" fill="#374151" pointerEvents="none">{fmtM2(roomArea.get(r.id))}</text>
+            </g>
+          );
+        })}
         {walls.map((w) => {
           const t = profileWidth(library, w.profile_id);
           const sel = selection?.kind === "wall" && selection.id === w.id;
@@ -44,7 +101,7 @@ export default function Plan2D() {
             <g key={w.id}>
               <polygon points={pts(wallPlanRect(w, t))} fill={w.kind === "exterior" ? "#c9a977" : "#d9c7a5"}
                 stroke={sel ? "#d97706" : "#5b4527"} strokeWidth={sel ? font * 0.25 : font * 0.12}
-                onPointerDown={(e) => { e.stopPropagation(); select({ kind: "wall", id: w.id }); }} className="cursor-pointer" />
+                onPointerDown={(e) => { if (drawing) return; e.stopPropagation(); select({ kind: "wall", id: w.id }); }} className="cursor-pointer" data-wall={w.id} />
               <text x={label.x} y={-label.y} fontSize={font} textAnchor="middle" dominantBaseline="middle" fill="#333">
                 {w.id} · {fmtMm(wallLength(w))}{w.locked ? " 🔒" : ""}
               </text>
@@ -66,6 +123,7 @@ export default function Plan2D() {
                 fillOpacity={0.75} stroke={sel ? "#d97706" : "#0f3a63"} strokeWidth={sel ? font * 0.25 : font * 0.12}
                 className="cursor-grab" style={{ touchAction: "none" }}
                 onPointerDown={(e) => {
+                  if (drawing) return;
                   e.stopPropagation();
                   select({ kind: "opening", id: o.id });
                   (e.currentTarget as Element).setPointerCapture(e.pointerId);
@@ -95,7 +153,40 @@ export default function Plan2D() {
             </g>
           );
         })}
+        {showRoof && model?.roof?.lines.map((l) => (
+          <line key={l.id} x1={l.start.x} y1={-l.start.y} x2={l.end.x} y2={-l.end.y} pointerEvents="none"
+            stroke={l.kind === "ridge" ? "#7f1d1d" : l.kind === "valley" ? "#1d4ed8" : "#78350f"}
+            strokeWidth={font * (l.kind === "ridge" ? 0.18 : 0.12)} strokeDasharray={`${font * 0.9} ${font * 0.5}`} data-roof-line={l.kind} />
+        ))}
+        {model?.joints.filter((j) => j.kind === "x_joint").map((j) => (
+          <circle key={j.id} cx={j.position.x} cy={-j.position.y} r={font * 0.7} fill="none" stroke="#c026d3" strokeWidth={font * 0.15} pointerEvents="none" />
+        ))}
+        {first && cursor && <line x1={first.x} y1={-first.y} x2={cursor.x} y2={-cursor.y} stroke="#059669" strokeWidth={font * 0.3} strokeDasharray={`${font} ${font * 0.5}`} pointerEvents="none" />}
+        {first && <circle cx={first.x} cy={-first.y} r={font * 0.5} fill="#059669" pointerEvents="none" />}
+        {drawing && (
+          <rect x={b.x} y={-(b.y + b.h)} width={b.w} height={b.h} fill="transparent" className="cursor-crosshair" data-testid="draw-layer"
+            onPointerMove={(e) => setCursor(drawPoint(e))} onPointerDown={onDrawClick} />
+        )}
       </svg>
+      <div className="absolute right-2 top-2 flex flex-col items-end gap-1 text-xs">
+        <label className="bg-white/90 border rounded px-2 py-1 flex items-center gap-1"><input type="checkbox" checked={showRoof} onChange={(e) => setShowRoof(e.target.checked)} />Katon ääriviiva</label>
+        {canEdit && (
+          <button data-testid="draw-wall" disabled={busy} onClick={() => { setDrawing((d) => !d); setFirst(null); setCursor(null); }}
+            className={`border rounded px-2 py-1 disabled:opacity-40 ${drawing ? "bg-emerald-700 text-white" : "bg-white/90"}`}>
+            {drawing ? "Peruuta piirto (Esc)" : "Piirrä väliseinä"}
+          </button>
+        )}
+        {canEdit && selWall?.kind === "interior" && (
+          <button data-testid="remove-wall" disabled={busy} onClick={() => askRemove(selWall.id)} className="border border-red-300 text-red-700 bg-white/90 rounded px-2 py-1 disabled:opacity-40">
+            Poista seinä {selWall.id}
+          </button>
+        )}
+      </div>
+      {drawing && (
+        <div className="absolute left-1/2 -translate-x-1/2 top-2 text-xs bg-emerald-50 border border-emerald-400 rounded px-2 py-1" data-testid="draw-hint">
+          {first ? "Napauta väliseinän toinen päätepiste (akselinsuuntainen, kiinnittyy seiniin)" : "Napauta väliseinän ensimmäinen päätepiste"}
+        </div>
+      )}
       <div className="absolute left-2 bottom-2 text-xs bg-white/90 rounded px-2 py-1 border">
         Vedä aukkoa seinää pitkin siirtääksesi{mock ? " (vaatii palvelimen)" : ""}. Mitat mm.
       </div>

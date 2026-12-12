@@ -1,4 +1,4 @@
-# Tuotannon AI-agentit (T-006)
+# Tuotannon AI-agentit (T-006, vaihe 2)
 
 Omistaja: ai-engineer. Koodi: `services/api/app/ai/`. Testit: `services/api/tests/test_ai*.py`.
 Liittyy: CLAUDE.md §3, §4, §11, §12, §14, §22; docs/API.md (työkalut ja chat-rajapinta).
@@ -43,10 +43,23 @@ out = run_chat(message, history, ctx, executor)            # settings=None → y
 | `usage` | (claude) tokenit: input, output, cache_read, cache_creation |
 | `error` | (vain virheessä) `{code, message}`, esim. `AI_CONNECTION`, `AI_RATE_LIMIT`, `AI_AUTH` |
 
-`build_context` tuottaa tiiviin kontekstin: mitat (ulkomitat, ala), seinät (id, tyyppi, profiili,
-keskilinja, pituus, `orientation` north/east/south/west, `offset_right_sign`, locked), aukot, huoneet,
-terassit (ala), katto, `locked_fields`, `locked_items`, status sekä GeneratedModelista enintään 15
-tärkeintä issueta (virheet ensin), `issues_total`, `production_blocked`, `log_count`.
+`build_context(spec, model=None, *, max_issues=15, max_items=40, quotations=None)` tuottaa tiiviin kontekstin
+(kaikki luvut speksistä tai GeneratedModelista; konteksti ei laske uutta geometriaa):
+- `footprint` (vaihe 2): `{shape}` tai L/T/U:lle `shape, width_mm, depth_mm, main_depth_mm, wing_width_mm,
+  wing_direction, wing_position, wing_offset_mm`.
+- `dimensions`: ulkomitat, `area_m2_exterior` (L/T/U: pohjamonikulmion ala), `outer_min`, `outer_max`.
+- `walls`: id, tyyppi, profiili, keskilinja, pituus, `orientation` north/east/south/west (akselinsuuntaisilla
+  ulkoseinillä ulkonormaali säteenheitolla, toimii myös L/T/U:n sisänurkissa), `offset_right_sign`, locked.
+- `openings`; `rooms` (`id, name, function, area_m2` = moottorin `GeneratedModel.rooms[].area_m2`, `bbox`) ja
+  `rooms_total_m2`; `terraces` (`id, area_m2, level_mm, bbox, rect, side` = minkä sivun vieressä).
+- `roof`: `type, pitch_deg, ridge_axis, overhang_mm, (shed_high_side), (wings = siipien määrä), locked` +
+  moottorilta `area_m2, plan_area_m2, eave_z_mm, ridge_z_mm, geometry_status` (simuloitu); `geometry: null`, jos
+  moottori ei muodostanut kattoa.
+- `quotations` (valinnainen, backend antaa): enintään 5 × `number, status, revision, valid_until,
+  total_incl_vat_eur, contains_example_prices` – ei rivejä eikä sisäisiä kustannuksia.
+- `locked_fields`, `locked_items`, status sekä GeneratedModelista enintään 15 tärkeintä issueta (virheet ensin),
+  `issues_total`, `production_blocked`, `log_count`.
+- Listat rajataan `max_items`-määrään (`*_truncated` kertoo ylityksen). §3-esimerkin rakennus ≈ 6 000 merkkiä JSONina.
 
 ## 3. Arkkitehtuuri: pääagentti ja roolit
 
@@ -76,6 +89,13 @@ mukaan. Erilliset aliagentit (esim. kevyempi malli optimointiraportteihin) ovat 
 
 Mallille näytetään vain sallitut työkalut; lisäksi jokainen kutsu tarkistetaan palvelimella ennen
 executoria (`policy.check_call` + JSON Schema -validointi `jsonschema`-kirjastolla).
+
+**Argumenttitason rajaukset (D-010, `policy.AI_DENIED_ARGS`, `CHANNEL_DENIED_ARGS`).** Kielletyt argumentit
+poistetaan mallille näytettävästä skeemasta, ja kutsu, jossa niitä on, hylätään (`ARG_NOT_ALLOWED`):
+- kaikissa kanavissa `generate_quotation`: `manual_lines` (sisältävät yksikköhintoja – AI ei keksi hintoja),
+  `line_margins`, `supersedes_id` (käyttöliittymän toimia);
+- `customer`-kanavassa lisäksi `generate_quotation`: `margin_pct`, `vat_pct`, `internal_notes` (myyjän päätöksiä).
+Rajaukset ovat valmiina, vaikka nykyinen rekisteri (`QuotationArgs`) ei vielä tarjoa näitä kenttiä (ks. §11).
 
 **Kanavan valinta (SEC-005, `services/chat.py: channel_for`).** Palvelin päättää kanavan jokaisella viestillä
 käyttäjän jäsenyysroolista ja organisaation lajista (`organizations.kind`), ei koskaan viestistä eikä
@@ -135,7 +155,21 @@ tai pakollista argumenttia ei ole, simulaattori vastaa rehellisesti "Tätä en o
 | Komento (esimerkki) | Työkalukutsut |
 |---|---|
 | suunnittele 6 x 8 m mökki | `create_building {width_mm: 6000, depth_mm: 8000}` |
-| suunnittele 60 m² mökki, kaksi makuuhuonetta, sauna ja 25 m² terassi, VAARA 202 × 260 | `create_building {6700, 9000, exterior_profile_id: vaara-stabil-202x260}`, huoneet (ks. alla), `add_terrace` |
+| suunnittele 60 m² mökki, kaksi makuuhuonetta, sauna ja 25 m² terassi, VAARA 202 × 260 | `create_building {6700, 9000, exterior_profile_id: vaara-stabil-202x260}`, 3 × `add_interior_wall`, 4 × `create_room` (huonejako, ks. alla), `add_terrace`; vastauksessa yhteenveto pinta-aloista |
+| tee L-mallinen 10 × 8 m talo, siipi 4 m | `create_building {10000, 8000, shape: L, main_depth_mm: 4000, wing_width_mm: 4000}` |
+| tee T-mallinen 12 x 9 m talo / tee U-muotoinen 14 x 10 m talo, siivet etelään | `create_building {shape: T/U, main_depth_mm, wing_width_mm, (wing_direction)}` |
+| …päärungon syvyys 5 m, siiven leveys 3500 mm, siipi oikealla, siiven etäisyys 2 m | `main_depth_mm`, `wing_width_mm`, `wing_position` (L), `wing_offset_mm` (T) |
+| lisää väliseinä x=4000 kohdalle pohjois–eteläsuunnassa / y=2500 itä–länsisuunnassa | `add_interior_wall {start: {x: 4000, y: ulkoseinän keskilinja}, end: {…}}` |
+| lisää väliseinä 2 m päähän länsiseinästä (profiili 134 x 210) | `add_interior_wall` (etäisyys ulkopinnasta keskilinjaan), `profile_id` |
+| poista seinä W7 / poista väliseinä / poista ikkuna O2 / poista terassi T1 | `remove_wall` / `remove_opening` / `remove_terrace` |
+| räystäs 600 mm / räystään ulottuma 0,8 m | `set_roof_overhang {overhang_mm}` |
+| pulpettikatto (korkea reuna pohjoisessa) / harjakatto / tasakatto | `set_roof_type {type, (shed_high_side, ridge_axis)}`; aumakatto → ei tueta |
+| terassi 4 × 6 m etelään / 24 m² terassi itäpuolelle | `add_terrace {x_mm, y_mm, width_mm, depth_mm}` |
+| laajenna terassia 2 m / levennä terassia T1 1 m / pienennä terassia 50 cm | `update_terrace {terrace_id, x_mm, y_mm, width_mm, depth_mm}` |
+| pinta-alat / yhteenveto | ei työkaluja; rakennus, huoneet, terassit ja katto kontekstista (moottorin laskemat) |
+| tee tarjous (asiakkaalle Matti Virtanen, voimassa 60 päivää) | `generate_quotation {customer_name?, valid_days?}` |
+| tee tarjous katteella 20 % | `customer`: ei kutsua (kate on myyjän päätös); `internal`: `margin_pct` vain, jos rekisteri tukee – muuten rehellinen vastaus, ei luonnosta eri arvolla |
+| lähetä / hyväksy / hylkää / tarkasta tarjous | ei työkaluja; vastaus kertoo tilakoneen (draft → reviewed → sent → accepted/rejected; stale, expired, superseded) |
 | muuta katon kaltevuudeksi 25 astetta | `set_roof_pitch {pitch_deg: 25}` |
 | lisää ikkuna 1200 x 1200 itäseinään / lisää ovi länsiseinään | `add_window` / `add_door` |
 | siirrä ikkunaa O1 300 mm oikealle | `move_opening {opening_id, offset_mm: nykyinen ± 300}` |
@@ -151,11 +185,38 @@ Dokumentoidut oletukset (kerrotaan vastauksessa):
 - Luvut < 100 tulkitaan metreiksi, muuten millimetreiksi (yksikkö `m`/`cm`/`mm` voittaa).
   Pari `L × K`, jossa L ∈ {110, 134, 202, 240, 270} ja K ∈ {210, 260} ja edellä "VAARA"/"profiili"
   tai yksikkö mm, on profiili `vaara-stabil-LxK`.
-- Huoneet luodaan vain, jos `create_room` ei vaadi monikulmiota; nykyinen rekisteri vaatii, joten
-  simulaattori ei sijoittele huoneita vaan pyytää lisäämään ne pohjakuvaan.
-- Terassi eteläsivulle koko rakennuksen leveydeltä: syvyys = round100(A / leveys); rekisterin muodosta
-  riippuen `x_mm, y_mm, width_mm, depth_mm` (y = −syvyys), `width_mm, depth_mm, side` tai `polygon`.
-- Seinä ilmansuunnasta: ulkoseinän keskipisteen suunta ulkoseinien keskipisteestä (x itään, y pohjoiseen).
+- **Huonejako** (`layout.py`, vain suorakaide, luonnosoletus – ei suunnittelusääntö): huoneet (makuuhuoneet,
+  sauna, pesuhuone, WC, eteinen, varasto, työhuone) sijoitetaan pitkän sivun viereiseen huonekaistaan
+  (pitkä sivu y → itäsivu, x → pohjoissivu). Kaistan syvyys keskilinjoin `round100(clamp(0,45 × lyhyt ulkomitta,
+  2 400, 3 600))`, kavennetaan (≥ 2 000) jos oleskelutilalle jäisi < 2 400 mm. Kaista jaetaan tasan (10 mm), huone
+  ≥ 2 000 mm keskilinjoin; ylimääräiset vastakkaiseen kaistaan, jos väliin jää ≥ 2 400 mm, muuten jako hylätään ja
+  vain rakennus luodaan. Loppu on oleskelutila (olohuone/keittiö/tupa nimellä, jos pyydetty). Väliseinät
+  `vaara-stabil-110x210` (CLAUDE.md §17) T-liitoksin; huoneen monikulmio = sisäpinnat. Yhteenvedon alat
+  lasketaan lähetetyistä monikulmioista (samat kuin moottorin `rooms[].area_m2`). 60 m² → huoneet 7,9 + 8,0 + 7,9 m²
+  ja oleskelutila 28,7 m² (yhteensä 52,5 m²). Ilman `add_interior_wall`ia vanha polku (huoneet ilman monikulmiota
+  tai kehotus lisätä pohjakuvaan).
+- **L/T/U-oletukset**: päärungon syvyys = max(round100(kokonaismitta siipien suunnassa / 2), siiven leveys),
+  enintään kokonaismitta − 1 000; siiven leveys L 40 %, T 1/3, U 1/4 päärungon pituudesta (≥ 1 500, ≤ päärungon
+  syvyys); siivet pohjoiseen. Ilman mittoja käytetään nykyisiä ulkomittoja, jos rakennus on olemassa.
+- Terassi luonnin yhteydessä eteläsivulle koko rakennuksen leveydeltä: syvyys = round100(A / leveys).
+  Erillinen terassi: "L × S m <suunta>" = L sivun suuntaan, S ulospäin, sivun keskelle (10 mm); pelkkä ala →
+  koko sivun levyinen. Ilman suuntaa etelä. Rekisterin muodosta riippuen `x_mm, y_mm, width_mm, depth_mm`,
+  `width_mm, depth_mm, side` tai `polygon`.
+- Terassin muutos: laajenna/suurenna/syvennä = ulospäin (tai annettuun suuntaan), levennä/kavenna = sivun
+  suunnassa tasan molempiin päihin, pienennä = ulospäin pienemmäksi. Vain akselinsuuntaiselle suorakaiteelle.
+- Väliseinä: `x=`/`y=` on keskilinjan absoluuttinen koordinaatti; "N m päähän länsiseinästä" mitataan
+  ulkopinnasta keskilinjaan. Päät = linjan leikkaamien ulkoseinien keskilinjat (äärimmäiset); moottori kiinnittää
+  (snap) ja validoi. Luvut < 50 ilman yksikköä metrejä.
+- Pulpettikaton korkea reuna: pohjoinen/itä = `max`, etelä/länsi = `min`; tarvittaessa `ridge_axis` vaihdetaan
+  (korkea reuna on harjaa vastaan kohtisuoralla akselilla).
+- Seinä ilmansuunnasta: akselinsuuntaisilla ulkoseinillä ulkonormaali (säteenheitto), muuten keskipisteen
+  suunta ulkoseinien keskipisteestä (x itään, y pohjoiseen). Ilmansuuntasanat tunnistetaan vain sanan alusta
+  ("mitä" ei ole "itä").
+- Virheet: `VALIDATION_ERROR` → "epäonnistui: <moottorin viesti> Suunnitelmaa ei muutettu tältä osin." + työkalukohtainen
+  vihje; skeemaa rikkova arvo (esim. räystäs 3 000 mm) → `VALIDATION_ERROR` ennen executoria; puuttuva pakollinen
+  argumentti → "Tätä en osaa vielä tehdä". Monivaiheinen komento pysähtyy ensimmäiseen virheeseen ja kertoo, että
+  aiemmat vaiheet tehtiin (kumottavissa) ja montako jäi tekemättä; onnistumiseen liittyvät huomiot ja yhteenveto
+  jätetään pois. `LOCKED_FIELD` → `pending_approvals` ja hyväksyntäkysymys, ei uusintaa.
 - Uusi aukko: keskelle seinää, tai lähimpään vapaaseen kohtaan (100 mm askel), reunavara 500 mm ja
   väli muihin aukkoihin 300 mm; ikkunan alareuna 900 mm, ovi oletuksena 1 000 × 2 100 mm, ikkuna
   1 200 × 1 200 mm. Moottori validoi lopullisen sijainnin.
@@ -212,3 +273,21 @@ PYTHONPATH=services/api services/api/.venv/bin/pytest -q services/api/tests/test
 - `test_ai_claude_loop.py` – mockattu anthropic-asiakas: reititys executorille, `is_error`, lukitus,
   politiikka, kierrosraja, virheet, historia; sekä oikea SDK MockTransportilla (sarjallistus, ajattelulohkot).
 - `test_ai_ops_integration.py` – simulaattori oikeaa `engine/logengine/ops.py`-rekisteriä vasten.
+- `test_ai_phase2.py` – vaihe 2 (FakeExecutor): §3-esimerkkikäsky (tarkat kutsut, yhteenveto, determinismi,
+  pysähtyminen virheeseen), huonejaon geometria (sisällä, ei päällekkäin, vastapäivään), L/T/U, väliseinät,
+  poistot, katto, terassit, tarjoukset ja kanavarajaukset, konteksti (L-muodon ilmansuunnat, katto, terassit,
+  tarjoukset, rajaus), järjestelmäkehote.
+- `test_ai_phase2_engine.py` – vaihe 2 oikeaa moottoria vasten (ei error-issueita, huonealat = moottorin alat,
+  T-liitokset, L/T/U-ilmansuunnat pohjamonikulmiosta, lukittu katto) sekä chat-API tietokantaa vasten: jokainen
+  AI:n työkalukutsu kirjautuu tapahtumalokiin `source = "ai"`, muutos on kumottavissa, kate-pyyntö asiakkaan
+  kanavassa ei luo tarjousta, "lähetä tarjous" ei muuta tilaa.
+
+## 11. Avoimet kohdat (vaihe 2)
+
+- `generate_quotation`-työkalun argumentit (`engine/logengine/ops.py: QuotationArgs`) ovat yhä `customer_name,
+  notes, valid_days`, ja `services/projects.py` välittää vain ne `quotations.create_quotation`-funktiolle. Uuden
+  rakenteen (`margin_pct, vat_pct, terms, delivery_scope, internal_notes, extras`) tuki vaatii muutoksen molempiin
+  (ei ai-engineerin muokkausalue). AI-puoli on valmis: politiikka rajaa kentät kanavittain ja simulaattori käyttää
+  `margin_pct`/`vat_pct`-kenttiä heti, kun skeema tarjoaa ne.
+- `build_context(..., quotations=…)` on valmis, mutta `services/chat.py` ei vielä anna tarjouksia kontekstiin.
+- Huonejako on vain suorakaiteelle; L/T/U-huoneet lisätään väliseinäkomennoilla tai pohjakuvassa.

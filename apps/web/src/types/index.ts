@@ -98,6 +98,64 @@ export type ToolName =
   | "set_roof_type" | "set_roof_pitch" | "add_terrace" | "set_corner_type" | "set_lock" | "regenerate_geometry"
   | "generate_logs" | "calculate_materials" | "optimize_raw_material" | "calculate_costs" | "generate_quotation"
   | "generate_drawings" | "validate_design" | "create_purchase_order_draft" | "generate_production_plan"
-  | "export_manufacturing_data";
+  | "export_manufacturing_data" | "add_interior_wall" | "remove_wall" | "set_roof_overhang" | "update_terrace"
+  | "remove_terrace";
 
-export type ViewTab = "3d" | "plan" | "elevations" | "diagrams" | "exploded";
+export type ViewTab = "3d" | "plan" | "elevations" | "section" | "diagrams" | "exploded" | "quotations";
+
+// ---- Tarjoukset (vaihe 2, docs/API.md "Tarjoukset (vaihe 2)"). Raha kokonaislukusentteinä, prosentit/määrät merkkijonoja.
+export type QuotationStatus = "draft" | "reviewed" | "sent" | "accepted" | "rejected" | "expired" | "stale" | "superseded";
+export type QuotationVariant = "customer" | "internal";
+export type QuotationAction = "review" | "send" | "accept" | "reject";
+
+export interface DeliveryScope { code: string; label: string; description?: string | null; includes?: string[]; excludes?: string[] }
+
+export interface QuotationLine {
+  id: string; category: string; category_label: string; description: string;
+  quantity: string | number; unit: string; net_cents: number; vat_pct: string | number; is_example_price: boolean;
+  // vain sisäinen versio
+  source?: "engine" | "manual"; unit_cost_eur?: string | number | null; cost_cents?: number; margin_pct?: string | number | null; margin_overridden?: boolean;
+}
+
+export interface QuotationTotals {
+  net_cents: number; vat_cents: number; gross_cents: number;
+  vat_breakdown?: { vat_pct: string | number; net_cents: number; vat_cents: number; gross_cents: number }[];
+  cost_cents?: number; margin_cents?: number;
+}
+
+export interface QuotationData {
+  customer_name?: string | null; notes?: string | null; terms?: string | null; delivery_scope?: DeliveryScope | null;
+  valid_until?: string | null; vat_pct: string | number; currency: string;
+  lines: QuotationLine[];
+  category_totals: { category: string; label: string; net_cents: number }[];
+  totals: QuotationTotals;
+  project_version?: number; design_status?: string; production_blocked?: boolean;
+  contains_example_prices: boolean; example_price_notice?: string | null; disclaimer?: string | null; disclaimers?: string[];
+  // vain sisäinen
+  general_margin_pct?: string | number | null; internal_notes?: string | null; warnings?: string[];
+}
+
+export interface Quotation {
+  id: string; project_id: string; number: string | number; version: number; revision: number; supersedes_id: string | null;
+  status: QuotationStatus; status_label: string; variant: QuotationVariant;
+  valid_until: string | null; spec_hash: string;
+  total_excl_vat_eur: number | string | null; total_incl_vat_eur: number | string | null;
+  contains_example_prices: boolean; example_price_notice: string | null;
+  created_at: string | null; updated_at: string | null; sent_at: string | null; decided_at: string | null;
+  decision_note?: string | null;
+  data: QuotationData;
+}
+
+export interface ManualLineInput {
+  category: string; description: string; quantity: number | string; unit: string; unit_cost_eur: number | string;
+  margin_pct?: number | string | null; vat_pct?: number | string | null; is_example_price?: boolean;
+}
+
+export interface QuotationCreateBody {
+  customer_name?: string; notes?: string; internal_notes?: string; valid_days?: number; terms?: string;
+  delivery_scope?: DeliveryScope; vat_pct?: number | string; margin_pct?: number | string;
+  manual_lines?: ManualLineInput[]; supersedes_id?: string;
+}
+export interface QuotationPatchBody extends Omit<QuotationCreateBody, "valid_days" | "supersedes_id"> {
+  valid_days?: number; line_margins?: Record<string, number | string | null>;
+}

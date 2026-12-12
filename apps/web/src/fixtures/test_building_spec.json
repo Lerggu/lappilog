@@ -1,5 +1,5 @@
 {
- "schema_version": "1.0",
+ "schema_version": "1.1",
  "id": "test-building-17",
  "name": "Testirakennus §17",
  "manufacturer": "vaara",
@@ -149,11 +149,14 @@
   "ridge_axis": "y",
   "overhang_mm": 500,
   "gable_logs": true,
+  "shed_high_side": "max",
+  "wings": [],
   "locked": false
  },
  "foundation": {
   "type": "plinth"
  },
  "terraces": [],
+ "footprint": null,
  "locked_fields": []
 }

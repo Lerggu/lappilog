@@ -1,0 +1,277 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { useStore } from "@/lib/store";
+import { downloadExport } from "@/lib/api";
+import {
+  ACTION_FI, CATEGORY_OPTIONS, SCOPE_OPTIONS, STATUS_FI, allowedActions, canEditDraft, checkTotals, daysLeft, exampleNotice, fmtCents,
+  fmtEurAny, fmtPct, fmtQty, needsRevision, scopeFromForm,
+} from "@/lib/quotations";
+import type { ManualLineInput, Quotation, QuotationAction, QuotationCreateBody, QuotationVariant } from "@/types";
+
+function ExampleStamp({ q }: { q: Pick<Quotation, "contains_example_prices" | "example_price_notice"> }) {
+  const n = exampleNotice(q);
+  if (!n) return null;
+  return (
+    <div data-testid="example-stamp" className="border-2 border-red-600 text-red-700 font-bold text-center rounded px-3 py-1 -rotate-1 uppercase tracking-wide">
+      {n}
+    </div>
+  );
+}
+
+const emptyLine = (): ManualLineInput => ({ category: "other", description: "", quantity: 1, unit: "kpl", unit_cost_eur: 0 });
+
+function CreateForm({ onCreate, onCancel, busy }: { onCreate: (b: QuotationCreateBody) => void; onCancel: () => void; busy: boolean }) {
+  const [customer, setCustomer] = useState("");
+  const [notes, setNotes] = useState("");
+  const [terms, setTerms] = useState("");
+  const [validDays, setValidDays] = useState("30");
+  const [margin, setMargin] = useState("");
+  const [vat, setVat] = useState("");
+  const [scope, setScope] = useState("");
+  const [inc, setInc] = useState("");
+  const [exc, setExc] = useState("");
+  const [lines, setLines] = useState<ManualLineInput[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  const submit = () => {
+    const vd = Number(validDays);
+    if (!Number.isInteger(vd) || vd < 1 || vd > 365) return setErr("Voimassaolon on oltava 1–365 päivää.");
+    for (const [name, v] of [["Kate", margin], ["ALV", vat]] as const) {
+      if (v !== "" && (!Number.isFinite(Number(v.replace(",", "."))) || Number(v.replace(",", ".")) < 0 || Number(v.replace(",", ".")) > 100)) return setErr(`${name} (%) on oltava 0–100.`);
+    }
+    for (const l of lines) if (!l.description.trim()) return setErr("Jokaisella käsinrivillä on oltava kuvaus.");
+    setErr(null);
+    const body: QuotationCreateBody = { valid_days: vd };
+    if (customer.trim()) body.customer_name = customer.trim();
+    if (notes.trim()) body.notes = notes.trim();
+    if (terms.trim()) body.terms = terms.trim();
+    if (margin !== "") body.margin_pct = margin.replace(",", ".");
+    if (vat !== "") body.vat_pct = vat.replace(",", ".");
+    const sc = scopeFromForm(scope, inc, exc);
+    if (sc) body.delivery_scope = sc;
+    if (lines.length) body.manual_lines = lines.map((l) => ({ ...l, quantity: String(l.quantity).replace(",", "."), unit_cost_eur: String(l.unit_cost_eur).replace(",", "."), margin_pct: l.margin_pct === "" ? null : l.margin_pct }));
+    onCreate(body);
+  };
+  const upd = (i: number, p: Partial<ManualLineInput>) => setLines(lines.map((l, k) => (k === i ? { ...l, ...p } : l)));
+  const inp = "border rounded px-1 py-0.5 text-sm w-full";
+  return (
+    <div className="border rounded p-3 space-y-2 bg-slate-50" data-testid="quotation-form">
+      <h3 className="font-medium">Uusi tarjous nykyisestä versiosta</h3>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs">Asiakas<input aria-label="Asiakkaan nimi" className={inp} value={customer} onChange={(e) => setCustomer(e.target.value)} /></label>
+        <label className="text-xs">Voimassaolo (päivää)<input aria-label="Voimassaolo päivinä" className={inp} value={validDays} onChange={(e) => setValidDays(e.target.value)} /></label>
+        <label className="text-xs">Yleinen kate (%, tyhjä = hinnaston oletus)<input aria-label="Kate prosenttia" className={inp} value={margin} onChange={(e) => setMargin(e.target.value)} /></label>
+        <label className="text-xs">ALV (%, tyhjä = hinnaston oletus)<input aria-label="ALV prosenttia" className={inp} value={vat} onChange={(e) => setVat(e.target.value)} /></label>
+        <label className="text-xs col-span-2">Toimitussisältö
+          <select aria-label="Toimitussisältö" className={inp} value={scope} onChange={(e) => setScope(e.target.value)}>
+            <option value="">(ei valittu)</option>
+            {SCOPE_OPTIONS.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
+          </select>
+        </label>
+        {scope && (<>
+          <label className="text-xs">Sisältää (yksi per rivi)<textarea className={inp} rows={3} value={inc} onChange={(e) => setInc(e.target.value)} /></label>
+          <label className="text-xs">Ei sisällä (yksi per rivi)<textarea className={inp} rows={3} value={exc} onChange={(e) => setExc(e.target.value)} /></label>
+        </>)}
+        <label className="text-xs col-span-2">Huomiot asiakkaalle<textarea className={inp} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+        <label className="text-xs col-span-2">Ehdot<textarea className={inp} rows={2} value={terms} onChange={(e) => setTerms(e.target.value)} /></label>
+      </div>
+      <div className="text-xs font-medium">Käsirivit</div>
+      {lines.map((l, i) => (
+        <div key={i} className="grid grid-cols-[7rem_1fr_4rem_3.5rem_5rem_4rem_1.5rem] gap-1 items-center" data-testid="manual-line">
+          <select aria-label="Kategoria" className={inp} value={l.category} onChange={(e) => upd(i, { category: e.target.value })}>{CATEGORY_OPTIONS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+          <input aria-label="Kuvaus" className={inp} placeholder="Kuvaus" value={l.description} onChange={(e) => upd(i, { description: e.target.value })} />
+          <input aria-label="Määrä" className={inp} value={l.quantity} onChange={(e) => upd(i, { quantity: e.target.value })} />
+          <input aria-label="Yksikkö" className={inp} value={l.unit} onChange={(e) => upd(i, { unit: e.target.value })} />
+          <input aria-label="Yksikköhinta (€)" className={inp} value={l.unit_cost_eur} onChange={(e) => upd(i, { unit_cost_eur: e.target.value })} />
+          <input aria-label="Kate (%)" className={inp} placeholder="kate %" value={l.margin_pct ?? ""} onChange={(e) => upd(i, { margin_pct: e.target.value })} />
+          <button aria-label="Poista rivi" onClick={() => setLines(lines.filter((_, k) => k !== i))}>✕</button>
+        </div>
+      ))}
+      <button className="text-xs underline" onClick={() => setLines([...lines, emptyLine()])}>+ Lisää käsirivi</button>
+      <p className="text-xs text-slate-500">Käsirivin hinta on yksikkökustannus (€); sille voi antaa oman katteen. Esimerkkihintoja ei merkitä sitoviksi.</p>
+      {err && <p className="text-xs text-red-700" role="alert">{err}</p>}
+      <div className="flex gap-2">
+        <button data-testid="quotation-create" disabled={busy} onClick={submit} className="bg-emerald-700 text-white rounded px-3 py-1 disabled:opacity-40">Luo tarjous</button>
+        <button onClick={onCancel} className="border rounded px-3 py-1">Peruuta</button>
+      </div>
+    </div>
+  );
+}
+
+export default function Quotations() {
+  const { backend, projectId, role, version, mock, reportError, ask, spec } = useStore();
+  const [list, setList] = useState<Quotation[]>([]);
+  const [sel, setSel] = useState<Quotation | null>(null);
+  const [variant, setVariant] = useState<QuotationVariant>("internal");
+  const [creating, setCreating] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [selId, setSelId] = useState<string | null>(null);
+  const effVariant: QuotationVariant = role === "viewer" ? "customer" : variant;
+  const canCreate = role !== "viewer" && !mock;
+
+  const load = useCallback(async (keep?: string) => {
+    if (!projectId) return;
+    try {
+      const l = await backend.listQuotations(projectId, effVariant);
+      setList(l);
+      const id = [keep, selId].find((x) => x && l.some((q) => q.id === x)) ?? l[0]?.id;
+      if (id && l.some((x) => x.id === id)) { const q = await backend.getQuotation(projectId, id, effVariant); setSelId(q.id); setSel(q); }
+      else { setSelId(null); setSel(null); }
+    } catch (e) { reportError(e); }
+  }, [backend, projectId, effVariant, reportError, selId]);
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- haku asettaa tilan vasta awaitin jälkeen
+  useEffect(() => { void load(); /* päivittyy projektin, rooliversion ja mallin version muuttuessa (stale-tila) */ }, [load, version]);
+
+  const guard = async (f: () => Promise<Quotation | void>) => {
+    setBusy(true);
+    try { const r = await f(); if (r) { setSelId(r.id); setSel(r); await load(r.id); } } catch (e) { reportError(e); await load(); } finally { setBusy(false); }
+  };
+  const pick = (id: string) => guard(async () => { const q = await backend.getQuotation(projectId!, id, effVariant); setSelId(q.id); setSel(q); });
+  const create = (b: QuotationCreateBody) => guard(async () => { const q = await backend.createQuotation(projectId!, b); setCreating(false); return q; });
+  const act = (q: Quotation, a: QuotationAction) => guard(async () => backend.quotationAction(projectId!, q.id, a));
+  const pdf = (q: Quotation, v: QuotationVariant) => guard(async () => { await downloadExport(backend.quotationPdfUrl(projectId!, q.id, v), `tarjous-${q.number}-${v}.pdf`); });
+  const revise = (q: Quotation) => guard(async () => {
+    const d = q.data;
+    const body: QuotationCreateBody = { supersedes_id: q.id };
+    if (d.customer_name) body.customer_name = d.customer_name;
+    if (d.notes) body.notes = d.notes;
+    if (d.terms) body.terms = d.terms;
+    if (d.delivery_scope) body.delivery_scope = d.delivery_scope;
+    return backend.createQuotation(projectId!, body);
+  });
+  const setMargin = (q: Quotation, lineId: string, pct: string | null) => guard(async () => backend.patchQuotation(projectId!, q.id, { line_margins: { [lineId]: pct } }));
+  const patchGeneral = (q: Quotation, p: { margin_pct?: string; vat_pct?: string }) => guard(async () => backend.patchQuotation(projectId!, q.id, p));
+
+  if (!projectId) return null;
+  const internal = sel?.variant === "internal";
+  return (
+    <div className="h-full overflow-auto grid grid-cols-1 xl:grid-cols-[18rem_1fr] bg-white" data-testid="quotations-view">
+      <div className="border-r p-2 space-y-2">
+        <div className="flex items-center gap-2">
+          <h2 className="font-semibold">Tarjoukset</h2>
+          {canCreate && <button data-testid="quotation-new" className="ml-auto border rounded px-2 py-0.5 text-sm" onClick={() => setCreating(true)}>+ Uusi</button>}
+        </div>
+        {role !== "viewer" && (
+          <label className="text-xs flex items-center gap-1"><input type="checkbox" checked={variant === "customer"} onChange={(e) => setVariant(e.target.checked ? "customer" : "internal")} />Asiakasnäkymä (ei kustannuksia)</label>
+        )}
+        {mock && <p className="text-xs text-amber-700">Esittelytilassa tarjouksia ei voi luoda: ne vaativat palvelimen.</p>}
+        <ul className="space-y-1" data-testid="quotation-list">
+          {list.map((q) => {
+            const st = STATUS_FI[q.status] ?? { label: q.status_label, cls: "bg-slate-200" };
+            return (
+              <li key={q.id}>
+                <button onClick={() => void pick(q.id)} className={`w-full text-left border rounded px-2 py-1 text-sm hover:bg-slate-50 ${sel?.id === q.id ? "border-emerald-600 bg-emerald-50" : ""}`} data-testid="quotation-item">
+                  <div className="flex items-center gap-1"><b>#{q.number}</b>{q.revision > 1 && <span className="text-xs text-slate-500">rev {q.revision}</span>}
+                    <span className={`ml-auto text-xs rounded px-1 ${st.cls}`}>{st.label}</span></div>
+                  <div className="text-xs text-slate-600">v{q.version} · {fmtEurAny(q.total_incl_vat_eur)} sis. ALV</div>
+                  {q.contains_example_prices && <div className="text-[10px] text-red-700 font-semibold">ESIMERKKIHINTA</div>}
+                </button>
+              </li>
+            );
+          })}
+          {!list.length && <li className="text-xs text-slate-500">Ei tarjouksia.</li>}
+        </ul>
+      </div>
+      <div className="p-3 space-y-3 min-w-0">
+        {creating && <CreateForm busy={busy} onCreate={(b) => void create(b)} onCancel={() => setCreating(false)} />}
+        {!creating && !sel && <p className="text-sm text-slate-500">Valitse tarjous listasta{canCreate ? " tai luo uusi" : ""}.</p>}
+        {sel && (() => {
+          const d = sel.data;
+          const st = STATUS_FI[sel.status] ?? { label: sel.status_label, cls: "bg-slate-200" };
+          const acts = allowedActions(role, sel.status);
+          const editable = internal && canEditDraft(role, sel.status);
+          const chk = checkTotals(d);
+          const left = daysLeft(sel.valid_until ?? d.valid_until);
+          return (
+            <div className="space-y-3" data-testid="quotation-detail" data-status={sel.status}>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-lg font-semibold">Tarjous #{sel.number}{sel.revision > 1 ? ` (rev ${sel.revision})` : ""}</h3>
+                <span className={`text-xs rounded px-2 py-0.5 ${st.cls}`} data-testid="quotation-status">{st.label}</span>
+                <span className="text-xs text-slate-500">perustuu projektin versioon v{sel.version}{spec ? ` · suunnitelman tila: ${d.design_status ?? spec.status}` : ""}</span>
+                <div className="ml-auto"><ExampleStamp q={sel} /></div>
+              </div>
+              {needsRevision(sel.status) && (
+                <div className="border border-orange-400 bg-orange-50 text-orange-900 rounded px-3 py-2 text-sm" data-testid="stale-banner">
+                  {sel.status === "stale"
+                    ? "Malli on muuttunut tämän tarjouksen jälkeen, joten hinnat eivät vastaa nykyistä suunnitelmaa. Tarjousta ei voi hyväksyä."
+                    : "Tarjouksen voimassaolo on päättynyt. Tarjousta ei voi hyväksyä."}
+                  {canCreate && <button className="ml-3 underline" onClick={() => void revise(sel)} data-testid="quotation-revise">Luo uusi revisio nykyisestä versiosta</button>}
+                </div>
+              )}
+              <dl className="grid grid-cols-[8rem_1fr] text-sm gap-y-0.5">
+                <dt className="text-slate-500">Asiakas</dt><dd>{d.customer_name || "–"}</dd>
+                <dt className="text-slate-500">Voimassa</dt><dd>{sel.valid_until ? new Date(sel.valid_until).toLocaleDateString("fi-FI") : "–"}{left != null && sel.status !== "expired" && left >= 0 ? ` (${left} pv jäljellä)` : ""}</dd>
+                <dt className="text-slate-500">Toimitussisältö</dt>
+                <dd>{d.delivery_scope ? <>{d.delivery_scope.label}{d.delivery_scope.includes?.length ? <span className="block text-xs text-slate-600">Sisältää: {d.delivery_scope.includes.join(", ")}</span> : null}{d.delivery_scope.excludes?.length ? <span className="block text-xs text-slate-600">Ei sisällä: {d.delivery_scope.excludes.join(", ")}</span> : null}</> : <span className="text-orange-700">Ei määritelty</span>}</dd>
+              </dl>
+              {internal && d.warnings && d.warnings.length > 0 && (
+                <ul className="text-xs text-orange-800 list-disc pl-4" data-testid="quotation-warnings">{d.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+              )}
+              <table className="w-full text-sm border-collapse" data-testid="quotation-lines">
+                <thead><tr className="text-left text-xs text-slate-500 border-b">
+                  <th>Rivi</th><th>Kuvaus</th><th className="text-right">Määrä</th>{internal && <th className="text-right">Kustannus</th>}{internal && <th className="text-right">Kate</th>}<th className="text-right">Netto</th><th className="text-right">ALV</th>
+                </tr></thead>
+                <tbody>
+                  {d.lines.map((l) => (
+                    <tr key={l.id} className="border-b align-top" data-testid="quotation-line">
+                      <td className="pr-2 text-xs text-slate-500">{l.id}<br />{l.category_label}</td>
+                      <td className="pr-2">{l.description}{l.is_example_price && <span className="ml-1 text-[10px] text-red-700 font-semibold">ESIMERKKIHINTA</span>}</td>
+                      <td className="text-right whitespace-nowrap">{fmtQty(l.quantity)} {l.unit}</td>
+                      {internal && <td className="text-right whitespace-nowrap">{fmtCents(l.cost_cents)}</td>}
+                      {internal && (
+                        <td className="text-right whitespace-nowrap">
+                          {editable ? (
+                            <span className="inline-flex items-center gap-1">
+                              <input aria-label={`Kate ${l.id}`} data-testid="line-margin" defaultValue={l.margin_pct == null ? "" : String(Number(l.margin_pct))} key={`${l.id}-${l.margin_pct}`} disabled={busy}
+                                className="w-14 border rounded px-1 text-right" onBlur={(e) => { const v = e.target.value.trim().replace(",", "."); const cur = l.margin_pct == null ? "" : String(Number(l.margin_pct)); if (v !== cur && (v === "" || Number.isFinite(Number(v)))) void setMargin(sel, l.id, v === "" ? null : v); }}
+                                onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />%
+                              {l.margin_overridden && <span className="text-[10px] text-amber-700" title="Rivikohtainen kate">●</span>}
+                            </span>
+                          ) : <>{fmtPct(l.margin_pct)}{l.margin_overridden ? " ●" : ""}</>}
+                        </td>
+                      )}
+                      <td className="text-right whitespace-nowrap">{fmtCents(l.net_cents)}</td>
+                      <td className="text-right whitespace-nowrap">{fmtPct(l.vat_pct)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="ml-auto w-72 text-sm space-y-0.5" data-testid="quotation-totals">
+                <div className="flex justify-between"><span>Yhteensä ilman ALV</span><b>{fmtCents(d.totals.net_cents)}</b></div>
+                <div className="flex justify-between"><span>ALV</span><span>{fmtCents(d.totals.vat_cents)}</span></div>
+                <div className="flex justify-between border-t pt-0.5"><span>Yhteensä sis. ALV</span><b data-testid="quotation-gross">{fmtCents(d.totals.gross_cents)}</b></div>
+                {internal && d.totals.cost_cents != null && <div className="flex justify-between text-slate-600"><span>Sisäinen kustannus</span><span>{fmtCents(d.totals.cost_cents)}</span></div>}
+                {internal && d.totals.margin_cents != null && <div className="flex justify-between text-slate-600"><span>Kate</span><span>{fmtCents(d.totals.margin_cents)}</span></div>}
+                {!chk.consistent && <p className="text-xs text-red-700">Huom: rivien summa ({fmtCents(chk.linesNet)}) poikkeaa loppusummasta.</p>}
+              </div>
+              {editable && (
+                <div className="flex items-center gap-3 text-sm border rounded p-2 bg-slate-50">
+                  <span className="text-xs text-slate-500">Luonnos: muokkaa yleistä katetta/ALV:tä tai rivikatteita taulukosta.</span>
+                  <label className="text-xs">Kate % <input aria-label="Yleinen kate" defaultValue={d.general_margin_pct == null ? "" : String(Number(d.general_margin_pct))} key={`gm-${d.general_margin_pct}`} className="w-14 border rounded px-1 text-right"
+                    onBlur={(e) => { const v = e.target.value.trim().replace(",", "."); if (v !== "" && Number.isFinite(Number(v)) && Number(v) !== Number(d.general_margin_pct)) void patchGeneral(sel, { margin_pct: v }); }} /></label>
+                  <label className="text-xs">ALV % <input aria-label="ALV" defaultValue={String(Number(d.vat_pct))} key={`vat-${d.vat_pct}`} className="w-14 border rounded px-1 text-right"
+                    onBlur={(e) => { const v = e.target.value.trim().replace(",", "."); if (v !== "" && Number.isFinite(Number(v)) && Number(v) !== Number(d.vat_pct)) void patchGeneral(sel, { vat_pct: v }); }} /></label>
+                </div>
+              )}
+              {d.disclaimers && d.disclaimers.length > 0 && <ul className="text-xs text-slate-500 list-disc pl-4">{d.disclaimers.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+              {d.production_blocked && <p className="text-xs text-orange-800">Tuotanto estetty: puuttuvia valmistajatietoja. Tarjous ei ole tuotantovapautus.</p>}
+              <div className="flex flex-wrap gap-2" data-testid="quotation-actions">
+                {acts.map((a) => (
+                  <button key={a} data-testid={`quotation-${a}`} disabled={busy || needsRevision(sel.status)}
+                    className={`rounded px-3 py-1 text-sm disabled:opacity-40 ${a === "reject" ? "border border-red-400 text-red-700" : "bg-emerald-700 text-white"}`}
+                    onClick={() => ask({
+                      title: `${ACTION_FI[a]}?`,
+                      message: a === "send" ? "Tarjous merkitään lähetetyksi. Mitään ei lähetetä automaattisesti: lähetys tehdään erikseen." : `Tarjous #${sel.number}: ${ACTION_FI[a].toLowerCase()}. Tilasiirtymä kirjataan auditlokiin.`,
+                      confirmLabel: ACTION_FI[a], danger: a === "reject", onConfirm: () => void act(sel, a),
+                    })}>{ACTION_FI[a]}</button>
+                ))}
+                <button data-testid="quotation-pdf-customer" disabled={busy} className="border rounded px-3 py-1 text-sm" onClick={() => void pdf(sel, "customer")}>PDF (asiakas)</button>
+                {role !== "viewer" && <button data-testid="quotation-pdf-internal" disabled={busy} className="border rounded px-3 py-1 text-sm" onClick={() => void pdf(sel, "internal")}>PDF (sisäinen)</button>}
+              </div>
+            </div>
+          );
+        })()}
+      </div>
+    </div>
+  );
+}

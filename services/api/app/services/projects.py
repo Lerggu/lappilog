@@ -6,6 +6,8 @@ ToolEvent + AuditLog samassa transaktiossa. Undo/redo luovat uuden version, joka
 """
 from __future__ import annotations
 
+from decimal import Decimal
+
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
@@ -292,7 +294,9 @@ def _compute(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion, spec: 
     if name == "generate_quotation":
         from . import quotations as qsvc
         q = qsvc.create_quotation(db, ctx, project, pv, spec, model, customer_name=a.customer_name, notes=a.notes,
-                                  valid_days=a.valid_days)
+                                  valid_days=a.valid_days, terms=a.terms, internal_notes=a.internal_notes,
+                                  margin_pct=None if a.margin_pct is None else Decimal(str(a.margin_pct)),
+                                  vat_pct=None if a.vat_pct is None else Decimal(str(a.vat_pct)))
         number, d = q.number, q.data
         t = d["totals"]
         incl = t["gross_cents"] / 100

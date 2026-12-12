@@ -5,6 +5,8 @@ import { allOpenings, allWalls, fmtMm, profileWidth, wallLength } from "@/lib/ge
 import { addOpening, removeOpening, setCornerType, setLock, setLogProfile, updateDimensions, updateOpening, type ToolCall } from "@/lib/tools";
 import { CORNER_OPTIONS, cornerGlyph } from "@/lib/corners";
 import { CostsView, CuttingPlanView } from "./Materials";
+import { NewBuildingSection, RoofSection, RoomsSection, TerraceEditor, TerracesSection } from "./PhaseTwoPanels";
+import { removeWall } from "@/lib/tools";
 import type { CornerType, Issue } from "@/types";
 
 function Section({ title, children, open = true }: { title: string; children: ReactNode; open?: boolean }) {
@@ -76,7 +78,7 @@ function AddOpening({ wallId, length }: { wallId: string; length: number }) {
 }
 
 function Selected() {
-  const { selection, model, spec, library, runTool } = useStore();
+  const { selection, model, spec, library, runTool, ask, role, mock, busy } = useStore();
   if (!selection || !model || !spec) return <p className="text-sm text-slate-500">Valitse hirsi, seinä tai aukko näkymästä.</p>;
   const call = (c: ToolCall, locked?: { locked: boolean }) => runTool(c.tool, c.args, { lockedEntity: locked });
 
@@ -107,6 +109,18 @@ function Selected() {
       </div>
     );
   }
+  if (selection.kind === "terrace") return <TerraceEditor key={selection.id} id={selection.id} />;
+  if (selection.kind === "room") {
+    const r = model.rooms.find((x) => x.room_id === selection.id);
+    if (!r) return <p className="text-sm">Huonetta ei löydy.</p>;
+    return (
+      <div className="text-sm space-y-1" data-testid="room-detail">
+        <div className="text-lg font-semibold">{r.name}</div>
+        <div>{r.function ?? "ei käyttötarkoitusta"} · {r.room_id}</div>
+        <div>Pinta-ala {r.area_m2.toLocaleString("fi-FI", { maximumFractionDigits: 2 })} m² · piiri {fmtMm(r.perimeter_mm)}</div>
+      </div>
+    );
+  }
   if (selection.kind === "wall") {
     const w = allWalls(spec).find((x) => x.id === selection.id);
     if (!w) return null;
@@ -124,6 +138,11 @@ function Selected() {
           </select>
         </label>
         <div>Paksuus {fmtMm(profileWidth(library, w.profile_id))}</div>
+        {w.kind === "interior" && (
+          <button data-testid="remove-wall-panel" disabled={busy || mock || role === "viewer"} className="text-red-700 border border-red-300 rounded px-2 py-1 hover:bg-red-50 disabled:opacity-40"
+            onClick={() => ask({ title: `Poista seinä ${w.id}?`, message: `Seinä ${w.id} ja sen aukot poistetaan. Muutos on kumottavissa (Kumoa).`, confirmLabel: "Poista seinä", danger: true,
+              onConfirm: () => { const c = removeWall(w.id, true); void runTool(c.tool, c.args, { lockedEntity: w }); } })}>Poista seinä</button>
+        )}
         {w.kind === "exterior" && <AddOpening key={w.id} wallId={w.id} length={wallLength(w)} />}
       </div>
     );
@@ -199,21 +218,27 @@ export default function RightPanel() {
   const run = (c: ToolCall) => runTool(c.tool, c.args);
   const profileIds = Array.from(new Set(allWalls(spec).map((w) => w.profile_id)));
   const openings = allOpenings(spec);
+  const shaped = !!spec.footprint && spec.footprint.shape !== "rectangle";
   return (
     <aside className="h-full overflow-auto text-slate-800">
       <Section title="Valinta"><Selected /></Section>
       <Section title="Mitat">
-        <NumField label="Ulkomitta leveys (mm)" value={outerW} onCommit={(v) => run(updateDimensions({ width_mm: v }))} />
-        <NumField label="Ulkomitta syvyys (mm)" value={outerD} onCommit={(v) => run(updateDimensions({ depth_mm: v }))} />
+        <NumField label="Ulkomitta leveys (mm)" value={outerW} disabled={shaped} onCommit={(v) => run(updateDimensions({ width_mm: v }))} />
+        <NumField label="Ulkomitta syvyys (mm)" value={outerD} disabled={shaped} onCommit={(v) => run(updateDimensions({ depth_mm: v }))} />
         <NumField label="Tavoiteseinäkorkeus (mm)" value={spec.target_wall_height_mm} onCommit={(v) => run(updateDimensions({ target_wall_height_mm: v }))} />
         <NumField label="Kattokaltevuus (°)" value={spec.roof.pitch_deg} onCommit={(v) => runTool("set_roof_pitch", { pitch_deg: v }, { lockedEntity: spec.roof })} />
         <div className="flex items-center justify-between text-sm py-0.5">
           <span>Katto {spec.roof.locked ? "🔒 lukittu" : "(ei lukittu)"}</span>
           <LockButton locked={spec.roof.locked} onToggle={() => run(setLock("roof", undefined, !spec.roof.locked))} />
         </div>
+        {shaped && <p className="text-xs text-slate-500">{spec.footprint?.shape}-muodon ulkomittoja ei muuteta jälkikäteen (ei skaalausta): luo rakennus uudelleen alla olevasta lomakkeesta.</p>}
         <p className="text-xs text-slate-500 mt-1">Seinäkorkeus toteutuu: {model.walls.map((w) => `${w.wall_id} ${fmtMm(w.top_z_mm)}`).join(", ")}</p>
         {mock && <p className="text-xs text-amber-700 mt-1">Esittelytila: muutokset vaativat palvelimen.</p>}
       </Section>
+      <Section title={`Katto (${model.roof ? model.roof.planes.length + " lappeet" : "–"})`}><RoofSection /></Section>
+      <Section title={`Huoneet (${model.rooms.length})`}><RoomsSection /></Section>
+      <Section title={`Terassit (${spec.terraces.length})`}><TerracesSection /></Section>
+      <Section title="Rakennuksen muoto" open={false}><NewBuildingSection /></Section>
       <Section title="Nurkkatyyppi"><CornerSelector /></Section>
       <Section title="Materiaalit ja profiili">
         <ul className="text-sm space-y-0.5">

@@ -62,10 +62,11 @@ def say(ex, msg):
 def test_full_conversation_against_real_registry():
     ex = OpsExecutor(fixtures.test_building())
     out = say(ex, "suunnittele 60 m² mökki, kaksi makuuhuonetta, sauna ja 25 m² terassi, VAARA 202 × 260")
-    assert [c["name"] for c in out["tool_calls"]] == ["create_building", "add_terrace"], out["reply"]
+    assert [c["name"] for c in out["tool_calls"]] == (["create_building"] + ["add_interior_wall"] * 3
+                                                      + ["create_room"] * 4 + ["add_terrace"]), out["reply"]
     assert all(c["ok"] for c in out["tool_calls"]), out["reply"]
-    assert ex.spec.terraces and len(ex.spec.floors[0].walls) == 4
-    assert "Huoneiden sijoittelu" in out["reply"]
+    assert ex.spec.terraces and len(ex.spec.floors[0].walls) == 7
+    assert len(ex.spec.floors[0].rooms) == 4
 
     out = say(ex, "lisää ikkuna 1200 x 1200 itäseinään")
     assert out["tool_calls"][0]["ok"], out["reply"]
@@ -79,7 +80,8 @@ def test_full_conversation_against_real_registry():
 
     out = say(ex, "vaihda ulkoseinien profiiliksi 240 × 260")
     assert out["tool_calls"][0]["ok"], out["reply"]
-    assert {w.profile_id for w in ex.spec.floors[0].walls} == {"vaara-stabil-240x260"}
+    assert {w.profile_id for w in ex.spec.floors[0].walls if w.kind.value == "exterior"} == {"vaara-stabil-240x260"}
+    assert {w.profile_id for w in ex.spec.floors[0].walls if w.kind.value == "interior"} == {"vaara-stabil-110x210"}
 
     out = say(ex, "muuta katon kaltevuudeksi 25 astetta")
     assert out["tool_calls"][0]["ok"] and ex.spec.roof.pitch_deg == 25

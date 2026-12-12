@@ -35,8 +35,9 @@ def test_create_from_dimensions():
     assert out["messages"][-1]["role"] == "assistant"
 
 
-def test_create_from_area_rooms_terrace_profile():
-    ex = FakeExecutor(room_requires_polygon=False)
+def test_create_from_area_rooms_terrace_profile_legacy_rooms():
+    """Rekisteri ilman add_interior_walliä ja create_room ilman pakollista monikulmiota (vanha polku)."""
+    ex = FakeExecutor(room_requires_polygon=False, drop_tools={"add_interior_wall"})
     out = chat("suunnittele 60 m² mökki, kaksi makuuhuonetta, sauna ja 25 m² terassi, VAARA 202 × 260", ex)
     names = [c[0] for c in ex.calls]
     assert names == ["create_building", "create_room", "create_room", "create_room", "add_terrace"]
@@ -51,7 +52,7 @@ def test_create_from_area_rooms_terrace_profile():
 
 
 def test_create_rooms_skipped_when_polygon_required_and_terrace_polygon():
-    ex = FakeExecutor(room_requires_polygon=True, terrace_mode="polygon")
+    ex = FakeExecutor(room_requires_polygon=True, terrace_mode="polygon", drop_tools={"add_interior_wall"})
     out = chat("suunnittele 60 m2 mökki, kaksi makuuhuonetta, sauna ja 25 m² terassi, VAARA 202 x 260", ex)
     names = [c[0] for c in ex.calls]
     assert names == ["create_building", "add_terrace"]

@@ -6,6 +6,7 @@ import smallModel from "@/fixtures/small_model.json";
 import smallMaterials from "@/fixtures/small_materials.json";
 import libraryFx from "@/fixtures/library_vaara.json";
 import { realFixture } from "@/fixtures/real";
+import lBuilding from "@/fixtures/l_building.json";
 
 export const MOCK_NOTICE = "Esittelytila – ei palvelinta";
 export const MOCK_EDIT_MESSAGE =
@@ -28,7 +29,11 @@ export function normalizeGolden(golden: unknown, spec: unknown): Bundle | null {
   return { spec: s, model, materials: plan ? { cutting_plan: plan, costs: costs ?? null } : null, real: true };
 }
 
-function bundle(): Bundle {
+function bundle(id = "mock-1"): Bundle {
+  if (id === "mock-l") {
+    const l = normalizeGolden(lBuilding, null);
+    if (l) return l;
+  }
   const real = realFixture ? normalizeGolden(realFixture.golden, realFixture.spec) : null;
   if (real) return real;
   return {
@@ -39,9 +44,9 @@ function bundle(): Bundle {
   };
 }
 
-const project = (b: Bundle): Project => ({
-  id: "mock-1",
-  name: b.real ? "Testirakennus §17 (esittely)" : "Pieni esimerkkirakennus (esittely)",
+const project = (b: Bundle, id = "mock-1"): Project => ({
+  id,
+  name: id === "mock-l" ? "L-mökki (esittely)" : b.real ? "Testirakennus §17 (esittely)" : "Pieni esimerkkirakennus (esittely)",
   status: b.spec.status,
 });
 
@@ -51,16 +56,22 @@ export const mockBackend: Backend = {
   mock: true,
   async login() { return { token: "mock" }; },
   async restoreVersion() { throw noServer(); },
-  async listProjects() { return [project(bundle())]; },
+  async listProjects() { return [project(bundle()), project(bundle("mock-l"), "mock-l")]; },
   async createProject() { throw noServer(); },
-  async getProject() { const b = bundle(); return { project: project(b), spec: b.spec, version: 1, role: "viewer" as const, can_undo: false, can_redo: false }; },
-  async getModel() { return bundle().model; },
-  async getMaterials() {
-    const m = bundle().materials;
+  async getProject(id) { const b = bundle(id); return { project: project(b, id), spec: b.spec, version: 1, role: "viewer" as const, can_undo: false, can_redo: false }; },
+  async getModel(id) { return bundle(id).model; },
+  async getMaterials(id) {
+    const m = bundle(id).materials;
     if (!m) throw new ApiError(404, "MOCK_NO_MATERIALS", "Esittelyfixturessa ei ole materiaalitietoja");
     return m;
   },
   async getVersions() { return [{ version: 1, summary: "Esittelyfixture", current: true }]; },
+  async listQuotations() { return []; },
+  quotationPdfUrl() { return "#"; },
+  async createQuotation() { throw noServer(); },
+  async getQuotation() { throw noServer(); },
+  async patchQuotation() { throw noServer(); },
+  async quotationAction() { throw noServer(); },
   async undo() { throw noServer(); },
   async redo() { throw noServer(); },
   async callTool() { throw noServer(); },

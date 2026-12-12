@@ -12,7 +12,8 @@ export interface ChatMsg {
   id: number; role: "user" | "assistant" | "system"; text: string;
   tools?: ChatToolCall[]; pending?: PendingApproval[]; mode?: "claude" | "simulator";
 }
-export type Selection = { kind: "log" | "wall" | "opening"; id: string } | null;
+export type Selection = { kind: "log" | "wall" | "opening" | "terrace" | "room"; id: string } | null;
+export interface ConfirmDialog { title: string; message: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> }
 export interface PendingLock { tool: ToolName; args: Record<string, unknown>; message: string }
 
 interface State {
@@ -31,12 +32,15 @@ interface State {
   selection: Selection;
   tab: ViewTab;
   colorMode: "wall" | "course";
+  showRoof: boolean;
+  errorCode: string | null;
   explode: number;
   busy: boolean;
   notice: string | null;
   error: string | null;
   chat: ChatMsg[];
   pendingLock: PendingLock | null;
+  dialog: ConfirmDialog | null;
   role: Role | null;
   version: number | null;
   canUndo: boolean;
@@ -59,6 +63,11 @@ interface State {
   select(sel: Selection): void;
   setTab(t: ViewTab): void;
   setColorMode(m: "wall" | "course"): void;
+  setShowRoof(v: boolean): void;
+  reportError(e: unknown): void;
+  ask(d: ConfirmDialog): void;
+  closeDialog(): void;
+  reload(): Promise<void>;
   setExplode(v: number): void;
   dismiss(): void;
 }
@@ -93,13 +102,13 @@ export const useStore = create<State>((set, get) => {
 
   const fail = (e: unknown) => {
     if (e instanceof ApiError && e.status === 401) set({ needsLogin: true });
-    set({ error: errText(e) });
+    set({ error: errText(e), errorCode: e instanceof ApiError ? e.code : null });
   };
 
   return {
     backend: realBackend, mock: false, needsLogin: false, ready: false, projects: [], projectId: null, projectName: "",
     spec: null, model: null, materials: null, library: null, versions: [], selection: null, tab: "3d",
-    colorMode: "wall", explode: 0, busy: false, notice: null, error: null, chat: [], pendingLock: null,
+    colorMode: "wall", showRoof: true, errorCode: null, explode: 0, busy: false, notice: null, error: null, chat: [], pendingLock: null, dialog: null,
     role: null, version: null, canUndo: false, canRedo: false, materialsLoading: false, chatMode: null,
 
     async refreshMaterials() {
@@ -148,7 +157,7 @@ export const useStore = create<State>((set, get) => {
 
     async loadProject(id) {
       const { backend } = get();
-      set({ busy: true, error: null, selection: null, chat: [], chatMode: null });
+      set({ busy: true, error: null, errorCode: null, selection: null, chat: [], chatMode: null });
       try {
         const [detail, model] = await Promise.all([backend.getProject(id), backend.getModel(id)]);
         let library: Library;
@@ -249,7 +258,12 @@ export const useStore = create<State>((set, get) => {
     select(selection) { set({ selection }); },
     setTab(tab) { set({ tab }); },
     setColorMode(colorMode) { set({ colorMode }); },
+    setShowRoof(showRoof) { set({ showRoof }); },
+    reportError(e) { fail(e); },
+    ask(dialog) { set({ dialog }); },
+    closeDialog() { set({ dialog: null }); },
+    async reload() { const id = get().projectId; set({ error: null, errorCode: null }); if (id) await get().loadProject(id); },
     setExplode(explode) { set({ explode }); },
-    dismiss() { set({ error: null }); },
+    dismiss() { set({ error: null, errorCode: null }); },
   };
 });

@@ -395,6 +395,10 @@ class QuotationArgs(_A):
     customer_name: Optional[str] = Field(None, max_length=200)
     notes: Optional[str] = Field(None, max_length=2000)
     valid_days: int = Field(30, ge=1, le=365)
+    margin_pct: Optional[float] = Field(None, ge=0, le=90, description="Yleinen kate % (vain yrityksen sisäinen käyttö)")
+    vat_pct: Optional[float] = Field(None, ge=0, le=50, description="ALV % (oletus hinnaston/palvelun asetus)")
+    terms: Optional[str] = Field(None, max_length=4000)
+    internal_notes: Optional[str] = Field(None, max_length=2000)
 
 
 class PurchaseOrderArgs(_A):

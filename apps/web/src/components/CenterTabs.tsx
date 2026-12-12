@@ -5,13 +5,15 @@ import type { ViewTab } from "@/types";
 import Plan2D from "./Plan2D";
 import Elevations from "./Elevations";
 import LogDiagrams from "./LogDiagrams";
+import Section from "./Section";
+import Quotations from "./Quotations";
 
 const View3D = dynamic(() => import("./View3D"), { ssr: false, loading: () => <div className="p-4 text-sm">Ladataan 3D-näkymää…</div> });
 
-const TABS: [ViewTab, string][] = [["3d", "3D"], ["plan", "2D-pohja"], ["elevations", "Julkisivut"], ["diagrams", "Hirsikaaviot"], ["exploded", "Räjäytyskuva"]];
+const TABS: [ViewTab, string][] = [["3d", "3D"], ["plan", "2D-pohja"], ["elevations", "Julkisivut"], ["section", "Leikkaus"], ["diagrams", "Hirsikaaviot"], ["exploded", "Räjäytyskuva"], ["quotations", "Tarjoukset"]];
 
 export default function CenterTabs() {
-  const { tab, setTab, colorMode, setColorMode, explode, setExplode, model } = useStore();
+  const { tab, setTab, colorMode, setColorMode, explode, setExplode, model, showRoof, setShowRoof } = useStore();
   const maxCourse = model ? Math.max(0, ...model.logs.map((l) => l.course)) : 0;
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -21,6 +23,9 @@ export default function CenterTabs() {
         ))}
         {(tab === "3d" || tab === "exploded") && (
           <div className="ml-auto flex items-center gap-3 pr-3 text-xs">
+            {model?.roof && (
+              <label className="flex items-center gap-1"><input type="checkbox" checked={showRoof} onChange={(e) => setShowRoof(e.target.checked)} data-testid="roof-toggle" />Katto</label>
+            )}
             <label>Väritys{" "}
               <select value={colorMode} onChange={(e) => setColorMode(e.target.value as "wall" | "course")} className="border rounded">
                 <option value="wall">seinän mukaan</option><option value="course">kerran mukaan</option>
@@ -36,11 +41,13 @@ export default function CenterTabs() {
         )}
       </div>
       <div className="flex-1 min-h-0 relative">
-        {model && <div className="absolute right-2 top-2 z-10 text-xs bg-white/90 border rounded px-2 py-0.5" data-testid="log-count">Hirsiä: {model.logs.length}</div>}
+        {model && <div className="absolute right-2 bottom-2 z-10 text-xs bg-white/90 border rounded px-2 py-0.5" data-testid="log-count">Hirsiä: {model.logs.length}</div>}
         {tab === "3d" && <div className="absolute inset-0"><View3D /></div>}
         {tab === "exploded" && <div className="absolute inset-0"><View3D exploded key={`ex-${maxCourse}`} /></div>}
         {tab === "plan" && <div className="absolute inset-0"><Plan2D /></div>}
         {tab === "elevations" && <div className="absolute inset-0"><Elevations /></div>}
+        {tab === "section" && <div className="absolute inset-0"><Section /></div>}
+        {tab === "quotations" && <div className="absolute inset-0"><Quotations /></div>}
         {tab === "diagrams" && <div className="absolute inset-0"><LogDiagrams /></div>}
       </div>
     </div>

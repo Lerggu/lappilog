@@ -69,6 +69,119 @@
    "title": "Floor",
    "type": "object"
   },
+  "Footprint": {
+   "additionalProperties": false,
+   "description": "Pohjamuoto, josta create_building muodosti ulkosein\u00e4t (vaihe 2). Informatiivinen + mittamuutosten pohja.\n\nKanoninen kehys: p\u00e4\u00e4runko (leveys = koko pituus u-suunnassa, syvyys main_depth_mm) ja siivet, jotka ulkonevat\nsuuntaan wing_direction. outline = ulkopintojen monikulmio vastap\u00e4iv\u00e4\u00e4n lounaisimmasta kulmasta; outline[i] \u2192\noutline[i+1] on sein\u00e4n wall_ids[i] ulkopinta.",
+   "properties": {
+    "shape": {
+     "$ref": "#/$defs/FootprintShape",
+     "default": "rectangle"
+    },
+    "width_mm": {
+     "title": "Width Mm",
+     "type": "number"
+    },
+    "depth_mm": {
+     "title": "Depth Mm",
+     "type": "number"
+    },
+    "main_depth_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Main Depth Mm"
+    },
+    "wing_width_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Wing Width Mm"
+    },
+    "wing_position": {
+     "anyOf": [
+      {
+       "enum": [
+        "left",
+        "right"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Wing Position"
+    },
+    "wing_offset_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Wing Offset Mm"
+    },
+    "wing_direction": {
+     "default": "north",
+     "enum": [
+      "north",
+      "south",
+      "east",
+      "west"
+     ],
+     "title": "Wing Direction",
+     "type": "string"
+    },
+    "outline": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Point2"
+     },
+     "title": "Outline",
+     "type": "array"
+    },
+    "wall_ids": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Wall Ids",
+     "type": "array"
+    }
+   },
+   "required": [
+    "width_mm",
+    "depth_mm"
+   ],
+   "title": "Footprint",
+   "type": "object"
+  },
+  "FootprintShape": {
+   "enum": [
+    "rectangle",
+    "L",
+    "T",
+    "U"
+   ],
+   "title": "FootprintShape",
+   "type": "string"
+  },
   "Foundation": {
    "additionalProperties": false,
    "properties": {
@@ -211,6 +324,24 @@
      "title": "Gable Logs",
      "type": "boolean"
     },
+    "shed_high_side": {
+     "default": "max",
+     "description": "Pulpettikatto: korkea r\u00e4yst\u00e4s harjaa vastaan kohtisuoran akselin pienemm\u00e4ll\u00e4 (min) vai suuremmalla (max) koordinaatilla",
+     "enum": [
+      "min",
+      "max"
+     ],
+     "title": "Shed High Side",
+     "type": "string"
+    },
+    "wings": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/RoofWing"
+     },
+     "title": "Wings",
+     "type": "array"
+    },
     "locked": {
      "default": false,
      "title": "Locked",
@@ -228,6 +359,59 @@
    ],
    "title": "RoofType",
    "type": "string"
+  },
+  "RoofWing": {
+   "additionalProperties": false,
+   "description": "Katon siipi (vaihe 2): suorakaide seinien ULKOPINTOJEN mukaan (ilman r\u00e4yst\u00e4it\u00e4) ja oma harjan suunta.\n\nEnsimm\u00e4inen siipi (role = main) on p\u00e4\u00e4runko, jonka harja kulkee koko rungon l\u00e4pi. Muut siivet (role = wing)\nliittyv\u00e4t p\u00e4\u00e4rungon r\u00e4yst\u00e4\u00e4npuoleiseen sivuun ristip\u00e4\u00e4tyn\u00e4: harja kohtisuoraan p\u00e4\u00e4rungon harjaa vastaan, kattolaaksot\nliittym\u00e4kohdassa. Tyhj\u00e4 lista = katto johdetaan ulkoseinien suorakaiteesta (MVP-k\u00e4yt\u00f6s).",
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "x0": {
+     "title": "X0",
+     "type": "number"
+    },
+    "y0": {
+     "title": "Y0",
+     "type": "number"
+    },
+    "x1": {
+     "title": "X1",
+     "type": "number"
+    },
+    "y1": {
+     "title": "Y1",
+     "type": "number"
+    },
+    "ridge_axis": {
+     "enum": [
+      "x",
+      "y"
+     ],
+     "title": "Ridge Axis",
+     "type": "string"
+    },
+    "role": {
+     "default": "wing",
+     "enum": [
+      "main",
+      "wing"
+     ],
+     "title": "Role",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "x0",
+    "y0",
+    "x1",
+    "y1",
+    "ridge_axis"
+   ],
+   "title": "RoofWing",
+   "type": "object"
   },
   "Room": {
    "additionalProperties": false,
@@ -344,7 +528,7 @@
  "description": "Suunnitelman tarkoitus. T\u00e4m\u00e4 on se, mit\u00e4 AI-ty\u00f6kalut muuttavat.",
  "properties": {
   "schema_version": {
-   "default": "1.0",
+   "default": "1.1",
    "title": "Schema Version",
    "type": "string"
   },
@@ -398,6 +582,8 @@
     "ridge_axis": "y",
     "overhang_mm": 500.0,
     "gable_logs": true,
+    "shed_high_side": "max",
+    "wings": [],
     "locked": false
    }
   },
@@ -414,6 +600,17 @@
    },
    "title": "Terraces",
    "type": "array"
+  },
+  "footprint": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/Footprint"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
   },
   "locked_fields": {
    "default": [],

@@ -21,6 +21,12 @@ try {
 } catch (e) {
   console.warn("Testirakennuksen speksiä ei saatu moottorista:", e.message);
 }
+try {
+  const py2 = join(repo, "engine/.venv/bin/python");
+  execFileSync(py2, [join(root, "scripts/make-l-fixture.py")], { cwd: join(repo, "engine"), encoding: "utf8", stdio: "inherit" });
+} catch (e) {
+  console.warn("L-fixturea ei saatu moottorista:", e.message);
+}
 const hasSpec = existsSync(specPath);
 const ts = `// GENEROITU: npm run fixtures:sync
 import golden from "./test_building_model.json";

@@ -84,6 +84,7 @@
     "corner_dovetail",
     "corner_city",
     "t_joint",
+    "x_joint",
     "splice"
    ],
    "title": "JointKind",
@@ -232,6 +233,7 @@
     "dovetail_notch",
     "city_notch",
     "t_notch",
+    "cross_notch",
     "opening_cut",
     "end_cut",
     "gable_cut",
@@ -334,6 +336,311 @@
    "title": "Point3",
    "type": "object"
   },
+  "RafterLayout": {
+   "additionalProperties": false,
+   "description": "Kattotuolien/vasojen ALUSTAVA jako. Luonnosarvo: status aina simulated (ei rakennelaskentaa).",
+   "properties": {
+    "wing_id": {
+     "title": "Wing Id",
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "rafter_pair",
+      "rafter",
+      "joist"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "axis": {
+     "enum": [
+      "x",
+      "y"
+     ],
+     "title": "Axis",
+     "type": "string"
+    },
+    "spacing_mm": {
+     "title": "Spacing Mm",
+     "type": "number"
+    },
+    "count": {
+     "title": "Count",
+     "type": "integer"
+    },
+    "length_mm": {
+     "title": "Length Mm",
+     "type": "number"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "note": {
+     "default": "",
+     "title": "Note",
+     "type": "string"
+    }
+   },
+   "required": [
+    "wing_id",
+    "kind",
+    "axis",
+    "spacing_mm",
+    "count",
+    "length_mm"
+   ],
+   "title": "RafterLayout",
+   "type": "object"
+  },
+  "RoofLine": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "ridge",
+      "valley",
+      "eave",
+      "verge"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "wing_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Wing Id"
+    },
+    "start": {
+     "$ref": "#/$defs/Point3"
+    },
+    "end": {
+     "$ref": "#/$defs/Point3"
+    },
+    "length_mm": {
+     "title": "Length Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "id",
+    "kind",
+    "start",
+    "end",
+    "length_mm"
+   ],
+   "title": "RoofLine",
+   "type": "object"
+  },
+  "RoofPlane": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "wing_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Wing Id"
+    },
+    "kind": {
+     "enum": [
+      "slope",
+      "flat"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "polygon": {
+     "items": {
+      "$ref": "#/$defs/Point3"
+     },
+     "title": "Polygon",
+     "type": "array"
+    },
+    "slope_deg": {
+     "title": "Slope Deg",
+     "type": "number"
+    },
+    "plan_area_m2": {
+     "title": "Plan Area M2",
+     "type": "number"
+    },
+    "area_m2": {
+     "title": "Area M2",
+     "type": "number"
+    }
+   },
+   "required": [
+    "id",
+    "kind",
+    "polygon",
+    "slope_deg",
+    "plan_area_m2",
+    "area_m2"
+   ],
+   "title": "RoofPlane",
+   "type": "object"
+  },
+  "RoofResult": {
+   "additionalProperties": false,
+   "properties": {
+    "type": {
+     "$ref": "#/$defs/RoofType"
+    },
+    "pitch_deg": {
+     "title": "Pitch Deg",
+     "type": "number"
+    },
+    "overhang_mm": {
+     "title": "Overhang Mm",
+     "type": "number"
+    },
+    "base_z_mm": {
+     "title": "Base Z Mm",
+     "type": "number"
+    },
+    "eave_z_mm": {
+     "title": "Eave Z Mm",
+     "type": "number"
+    },
+    "ridge_z_mm": {
+     "title": "Ridge Z Mm",
+     "type": "number"
+    },
+    "planes": {
+     "items": {
+      "$ref": "#/$defs/RoofPlane"
+     },
+     "title": "Planes",
+     "type": "array"
+    },
+    "lines": {
+     "items": {
+      "$ref": "#/$defs/RoofLine"
+     },
+     "title": "Lines",
+     "type": "array"
+    },
+    "area_m2": {
+     "title": "Area M2",
+     "type": "number"
+    },
+    "plan_area_m2": {
+     "title": "Plan Area M2",
+     "type": "number"
+    },
+    "rafters": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/RafterLayout"
+     },
+     "title": "Rafters",
+     "type": "array"
+    },
+    "gable_wall_ids": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Gable Wall Ids",
+     "type": "array"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    }
+   },
+   "required": [
+    "type",
+    "pitch_deg",
+    "overhang_mm",
+    "base_z_mm",
+    "eave_z_mm",
+    "ridge_z_mm",
+    "planes",
+    "lines",
+    "area_m2",
+    "plan_area_m2"
+   ],
+   "title": "RoofResult",
+   "type": "object"
+  },
+  "RoofType": {
+   "enum": [
+    "gable",
+    "shed",
+    "flat"
+   ],
+   "title": "RoofType",
+   "type": "string"
+  },
+  "RoomResult": {
+   "additionalProperties": false,
+   "properties": {
+    "room_id": {
+     "title": "Room Id",
+     "type": "string"
+    },
+    "floor_id": {
+     "title": "Floor Id",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "function": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Function"
+    },
+    "area_m2": {
+     "title": "Area M2",
+     "type": "number"
+    },
+    "perimeter_mm": {
+     "title": "Perimeter Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "room_id",
+    "floor_id",
+    "name",
+    "area_m2",
+    "perimeter_mm"
+   ],
+   "title": "RoomResult",
+   "type": "object"
+  },
   "Severity": {
    "enum": [
     "info",
@@ -343,6 +650,94 @@
    ],
    "title": "Severity",
    "type": "string"
+  },
+  "TerraceMaterial": {
+   "additionalProperties": false,
+   "properties": {
+    "item": {
+     "title": "Item",
+     "type": "string"
+    },
+    "description": {
+     "title": "Description",
+     "type": "string"
+    },
+    "quantity": {
+     "title": "Quantity",
+     "type": "number"
+    },
+    "unit": {
+     "enum": [
+      "m2",
+      "jm",
+      "kpl"
+     ],
+     "title": "Unit",
+     "type": "string"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "note": {
+     "default": "",
+     "title": "Note",
+     "type": "string"
+    }
+   },
+   "required": [
+    "item",
+    "description",
+    "quantity",
+    "unit"
+   ],
+   "title": "TerraceMaterial",
+   "type": "object"
+  },
+  "TerraceResult": {
+   "additionalProperties": false,
+   "properties": {
+    "terrace_id": {
+     "title": "Terrace Id",
+     "type": "string"
+    },
+    "area_m2": {
+     "title": "Area M2",
+     "type": "number"
+    },
+    "perimeter_mm": {
+     "title": "Perimeter Mm",
+     "type": "number"
+    },
+    "level_mm": {
+     "title": "Level Mm",
+     "type": "number"
+    },
+    "bbox": {
+     "items": {
+      "$ref": "#/$defs/Point2"
+     },
+     "title": "Bbox",
+     "type": "array"
+    },
+    "materials": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/TerraceMaterial"
+     },
+     "title": "Materials",
+     "type": "array"
+    }
+   },
+   "required": [
+    "terrace_id",
+    "area_m2",
+    "perimeter_mm",
+    "level_mm",
+    "bbox"
+   ],
+   "title": "TerraceResult",
+   "type": "object"
   },
   "WallResult": {
    "additionalProperties": false,
@@ -386,7 +781,7 @@
  "additionalProperties": false,
  "properties": {
   "schema_version": {
-   "default": "1.0",
+   "default": "1.1",
    "title": "Schema Version",
    "type": "string"
   },
@@ -437,6 +832,33 @@
   "production_blocked": {
    "title": "Production Blocked",
    "type": "boolean"
+  },
+  "roof": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/RoofResult"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "rooms": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/RoomResult"
+   },
+   "title": "Rooms",
+   "type": "array"
+  },
+  "terraces": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/TerraceResult"
+   },
+   "title": "Terraces",
+   "type": "array"
   }
  },
  "required": [

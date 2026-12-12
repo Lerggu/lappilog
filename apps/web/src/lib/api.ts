@@ -1,4 +1,6 @@
+import { formatApiError } from "./errors";
 import type {
+  Quotation, QuotationAction, QuotationCreateBody, QuotationPatchBody, QuotationVariant,
   ChatResponse, Library, Materials, Project, ProjectDetail, ToolName, ToolResult, VersionEntry,
   GeneratedModel,
 } from "@/types";
@@ -15,6 +17,7 @@ export class ApiError extends Error {
   }
   get isLocked() { return this.status === 409 && this.code === "LOCKED_FIELD"; }
   get isNetwork() { return this.status === 0; }
+  get isStale() { return this.code === "STALE"; }
 }
 
 export function getToken(): string | null {
@@ -40,7 +43,7 @@ async function parseError(res: Response): Promise<ApiError> {
     } else if (typeof detail === "string") message = detail;
   } catch { /* ei JSON-runkoa */ }
   if (res.status === 401 && code.startsWith("HTTP_")) code = "UNAUTHORIZED";
-  return new ApiError(res.status, code, message, detail);
+  return new ApiError(res.status, code, formatApiError(res.status, code, message, detail), detail);
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -77,6 +80,12 @@ export interface Backend {
   callTool(id: string, tool: ToolName, args: Record<string, unknown>): Promise<ToolResult>;
   chat(id: string, message: string): Promise<ChatResponse>;
   getLibrary(manufacturer: string): Promise<Library>;
+  listQuotations(id: string, variant?: QuotationVariant): Promise<Quotation[]>;
+  createQuotation(id: string, body: QuotationCreateBody): Promise<Quotation>;
+  getQuotation(id: string, qid: string, variant?: QuotationVariant): Promise<Quotation>;
+  patchQuotation(id: string, qid: string, body: QuotationPatchBody): Promise<Quotation>;
+  quotationAction(id: string, qid: string, action: QuotationAction, note?: string): Promise<Quotation>;
+  quotationPdfUrl(id: string, qid: string, variant: QuotationVariant): string;
   exportUrl(id: string, kind: ExportKind): string;
 }
 
@@ -103,6 +112,16 @@ export const realBackend: Backend = {
   callTool: (id, tool, args) => request("POST", `${P(id)}/tools/${tool}`, args),
   chat: (id, message) => request("POST", `${P(id)}/chat`, { message }),
   getLibrary: (m) => request("GET", `/api/library/${encodeURIComponent(m)}`),
+  listQuotations: async (id, variant) => {
+    const r = await request<Quotation[] | { quotations: Quotation[] }>("GET", `${P(id)}/quotations${variant ? `?variant=${variant}` : ""}`);
+    return Array.isArray(r) ? r : r.quotations;
+  },
+  createQuotation: (id, body) => request("POST", `${P(id)}/quotations`, body),
+  getQuotation: (id, qid, variant) => request("GET", `${P(id)}/quotations/${encodeURIComponent(qid)}${variant ? `?variant=${variant}` : ""}`),
+  patchQuotation: (id, qid, body) => request("PATCH", `${P(id)}/quotations/${encodeURIComponent(qid)}`, body),
+  quotationAction: (id, qid, action, note) =>
+    request("POST", `${P(id)}/quotations/${encodeURIComponent(qid)}/${action}`, note ? { note } : action === "accept" || action === "reject" ? {} : undefined),
+  quotationPdfUrl: (id, qid, variant) => `${API_URL}${P(id)}/quotations/${encodeURIComponent(qid)}/pdf?variant=${variant}`,
   exportUrl: (id, kind) => `${API_URL}${P(id)}/export/${kind}`,
 };
 

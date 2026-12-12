@@ -27,11 +27,11 @@ function LoginDialog() {
 }
 
 export default function AppShell() {
-  const { init, ready, needsLogin, error, dismiss, pendingLock, confirmLock, cancelLock, undo, redo, mock, spec, busy, notice } = useStore();
+  const { init, ready, needsLogin, error, errorCode, reload, dismiss, pendingLock, confirmLock, cancelLock, undo, redo, mock, spec, busy, notice, dialog, closeDialog } = useStore();
   useEffect(() => { void init(); }, [init]);
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    if (t && ["3d", "plan", "elevations", "diagrams", "exploded"].includes(t)) useStore.getState().setTab(t as ViewTab);
+    if (t && ["3d", "plan", "elevations", "section", "diagrams", "exploded", "quotations"].includes(t)) useStore.getState().setTab(t as ViewTab);
   }, []);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -54,7 +54,8 @@ export default function AppShell() {
       )}
       {error && (
         <div className="bg-red-50 border-b border-red-300 text-red-900 text-sm px-3 py-1 flex justify-between">
-          <span>{error}</span><button onClick={dismiss}>✕</button>
+          <span data-testid="error-banner">{error}</span>
+          <span className="flex gap-2">{errorCode === "STALE" && <button className="underline" onClick={() => void reload()}>Lataa uudelleen</button>}<button onClick={dismiss} aria-label="Sulje">✕</button></span>
         </div>
       )}
       {!error && notice && !mock && (
@@ -69,6 +70,19 @@ export default function AppShell() {
             <div className="flex justify-end gap-2">
               <button className="border rounded px-3 py-1" onClick={cancelLock}>Peruuta</button>
               <button className="bg-amber-600 text-white rounded px-3 py-1" onClick={() => void confirmLock()}>Hyväksy muutos</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {dialog && (
+        <div className="fixed inset-0 bg-black/40 grid place-items-center z-50" role="dialog" aria-modal="true" aria-label={dialog.title} data-testid="confirm-dialog">
+          <div className="bg-white rounded p-4 w-96 space-y-3">
+            <h2 className="font-semibold">{dialog.title}</h2>
+            <p className="text-sm">{dialog.message}</p>
+            <div className="flex justify-end gap-2">
+              <button className="border rounded px-3 py-1" onClick={closeDialog}>Peruuta</button>
+              <button data-testid="confirm-ok" className={`${dialog.danger ? "bg-red-700" : "bg-emerald-700"} text-white rounded px-3 py-1`}
+                onClick={() => { const f = dialog.onConfirm; closeDialog(); void f(); }}>{dialog.confirmLabel}</button>
             </div>
           </div>
         </div>

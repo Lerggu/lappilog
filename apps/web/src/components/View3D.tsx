@@ -1,11 +1,11 @@
 "use client";
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
-import { Grid, OrbitControls } from "@react-three/drei";
+import { Grid, Line, OrbitControls } from "@react-three/drei";
 import { useMemo } from "react";
 import * as THREE from "three";
 import { useStore } from "@/lib/store";
-import { allWalls, logColor, modelWallIds, profileWidth, topCutShape } from "@/lib/geometry";
-import type { Log } from "@/types";
+import { allWalls, logColor, modelWallIds, profileWidth, terracePolygon, topCutShape, triangulate } from "@/lib/geometry";
+import type { Log, RoofPlane, RoofLine, Terrace, Joint } from "@/types";
 
 const S = 0.001; // mm -> m
 
@@ -36,8 +36,69 @@ function LogMesh({ log, width, color, selected, lift, onSelect }: {
   );
 }
 
+const LINE_STYLE: Record<string, { color: string; width: number }> = {
+  ridge: { color: "#7f1d1d", width: 3 }, valley: { color: "#1d4ed8", width: 3 }, eave: { color: "#78350f", width: 2 }, verge: { color: "#92400e", width: 2 },
+};
+
+/** Katon lappeet läpikuultavina pintoina. Kolmiointi tehdään tasokuvassa (lappeet eivät ole pystysuoria). */
+function RoofPlaneMesh({ plane, lift }: { plane: RoofPlane; lift: number }) {
+  const geo = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    const pos: number[] = [];
+    for (const p of plane.polygon) pos.push(p.x * S, p.z * S, -p.y * S);
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(triangulate(plane.polygon.map((p) => [p.x, p.y] as [number, number])));
+    g.computeVertexNormals();
+    return g;
+  }, [plane]);
+  return (
+    <mesh geometry={geo} position={[0, lift, 0]} data-roof-plane={plane.id}>
+      <meshStandardMaterial color="#b45309" transparent opacity={0.38} side={THREE.DoubleSide} depthWrite={false} />
+    </mesh>
+  );
+}
+
+function RoofLines({ lines, lift }: { lines: RoofLine[]; lift: number }) {
+  return (
+    <group position={[0, lift, 0]}>
+      {lines.map((l) => {
+        const st = LINE_STYLE[l.kind] ?? LINE_STYLE.eave;
+        return <Line key={l.id} points={[[l.start.x * S, l.start.z * S, -l.start.y * S], [l.end.x * S, l.end.z * S, -l.end.y * S]]}
+          color={st.color} lineWidth={st.width} dashed={l.kind === "verge"} dashSize={0.2} gapSize={0.1} />;
+      })}
+    </group>
+  );
+}
+
+function TerraceSlab({ terrace, selected, onSelect }: { terrace: Terrace; selected: boolean; onSelect: () => void }) {
+  const geo = useMemo(() => {
+    const poly = terracePolygon(terrace);
+    const shape = new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x * S, y * S)));
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2); // (x, y, syvyys) -> (x, z, -y)
+    return g;
+  }, [terrace]);
+  return (
+    <mesh geometry={geo} position={[0, terrace.level_mm * S - 0.12, 0]} onClick={(e) => { e.stopPropagation(); onSelect(); }} receiveShadow castShadow>
+      <meshStandardMaterial color={selected ? "#ffd400" : "#a98467"} />
+      <lineSegments><edgesGeometry args={[geo]} /><lineBasicMaterial color="#4a3320" /></lineSegments>
+    </mesh>
+  );
+}
+
+function XJointMarker({ joint, height }: { joint: Joint; height: number }) {
+  return (
+    <group position={[joint.position.x * S, 0, -joint.position.y * S]} data-x-joint={joint.id}>
+      <mesh position={[0, height * S / 2, 0]}>
+        <cylinderGeometry args={[0.05, 0.05, height * S + 0.2, 12]} />
+        <meshStandardMaterial color="#c026d3" emissive="#701a75" />
+      </mesh>
+    </group>
+  );
+}
+
 export default function View3D({ exploded = false }: { exploded?: boolean }) {
-  const { model, spec, library, selection, colorMode, explode, select } = useStore();
+  const { model, spec, library, selection, colorMode, explode, select, showRoof } = useStore();
   const wallIds = useMemo(() => (model ? modelWallIds(model) : []), [model]);
   const center = useMemo(() => {
     if (!spec) return [0, 0] as const;
@@ -51,10 +112,15 @@ export default function View3D({ exploded = false }: { exploded?: boolean }) {
     if (spec) for (const w of allWalls(spec)) m.set(w.id, profileWidth(library, w.profile_id));
     return m;
   }, [spec, library]);
-  if (!model) return null;
+  if (!model || !spec) return null;
+  const maxCourse = model.logs.reduce((m, l) => Math.max(m, l.course), 0);
+  const liftRoof = exploded ? (maxCourse + 1) * explode : 0;
+  const xJointHeight = Math.max(0, ...model.walls.map((w) => w.top_z_mm));
+  const ext = allWalls(spec).flatMap((w) => [w.start, w.end]);
+  const camD = Math.max(10, (Math.max(...ext.map((p) => p.x)) - Math.min(...ext.map((p) => p.x)) + Math.max(...ext.map((p) => p.y)) - Math.min(...ext.map((p) => p.y))) * S * 0.75);
   const tx = center[0] * S, tz = -center[1] * S;
   return (
-    <Canvas shadows camera={{ position: [tx + 6, 5, tz + 8], fov: 45, near: 0.1, far: 200 }}
+    <Canvas shadows camera={{ position: [tx + camD * 0.6, camD * 0.5, tz + camD * 0.9], fov: 45, near: 0.1, far: 300 }}
       onPointerMissed={() => select(null)} style={{ touchAction: "none" }}>
       <color attach="background" args={["#e8eef2"]} />
       <ambientLight intensity={0.7} />
@@ -71,6 +137,17 @@ export default function View3D({ exploded = false }: { exploded?: boolean }) {
             lift={exploded ? l.course * explode : 0} onSelect={() => select({ kind: "log", id: l.id })} />
         ))}
       </group>
+      {showRoof && model.roof && (
+        <group>
+          {model.roof.planes.map((p) => <RoofPlaneMesh key={p.id} plane={p} lift={liftRoof} />)}
+          <RoofLines lines={model.roof.lines} lift={liftRoof} />
+        </group>
+      )}
+      {spec.terraces.map((tr) => (
+        <TerraceSlab key={tr.id} terrace={tr} selected={selection?.kind === "terrace" && selection.id === tr.id}
+          onSelect={() => select({ kind: "terrace", id: tr.id })} />
+      ))}
+      {model.joints.filter((j) => j.kind === "x_joint").map((j) => <XJointMarker key={j.id} joint={j} height={xJointHeight} />)}
       <OrbitControls target={[tx, 1.2, tz]} makeDefault maxPolarAngle={Math.PI / 2 - 0.02} enableDamping />
     </Canvas>
   );

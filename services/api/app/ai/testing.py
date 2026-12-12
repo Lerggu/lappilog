@@ -1,6 +1,6 @@
 """Testiapurit AI-moduulille: FakeExecutor ja testirakennuksen (CLAUDE.md §17) spec-sanakirja.
 
-Työkaluskeemat vastaavat T-006-toimeksiannon argumenttinimiä. Todellinen rekisteri on
+Työkaluskeemat vastaavat T-006-toimeksiannon ja vaiheen 2 rekisterin argumenttinimiä. Todellinen rekisteri on
 engine/logengine/ops.py + services/api (backend); simulaattori sopeutuu siihen ajonaikaisesti.
 """
 from __future__ import annotations
@@ -14,7 +14,8 @@ def _obj(props: dict, required: list[str]) -> dict:
     return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
 
 
-def default_schemas(room_requires_polygon: bool = True, terrace_mode: str = "rect") -> dict[str, dict]:
+def default_schemas(room_requires_polygon: bool = True, terrace_mode: str = "rect",
+                    quotation_pricing: bool = False) -> dict[str, dict]:
     point = _obj({"x": NUM, "y": NUM}, ["x", "y"])
     confirm = {"type": "boolean", "description": "Lukitun ominaisuuden muutoksen hyväksyntä (vain käyttäjä)"}
     room_props = {"name": {"type": "string"}, "function": {"type": "string"},
@@ -32,6 +33,13 @@ def default_schemas(room_requires_polygon: bool = True, terrace_mode: str = "rec
                        ["width_mm", "depth_mm"])
     else:
         terrace = _obj({"polygon": {"type": "array", "items": point, "minItems": 3}, "level_mm": NUM}, ["polygon"])
+    quotation = {"customer_name": {"type": "string", "maxLength": 200}, "notes": {"type": "string"},
+                 "valid_days": {"type": "integer", "minimum": 1, "maximum": 365}}
+    if quotation_pricing:   # vaihe 2 -ehdotus: QuotationCreate-kentät työkalulle (ei vielä rekisterissä)
+        quotation.update({"margin_pct": {"type": "number", "minimum": 0, "maximum": 100},
+                          "vat_pct": {"type": "number", "minimum": 0, "maximum": 100},
+                          "internal_notes": {"type": "string"},
+                          "manual_lines": {"type": "array", "items": {"type": "object"}}})
     opening = _obj({"wall_id": {"type": "string"}, "offset_mm": {"type": "number", "minimum": 0},
                     "width_mm": {"type": "number", "exclusiveMinimum": 0},
                     "height_mm": {"type": "number", "exclusiveMinimum": 0},
@@ -41,7 +49,13 @@ def default_schemas(room_requires_polygon: bool = True, terrace_mode: str = "rec
         "create_building": _obj({
             "width_mm": {"type": "number", "minimum": 2000, "maximum": 30000},
             "depth_mm": {"type": "number", "minimum": 2000, "maximum": 30000},
-            "target_wall_height_mm": NUM, "exterior_profile_id": {"type": "string"},
+            "target_wall_height_mm": NUM,
+            "exterior_profile_id": {"type": "string", "default": "vaara-stabil-202x260"},
+            "shape": {"type": "string", "enum": ["rectangle", "L", "T", "U"], "default": "rectangle"},
+            "main_depth_mm": {"type": "number", "minimum": 1500}, "wing_width_mm": {"type": "number", "minimum": 1500},
+            "wing_position": {"type": "string", "enum": ["left", "right"]},
+            "wing_offset_mm": {"type": "number", "minimum": 0},
+            "wing_direction": {"type": "string", "enum": ["north", "south", "east", "west"]},
             "corner_type": {"type": "string", "enum": ["cross", "short", "miter", "dovetail", "city"]},
             "roof_pitch_deg": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 60},
             "ridge_axis": {"type": "string", "enum": ["x", "y"]}, "confirm_locked": confirm,
@@ -65,7 +79,27 @@ def default_schemas(room_requires_polygon: bool = True, terrace_mode: str = "rec
         "calculate_costs": _obj({}, []),
         "optimize_raw_material": _obj({}, []),
         "validate_design": _obj({}, []),
-        "generate_quotation": _obj({}, []),
+        "generate_quotation": _obj(quotation, []),
+        "add_interior_wall": _obj({"start": point, "end": point, "profile_id": {"type": "string"},
+                                   "snap_mm": {"type": "number", "minimum": 0, "maximum": 1000},
+                                   "require_attached": {"type": "boolean"}, "confirm_locked": confirm},
+                                  ["start", "end"]),
+        "remove_wall": _obj({"wall_id": {"type": "string"}, "remove_openings": {"type": "boolean"},
+                             "confirm_locked": confirm}, ["wall_id"]),
+        "remove_opening": _obj({"opening_id": {"type": "string"}, "confirm_locked": confirm}, ["opening_id"]),
+        "set_roof_type": _obj({"type": {"type": "string", "enum": ["gable", "shed", "flat"]},
+                               "ridge_axis": {"type": "string", "enum": ["x", "y"]},
+                               "overhang_mm": {"type": "number", "minimum": 0, "maximum": 2000},
+                               "shed_high_side": {"type": "string", "enum": ["min", "max"]},
+                               "confirm_locked": confirm}, ["type"]),
+        "set_roof_overhang": _obj({"overhang_mm": {"type": "number", "minimum": 0, "maximum": 2000},
+                                   "confirm_locked": confirm}, ["overhang_mm"]),
+        "update_terrace": _obj({"terrace_id": {"type": "string"},
+                                "polygon": {"type": "array", "items": point, "minItems": 3},
+                                "x_mm": NUM, "y_mm": NUM, "width_mm": {"type": "number", "exclusiveMinimum": 0},
+                                "depth_mm": {"type": "number", "exclusiveMinimum": 0}, "level_mm": NUM,
+                                "confirm_locked": confirm}, ["terrace_id"]),
+        "remove_terrace": _obj({"terrace_id": {"type": "string"}, "confirm_locked": confirm}, ["terrace_id"]),
         "create_purchase_order_draft": _obj({}, []),
         "generate_production_plan": _obj({}, []),
         "export_manufacturing_data": _obj({}, []),
@@ -77,8 +111,9 @@ class FakeExecutor:
 
     def __init__(self, *, room_requires_polygon: bool = True, terrace_mode: str = "rect",
                  drop_tools: set[str] | None = None, locked: set[str] | None = None,
-                 fail: dict[str, tuple[str, str]] | None = None, raise_on: set[str] | None = None):
-        self.schemas = default_schemas(room_requires_polygon, terrace_mode)
+                 fail: dict[str, tuple[str, str]] | None = None, raise_on: set[str] | None = None,
+                 quotation_pricing: bool = False):
+        self.schemas = default_schemas(room_requires_polygon, terrace_mode, quotation_pricing)
         for t in drop_tools or ():
             self.schemas.pop(t, None)
         self.locked = locked or set()
