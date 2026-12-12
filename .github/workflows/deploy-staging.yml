@@ -41,8 +41,8 @@ jobs:
         if: env.AZURE_CLIENT_ID != ''
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID || 'c657d38e-ad41-4d31-a968-8e7aec0358b7' }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID || 'aaed3895-f6c8-4e23-be21-85281f8a3758' }}
       - name: What-if (vaihe 1, staging)
         if: env.AZURE_CLIENT_ID != ''
         run: |
