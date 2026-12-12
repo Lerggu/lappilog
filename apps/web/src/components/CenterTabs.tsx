@@ -36,6 +36,7 @@ export default function CenterTabs() {
         )}
       </div>
       <div className="flex-1 min-h-0 relative">
+        {model && <div className="absolute right-2 top-2 z-10 text-xs bg-white/90 border rounded px-2 py-0.5" data-testid="log-count">Hirsiä: {model.logs.length}</div>}
         {tab === "3d" && <div className="absolute inset-0"><View3D /></div>}
         {tab === "exploded" && <div className="absolute inset-0"><View3D exploded key={`ex-${maxCourse}`} /></div>}
         {tab === "plan" && <div className="absolute inset-0"><Plan2D /></div>}

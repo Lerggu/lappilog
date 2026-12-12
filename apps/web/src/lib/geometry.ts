@@ -84,21 +84,22 @@ export function courseCount(logs: Log[]): number {
   return logs.reduce((mx, l) => Math.max(mx, l.course + 1), 0);
 }
 
-/** Päätykolmion viistokatkaisun korkeudet hirren alku- ja loppupäässä (hirren alapinnasta), tai null jos tietoa ei ole.
- *  Tuetut avaimet: start_height_mm / end_height_mm. Muuten palautetaan null ja hirsi piirretään laatikkona. */
-export function topCutHeights(l: Log): [number, number] | null {
+/** Päätyhirren viistokatkaisu (moottorin top_cut): puolisuunnikas, jonka alareuna on koko hirren pituus ja yläreuna lyhyempi
+ *  alku- ja loppupäässä olevien setback-arvojen verran; korkeus cut_height_mm. Palauttaa null, jos katkaisua ei ole tai muoto on tuntematon. */
+export interface TopCutShape { startSetback: number; endSetback: number; height: number }
+export function topCutShape(l: Log): TopCutShape | null {
   const t = l.top_cut;
   if (!t) return null;
-  const a = t.start_height_mm, b = t.end_height_mm;
-  if (typeof a === "number" && typeof b === "number") return [a, b];
+  const a = t.start_setback_mm, b = t.end_setback_mm, h = t.cut_height_mm;
+  if (typeof a === "number" && typeof b === "number" && typeof h === "number") return { startSetback: a, endSetback: b, height: h };
   return null;
 }
 
-/** Hirren nelikulmio/monikulmio seinän paikallisessa (akseli, korkeus) -tasossa julkisivua ja hirsikaaviota varten. */
+/** Hirren monikulmio seinän paikallisessa (akseli, korkeus) -tasossa julkisivua ja hirsikaaviota varten. */
 export function logElevationPolygon(l: Log): [number, number][] {
   const x0 = l.start_mm, x1 = l.start_mm + l.length_mm, z0 = l.origin.z;
-  const tc = topCutHeights(l);
-  if (tc) return [[x0, z0], [x1, z0], [x1, z0 + tc[1]], [x0, z0 + tc[0]]];
+  const tc = topCutShape(l);
+  if (tc) return [[x0, z0], [x1, z0], [x1 - tc.endSetback, z0 + tc.height], [x0 + tc.startSetback, z0 + tc.height]];
   return [[x0, z0], [x1, z0], [x1, z0 + l.height_mm], [x0, z0 + l.height_mm]];
 }
 
@@ -111,8 +112,8 @@ export function elevationExtent(logs: Log[]): { minX: number; maxX: number; maxZ
   for (const l of logs) {
     minX = Math.min(minX, l.start_mm);
     maxX = Math.max(maxX, l.start_mm + l.length_mm);
-    const tc = topCutHeights(l);
-    maxZ = Math.max(maxZ, l.origin.z + (tc ? Math.max(tc[0], tc[1]) : l.height_mm));
+    const tc = topCutShape(l);
+    maxZ = Math.max(maxZ, l.origin.z + (tc ? tc.height : l.height_mm));
   }
   if (!isFinite(minX)) return { minX: 0, maxX: 1, maxZ: 1 };
   return { minX, maxX, maxZ };

@@ -3,11 +3,15 @@ import { create } from "zustand";
 import { ApiError, FORCE_MOCK, realBackend, setToken, type Backend } from "./api";
 import { mockBackend } from "./mock";
 import type {
-  BuildingSpec, GeneratedModel, Library, Materials, Project, ToolName, ToolResult, VersionEntry, ViewTab,
+  BuildingSpec, ChatToolCall, GeneratedModel, Library, Materials, PendingApproval, Project, Role, ToolName,
+  VersionEntry, ViewTab,
 } from "@/types";
 import libraryFx from "@/fixtures/library_vaara.json";
 
-export interface ChatMsg { id: number; role: "user" | "assistant" | "system"; text: string; tools?: string[] }
+export interface ChatMsg {
+  id: number; role: "user" | "assistant" | "system"; text: string;
+  tools?: ChatToolCall[]; pending?: PendingApproval[]; mode?: "claude" | "simulator";
+}
 export type Selection = { kind: "log" | "wall" | "opening"; id: string } | null;
 export interface PendingLock { tool: ToolName; args: Record<string, unknown>; message: string }
 
@@ -33,8 +37,12 @@ interface State {
   error: string | null;
   chat: ChatMsg[];
   pendingLock: PendingLock | null;
-  undoDepth: number;
-  redoDepth: number;
+  role: Role | null;
+  version: number | null;
+  canUndo: boolean;
+  canRedo: boolean;
+  materialsLoading: boolean;
+  chatMode: "claude" | "simulator" | null;
   init(): Promise<void>;
   login(email: string, password: string): Promise<void>;
   loadProject(id: string): Promise<void>;
@@ -42,6 +50,9 @@ interface State {
   runTool(tool: ToolName, args: Record<string, unknown>, opts?: { lockedEntity?: { locked: boolean } | null }): Promise<boolean>;
   confirmLock(): Promise<void>;
   cancelLock(): void;
+  restoreVersion(n: number): Promise<void>;
+  approve(msgId: number, index: number): Promise<void>;
+  refreshMaterials(): Promise<void>;
   undo(): Promise<void>;
   redo(): Promise<void>;
   sendChat(text: string): Promise<void>;
@@ -58,13 +69,26 @@ function errText(e: unknown): string {
   return e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Tuntematon virhe";
 }
 
+type Applicable = { spec: BuildingSpec; model: GeneratedModel; version: number; can_undo?: boolean; can_redo?: boolean; summary?: string };
+
 export const useStore = create<State>((set, get) => {
-  const apply = async (r: { spec: BuildingSpec; model: GeneratedModel }) => {
-    set({ spec: r.spec, model: r.model });
-    const id = get().projectId;
-    if (!id) return;
-    try { set({ materials: await get().backend.getMaterials(id) }); } catch { /* materiaalit saattavat puuttua */ }
-    try { set({ versions: await get().backend.getVersions(id) }); } catch { /* ei kriittinen */ }
+  let matSeq = 0;
+  let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Päivittää spekin ja mallin suoraan vastauksesta (ei lisähakuja); materiaalit ja versiolista haetaan viiveellä. */
+  const apply = (r: Applicable) => {
+    set((s) => ({
+      spec: r.spec, model: r.model, version: r.version,
+      canUndo: r.can_undo ?? s.canUndo, canRedo: r.can_redo ?? s.canRedo,
+      notice: r.summary && !s.mock ? r.summary : s.notice,
+    }));
+    if (refreshTimer) clearTimeout(refreshTimer);
+    set({ materialsLoading: true });
+    refreshTimer = setTimeout(() => {
+      void get().refreshMaterials();
+      const id = get().projectId;
+      if (id) get().backend.getVersions(id).then((versions) => set({ versions })).catch(() => {});
+    }, 350);
   };
 
   const fail = (e: unknown) => {
@@ -76,7 +100,20 @@ export const useStore = create<State>((set, get) => {
     backend: realBackend, mock: false, needsLogin: false, ready: false, projects: [], projectId: null, projectName: "",
     spec: null, model: null, materials: null, library: null, versions: [], selection: null, tab: "3d",
     colorMode: "wall", explode: 0, busy: false, notice: null, error: null, chat: [], pendingLock: null,
-    undoDepth: 0, redoDepth: 0,
+    role: null, version: null, canUndo: false, canRedo: false, materialsLoading: false, chatMode: null,
+
+    async refreshMaterials() {
+      const { projectId, backend } = get();
+      if (!projectId) return;
+      const seq = ++matSeq;
+      set({ materialsLoading: true });
+      try {
+        const m = await backend.getMaterials(projectId);
+        if (seq === matSeq) set({ materials: m });
+      } catch (e) {
+        if (seq === matSeq) { set({ materials: null }); if (e instanceof ApiError && e.status === 401) set({ needsLogin: true }); }
+      } finally { if (seq === matSeq) set({ materialsLoading: false }); }
+    },
 
     async init() {
       if (get().ready) return;
@@ -111,20 +148,20 @@ export const useStore = create<State>((set, get) => {
 
     async loadProject(id) {
       const { backend } = get();
-      set({ busy: true, error: null, selection: null, undoDepth: 0, redoDepth: 0 });
+      set({ busy: true, error: null, selection: null, chat: [], chatMode: null });
       try {
         const [detail, model] = await Promise.all([backend.getProject(id), backend.getModel(id)]);
-        let materials: Materials | null = null;
-        try { materials = await backend.getMaterials(id); } catch { /* ok */ }
         let library: Library;
         try { library = await backend.getLibrary(detail.spec.manufacturer); }
         catch { library = libraryFx as unknown as Library; }
         let versions: VersionEntry[] = [];
         try { versions = await backend.getVersions(id); } catch { /* ok */ }
         set({
-          projectId: id, projectName: detail.project.name, spec: detail.spec, model, materials, library, versions,
+          projectId: id, projectName: detail.project.name, spec: detail.spec, model, materials: null, library, versions,
+          role: detail.role, version: detail.version, canUndo: detail.can_undo, canRedo: detail.can_redo,
           notice: backend.mock ? "mock" : null,
         });
+        void get().refreshMaterials();
       } catch (e) { fail(e); } finally { set({ busy: false }); }
     },
 
@@ -146,9 +183,7 @@ export const useStore = create<State>((set, get) => {
       }
       set({ busy: true, error: null });
       try {
-        const r: ToolResult = await backend.callTool(projectId, tool, args);
-        await apply(r);
-        set((s) => ({ undoDepth: s.undoDepth + 1, redoDepth: 0 }));
+        apply(await backend.callTool(projectId, tool, args));
         return true;
       } catch (e) {
         if (e instanceof ApiError && e.isLocked) {
@@ -167,22 +202,22 @@ export const useStore = create<State>((set, get) => {
     cancelLock() { set({ pendingLock: null }); },
 
     async undo() {
-      const { projectId, backend } = get();
-      if (!projectId) return;
+      const { projectId, backend, canUndo } = get();
+      if (!projectId || !canUndo) return;
       set({ busy: true, error: null });
-      try {
-        await apply(await backend.undo(projectId));
-        set((s) => ({ undoDepth: Math.max(0, s.undoDepth - 1), redoDepth: s.redoDepth + 1 }));
-      } catch (e) { fail(e); } finally { set({ busy: false }); }
+      try { apply(await backend.undo(projectId)); } catch (e) { fail(e); } finally { set({ busy: false }); }
     },
     async redo() {
+      const { projectId, backend, canRedo } = get();
+      if (!projectId || !canRedo) return;
+      set({ busy: true, error: null });
+      try { apply(await backend.redo(projectId)); } catch (e) { fail(e); } finally { set({ busy: false }); }
+    },
+    async restoreVersion(n) {
       const { projectId, backend } = get();
       if (!projectId) return;
       set({ busy: true, error: null });
-      try {
-        await apply(await backend.redo(projectId));
-        set((s) => ({ redoDepth: Math.max(0, s.redoDepth - 1), undoDepth: s.undoDepth + 1 }));
-      } catch (e) { fail(e); } finally { set({ busy: false }); }
+      try { apply(await backend.restoreVersion(projectId, n)); } catch (e) { fail(e); } finally { set({ busy: false }); }
     },
 
     async sendChat(text) {
@@ -191,15 +226,24 @@ export const useStore = create<State>((set, get) => {
       set((s) => ({ chat: [...s.chat, { id: msgId++, role: "user", text }], busy: true, error: null }));
       try {
         const r = await backend.chat(projectId, text);
-        await apply(r);
+        apply({ ...r, can_undo: r.can_undo ?? (r.tool_calls.some((t) => t.ok) ? true : undefined) });
         set((s) => ({
-          chat: [...s.chat, { id: msgId++, role: "assistant", text: r.reply, tools: r.tool_calls.map((t) => t.result_summary ? `${t.name}: ${t.result_summary}` : t.name) }],
-          undoDepth: s.undoDepth + (r.tool_calls.length ? 1 : 0),
+          chatMode: r.mode,
+          chat: [...s.chat, { id: msgId++, role: "assistant", text: r.reply, tools: r.tool_calls, pending: r.pending_approvals, mode: r.mode }],
         }));
       } catch (e) {
         set((s) => ({ chat: [...s.chat, { id: msgId++, role: "system", text: errText(e) }] }));
         fail(e);
       } finally { set({ busy: false }); }
+    },
+
+    /** Hyväksyy chatin ehdottaman lukitun muutoksen: sama työkalukutsu uudelleen confirm_locked: true. */
+    async approve(msgId, index) {
+      const msg = get().chat.find((m) => m.id === msgId);
+      const p = msg?.pending?.[index];
+      if (!p) return;
+      const ok = await get().runTool(p.name as ToolName, { ...p.args, confirm_locked: true });
+      if (ok) set((s) => ({ chat: s.chat.map((m) => (m.id === msgId ? { ...m, pending: m.pending?.filter((_, i) => i !== index) } : m)) }));
     },
 
     select(selection) { set({ selection }); },

@@ -2391,8 +2391,12 @@
    },
    "height_mm": 260,
    "top_cut": {
-    "start_height_mm": 126.6027852589572,
-    "end_height_mm": 126.6027852589572
+    "slope_deg": 30.0,
+    "bottom_length_mm": 3498,
+    "top_length_mm": 2597.4,
+    "cut_height_mm": 260,
+    "start_setback_mm": 450.3,
+    "end_setback_mm": 450.3
    },
    "volume_m3": 0.18371,
    "weight_kg": null,
@@ -2431,8 +2435,12 @@
    },
    "height_mm": 260,
    "top_cut": {
-    "start_height_mm": 126.6027852589572,
-    "end_height_mm": 126.6027852589572
+    "slope_deg": 30.0,
+    "bottom_length_mm": 3498,
+    "top_length_mm": 2597.4,
+    "cut_height_mm": 260,
+    "start_setback_mm": 450.3,
+    "end_setback_mm": 450.3
    },
    "volume_m3": 0.18371,
    "weight_kg": null,
@@ -2471,8 +2479,12 @@
    },
    "height_mm": 260,
    "top_cut": {
-    "start_height_mm": 251.88152138110502,
-    "end_height_mm": 251.88152138110502
+    "slope_deg": 30.0,
+    "bottom_length_mm": 2198,
+    "top_length_mm": 1297.4,
+    "cut_height_mm": 260,
+    "start_setback_mm": 450.3,
+    "end_setback_mm": 450.3
    },
    "volume_m3": 0.11544,
    "weight_kg": null,
@@ -2511,8 +2523,12 @@
    },
    "height_mm": 260,
    "top_cut": {
-    "start_height_mm": 251.88152138110502,
-    "end_height_mm": 251.88152138110502
+    "slope_deg": 30.0,
+    "bottom_length_mm": 2198,
+    "top_length_mm": 1297.4,
+    "cut_height_mm": 260,
+    "start_setback_mm": 450.3,
+    "end_setback_mm": 450.3
    },
    "volume_m3": 0.11544,
    "weight_kg": null,
@@ -2551,8 +2567,12 @@
    },
    "height_mm": 260,
    "top_cut": {
-    "start_height_mm": 88.48430664006219,
-    "end_height_mm": 88.48430664006219
+    "slope_deg": 30.0,
+    "bottom_length_mm": 1898,
+    "top_length_mm": 997.4,
+    "cut_height_mm": 260,
+    "start_setback_mm": 450.3,
+    "end_setback_mm": 450.3
    },
    "volume_m3": 0.09968,
    "weight_kg": null,
@@ -2591,8 +2611,12 @@
    },
    "height_mm": 260,
    "top_cut": {
-    "start_height_mm": 88.48430664006219,
-    "end_height_mm": 88.48430664006219
+    "slope_deg": 30.0,
+    "bottom_length_mm": 1898,
+    "top_length_mm": 997.4,
+    "cut_height_mm": 260,
+    "start_setback_mm": 450.3,
+    "end_setback_mm": 450.3
    },
    "volume_m3": 0.09968,
    "weight_kg": null,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   barSegments, courseCount, dragOffset, elevationExtent, groupLogsByCourse, groupLogsByWall, logElevationPolygon,
-  openingPlanRect, projectOnWall, topCutHeights, wallLength,
+  openingPlanRect, projectOnWall, topCutShape, wallLength,
 } from "./geometry";
 import { normalizeGolden } from "./mock";
 import smallModel from "@/fixtures/small_model.json";
@@ -49,12 +49,13 @@ describe("geometria", () => {
     const base = model.logs[0];
     const box = logElevationPolygon({ ...base, top_cut: null });
     expect(box[2][1] - box[0][1]).toBe(base.height_mm);
-    const l: Log = { ...base, top_cut: { start_height_mm: 100, end_height_mm: 250 } };
-    expect(topCutHeights(l)).toEqual([100, 250]);
+    const tcut = { slope_deg: 30, bottom_length_mm: base.length_mm, top_length_mm: base.length_mm - 300, cut_height_mm: 260, start_setback_mm: 100, end_setback_mm: 200 };
+    const l: Log = { ...base, top_cut: tcut };
+    expect(topCutShape(l)).toEqual({ startSetback: 100, endSetback: 200, height: 260 });
     const poly = logElevationPolygon(l);
-    expect(poly[3][1] - poly[0][1]).toBe(100);
-    expect(poly[2][1] - poly[1][1]).toBe(250);
-    expect(topCutHeights({ ...base, top_cut: { jokin: 1 } })).toBeNull();
+    const x0 = base.start_mm, x1 = base.start_mm + base.length_mm, z0 = base.origin.z;
+    expect(poly).toEqual([[x0, z0], [x1, z0], [x1 - 200, z0 + 260], [x0 + 100, z0 + 260]]);
+    expect(topCutShape({ ...base, top_cut: { jokin: 1 } })).toBeNull();
   });
   it("julkisivun ulottuma kattaa kaikki hirret", () => {
     const logs = groupLogsByWall(model.logs).get("W1")!;

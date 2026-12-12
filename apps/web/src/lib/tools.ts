@@ -1,5 +1,4 @@
-/** Työkalukutsujen argumenttien rakentajat. HUOM: työkalujen JSON Schema (GET /api/tools) ei ollut vielä saatavilla;
- *  argumenttien nimet noudattavat docs/API.md:tä ja ovat oletuksia, jotka keskitetty tähän yhteen tiedostoon. */
+/** Työkalukutsujen argumenttien rakentajat. Argumenttien nimet noudattavat docs/API.md:tä ja GET /api/tools -skeemoja. */
 import type { ToolName } from "@/types";
 
 export interface ToolCall { tool: ToolName; args: Record<string, unknown> }
@@ -19,3 +18,9 @@ export const setRoofPitch = (pitch_deg: number): ToolCall => ({ tool: "set_roof_
 
 export const updateDimensions = (patch: { width_mm?: number; depth_mm?: number; target_wall_height_mm?: number }): ToolCall =>
   ({ tool: "update_building_dimensions", args: patch });
+
+export const addOpening = (kind: "window" | "door", wall_id: string, offset_mm: number): ToolCall =>
+  ({ tool: kind === "door" ? "add_door" : "add_window", args: { wall_id, offset_mm } });
+
+export const setLock = (target: "wall" | "opening" | "roof", id: string | undefined, locked: boolean): ToolCall =>
+  ({ tool: "set_lock", args: id ? { target, id, locked } : { target, locked } });

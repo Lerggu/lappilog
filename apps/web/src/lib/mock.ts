@@ -25,7 +25,7 @@ export function normalizeGolden(golden: unknown, spec: unknown): Bundle | null {
   const mat = (g.materials ?? g) as Loose;
   const plan = (mat.cutting_plan ?? g.cutting_plan) as Materials["cutting_plan"] | undefined;
   const costs = (mat.costs ?? g.costs) as Materials["costs"] | undefined;
-  return { spec: s, model, materials: plan && costs ? { cutting_plan: plan, costs } : null, real: true };
+  return { spec: s, model, materials: plan ? { cutting_plan: plan, costs: costs ?? null } : null, real: true };
 }
 
 function bundle(): Bundle {
@@ -50,22 +50,23 @@ const noServer = () => new ApiError(503, "MOCK_NO_SERVER", MOCK_EDIT_MESSAGE);
 export const mockBackend: Backend = {
   mock: true,
   async login() { return { token: "mock" }; },
+  async restoreVersion() { throw noServer(); },
   async listProjects() { return [project(bundle())]; },
   async createProject() { throw noServer(); },
-  async getProject() { const b = bundle(); return { project: project(b), spec: b.spec, version: 1 }; },
+  async getProject() { const b = bundle(); return { project: project(b), spec: b.spec, version: 1, role: "viewer" as const, can_undo: false, can_redo: false }; },
   async getModel() { return bundle().model; },
   async getMaterials() {
     const m = bundle().materials;
     if (!m) throw new ApiError(404, "MOCK_NO_MATERIALS", "Esittelyfixturessa ei ole materiaalitietoja");
     return m;
   },
-  async getVersions() { return [{ version: 1, summary: "Esittelyfixture" }]; },
+  async getVersions() { return [{ version: 1, summary: "Esittelyfixture", current: true }]; },
   async undo() { throw noServer(); },
   async redo() { throw noServer(); },
   async callTool() { throw noServer(); },
   async chat(): Promise<ChatResponse> {
     const b = bundle();
-    return { reply: MOCK_EDIT_MESSAGE, tool_calls: [], spec: b.spec, model: b.model };
+    return { reply: MOCK_EDIT_MESSAGE, tool_calls: [], mode: "simulator", pending_approvals: [], spec: b.spec, model: b.model, version: 1, issues: [] };
   },
   async getLibrary(): Promise<Library> { return libraryFx as unknown as Library; },
   exportUrl() { return "#"; },

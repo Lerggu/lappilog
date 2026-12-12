@@ -71,6 +71,7 @@ export interface Backend {
   getModel(id: string): Promise<GeneratedModel>;
   getMaterials(id: string): Promise<Materials>;
   getVersions(id: string): Promise<VersionEntry[]>;
+  restoreVersion(id: string, version: number): Promise<ToolResult>;
   undo(id: string): Promise<ToolResult>;
   redo(id: string): Promise<ToolResult>;
   callTool(id: string, tool: ToolName, args: Record<string, unknown>): Promise<ToolResult>;
@@ -96,6 +97,7 @@ export const realBackend: Backend = {
     const r = await request<VersionEntry[] | { versions: VersionEntry[] }>("GET", `${P(id)}/versions`);
     return Array.isArray(r) ? r : r.versions;
   },
+  restoreVersion: (id, n) => request("POST", `${P(id)}/versions/${n}/restore`),
   undo: (id) => request("POST", `${P(id)}/undo`),
   redo: (id) => request("POST", `${P(id)}/redo`),
   callTool: (id, tool, args) => request("POST", `${P(id)}/tools/${tool}`, args),

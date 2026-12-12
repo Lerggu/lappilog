@@ -1,0 +1,159 @@
+{
+ "schema_version": "1.0",
+ "id": "test-building-17",
+ "name": "Testirakennus §17",
+ "manufacturer": "vaara",
+ "status": "draft",
+ "target_wall_height_mm": 2600,
+ "corner_type": "cross",
+ "corner_overhang_mm": 250,
+ "floors": [
+  {
+   "id": "F0",
+   "level": 0,
+   "walls": [
+    {
+     "id": "W1",
+     "start": {
+      "x": 101,
+      "y": 101
+     },
+     "end": {
+      "x": 5899,
+      "y": 101
+     },
+     "kind": "exterior",
+     "profile_id": "vaara-stabil-202x260",
+     "locked": false
+    },
+    {
+     "id": "W2",
+     "start": {
+      "x": 5899,
+      "y": 101
+     },
+     "end": {
+      "x": 5899,
+      "y": 7899
+     },
+     "kind": "exterior",
+     "profile_id": "vaara-stabil-202x260",
+     "locked": false
+    },
+    {
+     "id": "W3",
+     "start": {
+      "x": 5899,
+      "y": 7899
+     },
+     "end": {
+      "x": 101,
+      "y": 7899
+     },
+     "kind": "exterior",
+     "profile_id": "vaara-stabil-202x260",
+     "locked": false
+    },
+    {
+     "id": "W4",
+     "start": {
+      "x": 101,
+      "y": 7899
+     },
+     "end": {
+      "x": 101,
+      "y": 101
+     },
+     "kind": "exterior",
+     "profile_id": "vaara-stabil-202x260",
+     "locked": false
+    },
+    {
+     "id": "W5",
+     "start": {
+      "x": 101,
+      "y": 4000
+     },
+     "end": {
+      "x": 5899,
+      "y": 4000
+     },
+     "kind": "interior",
+     "profile_id": "vaara-stabil-110x210",
+     "locked": false
+    }
+   ],
+   "openings": [
+    {
+     "id": "D1",
+     "wall_id": "W1",
+     "kind": "door",
+     "offset_mm": 2400,
+     "width_mm": 1000,
+     "height_mm": 2100,
+     "sill_mm": 0,
+     "product_ref": null,
+     "locked": false
+    },
+    {
+     "id": "O1",
+     "wall_id": "W1",
+     "kind": "window",
+     "offset_mm": 500,
+     "width_mm": 1200,
+     "height_mm": 1200,
+     "sill_mm": 900,
+     "product_ref": null,
+     "locked": false
+    },
+    {
+     "id": "O2",
+     "wall_id": "W2",
+     "kind": "window",
+     "offset_mm": 2000,
+     "width_mm": 1200,
+     "height_mm": 1200,
+     "sill_mm": 900,
+     "product_ref": null,
+     "locked": false
+    },
+    {
+     "id": "O3",
+     "wall_id": "W3",
+     "kind": "window",
+     "offset_mm": 2000,
+     "width_mm": 1200,
+     "height_mm": 1200,
+     "sill_mm": 900,
+     "product_ref": null,
+     "locked": false
+    },
+    {
+     "id": "O4",
+     "wall_id": "W4",
+     "kind": "window",
+     "offset_mm": 4000,
+     "width_mm": 1200,
+     "height_mm": 1200,
+     "sill_mm": 900,
+     "product_ref": null,
+     "locked": false
+    }
+   ],
+   "rooms": []
+  }
+ ],
+ "roof": {
+  "type": "gable",
+  "pitch_deg": 30,
+  "ridge_axis": "y",
+  "overhang_mm": 500,
+  "gable_logs": true,
+  "locked": false
+ },
+ "foundation": {
+  "type": "plinth"
+ },
+ "terraces": [],
+ "locked_fields": []
+}

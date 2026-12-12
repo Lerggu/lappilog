@@ -1,8 +1,8 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
-import { allOpenings, allWalls, fmtMm, profileWidth } from "@/lib/geometry";
-import { removeOpening, setLogProfile, setRoofPitch, updateDimensions, updateOpening, type ToolCall } from "@/lib/tools";
+import { allOpenings, allWalls, fmtMm, profileWidth, wallLength } from "@/lib/geometry";
+import { addOpening, removeOpening, setLock, setLogProfile, updateDimensions, updateOpening, type ToolCall } from "@/lib/tools";
 import { CostsView, CuttingPlanView } from "./Materials";
 import type { Issue } from "@/types";
 
@@ -52,6 +52,28 @@ export function IssueList({ issues }: { issues: Issue[] }) {
   );
 }
 
+function LockButton({ locked, onToggle, disabled }: { locked: boolean; onToggle: () => void; disabled?: boolean }) {
+  return (
+    <button onClick={onToggle} disabled={disabled} data-testid="lock-toggle"
+      className="border rounded px-2 py-0.5 text-xs hover:bg-slate-50 disabled:opacity-40">{locked ? "🔓 Avaa lukitus" : "🔒 Lukitse"}</button>
+  );
+}
+
+function AddOpening({ wallId, length }: { wallId: string; length: number }) {
+  const runTool = useStore((s) => s.runTool);
+  const busy = useStore((s) => s.busy);
+  const [offset, setOffset] = useState(Math.max(0, Math.round(length / 2 - 600)));
+  return (
+    <div className="border-t pt-2 mt-2 space-y-1">
+      <NumField label="Uuden aukon siirtymä (mm)" value={offset} onCommit={setOffset} step={50} />
+      <div className="flex gap-2">
+        <button disabled={busy} className="border rounded px-2 py-1 disabled:opacity-40" onClick={() => { const c = addOpening("window", wallId, offset); void runTool(c.tool, c.args); }}>+ Ikkuna</button>
+        <button disabled={busy} className="border rounded px-2 py-1 disabled:opacity-40" onClick={() => { const c = addOpening("door", wallId, offset); void runTool(c.tool, c.args); }}>+ Ovi</button>
+      </div>
+    </div>
+  );
+}
+
 function Selected() {
   const { selection, model, spec, library, runTool } = useStore();
   if (!selection || !model || !spec) return <p className="text-sm text-slate-500">Valitse hirsi, seinä tai aukko näkymästä.</p>;
@@ -89,7 +111,9 @@ function Selected() {
     if (!w) return null;
     return (
       <div className="text-sm space-y-2">
-        <div className="text-lg font-semibold">Seinä {w.id} {w.locked && <span title="Lukittu">🔒</span>}</div>
+        <div className="text-lg font-semibold flex items-center gap-2">Seinä {w.id} {w.locked && <span title="Lukittu">🔒</span>}
+          <LockButton locked={w.locked} onToggle={() => call(setLock("wall", w.id, !w.locked), w.locked ? w : undefined)} />
+        </div>
         <div>{w.kind === "exterior" ? "Ulkoseinä" : "Väliseinä"}</div>
         <label className="block">Hirsiprofiili
           <select className="block w-full border rounded px-1 py-1 mt-0.5" value={w.profile_id}
@@ -99,6 +123,7 @@ function Selected() {
           </select>
         </label>
         <div>Paksuus {fmtMm(profileWidth(library, w.profile_id))}</div>
+        {w.kind === "exterior" && <AddOpening key={w.id} wallId={w.id} length={wallLength(w)} />}
       </div>
     );
   }
@@ -106,7 +131,9 @@ function Selected() {
   if (!o) return null;
   return (
     <div className="text-sm space-y-1">
-      <div className="text-lg font-semibold">{o.kind === "door" ? "Ovi" : "Ikkuna"} {o.id} {o.locked && <span title="Lukittu">🔒</span>}</div>
+      <div className="text-lg font-semibold flex items-center gap-2">{o.kind === "door" ? "Ovi" : "Ikkuna"} {o.id} {o.locked && <span title="Lukittu">🔒</span>}
+        <LockButton locked={o.locked} onToggle={() => call(setLock("opening", o.id, !o.locked), o.locked ? o : undefined)} />
+      </div>
       <NumField label="Siirtymä (mm)" value={o.offset_mm} onCommit={(v) => call(updateOpening(o.id, { offset_mm: v }), o)} />
       <NumField label="Leveys (mm)" value={o.width_mm} onCommit={(v) => call(updateOpening(o.id, { width_mm: v }), o)} />
       <NumField label="Korkeus (mm)" value={o.height_mm} onCommit={(v) => call(updateOpening(o.id, { height_mm: v }), o)} />
@@ -135,7 +162,11 @@ export default function RightPanel() {
         <NumField label="Ulkomitta leveys (mm)" value={outerW} onCommit={(v) => run(updateDimensions({ width_mm: v }))} />
         <NumField label="Ulkomitta syvyys (mm)" value={outerD} onCommit={(v) => run(updateDimensions({ depth_mm: v }))} />
         <NumField label="Tavoiteseinäkorkeus (mm)" value={spec.target_wall_height_mm} onCommit={(v) => run(updateDimensions({ target_wall_height_mm: v }))} />
-        <NumField label="Kattokaltevuus (°)" value={spec.roof.pitch_deg} onCommit={(v) => run(setRoofPitch(v))} />
+        <NumField label="Kattokaltevuus (°)" value={spec.roof.pitch_deg} onCommit={(v) => runTool("set_roof_pitch", { pitch_deg: v }, { lockedEntity: spec.roof })} />
+        <div className="flex items-center justify-between text-sm py-0.5">
+          <span>Katto {spec.roof.locked ? "🔒 lukittu" : "(ei lukittu)"}</span>
+          <LockButton locked={spec.roof.locked} onToggle={() => run(setLock("roof", undefined, !spec.roof.locked))} />
+        </div>
         <p className="text-xs text-slate-500 mt-1">Seinäkorkeus toteutuu: {model.walls.map((w) => `${w.wall_id} ${fmtMm(w.top_z_mm)}`).join(", ")}</p>
         {mock && <p className="text-xs text-amber-700 mt-1">Esittelytila: muutokset vaativat palvelimen.</p>}
       </Section>

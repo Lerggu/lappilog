@@ -4,7 +4,7 @@ import { Grid, OrbitControls } from "@react-three/drei";
 import { useMemo } from "react";
 import * as THREE from "three";
 import { useStore } from "@/lib/store";
-import { allWalls, logColor, modelWallIds, profileWidth, topCutHeights } from "@/lib/geometry";
+import { allWalls, logColor, modelWallIds, profileWidth, topCutShape } from "@/lib/geometry";
 import type { Log } from "@/types";
 
 const S = 0.001; // mm -> m
@@ -14,10 +14,10 @@ function LogMesh({ log, width, color, selected, lift, onSelect }: {
 }) {
   const geo = useMemo(() => {
     const L = log.length_mm * S, w = width * S;
-    const tc = topCutHeights(log);
+    const tc = topCutShape(log);
     if (!tc) return new THREE.BoxGeometry(L, log.height_mm * S, w).translate(L / 2, (log.height_mm * S) / 2, 0);
     const shape = new THREE.Shape();
-    shape.moveTo(0, 0); shape.lineTo(L, 0); shape.lineTo(L, tc[1] * S); shape.lineTo(0, tc[0] * S); shape.closePath();
+    shape.moveTo(0, 0); shape.lineTo(L, 0); shape.lineTo(L - tc.endSetback * S, tc.height * S); shape.lineTo(tc.startSetback * S, tc.height * S); shape.closePath();
     const g = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false });
     g.translate(0, 0, -w / 2);
     return g;

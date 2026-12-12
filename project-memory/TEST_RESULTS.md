@@ -4,3 +4,19 @@
 |---|---|---|---|
 | 2026-12-12 | engine (kaikki) | `cd engine && .venv/bin/pytest -q` | 52 passed (pääagentti ajoi) |
 | 2026-12-12 | apps/web | `npm run lint && npm run build && npm test` | ok, 9 passed (frontend-agentin raportti) |
+
+## T-008 qa-engineer – riippumainen katselmointi (2026-12-12)
+
+Ajettu uudelleen kaikki testit mukaan lukien uudet `test_qa_*.py` (toteutuskoodia ei muutettu). xfail = tunnettu virhe (BUGS.md), strict.
+
+| Päiväys | Kohde | Komento | Tulos |
+|---|---|---|---|
+| 2026-12-12 | engine (kaikki, sis. QA) | `cd engine && .venv/bin/pytest -q` | 341 passed, 19 xfailed (50 s); ennen QA:ta 74 passed |
+| 2026-12-12 | API (kaikki, sis. QA) | `cd services/api && .venv/bin/pytest -q` | 170 passed, 20 xfailed (89 s); ennen QA:ta 72 passed |
+| 2026-12-12 | xfail-syiden varmistus | `.venv/bin/pytest -q tests/test_qa_api.py --runxfail` | kaikki 20 xfailia epäonnistuvat tarkoitetusta syystä (500/200 vs 4xx, määrä 4≠3, jne.) |
+| 2026-12-12 | determinismi | `PYTHONHASHSEED=0/1/2/777/random python /tmp/qa_det.py` + testi `test_determinism_across_processes_and_hashseeds` | sama sha256 (malli+katkaisu+kustannus) kaikilla siemenillä |
+| 2026-12-12 | web | ei ajettu (UI muuttuu rinnakkain, T-008 ei kata) | – |
+
+Löydetyt virheet: 12 (high 1, medium 6, low 5), ks. BUGS.md. Testirakennuksen §17-luvut vahvistettu: 99 hirttä, kerrat 10/11/10/11/12,
+seinien yläpinta 2500/2400 mm, yläpiste 4 232 mm, tilavuus 17,675 m³, ostettu 23,410 m³ (35 aihiota, naiivi 42), tase sulkeutuu (1e-14 m³),
+sisäinen 18 872,58 €, asiakashinta 22 269,64 € (alv 0 %) / 27 948,40 € (alv 25,5 %), kaikki esimerkkihintoja; yksikään hirsi ei leikkaa aukon laatikkoa.

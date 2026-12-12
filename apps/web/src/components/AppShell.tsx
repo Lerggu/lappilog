@@ -16,8 +16,8 @@ function LoginDialog() {
     <div className="fixed inset-0 bg-black/40 grid place-items-center z-50">
       <form className="bg-white rounded p-4 w-80 space-y-2" onSubmit={(e) => { e.preventDefault(); void login(email, pw); }}>
         <h2 className="font-semibold">Kirjaudu</h2>
-        <input className="w-full border rounded px-2 py-1" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Sähköposti" />
-        <input className="w-full border rounded px-2 py-1" type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Salasana" />
+        <input aria-label="Sähköposti" className="w-full border rounded px-2 py-1" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Sähköposti" />
+        <input aria-label="Salasana" className="w-full border rounded px-2 py-1" type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Salasana" />
         {error && <p className="text-sm text-red-700">{error}</p>}
         <button className="w-full bg-emerald-700 text-white rounded py-1">Kirjaudu</button>
         <p className="text-xs text-slate-500">Kehitystilassa: demo@lappilog.local / demo</p>
@@ -27,7 +27,7 @@ function LoginDialog() {
 }
 
 export default function AppShell() {
-  const { init, ready, needsLogin, error, dismiss, pendingLock, confirmLock, cancelLock, undo, redo, mock, spec, busy } = useStore();
+  const { init, ready, needsLogin, error, dismiss, pendingLock, confirmLock, cancelLock, undo, redo, mock, spec, busy, notice } = useStore();
   useEffect(() => { void init(); }, [init]);
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
@@ -56,6 +56,9 @@ export default function AppShell() {
         <div className="bg-red-50 border-b border-red-300 text-red-900 text-sm px-3 py-1 flex justify-between">
           <span>{error}</span><button onClick={dismiss}>✕</button>
         </div>
+      )}
+      {!error && notice && !mock && (
+        <div className="bg-emerald-50 border-b border-emerald-300 text-emerald-900 text-xs px-3 py-1" data-testid="notice">{notice}</div>
       )}
       {needsLogin && <LoginDialog />}
       {pendingLock && (
