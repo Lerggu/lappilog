@@ -1,7 +1,7 @@
 name: Staging
 
 # Staging-ympäristö (resurssiryhmä rg-lappilog-staging), kirjautuminen OIDC:llä GitHubin staging-ympäristön kautta.
-# - PR (infra-muutokset): Bicep-käännös ja what-if (ei muutoksia), jos Azure on otettu käyttöön
+# - PR (infra-muutokset): vain Bicep-käännös (ei Azure-kirjautumista)
 # - main: julkaisu stagingiin automaattisesti
 # - käsin: sama julkaisu
 # Salaisuudet luodaan vain Key Vaultiin; ne eivät käy repossa eivätkä lokeissa.
@@ -22,32 +22,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  what-if:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+  bicep:
+    # PR: vain Bicep-käännös ilman Azure-kirjautumista (SEC-003: PR-ajolla ei kirjoitusoikeuksia Azureen).
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    environment: staging-preview
-    env:
-      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - name: Bicep build
         run: |
           az bicep build --file infra/main.bicep --stdout > /dev/null
           az bicep build --file infra/apps.bicep --stdout > /dev/null
-      - name: Azure-asetukset puuttuvat
-        if: env.AZURE_CLIENT_ID == ''
-        run: echo "::notice::Azure-tunnisteita ei ole asetettu (docs/DEPLOY_AZURE.md). What-if ohitetaan."
-      - uses: azure/login@v2
-        if: env.AZURE_CLIENT_ID != ''
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID || 'c657d38e-ad41-4d31-a968-8e7aec0358b7' }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID || 'aaed3895-f6c8-4e23-be21-85281f8a3758' }}
-      - name: What-if (vaihe 1, staging)
-        if: env.AZURE_CLIENT_ID != ''
-        run: |
-          az deployment group what-if --resource-group rg-lappilog-staging \
-            --template-file infra/main.bicep --parameters environmentName=staging deployApps=false
 
   deploy:
     if: github.event_name != 'pull_request'

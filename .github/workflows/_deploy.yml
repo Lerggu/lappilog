@@ -28,7 +28,8 @@ jobs:
     timeout-minutes: 60
     environment: ${{ inputs.environment }}
     env:
-      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      # Erillinen julkaisutunniste kummallekin ympäristölle (SEC-002). Tunnisteet eivät ole salaisuuksia (OIDC).
+      AZURE_CLIENT_ID: ${{ inputs.environment == 'production' && (vars.AZURE_CLIENT_ID_PROD || '') || (vars.AZURE_CLIENT_ID_STAGING || '') }}
       AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID || 'c657d38e-ad41-4d31-a968-8e7aec0358b7' }}
       AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID || 'aaed3895-f6c8-4e23-be21-85281f8a3758' }}
       RG: ${{ inputs.resource-group }}
@@ -40,7 +41,7 @@ jobs:
         id: cfg
         run: |
           if [ -z "$AZURE_CLIENT_ID" ] || [ -z "$AZURE_TENANT_ID" ] || [ -z "$AZURE_SUBSCRIPTION_ID" ]; then
-            echo "::notice::Azure-tunnisteita (vars.AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID) ei ole asetettu. Aja infra/bootstrap/setup-azure.sh (docs/DEPLOY_AZURE.md). Azure-vaiheet ohitetaan."
+            echo "::notice::Azure-tunnisteita (AZURE_CLIENT_ID_STAGING / AZURE_CLIENT_ID_PROD) ei ole asetettu. Aja infra/bootstrap/setup-azure.sh (docs/DEPLOY_AZURE.md). Azure-vaiheet ohitetaan."
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
