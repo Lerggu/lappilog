@@ -29,7 +29,7 @@ jobs:
     environment: ${{ inputs.environment }}
     env:
       # Erillinen julkaisutunniste kummallekin ympäristölle (SEC-002). Tunnisteet eivät ole salaisuuksia (OIDC).
-      AZURE_CLIENT_ID: ${{ inputs.environment == 'production' && (vars.AZURE_CLIENT_ID_PROD || '') || (vars.AZURE_CLIENT_ID_STAGING || '') }}
+      AZURE_CLIENT_ID: ${{ inputs.environment == 'production' && (vars.AZURE_CLIENT_ID_PROD || '8fac1e1b-1965-4f82-bc09-38ad564da85a') || (vars.AZURE_CLIENT_ID_STAGING || '220a1a91-5e0c-475b-96bb-c79cd17bcbd3') }}
       AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID || 'c657d38e-ad41-4d31-a968-8e7aec0358b7' }}
       AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID || 'aaed3895-f6c8-4e23-be21-85281f8a3758' }}
       RG: ${{ inputs.resource-group }}
