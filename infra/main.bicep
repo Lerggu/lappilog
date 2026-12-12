@@ -213,7 +213,8 @@ module apps 'apps.bicep' = if (deployApps) {
 output acrName string = acr.name
 output acrLoginServer string = acr.properties.loginServer
 output keyVaultName string = kv.name
-output pgHost string = 'psql-lappilog-${envShort}-${suffix}.postgres.database.azure.com'
+@description('Sama nimeämissääntö kuin apps.bicep:ssä (-ne- kun Postgres eri alueella).')
+output pgHost string = pgLocation == location ? 'psql-lappilog-${envShort}-${suffix}.postgres.database.azure.com' : 'psql-lappilog-${envShort}-ne-${suffix}.postgres.database.azure.com'
 output pgAdminUser string = 'lappilogadmin'
 output pgDatabase string = 'lappilog'
 @description('Osoitteet tunnetaan jo vaiheessa 1 (ympäristön oletusdomain).')

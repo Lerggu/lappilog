@@ -109,6 +109,7 @@ var kvUri = kv.properties.vaultUri
 var apiSecrets = concat([
   { name: 'database-url', keyVaultUrl: '${kvUri}secrets/database-url', identity: appIdentity.id }
   { name: 'jwt-secret', keyVaultUrl: '${kvUri}secrets/jwt-secret', identity: appIdentity.id }
+  { name: 'owner-password', keyVaultUrl: '${kvUri}secrets/owner-password', identity: appIdentity.id }
 ], usesClaude ? [
   { name: 'anthropic-api-key', keyVaultUrl: '${kvUri}secrets/anthropic-api-key', identity: appIdentity.id }
 ] : [])
@@ -117,6 +118,9 @@ var apiEnv = concat([
   { name: 'DATABASE_URL', secretRef: 'database-url' }
   { name: 'JWT_SECRET', secretRef: 'jwt-secret' }
   { name: 'CORS_ORIGINS', value: webUrl }
+  // Ensimmäinen omistajakäyttäjä (app/bootstrap.py); salasana vain Key Vaultissa.
+  { name: 'BOOTSTRAP_OWNER_EMAIL', value: 'omistaja@lappilog.local' }
+  { name: 'BOOTSTRAP_OWNER_PASSWORD', secretRef: 'owner-password' }
 ], concat(usesClaude ? [
   { name: 'ANTHROPIC_API_KEY', secretRef: 'anthropic-api-key' }
 ] : [], !empty(anthropicModel) ? [

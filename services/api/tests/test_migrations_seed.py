@@ -67,3 +67,27 @@ def test_production_settings_require_secrets(monkeypatch):
         Settings(APP_ENV="staging", JWT_SECRET="x" * 40)
     ok = Settings(APP_ENV="production", DATABASE_URL="postgresql://x/y", JWT_SECRET="x" * 40)
     assert ok.cors_origins == []
+
+
+def test_bootstrap_owner_idempotent_and_login(client, monkeypatch):
+    from app import bootstrap as b
+    email, pw = "Omistaja@Lappilog.local", "Bootstrap-Salasana-123"
+    first = b.bootstrap(email, pw)
+    second = b.bootstrap(email, "toinen-salasana-ei-vaihdu")
+    assert "user" in first["created"] and second["created"] == []
+    r = client.post("/api/auth/login", json={"email": email.lower(), "password": pw})
+    assert r.status_code == 200
+    projects = client.get("/api/projects", headers={"Authorization": f"Bearer {r.json()['token']}"}).json()
+    assert [p["name"] for p in projects].count("Testirakennus §17") == 1
+
+
+def test_bootstrap_skips_without_env_and_rejects_short(monkeypatch, capsys):
+    from app import bootstrap as b
+    monkeypatch.delenv("BOOTSTRAP_OWNER_EMAIL", raising=False)
+    monkeypatch.delenv("BOOTSTRAP_OWNER_PASSWORD", raising=False)
+    b.main()
+    assert "ohitettu" in capsys.readouterr().out
+    monkeypatch.setenv("BOOTSTRAP_OWNER_EMAIL", "a@b.local")
+    monkeypatch.setenv("BOOTSTRAP_OWNER_PASSWORD", "lyhyt")
+    with pytest.raises(SystemExit):
+        b.main()

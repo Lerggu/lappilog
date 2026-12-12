@@ -111,6 +111,8 @@ jobs:
           # Salasanassa vain URL-turvallisia merkkejä, Azuren sääntö: isoja, pieniä, numeroita ja erikoismerkki.
           has pg-admin-password || put pg-admin-password "Ll-$(openssl rand -hex 24)"
           has jwt-secret        || put jwt-secret "$(openssl rand -base64 48 | tr -d '\n')"
+          # Ensimmäisen omistajakäyttäjän salasana (omistaja@lappilog.local). Luetaan portaalista: Key Vault > Secrets.
+          has owner-password    || put owner-password "Lappi-$(openssl rand -hex 8)"
           pw=$(az keyvault secret show --vault-name "$KV" --name pg-admin-password --query value -o tsv)
           echo "::add-mask::$pw"
           url="postgresql+psycopg://${PG_USER}:${pw}@${PG_HOST}:5432/${PG_DB}?sslmode=require"
