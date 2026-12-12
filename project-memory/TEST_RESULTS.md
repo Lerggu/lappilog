@@ -26,3 +26,8 @@ sisäinen 18 872,58 €, asiakashinta 22 269,64 € (alv 0 %) / 27 948,40 € (a
 | 2026-12-12 | apps/web | `npm test` | 9 passed (pääagentti ajoi); lint/typecheck/build ok (agentin raportti) |
 | 2026-12-12 | e2e | `npx playwright test` | 1 passed (frontend-agentin raportti, oikea API) |
 | 2026-12-12 | GitHub Actions CI | ci.yml | vihreä commitissa cb5db0c |
+
+## 2026-12-12 vaihe 2 (commitin jälkeen)
+- engine: 567 passed
+- API: 376 passed (1 PyJWT-varoitus)
+- web: vitest 56 passed, lint/typecheck/build OK, e2e phase2 + smoke 1+1 passed (oma kanta)

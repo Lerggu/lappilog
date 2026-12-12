@@ -156,3 +156,21 @@ describe("uuden rakennuksen lomake", () => {
     expect(validateNewBuilding({ ...base, shape: "rectangle", main_depth_mm: undefined, roof_pitch_deg: 30 })).toBeNull();
   });
 });
+
+import { removeWall, removeWallMessage } from "@/lib/tools";
+import { toolIssueNotice } from "@/lib/store";
+
+describe("seinän poisto (BUG remove_wall)", () => {
+  it("allow_exterior lähetetään vain vahvistettaessa", () => {
+    expect(removeWall("W1", true).args).toEqual({ wall_id: "W1", remove_openings: true });
+    expect(removeWall("W1", true, true).args).toEqual({ wall_id: "W1", remove_openings: true, allow_exterior: true });
+  });
+  it("ulkoseinälle lisävaroitus", () => {
+    expect(removeWallMessage("W1", false)).not.toContain("voi poistaa katon");
+    expect(removeWallMessage("W1", true)).toContain("Ulkoseinän poisto muuttaa rakennuksen muodon vapaaksi ja voi poistaa katon");
+  });
+  it("FOOTPRINT_CLEARED näytetään ilmoituksena", () => {
+    expect(toolIssueNotice([{ code: "FOOTPRINT_CLEARED", message: "Muoto vapaa", severity: "info" }, { code: "X", message: "y" }])).toBe("Muoto vapaa");
+    expect(toolIssueNotice([])).toBeNull();
+  });
+});

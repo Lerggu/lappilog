@@ -30,9 +30,20 @@ export interface MaterialBalance {
   [k: string]: unknown;
 }
 
+/** Viewer / asiakasorganisaatio: vain asiakashinta (docs/API.md P1). Sisäiset kentät puuttuvat. */
+export interface CustomerCosts {
+  vat_pct: CostBreakdown["vat_pct"];
+  customer_total_excl_vat_eur: CostBreakdown["customer_total_excl_vat_eur"];
+  customer_total_incl_vat_eur: CostBreakdown["customer_total_incl_vat_eur"];
+  contains_example_prices: boolean;
+}
+export type MaterialCosts = CostBreakdown | CustomerCosts;
+
+export interface Page<T> { items: T[]; total: number | null }
+
 export interface Materials {
   cutting_plan: CuttingPlan;
-  costs: CostBreakdown | null;
+  costs: MaterialCosts | null;
   material_balance?: MaterialBalance | null;
   pricing?: { version?: string; is_example?: boolean; warning?: string | null } | null;
   cost_error?: string | null;
@@ -133,6 +144,8 @@ export interface QuotationData {
   contains_example_prices: boolean; example_price_notice?: string | null; disclaimer?: string | null; disclaimers?: string[];
   // vain sisäinen
   general_margin_pct?: string | number | null; internal_notes?: string | null; warnings?: string[];
+  /** Kentät, joiden tekstin AI on kirjoittanut (customer_name, notes, terms); vain sisäinen näkymä. */
+  ai_authored_fields?: string[];
 }
 
 export interface Quotation {

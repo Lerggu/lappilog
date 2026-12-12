@@ -8,3 +8,4 @@ Päivitetty: 2026-12-12 (pääagentti)
 - Tuotanto estetty: nousukorkeudet ja hirsisäännöt simuloituja, hinnat esimerkkejä (OPEN_QUESTIONS.md).
 - Azure: odottaa, että omistaja ajaa infra/bootstrap/setup-azure.sh Cloud Shellissä ja toimittaa client-id:t; ne kirjataan työnkulkuihin (proxy estää repon muuttujien asettamisen).
 - 2026-12-12: Staging toiminnassa; kirjautuminen omistaja@lappilog.local (salasana Key Vault: owner-password).
+- 2026-12-12: Vaihe 2 valmis luonnostilassa (D-009…D-011).

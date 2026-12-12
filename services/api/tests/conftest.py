@@ -72,7 +72,8 @@ def db(_db):
     s.close()
 
 
-def make_user(role: str = "owner", org_id: uuid.UUID | None = None, password: str = "salasana-123"):
+def make_user(role: str = "owner", org_id: uuid.UUID | None = None, password: str = "salasana-123",
+              kind: str = "manufacturer"):
     """Luo (organisaation ja) käyttäjän. Palauttaa (email, password, org_id)."""
     from app.auth import hash_password
     from app.db import SessionLocal
@@ -80,7 +81,7 @@ def make_user(role: str = "owner", org_id: uuid.UUID | None = None, password: st
     s = SessionLocal()
     try:
         if org_id is None:
-            org = Organization(name=f"Org {uuid.uuid4().hex[:6]}")
+            org = Organization(name=f"Org {uuid.uuid4().hex[:6]}", kind=kind)
             s.add(org)
             s.flush()
             org_id = org.id

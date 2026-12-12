@@ -74,6 +74,12 @@ interface State {
 
 let msgId = 1;
 
+/** Työkaluvastauksen info-issuet (esim. FOOTPRINT_CLEARED) ilmoituksena. */
+export function toolIssueNotice(issues: { code: string; message: string; severity?: string }[] | undefined): string | null {
+  const m = (issues ?? []).filter((i) => i.code === "FOOTPRINT_CLEARED").map((i) => i.message);
+  return m.length ? m.join(" ") : null;
+}
+
 function errText(e: unknown): string {
   return e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Tuntematon virhe";
 }
@@ -192,7 +198,10 @@ export const useStore = create<State>((set, get) => {
       }
       set({ busy: true, error: null });
       try {
-        apply(await backend.callTool(projectId, tool, args));
+        const r = await backend.callTool(projectId, tool, args);
+        apply(r);
+        const note = toolIssueNotice(r.issues);
+        if (note && !get().mock) set({ notice: [r.summary, note].filter(Boolean).join(" – ") });
         return true;
       } catch (e) {
         if (e instanceof ApiError && e.isLocked) {

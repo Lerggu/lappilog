@@ -579,7 +579,12 @@ class Simulator:
         if area_m2 <= 0:
             return f"Terassin pinta-ala {area_m2:g} m² ei kelpaa."
         W = dims[0]
-        depth = _round100(area_m2 * 1e6 / W)
+        want = area_m2 * 1e6 / W
+        depth = _round100(want)
+        for step in (50.0, 10.0, 1.0):      # BUG-019: ala ±1 % pyydetystä, karkein riittävä pyöristys
+            if abs(W * depth - area_m2 * 1e6) <= 0.01 * area_m2 * 1e6:
+                break
+            depth = round(want / step) * step
         args = self.terrace_args(0.0, -depth, W, depth, "south")
         if isinstance(args, str):
             return args
@@ -810,8 +815,9 @@ class Simulator:
         if ops:
             notes.append(f"Seinän aukot ({', '.join(ops)}) poistuvat samalla.")
         if w.get("kind", "exterior") == "exterior":
-            notes.append("Huom: poistettiin ulkoseinä, joten ulkoseinät eivät enää muodosta suljettua pohjaa. "
-                         "Voit kumota muutoksen.")
+            return Plan(reply=f"{w['id']} on ulkoseinä. Ulkoseinää en poista keskustelussa, koska se muuttaa "
+                              "rakennuksen muodon ja voi poistaa katon. Muuta muotoa tai mittoja, tai poista seinä "
+                              "pohjakuvasta vahvistuksen kanssa.")
         args: dict[str, Any] = {"wall_id": w["id"]}
         return Plan(steps=[Step("remove_wall", args, f"seinän {w['id']} poisto")], notes=notes)
 

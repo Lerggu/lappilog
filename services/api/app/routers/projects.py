@@ -119,6 +119,8 @@ def get_materials(project_id: str, kerf_mm: Optional[float] = Query(None, ge=0, 
     params = eng.cutting_params({"kerf_mm": kerf_mm, "end_allowance_mm": end_allowance_mm,
                                  "stock_length_mm": stock_length_mm})
     m = eng.materials_for(spec, model, eng.pricing(db, ctx.org_id, spec.manufacturer), params=params)
+    if not ctx.can_see_internal:      # luottamusraja (P1): vain asiakashinta
+        m = {**m, "costs": None if m["costs"] is None else svc._costs_summary(m["costs"], internal=False)}
     return {**m, "version": p.current_version}
 
 
@@ -129,7 +131,7 @@ def list_versions(project_id: str, ctx: Ctx = Depends(get_ctx), db: Session = De
                       .where(ProjectVersion.project_id == p.id).order_by(ProjectVersion.version.desc())).all()
     return [{"version": v.version, "event_id": str(v.event_id) if v.event_id else None,
              "tool": e.tool if e else None, "kind": e.kind if e else None, "source": e.source if e else None,
-             "summary": e.result_summary if e else None, "undone": e.undone if e else False,
+             "summary": svc.redact_summary(ctx, e.tool, e.result_summary) if e else None, "undone": e.undone if e else False,
              "status": v.status, "spec_hash": v.spec_hash,
              "created_by": str(v.created_by) if v.created_by else None,
              "created_at": v.created_at.isoformat() if v.created_at else None,
@@ -158,8 +160,8 @@ def list_events(project_id: str, limit: int = Query(100, ge=1, le=1000), ctx: Ct
     p = svc.get_project(db, ctx, project_id)
     evs = db.scalars(select(ToolEvent).where(ToolEvent.project_id == p.id).order_by(ToolEvent.seq.desc())
                      .limit(limit)).all()
-    return [{"id": str(e.id), "seq": e.seq, "tool": e.tool, "kind": e.kind, "source": e.source, "args": e.args,
-             "summary": e.result_summary, "changed_paths": e.changed_paths, "version_before": e.version_before,
+    return [{"id": str(e.id), "seq": e.seq, "tool": e.tool, "kind": e.kind, "source": e.source,
+             "args": svc.redact_args(ctx, e.args), "summary": svc.redact_summary(ctx, e.tool, e.result_summary), "changed_paths": e.changed_paths, "version_before": e.version_before,
              "version_after": e.version_after, "undone": e.undone, "redoable": e.redoable,
              "target_event_id": str(e.target_event_id) if e.target_event_id else None,
              "user_id": str(e.user_id) if e.user_id else None,

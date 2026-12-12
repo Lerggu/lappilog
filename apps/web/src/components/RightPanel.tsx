@@ -6,7 +6,7 @@ import { addOpening, removeOpening, setCornerType, setLock, setLogProfile, updat
 import { CORNER_OPTIONS, cornerGlyph } from "@/lib/corners";
 import { CostsView, CuttingPlanView } from "./Materials";
 import { NewBuildingSection, RoofSection, RoomsSection, TerraceEditor, TerracesSection } from "./PhaseTwoPanels";
-import { removeWall } from "@/lib/tools";
+import { removeWall, removeWallMessage } from "@/lib/tools";
 import type { CornerType, Issue } from "@/types";
 
 function Section({ title, children, open = true }: { title: string; children: ReactNode; open?: boolean }) {
@@ -138,10 +138,10 @@ function Selected() {
           </select>
         </label>
         <div>Paksuus {fmtMm(profileWidth(library, w.profile_id))}</div>
-        {w.kind === "interior" && (
+        {(
           <button data-testid="remove-wall-panel" disabled={busy || mock || role === "viewer"} className="text-red-700 border border-red-300 rounded px-2 py-1 hover:bg-red-50 disabled:opacity-40"
-            onClick={() => ask({ title: `Poista seinä ${w.id}?`, message: `Seinä ${w.id} ja sen aukot poistetaan. Muutos on kumottavissa (Kumoa).`, confirmLabel: "Poista seinä", danger: true,
-              onConfirm: () => { const c = removeWall(w.id, true); void runTool(c.tool, c.args, { lockedEntity: w }); } })}>Poista seinä</button>
+            onClick={() => ask({ title: `Poista seinä ${w.id}?`, message: removeWallMessage(w.id, w.kind === "exterior"), confirmLabel: "Poista seinä", danger: true,
+              onConfirm: () => { const c = removeWall(w.id, true, w.kind === "exterior"); void runTool(c.tool, c.args, { lockedEntity: w }); } })}>Poista seinä</button>
         )}
         {w.kind === "exterior" && <AddOpening key={w.id} wallId={w.id} length={wallLength(w)} />}
       </div>

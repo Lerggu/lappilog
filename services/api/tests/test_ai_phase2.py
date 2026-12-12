@@ -237,11 +237,11 @@ def test_remove_wall_and_unknown(ctx):
     assert ex.calls[-1] == ("remove_wall", {"wall_id": "W5"})
 
 
-def test_remove_exterior_wall_warns_and_lists_openings(ctx):
+def test_remove_exterior_wall_is_refused_in_chat(ctx):
     ex = FakeExecutor()
     r = chat("poista seinä W2", ex, ctx)["reply"]
-    assert ex.calls == [("remove_wall", {"wall_id": "W2"})]
-    assert "O2" in r and "ulkoseinä" in r
+    assert ex.calls == []   # ulkoseinän poisto vain käyttöliittymän vahvistuksella (QA BUG-017)
+    assert "ulkoseinä" in r
 
 
 def test_remove_terrace_and_opening(ctx):
@@ -503,3 +503,9 @@ def test_orientation_words_do_not_match_inside_words(ctx):
     ex = FakeExecutor()
     r = chat("lisää ikkuna mitä suosittelet", ex, ctx)["reply"]
     assert ex.calls == [] and "Mihin seinään" in r
+
+
+def test_ai_cannot_remove_exterior_wall():
+    from app.ai.policy import denied_args
+    assert "allow_exterior" in denied_args("remove_wall", "internal")
+    assert "allow_exterior" in denied_args("remove_wall", "customer")

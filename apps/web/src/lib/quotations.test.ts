@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  allowedActions, checkTotals, daysLeft, exampleNotice, fmtCents, fmtEurAny, fmtPct, needsRevision, scopeFromForm, EXAMPLE_PRICE_FALLBACK,
+  allowedActions, checkTotals, daysLeft, exampleNotice, fmtCents, fmtEurAny, fmtPct, needsRevision, scopeFromForm, isAiAuthored, EXAMPLE_PRICE_FALLBACK,
 } from "@/lib/quotations";
 import type { QuotationData } from "@/types";
 
@@ -46,9 +46,16 @@ describe("tilanapit ja tilat", () => {
     expect(allowedActions("owner", "reviewed")).toEqual(["send", "accept", "reject"]);
     expect(allowedActions("owner", "sent")).toEqual(["accept", "reject"]);
   });
-  it("designer ei voi tarkastaa eikä lähettää, mutta hyväksyy/hylkää", () => {
+  it("vain owner voi tehdä tilasiirtymät (P3); designer ja viewer eivät", () => {
     expect(allowedActions("designer", "draft")).toEqual([]);
-    expect(allowedActions("designer", "reviewed")).toEqual(["accept", "reject"]);
+    expect(allowedActions("designer", "reviewed")).toEqual([]);
+    expect(allowedActions("viewer", "sent")).toEqual([]);
+    expect(allowedActions("owner", "reviewed")).toEqual(["send", "accept", "reject"]);
+  });
+  it("AI-kirjoitettu kenttä tunnistetaan", () => {
+    expect(isAiAuthored({ ai_authored_fields: ["notes"] }, "notes")).toBe(true);
+    expect(isAiAuthored({ ai_authored_fields: ["notes"] }, "terms")).toBe(false);
+    expect(isAiAuthored({}, "notes")).toBe(false);
   });
   it("viewer ei saa nappeja; stale/expired/päätetyt eivät saa", () => {
     expect(allowedActions("viewer", "reviewed")).toEqual([]);

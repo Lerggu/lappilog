@@ -91,21 +91,45 @@ Tarjous sidotaan projektin versioon (`version`) ja `spec_hash`iin; mallin muutos
 | Metodi | Polku | Rooli | Kuvaus |
 |---|---|---|---|
 | POST | /api/projects/{id}/quotations | designer+ | luo tarjouksen nykyisestä versiosta (201, sisäinen näkymä) |
-| GET | /api/projects/{id}/quotations | kaikki | lista (uusin ensin); `?variant=customer\|internal` |
+| GET | /api/projects/{id}/quotations | kaikki | lista (uusin ensin), sivutettu `?limit=` (oletus 50, 1–200) `&offset=`; kokonaismäärä otsikossa `X-Total-Count`; `?variant=customer\|internal` |
 | GET | /api/projects/{id}/quotations/{qid} | kaikki | yksi tarjous; `?variant=` |
 | PATCH | /api/projects/{id}/quotations/{qid} | designer+ | muokkaus, vain `draft` (muuten 409 `INVALID_STATE`) |
 | POST | .../{qid}/review | owner | draft → reviewed (sisäinen tarkastus) |
 | POST | .../{qid}/send | owner | reviewed → sent (vain tila) |
-| POST | .../{qid}/accept | designer+ | reviewed/sent → accepted; body `{note?}` |
-| POST | .../{qid}/reject | designer+ | reviewed/sent → rejected; body `{note?}` |
+| POST | .../{qid}/accept | owner | reviewed/sent → accepted; body `{note?, acknowledge_example_prices?}`; esimerkkihintainen tarjous vaatii `acknowledge_example_prices: true`, muuten 409 `EXAMPLE_PRICES` |
+| POST | .../{qid}/reject | owner | reviewed/sent → rejected; body `{note?}` |
 | GET | .../{qid}/pdf | kaikki | PDF; `?variant=customer\|internal` (liite) |
 
 `variant`: oletus `internal` owner/designer-roolille ja `customer` viewer-roolille; viewerin `variant=internal` → 403.
 Asiakasversio ei sisällä kustannuksia, katteita, sisäisiä huomautuksia, moottorin CostBreakdownia eikä käyttäjätunnisteita
 (erillinen serialisointi `customer_data`; asiakas-PDF muodostetaan siitä). Muut organisaatiot: 404.
 
-Tilat: `draft`, `reviewed`, `sent`, `accepted`, `rejected`, `expired` (voimassaolo päättynyt; päivitetään luku- ja
-tilasiirtymäpyynnöissä), `stale` (malli muuttui), `superseded` (korvattu uudella revisiolla). Virheet: 409 `INVALID_STATE`,
+**Luottamusraja ja katselmoinnin korjaukset (vaihe 2, pääagentin päätökset P1–P8).**
+- P1 (BUG-013/014, SEC-025): sisäinen näkymä (kustannus, kate, sisäiset huomautukset) vain, kun organisaatio on
+  `manufacturer` ja rooli `owner`/`designer` (`Ctx.can_see_internal`). Viewer ja asiakasorganisaation (kind≠manufacturer)
+  käyttäjät saavat: `GET /materials` → `costs` vain `{vat_pct, customer_total_excl_vat_eur, customer_total_incl_vat_eur,
+  contains_example_prices}` (ei `internal_lines`, `internal_total_eur`, `margin_pct`); `GET /events` ja `/versions` →
+  `args`-kentästä poistetaan `internal_notes, margin_pct, vat_pct, manual_lines, line_margins` ja
+  `calculate_costs`/`generate_quotation`-tapahtumien `summary` korvataan neutraalilla tekstillä; työkalu
+  `calculate_costs` palauttaa vain asiakashinnan (myös AI:n asiakaskanavassa); tarjouksen variantti on aina `customer`
+  (`variant=internal` → 403, myös luonti/PATCH/siirtymien vastaukset). REST: `margin_pct`, `internal_notes`,
+  `manual_lines`, `line_margins` (POST/PATCH/`generate_quotation`-työkalu) vain näille rooleille, muuten 403.
+- P2 (BUG-015): viewer näkee vain tilat `reviewed, sent, accepted, rejected, expired`; muut → listasta pois, yksittäinen
+  haku ja PDF → 404.
+- P3 (BUG-016, SEC-028): `accept`/`reject` vain `owner`; `accept` + esimerkkihinnat → `acknowledge_example_prices: true`
+  (kuittaus kirjataan auditiin) tai 409 `EXAMPLE_PRICES`. Tilasiirrot ja PATCH lukitsevat projektirivin (`SELECT … FOR UPDATE`).
+- P4 (BUG-020): `stale` vain jos `spec_hash` muuttuu (versionumero ei riitä); tila lasketaan luettaessa lennossa ja
+  tallennetaan, kun kirjoittava pyyntö (siirtymä/PATCH) kohtaa muuttuneen mallin.
+- P5 (BUG-021, SEC-027): `manual_lines` ≤ 50 riviä, `quantity` ≤ 100 000, `unit_cost_eur` ≤ 10 000 000, rivin
+  `margin_pct` ≤ 300; tarjouksen loppusumma ≤ 999 999 999 999 € → muuten 422 `VALIDATION_ERROR` ennen tietokantaa.
+- P6 (SEC-029/030): enintään 200 tarjousta/projekti (409 `LIMIT`); `valid_until` ≤ tänään + 365 pv; GET-pyynnöt eivät kirjoita
+  (`expired` ja `stale` lasketaan vastaukseen, kantaan vasta kirjoittavassa pyynnössä).
+- P8 (SEC-031): AI:n asettamat asiakkaalle näkyvät tekstit (`customer_name`, `notes`, `terms`) merkitään kenttään
+  `data.ai_authored_fields` (vain sisäinen näkymä) ja varoitukseen `AI_AUTHORED_TEXT` ("AI:n kirjoittama teksti –
+  tarkasta"); ihmisen PATCH poistaa merkinnän kyseiseltä kentältä. Asiakaskanavassa AI ei saa asettaa `terms` (ARG_NOT_ALLOWED).
+
+Tilat: `draft`, `reviewed`, `sent`, `accepted`, `rejected`, `expired` (voimassaolo päättynyt; lasketaan lukiessa, tallennetaan
+tilasiirtymä- ja muokkauspyynnöissä), `stale` (malli muuttui), `superseded` (korvattu uudella revisiolla). Virheet: 409 `INVALID_STATE`,
 `STALE`, `EXPIRED`; 403 rooli; 422 `VALIDATION_ERROR`. Jokainen siirtymä kirjataan `audit_logs`iin
 (`quotation.create|update|review|send|accept|reject|expire|stale|supersede|pdf`).
 

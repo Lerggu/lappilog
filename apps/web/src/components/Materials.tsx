@@ -84,6 +84,7 @@ export function CostsView() {
   const materials = useStore((s) => s.materials);
   const loading = useStore((s) => s.materialsLoading);
   const costs = materials?.costs;
+  const internal = costs && "internal_lines" in costs && Array.isArray(costs.internal_lines) ? costs : null;
   if (!costs) {
     if (loading) return <Loading />;
     return <p className="text-sm text-slate-500">{materials?.cost_error ? `Kustannuksia ei voitu laskea: ${materials.cost_error}` : "Kustannustietoja ei ole saatavilla."}</p>;
@@ -96,9 +97,9 @@ export function CostsView() {
           {(materials?.pricing?.warning ?? "Sisältää ESIMERKKIHINTOJA – ei todellisia hintoja").replace(/\.$/, "")}. Rivit on merkitty tunnisteella ESIMERKKIHINTA.
         </div>
       )}
-      <table className="w-full text-xs">
+      {internal && (<table className="w-full text-xs">
         <tbody>
-          {costs.internal_lines.map((l, i) => (
+          {internal.internal_lines.map((l, i) => (
             <tr key={i} className="border-b">
               <td className="py-0.5 pr-1">{l.description}{l.is_example_price && <span className="ml-1 text-[9px] bg-amber-200 text-amber-900 rounded px-1">ESIMERKKIHINTA</span>}</td>
               <td className="text-right whitespace-nowrap">{l.quantity.toLocaleString("fi-FI", { maximumFractionDigits: 3 })} {l.unit}</td>
@@ -106,10 +107,10 @@ export function CostsView() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table>)}
       <dl className="grid grid-cols-2 gap-x-2">
-        <dt>Sisäinen kustannus</dt><dd className="text-right">{fmtEur(costs.internal_total_eur)}</dd>
-        <dt>Kate</dt><dd className="text-right">{costs.margin_pct} %</dd>
+        {internal && <><dt>Sisäinen kustannus</dt><dd className="text-right">{fmtEur(internal.internal_total_eur)}</dd>
+        <dt>Kate</dt><dd className="text-right">{internal.margin_pct} %</dd></>}
         <dt>Asiakashinta (ALV 0 %)</dt><dd className="text-right">{fmtEur(costs.customer_total_excl_vat_eur)}</dd>
         <dt className="font-medium">Asiakashinta (ALV {costs.vat_pct} %)</dt><dd className="text-right font-medium">{fmtEur(costs.customer_total_incl_vat_eur)}</dd>
       </dl>

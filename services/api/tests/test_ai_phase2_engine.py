@@ -171,7 +171,10 @@ def test_chat_example_logs_every_tool_call_as_ai_event(client, owner, project):
     assert after["spec"]["terraces"] == [] and len(after["spec"]["floors"][0]["rooms"]) == 4
 
 
-def test_chat_phase2_commands_and_quote(client, owner, project):
+def test_chat_phase2_commands_and_quote(client, owner, project, db):
+    from app.db.models import Organization
+    db.get(Organization, owner["org_id"]).kind = "customer"      # asiakaskanava (org.kind != manufacturer)
+    db.commit()
     h, pid = owner["headers"], project["id"]
 
     def chat(msg):

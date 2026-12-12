@@ -15,6 +15,9 @@ INTERNAL_KEYS = ("cost_cents", "unit_cost_eur", "margin_pct", "margin_cents", "m
                  "reviewed_by", "created_by", "sent_by", "decided_by", "source_category", "unit_price_eur")
 
 
+ACK = {"acknowledge_example_prices": True}
+
+
 def P(pid):
     return f"/api/projects/{pid}"
 
@@ -223,8 +226,10 @@ def test_patch_margins_manual_lines_and_totals(client, owner, project):
     assert client.patch(Q(pid, q["id"]), headers=h, json={"line_margins": {"E9999": "5"}}).status_code == 422
     assert client.patch(Q(pid, q["id"]), headers=h, json={"valid_until": "2000-01-01"}).status_code == 422
     assert client.patch(Q(pid, q["id"]), headers=h, json={"valid_until": "2099-01-01", "valid_days": 3}).status_code == 422
-    r = client.patch(Q(pid, q["id"]), headers=h, json={"valid_until": "2099-01-01"})
-    assert r.json()["valid_until"] == "2099-01-01"
+    assert client.patch(Q(pid, q["id"]), headers=h, json={"valid_until": "2099-01-01"}).status_code == 422   # > 365 pv
+    ok = (date.today() + timedelta(days=300)).isoformat()
+    r = client.patch(Q(pid, q["id"]), headers=h, json={"valid_until": ok})
+    assert r.json()["valid_until"] == ok
 
 
 def test_patch_only_draft_and_roles(client, owner, designer, viewer, project):
@@ -259,7 +264,9 @@ def test_state_machine_happy_path_and_audit(client, owner, designer, viewer, pro
     r = client.post(Q(pid, qid, "/send"), headers=h)
     assert r.status_code == 200 and r.json()["status"] == "sent" and r.json()["sent_at"]
     assert client.post(Q(pid, qid, "/accept"), headers=viewer["headers"]).status_code == 403
-    r = client.post(Q(pid, qid, "/accept"), headers=designer["headers"], json={"note": "Puhelimessa sovittu"})
+    assert client.post(Q(pid, qid, "/accept"), headers=designer["headers"], json=ACK).status_code == 403   # P3
+    assert code(client.post(Q(pid, qid, "/accept"), headers=h)) == "EXAMPLE_PRICES"                        # P3
+    r = client.post(Q(pid, qid, "/accept"), headers=h, json={"note": "Puhelimessa sovittu", **ACK})
     assert r.status_code == 200 and r.json()["status"] == "accepted" and r.json()["decision_note"]
     for act in ("review", "send", "accept", "reject"):
         assert client.post(Q(pid, qid, "/" + act), headers=h).status_code == 409
@@ -272,7 +279,7 @@ def test_accept_from_reviewed_and_reject(client, owner, project):
     a, b = mk(client, h, pid), mk(client, h, pid)
     for x in (a, b):
         client.post(Q(pid, x["id"], "/review"), headers=h)
-    assert client.post(Q(pid, a["id"], "/accept"), headers=h).json()["status"] == "accepted"
+    assert client.post(Q(pid, a["id"], "/accept"), headers=h, json=ACK).json()["status"] == "accepted"
     assert client.post(Q(pid, b["id"], "/reject"), headers=h, json={"note": "Liian kallis"}).json()["status"] == "rejected"
     assert client.post(Q(pid, mk(client, h, pid)["id"], "/reject"), headers=h).status_code == 409   # draft ei hylättävissä
 
@@ -284,7 +291,7 @@ def test_model_change_marks_open_quotations_stale_and_blocks_transitions(client,
     for x in (s_, acc):
         client.post(Q(pid, x["id"], "/review"), headers=h)
     client.post(Q(pid, s_["id"], "/send"), headers=h)
-    client.post(Q(pid, acc["id"], "/accept"), headers=h)
+    client.post(Q(pid, acc["id"], "/accept"), headers=h, json=ACK)
     assert tool(client, h, pid, "set_roof_pitch", {"pitch_deg": 25}).status_code == 200
     st = {x["id"]: x["status"] for x in client.get(P(pid) + "/quotations", headers=h).json()}
     assert st == {d["id"]: "stale", r_["id"]: "stale", s_["id"]: "stale", acc["id"]: "accepted"}
@@ -338,6 +345,7 @@ def test_customer_variant_hides_internal_data(client, owner, viewer, project):
     q = mk(client, h, pid, internal_notes="SALAINEN-MARGINAALI", notes="julkinen", margin_pct="33",
            manual_lines=[{"category": "other", "description": "Käsin", "quantity": "1", "unit": "kpl",
                           "unit_cost_eur": "10", "margin_pct": "77"}])
+    client.post(Q(pid, q["id"], "/review"), headers=h)          # P2: katselija näkee vain tarkastetut
     internal = client.get(Q(pid, q["id"]), headers=h)
     assert internal.json()["variant"] == "internal" and "cost_cents" in keys_in(internal.json())
     for headers, url in ((h, Q(pid, q["id"]) + "?variant=customer"), (viewer["headers"], Q(pid, q["id"])),
@@ -368,6 +376,7 @@ def test_pdf_variants_and_customer_pdf_gets_customer_view(client, owner, viewer,
     from app.routers import quotations as router_mod
     h, pid = owner["headers"], project["id"]
     q = mk(client, h, pid, internal_notes="SALAINEN", terms="Ehdot", delivery_scope={"code": "turnkey", "label": "Avaimet käteen"})
+    client.post(Q(pid, q["id"], "/review"), headers=h)
     seen = []
     real = router_mod.quotation_pdf
     monkeypatch.setattr(router_mod, "quotation_pdf", lambda **kw: (seen.append(kw["view"]), real(**kw))[1])

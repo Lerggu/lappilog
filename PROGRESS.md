@@ -10,3 +10,5 @@
 - Nurkkatyypit: lohenpyrstönurkka (dovetail) ja citynurkka (city) lisätty ristinurkan, lyhytnurkan ja jiirinurkan rinnalle; lähteet docs/LOG_RULES.md, mitat simuloituja (OQ-V-009…011). Testit: engine 461, API 245, web 13.
 - Azure staging: perusta, Key Vault ja konttikuvat luotu; tietokanta siirretty Pohjois-Eurooppaan kapasiteettipulan vuoksi.
 - 2026-12-12: Staging toimii (ajo 48999325325 vihreä, savutesti /healthz OK). Web: https://lappilog-web.blackbush-e0f74109.swedencentral.azurecontainerapps.io. Ensimmäinen omistaja omistaja@lappilog.local luodaan käynnistyksessä (app/bootstrap.py), salasana Key Vaultin owner-password-salaisuudessa.
+
+- 2026-12-12 Vaihe 2 (ammattisuunnittelu) toteutettu luonnostilassa: L/T/U-muodot, väliseinät T- ja X-liitoksin, katot (harja siivittäin, pulpetti, tasakatto) pinta-aloineen, terassit, huonealat, julkisivut mittaviivoin ja otsikkolohkoin, pysty- ja vaakaleikkaukset, tarjoukset v2 (tilakone, kate, ALV, asiakas/sisäinen PDF). Riippumaton QA (BUG-013…022) ja tietoturva (SEC-025…031) katselmoitu ja korjattu. Testit: engine 567, API 376, web 56 + e2e.

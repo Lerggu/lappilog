@@ -1,4 +1,5 @@
 """Migraatiot tyhjään kantaan ja takaisin; siemen on idempotentti eikä aja tuotannossa."""
+import uuid
 import os
 
 import pytest
@@ -89,5 +90,21 @@ def test_bootstrap_skips_without_env_and_rejects_short(monkeypatch, capsys):
     assert "ohitettu" in capsys.readouterr().out
     monkeypatch.setenv("BOOTSTRAP_OWNER_EMAIL", "a@b.local")
     monkeypatch.setenv("BOOTSTRAP_OWNER_PASSWORD", "lyhyt")
+    monkeypatch.delenv("BOOTSTRAP_ENABLED", raising=False)
+    b.main()                                         # SEC-026: ilman BOOTSTRAP_ENABLED=true ei tehdä mitään
+    assert "BOOTSTRAP_ENABLED" in capsys.readouterr().out
+    monkeypatch.setenv("BOOTSTRAP_ENABLED", "true")
     with pytest.raises(SystemExit):
         b.main()
+
+
+def test_bootstrap_password_rotation_only_when_requested(client):
+    from app import bootstrap as b
+    email = f"rot-{uuid.uuid4().hex[:6]}@example.test"
+    b.bootstrap(email, "vanha-salasana-12")
+    b.bootstrap(email, "uusi-salasana-123")                          # ei kiertoa: vanha pätee yhä
+    assert client.post("/api/auth/login", json={"email": email, "password": "vanha-salasana-12"}).status_code == 200
+    out = b.bootstrap(email, "uusi-salasana-123", rotate=True)
+    assert "password_rotated" in out["created"]
+    assert client.post("/api/auth/login", json={"email": email, "password": "vanha-salasana-12"}).status_code == 401
+    assert client.post("/api/auth/login", json={"email": email, "password": "uusi-salasana-123"}).status_code == 200

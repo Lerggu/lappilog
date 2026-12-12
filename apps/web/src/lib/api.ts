@@ -1,6 +1,6 @@
 import { formatApiError } from "./errors";
 import type {
-  Quotation, QuotationAction, QuotationCreateBody, QuotationPatchBody, QuotationVariant,
+  Page, Quotation, QuotationAction, QuotationCreateBody, QuotationPatchBody, QuotationVariant,
   ChatResponse, Library, Materials, Project, ProjectDetail, ToolName, ToolResult, VersionEntry,
   GeneratedModel,
 } from "@/types";
@@ -46,7 +46,7 @@ async function parseError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, code, formatApiError(res.status, code, message, detail), detail);
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function requestFull<T>(method: string, path: string, body?: unknown): Promise<{ data: T; total: number | null }> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const tok = getToken();
@@ -58,8 +58,14 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(0, "NETWORK", "Palvelimeen ei saatu yhteyttä");
   }
   if (!res.ok) throw await parseError(res);
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  const th = res.headers.get("X-Total-Count");
+  const total = th != null && th !== "" && Number.isFinite(Number(th)) ? Number(th) : null;
+  if (res.status === 204) return { data: undefined as T, total };
+  return { data: (await res.json()) as T, total };
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return (await requestFull<T>(method, path, body)).data;
 }
 
 export type ExportKind = "logs.csv" | "cutting.csv" | "report.pdf" | "model.json" | "purchase-order-draft.pdf";
@@ -80,11 +86,11 @@ export interface Backend {
   callTool(id: string, tool: ToolName, args: Record<string, unknown>): Promise<ToolResult>;
   chat(id: string, message: string): Promise<ChatResponse>;
   getLibrary(manufacturer: string): Promise<Library>;
-  listQuotations(id: string, variant?: QuotationVariant): Promise<Quotation[]>;
+  listQuotations(id: string, variant?: QuotationVariant, paging?: { limit?: number; offset?: number }): Promise<Page<Quotation>>;
   createQuotation(id: string, body: QuotationCreateBody): Promise<Quotation>;
   getQuotation(id: string, qid: string, variant?: QuotationVariant): Promise<Quotation>;
   patchQuotation(id: string, qid: string, body: QuotationPatchBody): Promise<Quotation>;
-  quotationAction(id: string, qid: string, action: QuotationAction, note?: string): Promise<Quotation>;
+  quotationAction(id: string, qid: string, action: QuotationAction, opts?: { note?: string; acknowledgeExamplePrices?: boolean }): Promise<Quotation>;
   quotationPdfUrl(id: string, qid: string, variant: QuotationVariant): string;
   exportUrl(id: string, kind: ExportKind): string;
 }
@@ -112,15 +118,24 @@ export const realBackend: Backend = {
   callTool: (id, tool, args) => request("POST", `${P(id)}/tools/${tool}`, args),
   chat: (id, message) => request("POST", `${P(id)}/chat`, { message }),
   getLibrary: (m) => request("GET", `/api/library/${encodeURIComponent(m)}`),
-  listQuotations: async (id, variant) => {
-    const r = await request<Quotation[] | { quotations: Quotation[] }>("GET", `${P(id)}/quotations${variant ? `?variant=${variant}` : ""}`);
-    return Array.isArray(r) ? r : r.quotations;
+  listQuotations: async (id, variant, paging) => {
+    const q = new URLSearchParams();
+    if (variant) q.set("variant", variant);
+    if (paging?.limit != null) q.set("limit", String(paging.limit));
+    if (paging?.offset != null) q.set("offset", String(paging.offset));
+    const qs = q.toString();
+    const { data: r, total } = await requestFull<Quotation[] | { quotations: Quotation[] }>("GET", `${P(id)}/quotations${qs ? `?${qs}` : ""}`);
+    return { items: Array.isArray(r) ? r : r.quotations, total };
   },
   createQuotation: (id, body) => request("POST", `${P(id)}/quotations`, body),
   getQuotation: (id, qid, variant) => request("GET", `${P(id)}/quotations/${encodeURIComponent(qid)}${variant ? `?variant=${variant}` : ""}`),
   patchQuotation: (id, qid, body) => request("PATCH", `${P(id)}/quotations/${encodeURIComponent(qid)}`, body),
-  quotationAction: (id, qid, action, note) =>
-    request("POST", `${P(id)}/quotations/${encodeURIComponent(qid)}/${action}`, note ? { note } : action === "accept" || action === "reject" ? {} : undefined),
+  quotationAction: (id, qid, action, opts) => {
+    const body: Record<string, unknown> = {};
+    if (opts?.note) body.note = opts.note;
+    if (action === "accept" && opts?.acknowledgeExamplePrices) body.acknowledge_example_prices = true;
+    return request("POST", `${P(id)}/quotations/${encodeURIComponent(qid)}/${action}`, action === "accept" || action === "reject" || opts?.note ? body : undefined);
+  },
   quotationPdfUrl: (id, qid, variant) => `${API_URL}${P(id)}/quotations/${encodeURIComponent(qid)}/pdf?variant=${variant}`,
   exportUrl: (id, kind) => `${API_URL}${P(id)}/export/${kind}`,
 };

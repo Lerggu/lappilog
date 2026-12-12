@@ -57,6 +57,12 @@ class Ctx:
     def can_edit(self) -> bool:
         return self.role in ("owner", "designer")
 
+    @property
+    def can_see_internal(self) -> bool:
+        """Luottamusraja (pääagentin päätös P1): sisäiset kustannukset/kate vain valmistajaorganisaation owner/designer-roolille.
+        Viewer-rooli ja asiakasorganisaatio (kind != manufacturer) saavat vain asiakashinnan."""
+        return self.can_edit and getattr(self.org, "kind", None) == "manufacturer"
+
 
 def _unauth(msg: str = "Kirjautuminen vaaditaan.") -> ApiError:
     e = ApiError(401, "UNAUTHORIZED", msg)

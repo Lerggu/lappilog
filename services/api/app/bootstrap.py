@@ -1,8 +1,9 @@
 """Ensimmäisen omistajakäyttäjän luonti pilviympäristössä (idempotentti).
 
 Ajetaan kontin käynnistyksessä migraatioiden jälkeen: `python -m app.bootstrap`.
-Toimii vain, jos BOOTSTRAP_OWNER_EMAIL ja BOOTSTRAP_OWNER_PASSWORD on asetettu (salasana Key Vaultista).
-Olemassa olevan käyttäjän salasanaa ei koskaan muuteta. Stagingissa luodaan lisäksi §17-testirakennusprojekti.
+Toimii vain, jos BOOTSTRAP_ENABLED=true sekä BOOTSTRAP_OWNER_EMAIL ja BOOTSTRAP_OWNER_PASSWORD on asetettu
+(salasana Key Vaultista). Olemassa olevan käyttäjän salasanaa EI muuteta, paitsi jos BOOTSTRAP_ROTATE=true
+(salasanan kierto: päivittää vain bootstrap-käyttäjän salasanan). Stagingissa luodaan lisäksi §17-testirakennusprojekti.
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ ORG_NAME = "Lappilog"
 DEMO_PROJECT = "Testirakennus §17"
 
 
-def bootstrap(email: str, password: str) -> dict:
+def bootstrap(email: str, password: str, rotate: bool = False) -> dict:
     s = get_settings()
     db = SessionLocal()
     try:
@@ -34,6 +35,9 @@ def bootstrap(email: str, password: str) -> dict:
             db.add(user)
             db.flush()
             created.append("user")
+        elif rotate:
+            user.password_hash = hash_password(password)
+            created.append("password_rotated")
         org = db.scalar(select(Organization).where(Organization.name == ORG_NAME).order_by(Organization.created_at))
         if org is None:
             org = Organization(name=ORG_NAME, kind="manufacturer")
@@ -60,6 +64,9 @@ def bootstrap(email: str, password: str) -> dict:
 
 
 def main() -> None:
+    if os.environ.get("BOOTSTRAP_ENABLED", "").strip().lower() != "true":
+        print("Bootstrap ohitettu (BOOTSTRAP_ENABLED ei ole true).")
+        return
     email = os.environ.get("BOOTSTRAP_OWNER_EMAIL", "").strip()
     password = os.environ.get("BOOTSTRAP_OWNER_PASSWORD", "")
     if not email or not password:
@@ -67,7 +74,8 @@ def main() -> None:
         return
     if len(password) < 12:
         raise SystemExit("BOOTSTRAP_OWNER_PASSWORD on liian lyhyt (vähintään 12 merkkiä).")
-    out = bootstrap(email, password)
+    rotate = os.environ.get("BOOTSTRAP_ROTATE", "").strip().lower() == "true"
+    out = bootstrap(email, password, rotate)
     print(f"Bootstrap valmis: {out['user']} luotu: {out['created'] or 'ei mitään (jo olemassa)'}", file=sys.stdout)
 
 

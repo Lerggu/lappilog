@@ -66,7 +66,7 @@ export const mockBackend: Backend = {
     return m;
   },
   async getVersions() { return [{ version: 1, summary: "Esittelyfixture", current: true }]; },
-  async listQuotations() { return []; },
+  async listQuotations() { return { items: [], total: 0 }; },
   quotationPdfUrl() { return "#"; },
   async createQuotation() { throw noServer(); },
   async getQuotation() { throw noServer(); },

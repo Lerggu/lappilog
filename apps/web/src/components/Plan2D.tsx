@@ -5,7 +5,7 @@ import {
   allOpenings, allWalls, constrainAxis, dragOffset, fmtM2, fmtMm, openingPlanRect, planViewBounds, polygonCentroid, profileWidth,
   projectOnWall, snapPoint, wallDir, wallLength, wallPlanRect,
 } from "@/lib/geometry";
-import { addInteriorWall, moveOpening, removeWall } from "@/lib/tools";
+import { addInteriorWall, moveOpening, removeWall, removeWallMessage } from "@/lib/tools";
 
 const pts = (poly: [number, number][]) => poly.map(([x, y]) => `${x},${-y}`).join(" ");
 
@@ -51,12 +51,15 @@ export default function Plan2D() {
     setFirst(null); setDrawing(false); setCursor(null);
     void runTool(c.tool, c.args);
   };
-  const askRemove = (id: string) => ask({
+  const askRemove = (id: string) => {
+    const w = spec.floors.flatMap((f) => f.walls).find((x) => x.id === id);
+    const ext = w?.kind === "exterior";
+    ask({
     title: `Poista seinä ${id}?`,
-    message: `Seinä ${id} ja sen aukot poistetaan. Muutos on kumottavissa (Kumoa).`,
+    message: removeWallMessage(id, ext),
     confirmLabel: "Poista seinä", danger: true,
-    onConfirm: () => { const c = removeWall(id, true); void runTool(c.tool, c.args, { lockedEntity: spec.floors.flatMap((f) => f.walls).find((w) => w.id === id) }); },
-  });
+    onConfirm: () => { const c = removeWall(id, true, ext); void runTool(c.tool, c.args, { lockedEntity: w }); },
+  }); };
 
   return (
     <div className="h-full w-full relative">
@@ -176,7 +179,7 @@ export default function Plan2D() {
             {drawing ? "Peruuta piirto (Esc)" : "Piirrä väliseinä"}
           </button>
         )}
-        {canEdit && selWall?.kind === "interior" && (
+        {canEdit && selWall && (
           <button data-testid="remove-wall" disabled={busy} onClick={() => askRemove(selWall.id)} className="border border-red-300 text-red-700 bg-white/90 rounded px-2 py-1 disabled:opacity-40">
             Poista seinä {selWall.id}
           </button>

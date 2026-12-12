@@ -140,9 +140,10 @@ def test_remove_wall_and_openings_and_lock():
     m = generate_model(out.spec, LIB)
     assert not any(j.kind == JointKind.t_joint for j in m.joints)
     with pytest.raises(ToolError) as e:
-        apply_tool(s, "remove_wall", {"wall_id": "W1", "remove_openings": False}, library=LIB)
+        apply_tool(s, "remove_wall", {"wall_id": "W1", "remove_openings": False, "allow_exterior": True},
+                   library=LIB)
     assert e.value.code == "VALIDATION_ERROR" and "D1" in e.value.message
-    out = apply_tool(s, "remove_wall", {"wall_id": "W2"}, library=LIB)
+    out = apply_tool(s, "remove_wall", {"wall_id": "W2", "allow_exterior": True}, library=LIB)
     assert all(o.wall_id != "W2" for o in out.spec.floors[0].openings) and "O2" in out.summary
     locked = apply_tool(s, "set_lock", {"target": "wall", "id": "W5"}, library=LIB).spec
     with pytest.raises(ToolError) as e:

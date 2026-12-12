@@ -17,6 +17,7 @@ from typing import Optional
 from .geometry import (Topology, WallGeom, WallLayout, analyze_topology, build_wall_geoms, compute_layouts,
                        drop_overlapping_walls,
                        fmt_mm)
+from .geometry.polygons import exterior_loop
 from .geometry.roof import GableRegion, RoofComputation, compute_roof
 from .logs.corners import CORNER_RULES
 from .logs.params import DEFAULT_PARAMS, LogRuleParams
@@ -234,6 +235,20 @@ def prepare(spec: BuildingSpec, lib: Library, params: LogRuleParams = DEFAULT_PA
         roof_comp = compute_roof(spec, fp0.geoms, fp0.topo, fp0.layouts)
         fp0.roof_regions = roof_comp.regions
         issues += roof_comp.issues
+    ext0 = [g for g in floors[0].geoms if g.is_exterior] if floors else []
+    if ext0:
+        # BUG-017: avoin tai muu kuin yksi suljettu ulkokehä näkyy issuena (ei vain työkalun viestissä).
+        loop = exterior_loop([((g.wall.start.x, g.wall.start.y), (g.wall.end.x, g.wall.end.y), g.thickness)
+                              for g in ext0])
+        if loop is None:
+            _issue(issues, "EXTERIOR_PERIMETER_OPEN", Severity.warning,
+                   "Ulkoseinät eivät muodosta yhtä suljettua akselinsuuntaista kehää (esim. ulkoseinä poistettu); "
+                   "huoneiden, väliseinien ja terassien sijaintia rakennukseen nähden ei tarkisteta.", spec.id)
+        if roof_comp is None or roof_comp.result is None:
+            # BUG-017: katon puuttuminen ei saa pudottaa hintaa hiljaa.
+            _issue(issues, "ROOF_NOT_GENERATED", Severity.warning,
+                   f"Kattoa ({spec.roof.type.value}) ei muodostettu ulkoseinien perusteella (ks. muut katon "
+                   "varoitukset); katon pinta-ala ja kustannukset puuttuvat laskelmista.", spec.id)
 
     return Prepared(floors, issues, roof_comp)
 

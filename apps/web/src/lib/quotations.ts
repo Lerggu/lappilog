@@ -37,14 +37,17 @@ export const STATUS_FI: Record<QuotationStatus, { label: string; cls: string }> 
   superseded: { label: "Korvattu uudella", cls: "bg-slate-100 text-slate-500" },
 };
 
-/** Sallitut tilanapit roolin ja tilan mukaan (docs/API.md: review/send owner; accept/reject designer+). */
+/** Sallitut tilanapit roolin ja tilan mukaan (docs/API.md P3: kaikki siirtymät vain owner). */
 export function allowedActions(role: Role | null, status: QuotationStatus): QuotationAction[] {
   const out: QuotationAction[] = [];
   if (role === "owner" && status === "draft") out.push("review");
   if (role === "owner" && status === "reviewed") out.push("send");
-  if ((role === "owner" || role === "designer") && (status === "reviewed" || status === "sent")) out.push("accept", "reject");
+  if (role === "owner" && (status === "reviewed" || status === "sent")) out.push("accept", "reject");
   return out;
 }
+
+export const AI_TEXT_WARNING = "AI:n kirjoittama teksti – tarkasta";
+export const isAiAuthored = (d: Pick<QuotationData, "ai_authored_fields">, field: string) => !!d.ai_authored_fields?.includes(field);
 
 export const ACTION_FI: Record<QuotationAction, string> = {
   review: "Merkitse tarkastetuksi", send: "Merkitse lähetetyksi", accept: "Hyväksy", reject: "Hylkää",

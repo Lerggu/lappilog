@@ -90,13 +90,11 @@ def _new_version(db: Session, ctx: Ctx, project: Project, spec: BuildingSpec, ev
 
 def mark_drafts_stale(db: Session, project: Project, current_version: int) -> None:
     """Suunnitelman muutos mitätöi aiemmista versioista tehdyt avoimet luonnokset (CLAUDE.md §14, BUG-008):
-    draft-tilaiset tilausluonnokset → stale; avoimet tarjoukset (draft/reviewed/sent) → stale.
-    Vanhentunutta luonnosta/tarjousta ei voi hyväksyä. Hyväksytty/hylätty tarjous säilyy ennallaan."""
+    draft-tilaiset tilausluonnokset → stale. Tarjoukset eivät ole enää tässä: tarjous vanhenee vain, jos
+    spec_hash muuttuu (BUG-020); tila lasketaan lukiessa lennossa (quotations.current_hash) ja tallennetaan
+    kirjoittavassa pyynnössä (_ensure_current). Hyväksytty/hylätty tarjous säilyy ennallaan."""
     db.execute(update(PurchaseOrder).where(PurchaseOrder.project_id == project.id, PurchaseOrder.status == "draft",
                                            PurchaseOrder.version < current_version).values(status="stale"))
-    db.execute(update(Quotation).where(Quotation.project_id == project.id,
-                                       Quotation.status.in_(("draft", "reviewed", "sent")),
-                                       Quotation.version < current_version).values(status="stale"))
 
 
 def create_project(db: Session, ctx: Ctx, name: str, template: str = "test_building",
@@ -161,6 +159,11 @@ def run_tool(db: Session, ctx: Ctx, project_id: str, name: str, raw_args: Option
     if source == "ai":
         confirm = False   # AI ei koskaan vahvista lukitun muutoksen
     td = TOOLS[name]
+    if name == "generate_quotation" and not ctx.can_see_internal:
+        bad = sorted(k for k in ("margin_pct", "internal_notes") if k in args)
+        if bad:
+            raise ApiError(403, "FORBIDDEN", f"Kenttiä {', '.join(bad)} voi asettaa vain valmistajaorganisaation "
+                                             "omistaja tai suunnittelija.")
     # Oikeus/olemassaolo ensin (404 ennen 422:ta, BUGS OBS-3); projektirivi lukitaan transaktion ajaksi.
     project = get_project(db, ctx, project_id, for_update=True)
     parsed = validate_args(name, args)
@@ -199,13 +202,31 @@ def run_tool(db: Session, ctx: Ctx, project_id: str, name: str, raw_args: Option
 
     # laskentatyökalu: ei uutta versiota
     model = eng.model_for(spec)
-    summary, result = _compute(db, ctx, project, pv, spec, model, name, parsed)
+    summary, result = _compute(db, ctx, project, pv, spec, model, name, parsed, source=source)
     ev = _event(db, ctx, project, tool=name, kind="compute", source=source, args=args, result_summary=summary,
                 changed_paths=[], version_before=pv.version, version_after=pv.version)
     audit(db, ctx, f"tool.{name}", "project", str(project.id), {"event_id": str(ev.id), "source": source})
     db.flush()
     return {"event_id": str(ev.id), "summary": summary, "changed_paths": [], "result": result,
             **state_json(db, project, spec, model)}
+
+
+INTERNAL_ARG_KEYS = ("internal_notes", "margin_pct", "vat_pct", "manual_lines", "line_margins")
+_INTERNAL_SUMMARY = {"calculate_costs": "Kustannukset laskettu.", "generate_quotation": "Tarjousluonnos luotu."}
+
+
+def redact_args(ctx: Ctx, args: Any) -> Any:
+    """Luottamusraja (P1): sisäiset argumentit pois tapahtumalokista ei-sisäiseltä lukijalta."""
+    if ctx.can_see_internal or not isinstance(args, dict):
+        return args
+    return {k: v for k, v in args.items() if k not in INTERNAL_ARG_KEYS}
+
+
+def redact_summary(ctx: Ctx, tool: Optional[str], summary: Optional[str]) -> Optional[str]:
+    """Kustannus- ja tarjoustyökalujen yhteenveto voi sisältää sisäisen kustannuksen tai luonnoshinnan."""
+    if ctx.can_see_internal or tool not in _INTERNAL_SUMMARY:
+        return summary
+    return _INTERNAL_SUMMARY[tool]
 
 
 def _materials_summary(m: dict) -> dict[str, Any]:
@@ -218,9 +239,12 @@ def _materials_summary(m: dict) -> dict[str, Any]:
             "issues": p["issues"], "prices_are_examples": m["pricing"]["is_example"]}
 
 
-def _costs_summary(c: Optional[dict]) -> Optional[dict]:
+def _costs_summary(c: Optional[dict], internal: bool = True) -> Optional[dict]:
     if c is None:
         return None
+    if not internal:      # luottamusraja (P1): vain asiakashinta
+        return {k: c[k] for k in ("vat_pct", "customer_total_excl_vat_eur", "customer_total_incl_vat_eur",
+                                  "contains_example_prices")}
     return {k: c[k] for k in ("internal_total_eur", "margin_pct", "vat_pct", "customer_total_excl_vat_eur",
                               "customer_total_incl_vat_eur", "contains_example_prices")} | {
         "lines": [{"category": l["category"], "description": l["description"], "quantity": l["quantity"],
@@ -258,7 +282,7 @@ def _next_number(db: Session, ctx: Ctx, model_cls, prefix: str) -> str:
 
 
 def _compute(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion, spec: BuildingSpec,
-             model: GeneratedModel, name: str, a) -> tuple[str, dict[str, Any]]:
+             model: GeneratedModel, name: str, a, *, source: str = "ui") -> tuple[str, dict[str, Any]]:
     base = f"/api/projects/{project.id}"
     sev = {s.value: sum(1 for i in model.issues if i.severity == s) for s in Severity}
     if name in ("regenerate_geometry", "generate_logs"):
@@ -287,8 +311,10 @@ def _compute(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion, spec: 
         m = eng.materials_for(spec, model, price, extras=a.extras)
         if m["costs"] is None:
             raise ToolError("VALIDATION_ERROR", m["cost_error"] or "Kustannuksia ei voitu laskea.")
-        c = _costs_summary(m["costs"])
+        c = _costs_summary(m["costs"], internal=ctx.can_see_internal)
         flag = " (ESIMERKKIHINTOJA)" if c["contains_example_prices"] else ""
+        if not ctx.can_see_internal:
+            return (f"Asiakashinta {c['customer_total_incl_vat_eur']:.0f} € sis. ALV{flag}."), c
         return (f"Sisäinen kustannus {c['internal_total_eur']:.0f} €, asiakashinta "
                 f"{c['customer_total_incl_vat_eur']:.0f} € sis. ALV{flag}."), c
     if name == "generate_quotation":
@@ -296,7 +322,9 @@ def _compute(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion, spec: 
         q = qsvc.create_quotation(db, ctx, project, pv, spec, model, customer_name=a.customer_name, notes=a.notes,
                                   valid_days=a.valid_days, terms=a.terms, internal_notes=a.internal_notes,
                                   margin_pct=None if a.margin_pct is None else Decimal(str(a.margin_pct)),
-                                  vat_pct=None if a.vat_pct is None else Decimal(str(a.vat_pct)))
+                                  vat_pct=None if a.vat_pct is None else Decimal(str(a.vat_pct)),
+                                  ai_authored_fields=[f for f in ("customer_name", "notes", "terms")
+                                                      if source == "ai" and getattr(a, f, None)])
         number, d = q.number, q.data
         t = d["totals"]
         incl = t["gross_cents"] / 100

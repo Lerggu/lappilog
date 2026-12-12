@@ -51,10 +51,12 @@ APPROVAL_ARGS = ("confirm_locked",)
 # Nämä poistetaan mallille näytettävästä skeemasta ja kutsu hylätään (ARG_NOT_ALLOWED).
 AI_DENIED_ARGS: dict[str, frozenset[str]] = {
     "generate_quotation": frozenset({"manual_lines", "line_margins", "supersedes_id"}),
+    # Ulkoseinän poisto muuttaa rakennuksen muodon: vain käyttäjän vahvistuksella käyttöliittymässä.
+    "remove_wall": frozenset({"allow_exterior"}),
 }
 # Lisäksi asiakkaan kanavassa: kate, ALV ja sisäiset huomautukset ovat myyjän päätöksiä (sisäinen vs. asiakashinta).
 CHANNEL_DENIED_ARGS: dict[str, dict[str, frozenset[str]]] = {
-    "customer": {"generate_quotation": frozenset({"margin_pct", "vat_pct", "internal_notes"})},
+    "customer": {"generate_quotation": frozenset({"margin_pct", "vat_pct", "internal_notes", "terms"})},
     "internal": {},
 }
 

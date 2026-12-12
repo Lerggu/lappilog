@@ -21,7 +21,7 @@ WORKDIR /repo/services/api
 ENV APP_ENV=production PORT=8000
 EXPOSE 8000
 # Migraatiot ajetaan käynnistyksessä (idempotentti). Yksi kopio kerrallaan tuotannossa, ks. infra/apps.bicep.
-CMD ["sh", "-c", "alembic upgrade head && python -m app.bootstrap && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.bootstrap && exec env -u BOOTSTRAP_OWNER_PASSWORD -u BOOTSTRAP_ROTATE uvicorn app.main:app --host 0.0.0.0 --port 8000"]
 
 # ---------------------------------------------------------------- Web: rakennus
 FROM public.ecr.aws/docker/library/node:22-bookworm-slim AS web-build

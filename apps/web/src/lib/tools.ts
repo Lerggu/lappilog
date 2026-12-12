@@ -31,8 +31,12 @@ export const setCornerType = (corner_type: CornerType, corner_overhang_mm?: numb
 export const addInteriorWall = (start: { x: number; y: number }, end: { x: number; y: number }, profile_id?: string): ToolCall =>
   ({ tool: "add_interior_wall", args: profile_id ? { start, end, profile_id } : { start, end } });
 
-export const removeWall = (wall_id: string, remove_openings = true): ToolCall =>
-  ({ tool: "remove_wall", args: { wall_id, remove_openings } });
+export const removeWallMessage = (id: string, exterior: boolean): string =>
+  `Seinä ${id} ja sen aukot poistetaan. Muutos on kumottavissa (Kumoa).` +
+  (exterior ? " Ulkoseinän poisto muuttaa rakennuksen muodon vapaaksi ja voi poistaa katon." : "");
+
+export const removeWall = (wall_id: string, remove_openings = true, allow_exterior = false): ToolCall =>
+  ({ tool: "remove_wall", args: allow_exterior ? { wall_id, remove_openings, allow_exterior: true } : { wall_id, remove_openings } });
 
 export const setRoofOverhang = (overhang_mm: number): ToolCall => ({ tool: "set_roof_overhang", args: { overhang_mm } });
 

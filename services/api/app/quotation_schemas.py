@@ -15,9 +15,10 @@ from .validation import In
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
 Pct = Annotated[Decimal, Field(ge=0, le=1000, max_digits=7, decimal_places=2)]
+LinePct = Annotated[Decimal, Field(ge=0, le=300, max_digits=7, decimal_places=2)]   # rivin kate ≤ 300 %
 VatPct = Annotated[Decimal, Field(ge=0, le=100, max_digits=6, decimal_places=2)]
-Qty = Annotated[Decimal, Field(gt=0, le=1_000_000, max_digits=14, decimal_places=4)]
-Money = Annotated[Decimal, Field(ge=0, le=100_000_000, max_digits=14, decimal_places=4)]
+Qty = Annotated[Decimal, Field(gt=0, le=100_000, max_digits=14, decimal_places=4)]
+Money = Annotated[Decimal, Field(ge=0, le=10_000_000, max_digits=14, decimal_places=4)]
 Category = Literal[CATEGORIES]  # type: ignore[valid-type]
 
 
@@ -39,7 +40,7 @@ class ManualLine(In):
     quantity: Qty
     unit: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
     unit_cost_eur: Money                 # sisäinen yksikkökustannus (ei sis. katetta, ALV 0 %)
-    margin_pct: Optional[Pct] = None     # None = yleinen kate
+    margin_pct: Optional[LinePct] = None     # None = yleinen kate; ≤ 300 %
     vat_pct: Optional[VatPct] = None     # None = tarjouksen ALV
     is_example_price: bool = False
 
@@ -61,7 +62,7 @@ class QuotationCreate(In):
     vat_pct: Optional[VatPct] = None         # None = hinnaston ALV (esimerkkihinnastossa 25,5)
     margin_pct: Optional[Pct] = None         # yleinen kate; None = hinnaston kate
     extras: Optional[dict[str, Any]] = None
-    manual_lines: list[ManualLine] = Field(default_factory=list, max_length=100)
+    manual_lines: list[ManualLine] = Field(default_factory=list, max_length=50)
     supersedes_id: Optional[uuid.UUID] = None
 
     @field_validator("extras")
@@ -82,8 +83,8 @@ class QuotationPatch(In):
     valid_days: Optional[int] = Field(None, ge=1, le=365)
     vat_pct: Optional[VatPct] = None
     margin_pct: Optional[Pct] = None
-    line_margins: Optional[dict[Annotated[str, StringConstraints(pattern=r"^[EM][0-9]{1,4}$")], Optional[Pct]]] = None
-    manual_lines: Optional[list[ManualLine]] = Field(None, max_length=100)
+    line_margins: Optional[dict[Annotated[str, StringConstraints(pattern=r"^[EM][0-9]{1,4}$")], Optional[LinePct]]] = None
+    manual_lines: Optional[list[ManualLine]] = Field(None, max_length=50)
 
     @model_validator(mode="after")
     def _one_validity(self):
@@ -93,4 +94,5 @@ class QuotationPatch(In):
 
 
 class DecisionIn(In):
+    acknowledge_example_prices: bool = False     # pakollinen true, jos tarjous sisältää esimerkkihintoja (accept)
     note: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]] = None

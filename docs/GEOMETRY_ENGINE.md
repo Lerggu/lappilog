@@ -54,6 +54,11 @@ Vaihe 2 (schema 1.1): `X_JOINT_COURSE_MISMATCH`, `ROOF_FOOTPRINT_NOT_RECTANGLE`,
 `INNER_CORNER_NO_OVERHANG`, `SHED_WALLS_SIMPLIFIED`, `ROOF_GEOMETRY_SIMULATED` (info). `ROOF_TYPE_NOT_IN_MVP` poistui
 (pulpettikaton päädyt generoidaan).
 
+Vaiheen 2 QA-korjaukset (docs/QA_PHASE2.md): `ROOF_NOT_GENERATED` (warning; ulkoseiniä on, mutta kattoa ei muodostettu
+→ katon pinta-ala ja kustannusrivi puuttuvat, BUG-017) ja `EXTERIOR_PERIMETER_OPEN` (warning; ulkoseinät eivät
+muodosta yhtä suljettua akselinsuuntaista kehää). Työkalun omat huomautukset palautetaan `ToolOutcome.issues`-listassa
+(uusi kenttä, oletus tyhjä): `FOOTPRINT_CLEARED` (info, ks. alla).
+
 ## Koordinaatisto (DECISIONS D-003)
 
 - x itään, y pohjoiseen, z ylös, millimetrit, kulmat asteina.
@@ -206,6 +211,38 @@ kattotuoliparia k900 (luonnos).
   materiaalilista `materials[]` (terassilauta m² ja jm peittävällä leveydellä 120 mm, kannattimet k400 jm, tolpat
   ruudukossa 1 800 mm, reunalauta jm). Kaikki `status = simulated` (`TerraceParams`; yleisiä luonnosoletuksia, ei
   toimittajatietoa), kannattimet ja tolpat ympäröivästä suorakaiteesta.
+
+### Sijaintitarkistukset työkaluissa (QA vaihe 2: BUG-017, BUG-018, BUG-022, OBS-8)
+
+Rakennuksen ääriviivat lasketaan kerroksen ulkoseinistä (`geometry/polygons.py: exterior_loop`): ulkoseinien
+keskilinjojen on muodostettava yksi suljettu akselinsuuntainen silmukka; ulkopinta = keskilinja siirrettynä t/2
+ulos, sisäpinta = t/2 sisään (seinäkohtainen paksuus). Jos kehä on auki tai epäsäännöllinen (esim. ulkoseinä
+T-liitoksessa toiseen ulkoseinään), ääriviivaa ei ole: sijaintitarkistukset ohitetaan ja validointi antaa
+`EXTERIOR_PERIMETER_OPEN`-varoituksen. Muotoa (yksinkertaisuus, ala) tarkistetaan silti.
+
+| Työkalu | Sääntö | Virhe |
+|---|---|---|
+| `create_room`, `update_room` (polygon) | yksinkertainen (ei itseleikkausta, ei päällekkäisiä kärkiä/paluuta), ala ≥ 0,5 m² (`LIMITS.min_room_area_mm2`), kokonaan sisäpinnan sisällä, toleranssi 50 mm (`ROOM_INSIDE_TOL_MM`); sivut pilkotaan ääriviivan leikkauskohdista, joten U-pihan kautta kulkeva sivu havaitaan | `VALIDATION_ERROR` |
+| `add_terrace`, `update_terrace` (muoto) | yksinkertainen; ei limity rakennuksen ulkoääriviivan kanssa yli 10 mm (`TERRACE_OVERLAP_TOL_MM`; seinää vasten sallittu, U-pihalla sallittu) | `VALIDATION_ERROR` |
+| `add_interior_wall`, `add_wall` (kind interior), `update_wall` (väliseinän paikka) | päät, keskipiste ja koko keskilinja ulkoääriviivan sisällä (toleranssi 1 mm); ulkotilaa rajaava seinä on ulkoseinä | `VALIDATION_ERROR` |
+| `remove_wall` ulkoseinälle | vaatii `allow_exterior: true`; muuten "Ulkoseinää ei voi poistaa; muuta rakennuksen muotoa tai mittoja …". `footprint`-lukko → `LOCKED_FIELD` (ohitettavissa `confirm_locked`illa kuten muutkin lukot); lukittu seinä → `LOCKED_FIELD`. Jos seinä on `footprint.wall_ids`issa, `footprint = null` (muoto vapaa) ja `ToolOutcome.issues` = `FOOTPRINT_CLEARED` (info). Katon siivet säilyvät. | |
+
+`footprint`-lukko (`locked_fields` sisältää `footprint`in tai sen alipolun) suojaa pohjamuodon myös suorakaiteella
+(OBS-8): muutos hylätään (`LOCKED_FIELD`), jos rakennuksen ulkoääriviiva muuttuisi (`update_building_dimensions`
+leveys/syvyys, `update_wall` ulkoseinälle, ulkoseinän poisto/lisäys). Profiilinvaihto, joka säilyttää ulkomitat, ja
+`target_wall_height_mm` eivät ole pohjamuodon muutoksia; seinäkorkeus lukitaan omalla polullaan.
+
+Rajoitus: jo olemassa olevia huoneita ja terasseja ei tarkisteta uudelleen, kun rakennuksen mittoja muutetaan
+(esim. rakennus kasvaa terassin päälle); tarkistus tehdään vain kyseisen huoneen/terassin muutoksessa.
+
+### Havainnot OBS-9 ja OBS-11
+
+- OBS-9: seinän lukko koskee seinän omaa geometriaa ja profiilia, ei siitä johdettuja hirsiä. `set_roof_pitch`
+  muuttaa lukitun päätyseinän päätykolmiohirsiä (katon lukko `roof.locked` estää kaltevuuden muutoksen). Tarkoitettu.
+- OBS-11: päätykolmio- ja pulpettipäätyhirsien `volume_m3` lasketaan viistetystä poikkileikkauksesta
+  (`_gable_profile`: puolisuunnikas/kolmio × paksuus), ei ympäröivästä suorakaiteesta; nimellistilavuus = Σ hirsien
+  `volume_m3`. Testi `test_gable_log_volume_is_trimmed_obs11`.
+- OBS-10 (simulaattori ohittaa lukituspyynnön) koskee services/api-simulaattoria, ei moottoria.
 
 ## Kustannukset (vaihe 2)
 

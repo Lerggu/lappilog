@@ -20,6 +20,10 @@ export function formatApiError(status: number, code: string, message: string, de
       return "Palvelin on kiireinen (raskas laskenta käynnissä). Yritä hetken kuluttua uudelleen.";
     case "INVALID_STATE":
       return `Toiminto ei ole sallittu tarjouksen nykyisessä tilassa.${message && !message.startsWith("Palvelinvirhe") ? " " + message : ""}`;
+    case "EXAMPLE_PRICES":
+      return "Tarjous sisältää esimerkkihintoja – ei sitova. Hyväksyntä vaatii erillisen vahvistuksen.";
+    case "LIMIT":
+      return "Raja saavutettu: projektissa voi olla enintään 200 tarjousta. Poista tai korvaa vanhoja tarjouksia ennen uuden luontia.";
     case "EXPIRED":
       return "Tarjous on vanhentunut (voimassaolo päättynyt). Luo uusi tarjous tai uusi revisio.";
     case "PAYLOAD_TOO_LARGE":

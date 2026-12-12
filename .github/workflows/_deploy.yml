@@ -101,7 +101,13 @@ jobs:
         run: |
           set -euo pipefail
           has() { az keyvault secret show --vault-name "$KV" --name "$1" --query id -o tsv >/dev/null 2>&1; }
-          put() { az keyvault secret set --vault-name "$KV" --name "$1" --value "$2" --query id -o none; }
+          # Arvo annetaan tiedostosta (ei komentoriviargumenttina, jottei se näy prosessilistassa).
+          put() {
+            local f; f=$(mktemp); chmod 600 "$f"; printf '%s' "$2" > "$f"
+            az keyvault secret set --vault-name "$KV" --name "$1" --file "$f" --encoding utf-8 --query id -o none \
+              || { rm -f "$f"; return 1; }
+            rm -f "$f"
+          }
           # Roolimääritys (Secrets Officer) voi viipyä hetken: yritetään uudelleen, jos ensimmäinen kirjoitus kiellettiin.
           for i in 1 2 3 4 5 6; do
             if az keyvault secret list --vault-name "$KV" --query '[0].name' -o tsv >/dev/null 2>err.txt; then break; fi
@@ -112,7 +118,13 @@ jobs:
           has pg-admin-password || put pg-admin-password "Ll-$(openssl rand -hex 24)"
           has jwt-secret        || put jwt-secret "$(openssl rand -base64 48 | tr -d '\n')"
           # Ensimmäisen omistajakäyttäjän salasana (omistaja@lappilog.local). Luetaan portaalista: Key Vault > Secrets.
-          has owner-password    || put owner-password "Lappi-$(openssl rand -hex 8)"
+          # Tuotannossa omistajaa ei luoda automaattisesti (apps.bicep: BOOTSTRAP_ENABLED vain ei-tuotannossa).
+          # Kierto: aseta BOOTSTRAP_ROTATE=true kontin ympäristöön yhdeksi käynnistykseksi (docs/DEPLOY_AZURE.md).
+          if ! has owner-password; then
+            ownerpw="Lappi-$(openssl rand -hex 8)"
+            echo "::add-mask::$ownerpw"
+            put owner-password "$ownerpw"
+          fi
           pw=$(az keyvault secret show --vault-name "$KV" --name pg-admin-password --query value -o tsv)
           echo "::add-mask::$pw"
           url="postgresql+psycopg://${PG_USER}:${pw}@${PG_HOST}:5432/${PG_DB}?sslmode=require"

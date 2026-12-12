@@ -300,7 +300,7 @@ def test_roof_terrace_corner():
     assert rt.spec.roof.type.value == "shed" and "pulpetti" in rt.summary
     t = run(s, "add_terrace", {"x_mm": 0, "y_mm": -3000, "width_mm": 6000, "depth_mm": 3000})
     assert t.spec.terraces[0].id == "T1" and "18.0 m²" in t.summary
-    t2 = run(t.spec, "add_terrace", {"polygon": [{"x": 0, "y": 0}, {"x": 1000, "y": 0}, {"x": 0, "y": 1000}]})
+    t2 = run(t.spec, "add_terrace", {"polygon": [{"x": 6000, "y": 0}, {"x": 7000, "y": 0}, {"x": 6000, "y": 1000}]})
     assert t2.spec.terraces[1].id == "T2"
     with pytest.raises(ToolError):
         run(s, "add_terrace", {"x_mm": 0})

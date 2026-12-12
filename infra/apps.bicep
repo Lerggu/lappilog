@@ -118,14 +118,17 @@ var apiEnv = concat([
   { name: 'DATABASE_URL', secretRef: 'database-url' }
   { name: 'JWT_SECRET', secretRef: 'jwt-secret' }
   { name: 'CORS_ORIGINS', value: webUrl }
-  // Ensimmäinen omistajakäyttäjä (app/bootstrap.py); salasana vain Key Vaultissa.
+], concat(isProd ? [] : [
+  // Ensimmäinen omistajakäyttäjä (app/bootstrap.py) vain ei-tuotannossa; salasana vain Key Vaultissa.
+  // Tuotantoon ei luoda automaattista omistajaa (SEC-026).
+  { name: 'BOOTSTRAP_ENABLED', value: 'true' }
   { name: 'BOOTSTRAP_OWNER_EMAIL', value: 'omistaja@lappilog.local' }
   { name: 'BOOTSTRAP_OWNER_PASSWORD', secretRef: 'owner-password' }
 ], concat(usesClaude ? [
   { name: 'ANTHROPIC_API_KEY', secretRef: 'anthropic-api-key' }
 ] : [], !empty(anthropicModel) ? [
   { name: 'ANTHROPIC_MODEL', value: anthropicModel }
-] : []))
+] : [])))
 
 // API ajaa Alembic-migraatiot käynnistyksessä, joten kopioita on yksi (ei kilpailevia migraatioita).
 resource api 'Microsoft.App/containerApps@2024-03-01' = {

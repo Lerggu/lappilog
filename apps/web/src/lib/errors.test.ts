@@ -38,4 +38,8 @@ describe("formatApiError", () => {
     expect(validationLines({ errors: errs }, 3)).toHaveLength(3);
     expect(validationLines(null)).toEqual([]);
   });
+  it("EXAMPLE_PRICES ja LIMIT suomeksi", () => {
+    expect(formatApiError(409, "EXAMPLE_PRICES", "x")).toContain("esimerkkihintoja");
+    expect(formatApiError(409, "LIMIT", "x")).toContain("200 tarjousta");
+  });
 });

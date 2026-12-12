@@ -162,3 +162,6 @@ Testi: engine `test_degenerate_terrace_polygon_rejected`, `test_lock_path_must_r
 Kaikki BUG-001…BUG-012 korjattu ja niiden QA-testit läpäisevät ilman xfail-merkintää (engine 421 passed, API 227 passed).
 - Moottori: BUG-002 (yhteinen kapasiteettisääntö optimize/capacity.py, suurin hirsi 12 155 mm), BUG-005 (WALL_OVERLAP), BUG-011 (EMPTY_MODEL), BUG-009 (moottoripuoli).
 - API/ops: BUG-001 (aukkoja rikkovat muutokset 422, update_building_dimensions opening_policy), BUG-003, 004, 006, 007, 008 (STALE-tilaukset), 009, 010, 012; OBS-3, OBS-4.
+
+## Vaihe 2 (2026-12-12, docs/QA_PHASE2.md)
+- BUG-013…BUG-022: kaikki korjattu (viewerin sisäiset kustannukset ja tapahtumien argumentit redaktoitu, viewer ei näe luonnoksia, esimerkkihintatarjouksen kuittaus, ulkoseinän poisto vain allow_exterior + vahvistus, huone/terassi/väliseinä-sijaintitarkistukset, terassiala ±1 %, stale vain spec_hashin muuttuessa, käsirivien rajat 422). Regressiotestit: engine/tests/test_geometry_qa_phase2.py, services/api/tests/test_phase2_review_fixes.py.

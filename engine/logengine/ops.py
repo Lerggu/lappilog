@@ -28,8 +28,9 @@ from typing import Annotated, Any, Callable, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from .geometry.footprint import ShapeError, centerline_loop, make_shape, polygon_area
+from .geometry.polygons import exterior_loop, inside_tol, is_simple, overlap_area_orthogonal, polygon_within
 from .library import load_library
-from .model import (BuildingSpec, CornerType, DesignStatus, Floor, Footprint, FootprintShape, Library, Opening,
+from .model import (BuildingSpec, CornerType, DesignStatus, Floor, Footprint, FootprintShape, Issue, Library, Opening,
                     OpeningKind, Point2, Roof, RoofType, RoofWing, Room, Severity, Terrace, Wall, WallKind)
 from .logs.corners import CORNER_NAMES_FI
 from .validate import prepare, validate_spec
@@ -52,7 +53,11 @@ LIMITS: dict[str, float] = {
     "wall_length_mm": 30_000,    # yksittäisen seinän keskilinjan enimmäispituus
     "extent_mm": 40_000,         # seinien ja terassien ulottuma (x- ja y-suunnassa)
     "min_terrace_area_mm2": 10_000,   # 0,01 m²: tätä pienempi terassi on surkastunut (BUG-012)
+    "min_room_area_mm2": 500_000,     # 0,5 m²: tätä pienempi huone on surkastunut (BUG-018)
 }
+ROOM_INSIDE_TOL_MM = 50.0      # huoneen monikulmio saa ylittää sisäpinnan enintään näin paljon (BUG-018)
+TERRACE_OVERLAP_TOL_MM = 10.0  # terassi saa limittyä rakennuksen ulkoääriviivan kanssa enintään näin paljon (BUG-018)
+INTERIOR_WALL_TOL_MM = 1.0     # väliseinän pisteiden toleranssi ulkoääriviivaan (BUG-022)
 MAX_EXTRA_QUANTITY = 100_000.0   # calculate_costs.extras: määrän yläraja (BUG-004)
 COST_EXTRA_KEYS = ("roof", "terrace", "floor", "foundation", "insulation", "accessories", "hvac_electrical", "labour",
                    "packaging", "transport")
@@ -100,6 +105,7 @@ class ToolOutcome:
     spec: BuildingSpec
     changed_paths: list[str]
     summary: str              # suomenkielinen yhden rivin yhteenveto
+    issues: list[Issue] = field(default_factory=list)   # työkalun omat huomautukset (esim. FOOTPRINT_CLEARED, info)
 
 
 class _A(BaseModel):
@@ -232,6 +238,9 @@ class AddInteriorWallArgs(_A):
 class RemoveWallArgs(_A):
     wall_id: str
     remove_openings: bool = Field(True, description="Poista seinän aukot samalla (False: virhe, jos seinällä on aukkoja)")
+    allow_exterior: bool = Field(False, description=(
+        "Ulkoseinän poisto avaa ulkokehän; se sallitaan vain, kun tämä on true (käyttäjän nimenomainen pyyntö). "
+        "Pohjamuoto (footprint) muuttuu vapaaksi. Muuta mieluummin rakennuksen muotoa tai mittoja."))
 
 
 class UpdateWallArgs(_A):
@@ -511,6 +520,110 @@ def _check_opening_fits(spec: BuildingSpec, o: Opening) -> None:
                         f"{w.id} (keskilinjan pituus {_fmt(L)} mm).")
 
 
+# ------------------------------------------------------------------ rakennuksen ääriviivat (BUG-017/018/022)
+
+def _outlines(spec: BuildingSpec, lib: Library, floor: Optional[Floor] = None
+              ) -> Optional[tuple[list[tuple[float, float]], list[tuple[float, float]]]]:
+    """(ulkopinnan, sisäpinnan) monikulmiot kerroksen ulkoseinistä tai None, jos ulkoseinät eivät muodosta yhtä
+    suljettua akselinsuuntaista kehää (esim. avattu ulkokehä) tai profiili puuttuu kirjastosta."""
+    f = floor if floor is not None else (spec.floors[0] if spec.floors else None)
+    if f is None:
+        return None
+    widths = {p.id: float(p.width_mm) for p in lib.profiles}
+    ext = []
+    for w in f.walls:
+        if w.kind != WallKind.exterior:
+            continue
+        t = widths.get(w.profile_id)
+        if t is None:
+            return None
+        ext.append(((w.start.x, w.start.y), (w.end.x, w.end.y), t))
+    return exterior_loop(ext, TOL) if ext else None
+
+
+def _check_room_polygon(spec: BuildingSpec, lib: Library, f: Floor, poly: list[Point2], rid: str) -> None:
+    """BUG-018: yksinkertainen monikulmio, ala ≥ 0,5 m² ja sisäpinnan sisällä (toleranssi ROOM_INSIDE_TOL_MM)."""
+    pts = [(p.x, p.y) for p in poly]
+    if not is_simple(pts):
+        raise ToolError("VALIDATION_ERROR", f"Huoneen {rid} monikulmio leikkaa itseään tai sen kärjet ovat "
+                                            "päällekkäin; anna kärjet järjestyksessä huoneen reunaa kiertäen.",
+                        details=[{"loc": ["polygon"], "type": "self_intersecting"}])
+    area = abs(polygon_area(pts))
+    if area < LIMITS["min_room_area_mm2"]:
+        raise ToolError("VALIDATION_ERROR", f"Huoneen {rid} pinta-ala on {area / 1e6:.2f} m² (vähintään "
+                                            f"{LIMITS['min_room_area_mm2'] / 1e6:.1f} m²).",
+                        details=[{"loc": ["polygon"], "type": "area_too_small"}])
+    ol = _outlines(spec, lib, f)
+    if ol is not None and not polygon_within(pts, ol[1], ROOM_INSIDE_TOL_MM):
+        raise ToolError("VALIDATION_ERROR", f"Huone {rid} ulottuu rakennuksen sisäpinnan ulkopuolelle (toleranssi "
+                                            f"{_fmt(ROOM_INSIDE_TOL_MM)} mm). Anna monikulmio ulkoseinien "
+                                            "sisäpintojen sisältä.",
+                        details=[{"loc": ["polygon"], "type": "outside_building"}])
+
+
+def _check_terrace_polygon(spec: BuildingSpec, lib: Library, poly: list[Point2], tid: str) -> None:
+    """BUG-018: terassi ei ole itseleikkaava eikä limity rakennuksen ulkoääriviivan kanssa (TERRACE_OVERLAP_TOL_MM)."""
+    pts = [(p.x, p.y) for p in poly]
+    if not is_simple(pts):
+        raise ToolError("VALIDATION_ERROR", f"Terassin {tid} monikulmio leikkaa itseään tai sen kärjet ovat "
+                                            "päällekkäin.", details=[{"loc": ["polygon"], "type": "self_intersecting"}])
+    ol = _outlines(spec, lib)
+    if ol is None:
+        return
+    ov = overlap_area_orthogonal(pts, ol[0], TERRACE_OVERLAP_TOL_MM)
+    if ov > 100.0:      # mm²; reunaa vasten oleva terassi on sallittu
+        raise ToolError("VALIDATION_ERROR", f"Terassi {tid} on päällekkäin rakennuksen kanssa ({ov / 1e6:.2f} m²). "
+                                            "Sijoita terassi rakennuksen ulkopuolelle (voi olla seinää vasten).",
+                        details=[{"loc": ["polygon"], "type": "overlaps_building"}])
+
+
+def _check_interior_wall_inside(spec: BuildingSpec, lib: Library, f: Floor, w: Wall) -> None:
+    """BUG-022: väliseinän keskilinja (päät, keskipiste ja koko jana) on rakennuksen ulkoääriviivan sisällä.
+    Seinän pituusraja (SEC-001) tarkistetaan ensin, jotta virheilmoitus on sama kuin ennen."""
+    L = _wall_len(w)
+    if L > LIMITS["wall_length_mm"] + TOL:
+        raise ToolError("VALIDATION_ERROR", f"Seinän enimmäispituus on {_fmt(LIMITS['wall_length_mm'])} mm "
+                                            f"(olisi {_fmt(L)} mm).")
+    ol = _outlines(spec, lib, f)
+    if ol is None:
+        return
+    a, b = (w.start.x, w.start.y), (w.end.x, w.end.y)
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    outer = ol[0]
+    bad = [n for n, p in (("alkupää", a), ("keskikohta", mid), ("loppupää", b))
+           if not inside_tol(p, outer, INTERIOR_WALL_TOL_MM)]
+    if not bad and not polygon_within([a, b], outer, INTERIOR_WALL_TOL_MM):
+        bad = ["osa keskilinjasta"]
+    if bad:
+        raise ToolError("VALIDATION_ERROR",
+                        f"Väliseinä {w.id} on rakennuksen ulkopuolella ({', '.join(bad)}). Väliseinän on oltava "
+                        "ulkoseinien sisäpuolella; ulkotilaa (esim. U-muodon pihaa) rajaava seinä on ulkoseinä.",
+                        details=[{"loc": ["start", "end"], "type": "outside_building"}])
+
+
+def _footprint_locked(spec: BuildingSpec) -> bool:
+    return any(_path_matches(lf, "footprint") for lf in spec.locked_fields)
+
+
+def _outline_key(spec: BuildingSpec, lib: Library) -> Any:
+    """Pohjamuodon vertailuavain: ulkoääriviiva (kierto normalisoitu) tai ulkoseinien keskilinjat, jos kehä on auki."""
+    ol = _outlines(spec, lib)
+    if ol is not None:
+        pts = [(round(x, 1), round(y, 1)) for x, y in ol[0]]
+        k = min(range(len(pts)), key=lambda i: (pts[i][1], pts[i][0]))
+        return ("loop", tuple(pts[k:] + pts[:k]))
+    segs = sorted(tuple(sorted(((round(w.start.x, 1), round(w.start.y, 1)), (round(w.end.x, 1), round(w.end.y, 1)))))
+                  for f in spec.floors for w in f.walls if w.kind == WallKind.exterior)
+    return ("open", tuple(segs))
+
+
+def _footprint_lock_hits(old: BuildingSpec, new: BuildingSpec, lib: Library) -> list[str]:
+    """OBS-8: `footprint`-lukko suojaa pohjamuodon (ulkoääriviivan) myös suorakaiteella ja seinämuutoksissa."""
+    if not _footprint_locked(old) or _outline_key(old, lib) == _outline_key(new, lib):
+        return []
+    return ["footprint (pohjamuoto on lukittu: rakennuksen ulkoääriviiva muuttuisi)"]
+
+
 # ------------------------------------------------------------------ suorakulmainen rakennus
 
 @dataclass
@@ -788,6 +901,7 @@ def _t_update_dimensions(s: BuildingSpec, a: UpdateDimensionsArgs, lib: Library,
 def _t_create_room(s: BuildingSpec, a: CreateRoomArgs, lib: Library, ctx: dict) -> str:
     f = _floor(s, a.floor_id)
     rid = _next_id(s, "R", a.id)
+    _check_room_polygon(s, lib, f, [Point2(x=_r(p.x), y=_r(p.y)) for p in a.polygon], rid)
     f.rooms = f.rooms + [Room(id=rid, name=a.name, function=a.function,
                               polygon=[Point2(x=_r(p.x), y=_r(p.y)) for p in a.polygon])]
     return f"Lisättiin huone {rid} ({a.name})."
@@ -798,6 +912,7 @@ def _t_update_room(s: BuildingSpec, a: UpdateRoomArgs, lib: Library, ctx: dict) 
     upd: dict[str, Any] = {k: v for k, v in (("name", a.name), ("function", a.function)) if v is not None}
     if a.polygon is not None:
         upd["polygon"] = [Point2(x=_r(p.x), y=_r(p.y)) for p in a.polygon]
+        _check_room_polygon(s, lib, f, upd["polygon"], r.id)
     if not upd:
         raise ToolError("VALIDATION_ERROR", "Ei muutettavia kenttiä.")
     f.rooms = [x.model_copy(update=upd) if x.id == r.id else x for x in f.rooms]
@@ -810,8 +925,11 @@ def _t_add_wall(s: BuildingSpec, a: AddWallArgs, lib: Library, ctx: dict) -> str
     pid = a.profile_id or (DEFAULT_INTERIOR_PROFILE if a.kind == WallKind.interior else DEFAULT_EXTERIOR_PROFILE)
     _profile_width(lib, pid)
     wid = _next_id(s, "W", a.id)
-    f.walls = f.walls + [Wall(id=wid, start=Point2(x=_r(a.start.x), y=_r(a.start.y)),
-                              end=Point2(x=_r(a.end.x), y=_r(a.end.y)), kind=a.kind, profile_id=pid)]
+    nw = Wall(id=wid, start=Point2(x=_r(a.start.x), y=_r(a.start.y)), end=Point2(x=_r(a.end.x), y=_r(a.end.y)),
+              kind=a.kind, profile_id=pid)
+    if a.kind == WallKind.interior:
+        _check_interior_wall_inside(s, lib, f, nw)
+    f.walls = f.walls + [nw]
     L = abs(a.end.x - a.start.x) + abs(a.end.y - a.start.y)
     return f"Lisättiin {'väliseinä' if a.kind == WallKind.interior else 'ulkoseinä'} {wid} ({_fmt(L)} mm, {pid})."
 
@@ -833,6 +951,8 @@ def _t_update_wall(s: BuildingSpec, a: UpdateWallArgs, lib: Library, ctx: dict) 
     nw = w.model_copy(update=upd)
     _check_axis_aligned(nw.start, nw.end)
     f.walls = [nw if x.id == w.id else x for x in f.walls]
+    if nw.kind == WallKind.interior and (nw.start != w.start or nw.end != w.end or nw.kind != w.kind):
+        _check_interior_wall_inside(s, lib, f, nw)
     for o in f.openings:
         if o.wall_id == w.id:
             _check_opening_fits(s, o)
@@ -881,14 +1001,15 @@ def _t_add_interior_wall(s: BuildingSpec, a: AddInteriorWallArgs, lib: Library, 
                         "tai salli vapaa pää (require_attached: false).")
     _check_axis_aligned(pts["start"], pts["end"])
     wid = _next_id(s, "W", a.id)
-    f.walls = f.walls + [Wall(id=wid, start=Point2(x=_r(pts["start"].x), y=_r(pts["start"].y)),
-                              end=Point2(x=_r(pts["end"].x), y=_r(pts["end"].y)), kind=WallKind.interior,
-                              profile_id=pid)]
+    nw = Wall(id=wid, start=Point2(x=_r(pts["start"].x), y=_r(pts["start"].y)),
+              end=Point2(x=_r(pts["end"].x), y=_r(pts["end"].y)), kind=WallKind.interior, profile_id=pid)
+    f.walls = f.walls + [nw]
     # Moottorin validointi: uusi seinä ei saa olla virheellinen (päällekkäin, ulkoseinän läpi tms.).
     prep = prepare(s, lib)
     errs = [i for i in prep.issues if i.severity == Severity.error and i.entity_id == wid]
     if errs:
         raise ToolError("VALIDATION_ERROR", "Väliseinää ei voi lisätä: " + " ".join(i.message for i in errs[:3]))
+    _check_interior_wall_inside(s, lib, f, nw)    # BUG-022
     joints = [j for fp in prep.floors for j in fp.topo.joints if wid in j.wall_ids]
     kinds = {"t": "T-liitos", "corner": "nurkka", "x": "ristiliitos"}
     desc = ", ".join(f"{kinds[j.kind]} {'/'.join(x for x in j.wall_ids if x != wid)}" for j in joints)
@@ -898,6 +1019,17 @@ def _t_add_interior_wall(s: BuildingSpec, a: AddInteriorWallArgs, lib: Library, 
 
 def _t_remove_wall(s: BuildingSpec, a: RemoveWallArgs, lib: Library, ctx: dict) -> str:
     f, w = _find_wall(s, a.wall_id)
+    ext = w.kind == WallKind.exterior
+    if ext and not a.allow_exterior:     # BUG-017
+        raise ToolError("VALIDATION_ERROR",
+                        f"Ulkoseinää ei voi poistaa; muuta rakennuksen muotoa tai mittoja (create_building, "
+                        f"update_building_dimensions) tai siirrä seinää (update_wall). Seinä {w.id} on ulkoseinä; "
+                        "ulkokehän avaaminen vaatii nimenomaisen vahvistuksen (allow_exterior: true).",
+                        details=[{"loc": ["allow_exterior"], "type": "exterior_wall", "wall_id": w.id}])
+    if ext and _footprint_locked(s) and not ctx["confirm_locked"]:
+        raise ToolError("LOCKED_FIELD", f"Pohjamuoto (footprint) on lukittu; ulkoseinää {w.id} ei voi poistaa. "
+                                        "Vahvista muutos (confirm_locked).",
+                        details={"locked": [f"floors[{f.id}].walls[{w.id}] (ominaisuus footprint on lukittu)"]})
     ops = [o.id for o in f.openings if o.wall_id == w.id]
     if ops and not a.remove_openings:
         raise ToolError("VALIDATION_ERROR", f"Seinällä {w.id} on aukkoja ({', '.join(ops)}); poista ne ensin tai anna "
@@ -906,8 +1038,16 @@ def _t_remove_wall(s: BuildingSpec, a: RemoveWallArgs, lib: Library, ctx: dict) 
     f.openings = [o for o in f.openings if o.wall_id != w.id]
     msg = f"Poistettiin {'väliseinä' if w.kind == WallKind.interior else 'ulkoseinä'} {w.id}"
     msg += f" ja sen aukot {', '.join(ops)}." if ops else "."
-    if s.footprint is not None and w.id in s.footprint.wall_ids:
-        msg += " Huom: pohjamuodon ulkoseinä poistettiin; katon siivet eivät enää vastaa seiniä."
+    if ext:
+        msg += " Huom: ulkokehä on nyt avoin."
+        if s.footprint is not None and w.id in s.footprint.wall_ids:
+            shape = s.footprint.shape.value
+            s.footprint = None
+            msg += f" Pohjamuoto ({shape}) muuttui vapaaksi; katon siivet eivät enää vastaa seiniä."
+            ctx["issues"].append(Issue(
+                code="FOOTPRINT_CLEARED", severity=Severity.info, entity_id=w.id,
+                message=f"Ulkoseinä {w.id} poistettiin, joten pohjamuoto ({shape}) poistettiin ja muoto on vapaa; "
+                        "mittamuutokset ja profiilinvaihdon ulkomittojen säilytys eivät enää käytä pohjamuotoa."))
     return msg
 
 
@@ -1135,6 +1275,7 @@ def _t_update_terrace(s: BuildingSpec, a: UpdateTerraceArgs, lib: Library, ctx: 
     parts: list[str] = []
     if a.polygon is not None or a.x_mm is not None:
         poly, area = _terrace_polygon(a)
+        _check_terrace_polygon(s, lib, poly, t.id)
         upd["polygon"] = poly
         parts.append(f"muoto ({area:.1f} m²)")
     if a.level_mm is not None:
@@ -1153,6 +1294,7 @@ def _t_remove_terrace(s: BuildingSpec, a: RemoveTerraceArgs, lib: Library, ctx: 
 def _t_add_terrace(s: BuildingSpec, a: AddTerraceArgs, lib: Library, ctx: dict) -> str:
     poly, area = _terrace_polygon(a)
     tid = _next_id(s, "T", a.id)
+    _check_terrace_polygon(s, lib, poly, tid)
     s.terraces = s.terraces + [Terrace(id=tid, polygon=poly, level_mm=a.level_mm)]
     return f"Lisättiin terassi {tid} ({area:.1f} m²)."
 
@@ -1266,7 +1408,9 @@ _REGISTRY: list[tuple[str, ToolKind, type[BaseModel], str, Optional[Callable]]] 
      "Lisää väliseinän (oletus 110×210), jonka päät kiinnitetään T-liitoksella lähimpään kohtisuoraan seinään "
      "(snap_mm). Toisen väliseinän läpi menevä väliseinä muodostaa ristiliitoksen (X). Ulkoseinän läpi ei sallita.",
      _t_add_interior_wall),
-    ("remove_wall", "mutate", RemoveWallArgs, "Poistaa seinän (oletuksena myös sen aukot).", _t_remove_wall),
+    ("remove_wall", "mutate", RemoveWallArgs,
+     "Poistaa seinän (oletuksena myös sen aukot). Ulkoseinän poisto vaatii allow_exterior: true (avaa ulkokehän, "
+     "pohjamuoto muuttuu vapaaksi); muuta mieluummin rakennuksen muotoa tai mittoja.", _t_remove_wall),
     ("set_log_profile", "mutate", SetLogProfileArgs,
      "Vaihtaa seinän (tai kaikkien ulko-/väliseinien: all_exterior / all_interior) VAARA-hirsiprofiilin. "
      "Suorakulmaisen rakennuksen ulkomitat säilytetään.", _t_set_log_profile),
@@ -1513,7 +1657,8 @@ def apply_tool(spec: BuildingSpec, name: str, args: dict | None, *, confirm_lock
     lib = library or _default_library(spec.manufacturer)
 
     work = spec.model_copy(deep=True)
-    summary = _IMPL[name](work, parsed, lib, {"confirm_locked": confirm_locked})
+    ctx: dict[str, Any] = {"confirm_locked": confirm_locked, "issues": []}
+    summary = _IMPL[name](work, parsed, lib, ctx)
     try:
         new = BuildingSpec.model_validate(work.model_dump(mode="json"))
     except ValidationError as e:
@@ -1522,6 +1667,8 @@ def apply_tool(spec: BuildingSpec, name: str, args: dict | None, *, confirm_lock
     paths = changed_paths(spec, new)
     for stage in ("change", "openings"):
         hits = _locked_hits(spec, new, paths)
+        if stage == "change" and not any(h.startswith("footprint") for h in hits):
+            hits += _footprint_lock_hits(spec, new, lib)
         if hits and not confirm_locked:
             raise ToolError("LOCKED_FIELD", "Muutos koskee lukittua ominaisuutta: " + "; ".join(hits[:5])
                             + ". Vahvista muutos (confirm_locked).", details={"locked": hits})
@@ -1532,11 +1679,11 @@ def apply_tool(spec: BuildingSpec, name: str, args: dict | None, *, confirm_lock
                                            has_policy=hasattr(parsed, "opening_policy"))
             paths = changed_paths(spec, new)
     if not paths:
-        return ToolOutcome(spec=new, changed_paths=[], summary=summary + " (ei muutosta)")
+        return ToolOutcome(spec=new, changed_paths=[], summary=summary + " (ei muutosta)", issues=ctx["issues"])
     _check_limits(spec, new)
     if new.status != DesignStatus.draft:
         old_status = new.status.value
         new = new.model_copy(update={"status": DesignStatus.draft})
         paths.append("status")
         summary += f" Hyväksynnät mitätöity: tila {old_status} → draft."
-    return ToolOutcome(spec=new, changed_paths=paths, summary=summary)
+    return ToolOutcome(spec=new, changed_paths=paths, summary=summary, issues=ctx["issues"])

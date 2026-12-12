@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
-import { downloadExport } from "@/lib/api";
+import { ApiError, downloadExport } from "@/lib/api";
 import {
-  ACTION_FI, CATEGORY_OPTIONS, SCOPE_OPTIONS, STATUS_FI, allowedActions, canEditDraft, checkTotals, daysLeft, exampleNotice, fmtCents,
-  fmtEurAny, fmtPct, fmtQty, needsRevision, scopeFromForm,
+  ACTION_FI, AI_TEXT_WARNING, CATEGORY_OPTIONS, SCOPE_OPTIONS, STATUS_FI, allowedActions, canEditDraft, checkTotals, daysLeft, exampleNotice, fmtCents,
+  fmtEurAny, fmtPct, fmtQty, isAiAuthored, needsRevision, scopeFromForm,
 } from "@/lib/quotations";
 import type { ManualLineInput, Quotation, QuotationAction, QuotationCreateBody, QuotationVariant } from "@/types";
 
@@ -16,6 +16,13 @@ function ExampleStamp({ q }: { q: Pick<Quotation, "contains_example_prices" | "e
       {n}
     </div>
   );
+}
+
+const PAGE_SIZE = 50;
+const MAX_PAGE = 200;
+
+function AiWarn({ show }: { show: boolean }) {
+  return show ? <span className="ml-2 text-[11px] text-orange-800 bg-orange-100 border border-orange-300 rounded px-1" data-testid="ai-authored-warning">{AI_TEXT_WARNING}</span> : null;
 }
 
 const emptyLine = (): ManualLineInput => ({ category: "other", description: "", quantity: 1, unit: "kpl", unit_cost_eur: 0 });
@@ -105,19 +112,23 @@ export default function Quotations() {
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
+  const [pageLimit, setPageLimit] = useState(PAGE_SIZE);
+  const [total, setTotal] = useState<number | null>(null);
   const effVariant: QuotationVariant = role === "viewer" ? "customer" : variant;
   const canCreate = role !== "viewer" && !mock;
 
   const load = useCallback(async (keep?: string) => {
     if (!projectId) return;
     try {
-      const l = await backend.listQuotations(projectId, effVariant);
+      const page = await backend.listQuotations(projectId, effVariant, { limit: pageLimit, offset: 0 });
+      const l = page.items;
       setList(l);
+      setTotal(page.total);
       const id = [keep, selId].find((x) => x && l.some((q) => q.id === x)) ?? l[0]?.id;
       if (id && l.some((x) => x.id === id)) { const q = await backend.getQuotation(projectId, id, effVariant); setSelId(q.id); setSel(q); }
       else { setSelId(null); setSel(null); }
     } catch (e) { reportError(e); }
-  }, [backend, projectId, effVariant, reportError, selId]);
+  }, [backend, projectId, effVariant, reportError, selId, pageLimit]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- haku asettaa tilan vasta awaitin jälkeen
   useEffect(() => { void load(); /* päivittyy projektin, rooliversion ja mallin version muuttuessa (stale-tila) */ }, [load, version]);
@@ -128,7 +139,27 @@ export default function Quotations() {
   };
   const pick = (id: string) => guard(async () => { const q = await backend.getQuotation(projectId!, id, effVariant); setSelId(q.id); setSel(q); });
   const create = (b: QuotationCreateBody) => guard(async () => { const q = await backend.createQuotation(projectId!, b); setCreating(false); return q; });
-  const act = (q: Quotation, a: QuotationAction) => guard(async () => backend.quotationAction(projectId!, q.id, a));
+  const act = (q: Quotation, a: QuotationAction, ack = false) => guard(async () => {
+    try {
+      return await backend.quotationAction(projectId!, q.id, a, a === "accept" && ack ? { acknowledgeExamplePrices: true } : undefined);
+    } catch (e) {
+      if (a === "accept" && !ack && e instanceof ApiError && e.code === "EXAMPLE_PRICES") { askExample(q); return; }
+      throw e;
+    }
+  });
+  const askExample = (q: Quotation) => ask({
+    title: "Hyväksytäänkö esimerkkihintainen tarjous?",
+    message: "Tarjous sisältää esimerkkihintoja – ei sitova. Hyväksytäänkö silti? Kuittaus kirjataan auditlokiin.",
+    confirmLabel: "Hyväksy silti", danger: true, onConfirm: () => void act(q, "accept", true),
+  });
+  const onAction = (q: Quotation, a: QuotationAction) => {
+    if (a === "accept" && q.contains_example_prices) return askExample(q);
+    ask({
+      title: `${ACTION_FI[a]}?`,
+      message: a === "send" ? "Tarjous merkitään lähetetyksi. Mitään ei lähetetä automaattisesti: lähetys tehdään erikseen." : `Tarjous #${q.number}: ${ACTION_FI[a].toLowerCase()}. Tilasiirtymä kirjataan auditlokiin.`,
+      confirmLabel: ACTION_FI[a], danger: a === "reject", onConfirm: () => void act(q, a),
+    });
+  };
   const pdf = (q: Quotation, v: QuotationVariant) => guard(async () => { await downloadExport(backend.quotationPdfUrl(projectId!, q.id, v), `tarjous-${q.number}-${v}.pdf`); });
   const revise = (q: Quotation) => guard(async () => {
     const d = q.data;
@@ -171,6 +202,11 @@ export default function Quotations() {
           })}
           {!list.length && <li className="text-xs text-slate-500">Ei tarjouksia.</li>}
         </ul>
+        {(total != null ? list.length < total : list.length >= pageLimit) && pageLimit < MAX_PAGE && (
+          <button data-testid="quotation-load-more" className="text-xs underline" disabled={busy} onClick={() => setPageLimit((n) => Math.min(MAX_PAGE, n + PAGE_SIZE))}>
+            Lataa lisää{total != null ? ` (${list.length}/${total})` : ""}
+          </button>
+        )}
       </div>
       <div className="p-3 space-y-3 min-w-0">
         {creating && <CreateForm busy={busy} onCreate={(b) => void create(b)} onCancel={() => setCreating(false)} />}
@@ -199,13 +235,15 @@ export default function Quotations() {
                 </div>
               )}
               <dl className="grid grid-cols-[8rem_1fr] text-sm gap-y-0.5">
-                <dt className="text-slate-500">Asiakas</dt><dd>{d.customer_name || "–"}</dd>
+                <dt className="text-slate-500">Asiakas</dt><dd>{d.customer_name || "–"}{internal && <AiWarn show={isAiAuthored(d, "customer_name")} />}</dd>
+                {d.notes && <><dt className="text-slate-500">Huomiot</dt><dd className="whitespace-pre-line">{d.notes}{internal && <AiWarn show={isAiAuthored(d, "notes")} />}</dd></>}
+                {d.terms && <><dt className="text-slate-500">Ehdot</dt><dd className="whitespace-pre-line">{d.terms}{internal && <AiWarn show={isAiAuthored(d, "terms")} />}</dd></>}
                 <dt className="text-slate-500">Voimassa</dt><dd>{sel.valid_until ? new Date(sel.valid_until).toLocaleDateString("fi-FI") : "–"}{left != null && sel.status !== "expired" && left >= 0 ? ` (${left} pv jäljellä)` : ""}</dd>
                 <dt className="text-slate-500">Toimitussisältö</dt>
                 <dd>{d.delivery_scope ? <>{d.delivery_scope.label}{d.delivery_scope.includes?.length ? <span className="block text-xs text-slate-600">Sisältää: {d.delivery_scope.includes.join(", ")}</span> : null}{d.delivery_scope.excludes?.length ? <span className="block text-xs text-slate-600">Ei sisällä: {d.delivery_scope.excludes.join(", ")}</span> : null}</> : <span className="text-orange-700">Ei määritelty</span>}</dd>
               </dl>
               {internal && d.warnings && d.warnings.length > 0 && (
-                <ul className="text-xs text-orange-800 list-disc pl-4" data-testid="quotation-warnings">{d.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+                <ul className="text-xs text-orange-800 list-disc pl-4" data-testid="quotation-warnings">{d.warnings.map((w) => <li key={w}>{w === "AI_AUTHORED_TEXT" ? AI_TEXT_WARNING : w}</li>)}</ul>
               )}
               <table className="w-full text-sm border-collapse" data-testid="quotation-lines">
                 <thead><tr className="text-left text-xs text-slate-500 border-b">
@@ -259,11 +297,7 @@ export default function Quotations() {
                 {acts.map((a) => (
                   <button key={a} data-testid={`quotation-${a}`} disabled={busy || needsRevision(sel.status)}
                     className={`rounded px-3 py-1 text-sm disabled:opacity-40 ${a === "reject" ? "border border-red-400 text-red-700" : "bg-emerald-700 text-white"}`}
-                    onClick={() => ask({
-                      title: `${ACTION_FI[a]}?`,
-                      message: a === "send" ? "Tarjous merkitään lähetetyksi. Mitään ei lähetetä automaattisesti: lähetys tehdään erikseen." : `Tarjous #${sel.number}: ${ACTION_FI[a].toLowerCase()}. Tilasiirtymä kirjataan auditlokiin.`,
-                      confirmLabel: ACTION_FI[a], danger: a === "reject", onConfirm: () => void act(sel, a),
-                    })}>{ACTION_FI[a]}</button>
+                    onClick={() => onAction(sel, a)}>{ACTION_FI[a]}</button>
                 ))}
                 <button data-testid="quotation-pdf-customer" disabled={busy} className="border rounded px-3 py-1 text-sm" onClick={() => void pdf(sel, "customer")}>PDF (asiakas)</button>
                 {role !== "viewer" && <button data-testid="quotation-pdf-internal" disabled={busy} className="border rounded px-3 py-1 text-sm" onClick={() => void pdf(sel, "internal")}>PDF (sisäinen)</button>}

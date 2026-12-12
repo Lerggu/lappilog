@@ -42,8 +42,39 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+MAX_QUOTATIONS_PER_PROJECT = 200
+MAX_VALID_DAYS = 365
+MAX_TOTAL_CENTS = 99_999_999_999_900          # Numeric(14,2): ylin sallittu summa senteissä
+VIEWER_STATUSES = ("reviewed", "sent", "accepted", "rejected", "expired")   # P2: asiakas näkee vain tarkastetut
+AI_TEXT_WARNING = "AI:n kirjoittama teksti – tarkasta"
+
+
 def can_see_internal(ctx: Ctx) -> bool:
-    return ctx.role in ("owner", "designer")
+    """P1: vain valmistajaorganisaation owner/designer (Ctx.can_see_internal)."""
+    return ctx.can_see_internal
+
+
+def is_viewer(ctx: Ctx) -> bool:
+    return ctx.role == "viewer"
+
+
+def effective_status(q: Quotation, cur_hash: Optional[str] = None) -> str:
+    """Tila lukua varten: päättynyt voimassaolo näkyy expired-tilana ja muuttunut malli stale-tilana ilman
+    kirjoitusta (GET ei kirjoita, SEC-030; stale vain spec_hashin muutoksesta, BUG-020)."""
+    if q.status in OPEN_STATUSES and q.valid_until is not None and _now().date() > q.valid_until:
+        return "expired"
+    if q.status in OPEN_STATUSES and cur_hash and q.spec_hash and q.spec_hash != cur_hash:
+        return "stale"
+    return q.status
+
+
+def current_hash(db: Session, project: Project) -> Optional[str]:
+    from .projects import version_row
+    return version_row(db, project).spec_hash
+
+
+def visible_to(ctx: Ctx, q: Quotation) -> bool:
+    return not is_viewer(ctx) or q.status in VIEWER_STATUSES
 
 
 # ------------------------------------------------------------------ haku
@@ -78,7 +109,10 @@ def _ensure_current(db: Session, ctx: Ctx, project: Project, q: Quotation) -> No
     """Tarjous sidottu versioon + spec_hashiin; muuttunut malli → stale (409 STALE)."""
     from .projects import version_row
     cur = version_row(db, project)
-    if q.version != cur.version or (q.spec_hash and q.spec_hash != cur.spec_hash):
+    # BUG-020: stale vain jos sisältö (spec_hash) muuttui; pelkkä versionumero ei riitä (esim. kumoa/palauta).
+    # Vanhat rivit ilman spec_hashia: versiovertailu.
+    changed = (q.spec_hash != cur.spec_hash) if q.spec_hash else (q.version != cur.version)
+    if changed:
         q.status = "stale"
         q.updated_at = _now()
         audit(db, ctx, "quotation.stale", "quotation", str(q.id), {"quotation_version": q.version,
@@ -103,6 +137,8 @@ def _warnings(data: dict) -> list[str]:
         w.append("NO_DELIVERY_SCOPE")
     if not data.get("customer_name"):
         w.append("NO_CUSTOMER_NAME")
+    if data.get("ai_authored_fields"):
+        w.append("AI_AUTHORED_TEXT")
     return w
 
 
@@ -133,6 +169,20 @@ def _recalc(data: dict) -> None:
                           + (" Hinnat ovat esimerkkejä." if data["contains_example_prices"] else ""))
 
 
+def _check_totals(data: dict) -> None:
+    t = data["totals"]
+    if abs(t["net_cents"]) > MAX_TOTAL_CENTS or abs(t["gross_cents"]) > MAX_TOTAL_CENTS:
+        raise ToolError("VALIDATION_ERROR", "Tarjouksen loppusumma on liian suuri (enintään 999 999 999 999 €).")
+
+
+def _check_valid_until(vu: date) -> None:
+    today = _now().date()
+    if vu < today:
+        raise ToolError("VALIDATION_ERROR", "valid_until ei voi olla menneisyydessä.")
+    if vu > today + timedelta(days=MAX_VALID_DAYS):
+        raise ToolError("VALIDATION_ERROR", f"valid_until saa olla enintään {MAX_VALID_DAYS} päivän päässä.")
+
+
 def _columns(q: Quotation, data: dict) -> None:
     t = data["totals"]
     q.data = data
@@ -152,8 +202,14 @@ def create_quotation(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion
                      internal_notes: Optional[str] = None, valid_days: int = 30, terms: Optional[str] = None,
                      delivery_scope=None, vat_pct: Optional[Decimal] = None, margin_pct: Optional[Decimal] = None,
                      extras: Optional[dict] = None, manual_lines: Optional[list] = None,
-                     supersedes_id: Optional[uuid.UUID] = None) -> Quotation:
+                     supersedes_id: Optional[uuid.UUID] = None,
+                     ai_authored_fields: Optional[list[str]] = None) -> Quotation:
+    from sqlalchemy import func
     from .projects import _insert_numbered
+    n_existing = db.scalar(select(func.count()).select_from(Quotation).where(
+        Quotation.project_id == project.id, Quotation.organization_id == ctx.org_id)) or 0
+    if n_existing >= MAX_QUOTATIONS_PER_PROJECT:
+        raise ApiError(409, "LIMIT", f"Projektilla voi olla enintään {MAX_QUOTATIONS_PER_PROJECT} tarjousta.")
     price = eng.pricing(db, ctx.org_id, spec.manufacturer)
     m = eng.materials_for(spec, model, price, extras=extras)
     if m["costs"] is None:
@@ -181,9 +237,10 @@ def create_quotation(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion
         "design_status": spec.status.value, "production_blocked": model.production_blocked,
         "pricing": {"version": price.get("pricing_version"), "is_example": bool(price.get("is_example", True))},
         "costs": costs,    # moottorin CostBreakdown (taaksepäin yhteensopivuus; vain sisäinen)
-        "extras": extras or {},
+        "extras": extras or {}, "ai_authored_fields": sorted(set(ai_authored_fields or [])),
     }
     _recalc(data)
+    _check_totals(data)
     q = _insert_numbered(db, ctx, Quotation, "TAR", lambda number: Quotation(
         organization_id=ctx.org_id, project_id=project.id, version=pv.version, spec_hash=model.spec_hash,
         number=number, status="draft", revision=(prev.revision + 1) if prev else 1,
@@ -216,6 +273,8 @@ def update_quotation(db: Session, ctx: Ctx, project: Project, q: Quotation, upd:
     for k in ("customer_name", "notes", "internal_notes", "terms"):
         if k in upd:
             data[k] = upd[k]
+    if any(k in upd for k in ("customer_name", "notes", "terms")):     # ihminen on muokannut tekstiä (SEC-031)
+        data["ai_authored_fields"] = [f for f in data.get("ai_authored_fields") or [] if f not in upd]
     if "delivery_scope" in upd:
         data["delivery_scope"] = _scope(upd["delivery_scope"])
     if "vat_pct" in upd and upd["vat_pct"] is not None:
@@ -224,8 +283,7 @@ def update_quotation(db: Session, ctx: Ctx, project: Project, q: Quotation, upd:
         data["general_margin_pct"] = qc.pct_str(upd["margin_pct"])
     if upd.get("valid_until") is not None:
         vu = upd["valid_until"]
-        if vu < _now().date():
-            raise ToolError("VALIDATION_ERROR", "valid_until ei voi olla menneisyydessä.")
+        _check_valid_until(vu)
         data["valid_until"] = vu.isoformat()
     elif upd.get("valid_days") is not None:
         data["valid_until"] = (_now() + timedelta(days=upd["valid_days"])).date().isoformat()
@@ -244,6 +302,7 @@ def update_quotation(db: Session, ctx: Ctx, project: Project, q: Quotation, upd:
             by_id[k]["margin_pct"] = None if v is None else qc.pct_str(v)
     data["lines"] = lines
     _recalc(data)
+    _check_totals(data)
     _columns(q, data)
     audit(db, ctx, "quotation.update", "quotation", str(q.id),
           {"number": q.number, "fields": sorted(k for k in upd), "net_cents": data["totals"]["net_cents"],
@@ -254,15 +313,21 @@ def update_quotation(db: Session, ctx: Ctx, project: Project, q: Quotation, upd:
 # ------------------------------------------------------------------ tilasiirtymät
 
 def transition(db: Session, ctx: Ctx, project: Project, q: Quotation, action: str,
-               note: Optional[str] = None) -> Quotation:
+               note: Optional[str] = None, acknowledge_example_prices: bool = False) -> Quotation:
     if refresh_expiry(db, ctx, q):
         db.commit()
+    if q.status in OPEN_STATUSES:
+        _ensure_current(db, ctx, project, q)      # muuttunut malli → stale (409 STALE) tilasta riippumatta
     if q.status not in TRANSITIONS[action]:
         code = {"stale": "STALE", "expired": "EXPIRED"}.get(q.status, "INVALID_STATE")
         raise ApiError(409, code, f"Toiminto '{action}' ei ole sallittu tilassa '{q.status}' "
                                   f"(sallitut: {', '.join(TRANSITIONS[action])}).",
                        details={"status": q.status, "allowed_from": list(TRANSITIONS[action])})
     _ensure_current(db, ctx, project, q)
+    if action == "accept" and q.contains_example_prices and not acknowledge_example_prices:
+        raise ApiError(409, "EXAMPLE_PRICES", "Tarjous sisältää esimerkkihintoja (ESIMERKKIHINTA – EI SITOVA). "
+                       "Hyväksyntä vaatii kuittauksen: acknowledge_example_prices=true.",
+                       details={"contains_example_prices": True})
     before = q.status
     now = _now()
     q.status = TARGET[action]
@@ -276,6 +341,7 @@ def transition(db: Session, ctx: Ctx, project: Project, q: Quotation, action: st
     audit(db, ctx, f"quotation.{action}", "quotation", str(q.id),
           {"number": q.number, "from": before, "to": q.status, "version": q.version,
            "spec_hash": q.spec_hash, "contains_example_prices": q.contains_example_prices,
+           **({"acknowledged_example_prices": bool(acknowledge_example_prices)} if action == "accept" else {}),
            **({"note": note} if note else {})})
     return q
 
@@ -350,11 +416,12 @@ def upgrade_legacy(q: Quotation) -> dict:
     return data
 
 
-def view_json(q: Quotation, variant: str) -> dict[str, Any]:
+def view_json(q: Quotation, variant: str, cur_hash: Optional[str] = None) -> dict[str, Any]:
     """Vastaus. variant='customer' ei sisällä sisäisiä tietoja (kustannus, kate, sisäiset huomautukset, tekijät)."""
     base = {"id": str(q.id), "project_id": str(q.project_id), "number": q.number, "version": q.version,
             "revision": q.revision, "supersedes_id": str(q.supersedes_id) if q.supersedes_id else None,
-            "status": q.status, "status_label": STATUS_FI.get(q.status, q.status), "variant": variant,
+            "status": effective_status(q, cur_hash), "status_label": STATUS_FI.get(effective_status(q, cur_hash), q.status),
+            "variant": variant,
             "valid_until": _iso(q.valid_until), "spec_hash": q.spec_hash,
             "total_excl_vat_eur": float(q.total_excl_vat_eur), "total_incl_vat_eur": float(q.total_incl_vat_eur),
             "contains_example_prices": q.contains_example_prices,
@@ -376,5 +443,5 @@ def resolve_variant(ctx: Ctx, variant: Optional[str]) -> str:
     if variant not in (None, "customer", "internal"):
         raise ApiError(422, "VALIDATION_ERROR", "variant on 'customer' tai 'internal'.")
     if variant == "internal" and not can_see_internal(ctx):
-        raise forbidden("Sisäinen tarjousversio vaatii omistajan tai suunnittelijan roolin.")
+        raise forbidden("Sisäinen tarjousversio vaatii valmistajaorganisaation omistajan tai suunnittelijan roolin.")
     return variant or ("internal" if can_see_internal(ctx) else "customer")
