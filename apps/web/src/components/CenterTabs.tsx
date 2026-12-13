@@ -7,10 +7,11 @@ import Elevations from "./Elevations";
 import LogDiagrams from "./LogDiagrams";
 import Section from "./Section";
 import Quotations from "./Quotations";
+import ShareTab from "./sales/Share";
 
 const View3D = dynamic(() => import("./View3D"), { ssr: false, loading: () => <div className="p-4 text-sm">Ladataan 3D-näkymää…</div> });
 
-const TABS: [ViewTab, string][] = [["3d", "3D"], ["plan", "2D-pohja"], ["elevations", "Julkisivut"], ["section", "Leikkaus"], ["diagrams", "Hirsikaaviot"], ["exploded", "Räjäytyskuva"], ["quotations", "Tarjoukset"]];
+const TABS: [ViewTab, string][] = [["3d", "3D"], ["plan", "2D-pohja"], ["elevations", "Julkisivut"], ["section", "Leikkaus"], ["diagrams", "Hirsikaaviot"], ["exploded", "Räjäytyskuva"], ["quotations", "Tarjoukset"], ["share", "Jako ja kommentit"]];
 
 export default function CenterTabs() {
   const { tab, setTab, colorMode, setColorMode, explode, setExplode, model, showRoof, setShowRoof } = useStore();
@@ -48,6 +49,7 @@ export default function CenterTabs() {
         {tab === "elevations" && <div className="absolute inset-0"><Elevations /></div>}
         {tab === "section" && <div className="absolute inset-0"><Section /></div>}
         {tab === "quotations" && <div className="absolute inset-0"><Quotations /></div>}
+        {tab === "share" && <div className="absolute inset-0"><ShareTab /></div>}
         {tab === "diagrams" && <div className="absolute inset-0"><LogDiagrams /></div>}
       </div>
     </div>

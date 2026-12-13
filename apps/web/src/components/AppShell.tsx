@@ -31,7 +31,7 @@ export default function AppShell() {
   useEffect(() => { void init(); }, [init]);
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    if (t && ["3d", "plan", "elevations", "section", "diagrams", "exploded", "quotations"].includes(t)) useStore.getState().setTab(t as ViewTab);
+    if (t && ["3d", "plan", "elevations", "section", "diagrams", "exploded", "quotations", "share"].includes(t)) useStore.getState().setTab(t as ViewTab);
   }, []);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -45,7 +45,7 @@ export default function AppShell() {
   }, [undo, redo]);
 
   return (
-    <div className="h-dvh flex flex-col text-slate-900">
+    <div className="h-full flex flex-col text-slate-900">
       <Header />
       {mock && (
         <div className="bg-amber-50 border-b border-amber-300 text-amber-900 text-xs px-3 py-1">

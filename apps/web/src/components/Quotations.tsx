@@ -6,6 +6,8 @@ import {
   ACTION_FI, AI_TEXT_WARNING, CATEGORY_OPTIONS, SCOPE_OPTIONS, STATUS_FI, allowedActions, canEditDraft, checkTotals, daysLeft, exampleNotice, fmtCents,
   fmtEurAny, fmtPct, fmtQty, isAiAuthored, needsRevision, scopeFromForm,
 } from "@/lib/quotations";
+import { createOrder } from "@/lib/sales";
+import { Modal, Notice } from "./sales/common";
 import type { ManualLineInput, Quotation, QuotationAction, QuotationCreateBody, QuotationVariant } from "@/types";
 
 function ExampleStamp({ q }: { q: Pick<Quotation, "contains_example_prices" | "example_price_notice"> }) {
@@ -104,6 +106,27 @@ function CreateForm({ onCreate, onCancel, busy }: { onCreate: (b: QuotationCreat
   );
 }
 
+function OrderDialog({ q, projectId, onClose, onCreated }: { q: Quotation; projectId: string; onClose: () => void; onCreated: (n: string) => void }) {
+  const [addr, setAddr] = useState("");
+  const [cust, setCust] = useState(q.data.customer_name ?? "");
+  const [notes, setNotes] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const inp = "border rounded px-1 py-0.5 text-sm w-full";
+  return (
+    <Modal title={`Luo tilaus tarjouksesta #${q.number}`} onClose={onClose} testId="order-create-dialog">
+      <p className="text-sm">Tilausluonnos luodaan hyväksytystä tarjouksesta asiakashinnoin. Luonnostilaus on sallittu myös silloin, kun tuotanto on estetty; vahvistus tehdään Tilaukset-näkymässä.</p>
+      <label className="block text-xs">Asiakas<input aria-label="Tilauksen asiakas" className={inp} value={cust} onChange={(e) => setCust(e.target.value)} /></label>
+      <label className="block text-xs">Toimitusosoite<input aria-label="Tilauksen toimitusosoite" className={inp} value={addr} onChange={(e) => setAddr(e.target.value)} /></label>
+      <label className="block text-xs">Huomiot<textarea aria-label="Tilauksen huomiot" className={inp} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+      {err && <p role="alert" className="text-sm text-red-800">{err}</p>}
+      <button data-testid="order-create-confirm" className="bg-emerald-700 text-white rounded px-3 py-1 text-sm" onClick={() => {
+        createOrder(projectId, q.id, { ...(addr.trim() ? { delivery_address: { osoite: addr.trim() } } : {}), ...(cust.trim() ? { customer_name: cust.trim() } : {}), ...(notes.trim() ? { notes: notes.trim() } : {}) })
+          .then((o) => onCreated(o.number)).catch((e) => setErr(e instanceof ApiError ? e.message : "Tilauksen luonti epäonnistui"));
+      }}>Luo tilaus</button>
+    </Modal>
+  );
+}
+
 export default function Quotations() {
   const { backend, projectId, role, version, mock, reportError, ask, spec } = useStore();
   const [list, setList] = useState<Quotation[]>([]);
@@ -112,6 +135,8 @@ export default function Quotations() {
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
+  const [orderFor, setOrderFor] = useState<Quotation | null>(null);
+  const [orderNote, setOrderNote] = useState<string | null>(null);
   const [pageLimit, setPageLimit] = useState(PAGE_SIZE);
   const [total, setTotal] = useState<number | null>(null);
   const effVariant: QuotationVariant = role === "viewer" ? "customer" : variant;
@@ -209,6 +234,8 @@ export default function Quotations() {
         )}
       </div>
       <div className="p-3 space-y-3 min-w-0">
+        {orderNote && <Notice testId="order-created">{orderNote}</Notice>}
+        {orderFor && <OrderDialog q={orderFor} projectId={projectId} onClose={() => setOrderFor(null)} onCreated={(n) => { setOrderFor(null); setOrderNote(`Tilausluonnos ${n} luotu. Vahvista se Tilaukset-näkymässä.`); }} />}
         {creating && <CreateForm busy={busy} onCreate={(b) => void create(b)} onCancel={() => setCreating(false)} />}
         {!creating && !sel && <p className="text-sm text-slate-500">Valitse tarjous listasta{canCreate ? " tai luo uusi" : ""}.</p>}
         {sel && (() => {
@@ -300,6 +327,9 @@ export default function Quotations() {
                     onClick={() => onAction(sel, a)}>{ACTION_FI[a]}</button>
                 ))}
                 <button data-testid="quotation-pdf-customer" disabled={busy} className="border rounded px-3 py-1 text-sm" onClick={() => void pdf(sel, "customer")}>PDF (asiakas)</button>
+                {internal && sel.status === "accepted" && (role === "owner" || role === "designer") && !mock && (
+                  <button data-testid="order-create" className="rounded px-3 py-1 text-sm bg-emerald-700 text-white" onClick={() => setOrderFor(sel)}>Luo tilaus</button>
+                )}
                 {role !== "viewer" && <button data-testid="quotation-pdf-internal" disabled={busy} className="border rounded px-3 py-1 text-sm" onClick={() => void pdf(sel, "internal")}>PDF (sisäinen)</button>}
               </div>
             </div>

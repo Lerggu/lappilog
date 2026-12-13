@@ -47,7 +47,7 @@ async function parseError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, code, formatApiError(res.status, code, message, detail), detail);
 }
 
-async function requestFull<T>(method: string, path: string, body?: unknown): Promise<{ data: T; total: number | null }> {
+export async function requestFull<T>(method: string, path: string, body?: unknown): Promise<{ data: T; total: number | null }> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const tok = getToken();
@@ -65,7 +65,7 @@ async function requestFull<T>(method: string, path: string, body?: unknown): Pro
   return { data: (await res.json()) as T, total };
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   return (await requestFull<T>(method, path, body)).data;
 }
 

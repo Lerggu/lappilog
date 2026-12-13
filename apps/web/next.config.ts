@@ -41,6 +41,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   /* config options here */
   output: "standalone",
+  // Rinnakkaiset buildit (esim. e2e omalla portilla) eivät ylikirjoita käynnissä olevaa .next-hakemistoa.
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,

@@ -32,6 +32,36 @@ export function formatApiError(status: number, code: string, message: string, de
       return `Liian monta pyyntöä lyhyessä ajassa (429). Odota hetki ja yritä uudelleen.`;
     case "AI_QUOTA_EXCEEDED":
       return "AI-kiintiö on käytetty (429). Yritä myöhemmin uudelleen.";
+    case "INVITATION_NOT_FOUND":
+      return "Kutsua ei löydy. Tarkista linkki tai pyydä uusi kutsu.";
+    case "INVITATION_EXPIRED":
+      return "Kutsu on vanhentunut. Pyydä kutsujaa luomaan uusi kutsu.";
+    case "INVITATION_USED":
+      return "Kutsu on jo käytetty. Kirjaudu sisään tunnuksillasi.";
+    case "INVITATION_REVOKED":
+      return "Kutsu on peruttu. Pyydä kutsujaa luomaan uusi kutsu.";
+    case "EMAIL_IN_USE":
+      return "Tällä sähköpostiosoitteella on jo tili, joten kutsua ei voi hyväksyä. Kirjaudu olemassa olevalla tilillä tai ota yhteys kutsujaan.";
+    case "INVITE_LOCKED":
+      return "Liian monta virheellistä yritystä. Kutsun hyväksyntä on lukittu hetkeksi (noin 15 min); yritä myöhemmin uudelleen.";
+    case "NO_AGREEMENT":
+      return "Jälleenmyyntisopimusta ei ole tai se ei ole voimassa tämän valmistajan kanssa. Tarjouspyyntöä ei voi lähettää.";
+    case "NOT_SUPPORTED":
+      return `Toimintoa ei tueta tälle projektille tai pyynnölle.${message && !message.startsWith("Palvelinvirhe") ? " " + message : ""}`;
+    case "ALREADY_REQUESTED":
+      return "Tästä projektista on jo avoin tarjouspyyntö.";
+    case "ORDER_EXISTS":
+      return "Tästä tarjouksesta on jo luotu tilaus.";
+    case "PURCHASE_ORDER_EXISTS":
+      return "Tilaukselle on jo hankintaluonnos.";
+    case "PRODUCTION_BLOCKED":
+      return "Tuotanto on estetty: suunnitelmassa on vahvistamattomia tai puuttuvia valmistajatietoja. Tilausta ei voi vahvistaa tai viedä tuotantoon ennen kuin tiedot on vahvistettu. Luonnostilaus on sallittu.";
+    case "CONFIRM_REQUIRED":
+      return "Toiminto vaatii erillisen vahvistuksen. Vahvista valinta ja yritä uudelleen.";
+    case "PROJECT_HAS_ORDERS":
+      return "Projektia ei voi poistaa, koska sillä on tilauksia.";
+    case "FORBIDDEN":
+      return message && !message.startsWith("Palvelinvirhe") ? message : "Sinulla ei ole oikeutta tähän toimintoon.";
     case "VALIDATION_ERROR": {
       const lines = validationLines(detail);
       return lines.length && !lines.some((l) => message.includes(l)) ? `${message} (${lines.join("; ")})` : message;

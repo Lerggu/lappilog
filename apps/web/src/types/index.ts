@@ -114,7 +114,7 @@ export type ToolName =
   | "remove_terrace" | "set_opening_product" | "set_opening_trim" | "add_fixture" | "update_fixture" | "remove_fixture"
   | "set_wall_finish" | "set_roof_material" | "create_from_template" | "list_components" | "list_templates";
 
-export type ViewTab = "3d" | "plan" | "elevations" | "section" | "diagrams" | "exploded" | "quotations";
+export type ViewTab = "3d" | "plan" | "elevations" | "section" | "diagrams" | "exploded" | "quotations" | "share";
 
 // ---- Tarjoukset (vaihe 2, docs/API.md "Tarjoukset (vaihe 2)"). Raha kokonaislukusentteinä, prosentit/määrät merkkijonoja.
 export type QuotationStatus = "draft" | "reviewed" | "sent" | "accepted" | "rejected" | "expired" | "stale" | "superseded";
@@ -174,3 +174,5 @@ export interface QuotationCreateBody {
 export interface QuotationPatchBody extends Omit<QuotationCreateBody, "valid_days" | "supersedes_id"> {
   valid_days?: number; line_margins?: Record<string, number | string | null>;
 }
+
+export * from "./sales";
