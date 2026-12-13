@@ -15,54 +15,393 @@
   },
   "library_version": "structural-0.2-draft",
   "sections": [
-    {"id": "c24-48x98",  "name": "Sahatavara C24 48 × 98",  "kind": "sawn", "material": "C24", "width_mm": 48, "height_mm": 98,  "status": "preliminary", "source": "Yleinen höylätyn/sahatun rakennepuun kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["rafter", "joist", "verge_rafter", "beam"]},
-    {"id": "c24-48x148", "name": "Sahatavara C24 48 × 148", "kind": "sawn", "material": "C24", "width_mm": 48, "height_mm": 148, "status": "preliminary", "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["rafter", "joist", "verge_rafter", "beam"]},
-    {"id": "c24-48x173", "name": "Sahatavara C24 48 × 173", "kind": "sawn", "material": "C24", "width_mm": 48, "height_mm": 173, "status": "preliminary", "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["rafter", "joist", "verge_rafter", "beam"]},
-    {"id": "c24-48x198", "name": "Sahatavara C24 48 × 198", "kind": "sawn", "material": "C24", "width_mm": 48, "height_mm": 198, "status": "preliminary", "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["rafter", "joist", "verge_rafter", "beam"]},
-    {"id": "c24-48x223", "name": "Sahatavara C24 48 × 223", "kind": "sawn", "material": "C24", "width_mm": 48, "height_mm": 223, "status": "preliminary", "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["rafter", "joist", "verge_rafter", "beam"]},
-    {"id": "c24-66x198", "name": "Sahatavara C24 66 × 198", "kind": "sawn", "material": "C24", "width_mm": 66, "height_mm": 198, "status": "preliminary", "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["rafter", "joist", "beam", "purlin"]},
-    {"id": "c24-75x225", "name": "Sahatavara C24 75 × 225", "kind": "sawn", "material": "C24", "width_mm": 75, "height_mm": 225, "status": "preliminary", "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["rafter", "joist", "beam", "purlin"]},
-    {"id": "gl30c-90x225",  "name": "Liimapuu GL30c 90 × 225",  "kind": "glulam", "material": "GL30c", "width_mm": 90,  "height_mm": 225, "status": "preliminary", "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["ridge_beam", "purlin", "beam"]},
-    {"id": "gl30c-90x270",  "name": "Liimapuu GL30c 90 × 270",  "kind": "glulam", "material": "GL30c", "width_mm": 90,  "height_mm": 270, "status": "preliminary", "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["ridge_beam", "purlin", "beam"]},
-    {"id": "gl30c-115x270", "name": "Liimapuu GL30c 115 × 270", "kind": "glulam", "material": "GL30c", "width_mm": 115, "height_mm": 270, "status": "preliminary", "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["ridge_beam", "purlin", "beam"]},
-    {"id": "gl30c-115x315", "name": "Liimapuu GL30c 115 × 315", "kind": "glulam", "material": "GL30c", "width_mm": 115, "height_mm": 315, "status": "preliminary", "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["ridge_beam", "purlin", "beam"]},
-    {"id": "gl30c-140x360", "name": "Liimapuu GL30c 140 × 360", "kind": "glulam", "material": "GL30c", "width_mm": 140, "height_mm": 360, "status": "preliminary", "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["ridge_beam", "purlin", "beam"]},
-    {"id": "gl30c-115x115", "name": "Liimapuupilari GL30c 115 × 115", "kind": "glulam", "material": "GL30c", "width_mm": 115, "height_mm": 115, "status": "preliminary", "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["column"]},
-    {"id": "gl30c-140x140", "name": "Liimapuupilari GL30c 140 × 140", "kind": "glulam", "material": "GL30c", "width_mm": 140, "height_mm": 140, "status": "preliminary", "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["column"]},
-    {"id": "gl30c-160x160", "name": "Liimapuupilari GL30c 160 × 160", "kind": "glulam", "material": "GL30c", "width_mm": 160, "height_mm": 160, "status": "preliminary", "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["column"]}
+    {
+      "id": "c24-48x98",
+      "name": "Sahatavara C24 48 × 98",
+      "kind": "sawn",
+      "material": "C24",
+      "width_mm": 48,
+      "height_mm": 98,
+      "status": "preliminary",
+      "source": "Yleinen höylätyn/sahatun rakennepuun kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "rafter",
+        "joist",
+        "verge_rafter",
+        "beam"
+      ]
+    },
+    {
+      "id": "c24-48x148",
+      "name": "Sahatavara C24 48 × 148",
+      "kind": "sawn",
+      "material": "C24",
+      "width_mm": 48,
+      "height_mm": 148,
+      "status": "preliminary",
+      "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "rafter",
+        "joist",
+        "verge_rafter",
+        "beam"
+      ]
+    },
+    {
+      "id": "c24-48x173",
+      "name": "Sahatavara C24 48 × 173",
+      "kind": "sawn",
+      "material": "C24",
+      "width_mm": 48,
+      "height_mm": 173,
+      "status": "preliminary",
+      "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "rafter",
+        "joist",
+        "verge_rafter",
+        "beam"
+      ]
+    },
+    {
+      "id": "c24-48x198",
+      "name": "Sahatavara C24 48 × 198",
+      "kind": "sawn",
+      "material": "C24",
+      "width_mm": 48,
+      "height_mm": 198,
+      "status": "preliminary",
+      "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "rafter",
+        "joist",
+        "verge_rafter",
+        "beam"
+      ]
+    },
+    {
+      "id": "c24-48x223",
+      "name": "Sahatavara C24 48 × 223",
+      "kind": "sawn",
+      "material": "C24",
+      "width_mm": 48,
+      "height_mm": 223,
+      "status": "preliminary",
+      "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "rafter",
+        "joist",
+        "verge_rafter",
+        "beam"
+      ]
+    },
+    {
+      "id": "c24-66x198",
+      "name": "Sahatavara C24 66 × 198",
+      "kind": "sawn",
+      "material": "C24",
+      "width_mm": 66,
+      "height_mm": 198,
+      "status": "preliminary",
+      "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "rafter",
+        "joist",
+        "beam",
+        "purlin"
+      ]
+    },
+    {
+      "id": "c24-75x225",
+      "name": "Sahatavara C24 75 × 225",
+      "kind": "sawn",
+      "material": "C24",
+      "width_mm": 75,
+      "height_mm": 225,
+      "status": "preliminary",
+      "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "rafter",
+        "joist",
+        "beam",
+        "purlin"
+      ]
+    },
+    {
+      "id": "gl30c-90x225",
+      "name": "Liimapuu GL30c 90 × 225",
+      "kind": "glulam",
+      "material": "GL30c",
+      "width_mm": 90,
+      "height_mm": 225,
+      "status": "preliminary",
+      "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "ridge_beam",
+        "purlin",
+        "beam"
+      ]
+    },
+    {
+      "id": "gl30c-90x270",
+      "name": "Liimapuu GL30c 90 × 270",
+      "kind": "glulam",
+      "material": "GL30c",
+      "width_mm": 90,
+      "height_mm": 270,
+      "status": "preliminary",
+      "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "ridge_beam",
+        "purlin",
+        "beam"
+      ]
+    },
+    {
+      "id": "gl30c-115x270",
+      "name": "Liimapuu GL30c 115 × 270",
+      "kind": "glulam",
+      "material": "GL30c",
+      "width_mm": 115,
+      "height_mm": 270,
+      "status": "preliminary",
+      "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "ridge_beam",
+        "purlin",
+        "beam"
+      ]
+    },
+    {
+      "id": "gl30c-115x315",
+      "name": "Liimapuu GL30c 115 × 315",
+      "kind": "glulam",
+      "material": "GL30c",
+      "width_mm": 115,
+      "height_mm": 315,
+      "status": "preliminary",
+      "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "ridge_beam",
+        "purlin",
+        "beam"
+      ]
+    },
+    {
+      "id": "gl30c-140x360",
+      "name": "Liimapuu GL30c 140 × 360",
+      "kind": "glulam",
+      "material": "GL30c",
+      "width_mm": 140,
+      "height_mm": 360,
+      "status": "preliminary",
+      "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "ridge_beam",
+        "purlin",
+        "beam"
+      ]
+    },
+    {
+      "id": "gl30c-115x115",
+      "name": "Liimapuupilari GL30c 115 × 115",
+      "kind": "glulam",
+      "material": "GL30c",
+      "width_mm": 115,
+      "height_mm": 115,
+      "status": "preliminary",
+      "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "column"
+      ]
+    },
+    {
+      "id": "gl30c-140x140",
+      "name": "Liimapuupilari GL30c 140 × 140",
+      "kind": "glulam",
+      "material": "GL30c",
+      "width_mm": 140,
+      "height_mm": 140,
+      "status": "preliminary",
+      "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "column"
+      ]
+    },
+    {
+      "id": "gl30c-160x160",
+      "name": "Liimapuupilari GL30c 160 × 160",
+      "kind": "glulam",
+      "material": "GL30c",
+      "width_mm": 160,
+      "height_mm": 160,
+      "status": "preliminary",
+      "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+      "uses": [
+        "column"
+      ]
+    }
   ],
   "materials": {
-    "C24": {"name": "Lujuusluokiteltu sahatavara C24 (EN 338)", "density_kg_m3": {"value": null, "status": "missing", "source": null, "note": "Keskitiheys tarkistettava standardista EN 338 / toimittajalta; painoa ei lasketa ennen sitä."}, "strength": {"value": null, "status": "missing", "note": "Lujuusarvoja ei käytetä: ei rakennelaskentaa."}},
-    "GL30c": {"name": "Liimapuu GL30c (EN 14080)", "density_kg_m3": {"value": null, "status": "missing", "source": null, "note": "Keskitiheys tarkistettava standardista EN 14080 / toimittajalta."}, "strength": {"value": null, "status": "missing", "note": "Lujuusarvoja ei käytetä: ei rakennelaskentaa."}}
+    "C24": {
+      "name": "Lujuusluokiteltu sahatavara C24 (EN 338)",
+      "density_kg_m3": {
+        "value": null,
+        "status": "missing",
+        "source": null,
+        "note": "Keskitiheys tarkistettava standardista EN 338 / toimittajalta; painoa ei lasketa ennen sitä."
+      },
+      "strength": {
+        "value": null,
+        "status": "missing",
+        "note": "Lujuusarvoja ei käytetä: ei rakennelaskentaa."
+      }
+    },
+    "GL30c": {
+      "name": "Liimapuu GL30c (EN 14080)",
+      "density_kg_m3": {
+        "value": null,
+        "status": "missing",
+        "source": null,
+        "note": "Keskitiheys tarkistettava standardista EN 14080 / toimittajalta."
+      },
+      "strength": {
+        "value": null,
+        "status": "missing",
+        "note": "Lujuusarvoja ei käytetä: ei rakennelaskentaa."
+      }
+    }
   },
   "connectors": [
-    {"id": "rafter_tie", "name": "Kattotuolin/parren kiinnike seinään (kulmarauta / myrskysidos)", "unit": "kpl", "status": "simulated", "rule": "2 kpl / kattoristikko tai kattoparsi (molemmat tukipisteet seinällä); pulpetissa ja tasakatossa 2 kpl / osa", "note": "Määräsääntö on luonnos; hirsiseinässä liitoksen on sallittava seinän liike (painumavara)."},
-    {"id": "ridge_hanger", "name": "Parren kiinnike harjapalkkiin (palkkikenkä / kulmalevy)", "unit": "kpl", "status": "simulated", "rule": "1 kpl / kattoparsi, joka tukeutuu harjapalkkiin"},
-    {"id": "purlin_bracket", "name": "Orren tukikiinnike päätyhirteen (liukuva kiinnike)", "unit": "kpl", "status": "simulated", "rule": "2 kpl / orsi tai harjaorsi (päätytuet)"},
-    {"id": "beam_bracket", "name": "Palkin/harjapalkin tukikiinnike", "unit": "kpl", "status": "simulated", "rule": "2 kpl / harjapalkki tai palkki (päätytuet)"},
-    {"id": "column_base", "name": "Pilarikenkä (pilarin alapään kiinnike)", "unit": "kpl", "status": "simulated", "rule": "1 kpl / pilari"},
-    {"id": "column_cap", "name": "Pilarin yläpään liitoslevy", "unit": "kpl", "status": "simulated", "rule": "1 kpl / pilari"},
-    {"id": "settlement_adjuster", "name": "Pilarin säätöjalka / painumavaran säätöruuvi", "unit": "kpl", "status": "simulated", "rule": "1 kpl / pilari, joka on hirsirungon sisällä (kattolinjan alla)", "note": "VAARA Stabil on painumaton, mutta ei täysin liikkumaton (CLAUDE.md §2); säätövaran tarve vahvistettava valmistajalta ja rakennesuunnittelijalta."}
+    {
+      "id": "rafter_tie",
+      "name": "Kattotuolin/parren kiinnike seinään (kulmarauta / myrskysidos)",
+      "unit": "kpl",
+      "status": "simulated",
+      "rule": "2 kpl / kattoristikko tai kattoparsi (molemmat tukipisteet seinällä); pulpetissa ja tasakatossa 2 kpl / osa",
+      "note": "Määräsääntö on luonnos; hirsiseinässä liitoksen on sallittava seinän liike (painumavara)."
+    },
+    {
+      "id": "ridge_hanger",
+      "name": "Parren kiinnike harjapalkkiin (palkkikenkä / kulmalevy)",
+      "unit": "kpl",
+      "status": "simulated",
+      "rule": "1 kpl / kattoparsi, joka tukeutuu harjapalkkiin"
+    },
+    {
+      "id": "purlin_bracket",
+      "name": "Orren tukikiinnike päätyhirteen (liukuva kiinnike)",
+      "unit": "kpl",
+      "status": "simulated",
+      "rule": "2 kpl / orsi tai harjaorsi (päätytuet)"
+    },
+    {
+      "id": "beam_bracket",
+      "name": "Palkin/harjapalkin tukikiinnike",
+      "unit": "kpl",
+      "status": "simulated",
+      "rule": "2 kpl / harjapalkki tai palkki (päätytuet)"
+    },
+    {
+      "id": "column_base",
+      "name": "Pilarikenkä (pilarin alapään kiinnike)",
+      "unit": "kpl",
+      "status": "simulated",
+      "rule": "1 kpl / pilari"
+    },
+    {
+      "id": "column_cap",
+      "name": "Pilarin yläpään liitoslevy",
+      "unit": "kpl",
+      "status": "simulated",
+      "rule": "1 kpl / pilari"
+    },
+    {
+      "id": "settlement_adjuster",
+      "name": "Pilarin säätöjalka / painumavaran säätöruuvi",
+      "unit": "kpl",
+      "status": "simulated",
+      "rule": "1 kpl / pilari, joka on hirsirungon sisällä (kattolinjan alla)",
+      "note": "VAARA Stabil on painumaton, mutta ei täysin liikkumaton (CLAUDE.md §2); säätövaran tarve vahvistettava valmistajalta ja rakennesuunnittelijalta."
+    }
   ],
   "sheathing": [
-    {"id": "boards-23x100", "kind": "boards", "name": "Aluslaudoitus (umpilaudoitus) 23 × 100", "unit": "m2", "waste_pct": 10, "status": "simulated", "note": "Määrä = lappeiden pinta-ala × (1 + hukka); hukka-% luonnos."},
-    {"id": "battens-32x100", "kind": "battens", "name": "Ruoteet 32 × 100", "unit": "jm", "spacing_mm": 350, "status": "simulated", "note": "Ruodejako riippuu katteesta; 350 mm on luonnosoletus. Määrä = pinta-ala / jako."},
-    {"id": "counter-battens-22x50", "kind": "counter_battens", "name": "Tuuletusrimat (korokerimat) 22 × 50", "unit": "jm", "status": "simulated", "note": "Aluskatteen päällä kattoparsien/ristikoiden suuntaan; määrä = kantavien osien lappeenpituus."}
+    {
+      "id": "boards-23x100",
+      "kind": "boards",
+      "name": "Aluslaudoitus (umpilaudoitus) 23 × 100",
+      "unit": "m2",
+      "waste_pct": 10,
+      "status": "simulated",
+      "note": "Määrä = lappeiden pinta-ala × (1 + hukka); hukka-% luonnos."
+    },
+    {
+      "id": "battens-32x100",
+      "kind": "battens",
+      "name": "Ruoteet 32 × 100",
+      "unit": "jm",
+      "spacing_mm": 350,
+      "status": "simulated",
+      "note": "Ruodejako riippuu katteesta; 350 mm on luonnosoletus. Määrä = pinta-ala / jako."
+    },
+    {
+      "id": "counter-battens-22x50",
+      "kind": "counter_battens",
+      "name": "Tuuletusrimat (korokerimat) 22 × 50",
+      "unit": "jm",
+      "status": "simulated",
+      "note": "Aluskatteen päällä kattoparsien/ristikoiden suuntaan; määrä = kantavien osien lappeenpituus."
+    }
   ],
   "underlays": [
-    {"id": "underlay-membrane", "name": "Aluskate (rullatavara)", "unit": "m2", "waste_pct": 10, "status": "simulated", "note": "Määrä = lappeiden pinta-ala × (1 + limitys/hukka); limitys-% luonnos."}
+    {
+      "id": "underlay-membrane",
+      "name": "Aluskate (rullatavara)",
+      "unit": "m2",
+      "waste_pct": 10,
+      "status": "simulated",
+      "note": "Määrä = lappeiden pinta-ala × (1 + limitys/hukka); limitys-% luonnos."
+    }
   ],
   "system_defaults": {
     "_status": "simulated",
     "_note": "Luonnosoletukset, joilla malli piirretään, kun käyttäjä ei ole valinnut arvoa. EIVÄT mitoitettuja.",
-    "trusses":  {"spacing_mm": 900,  "verge_section": "c24-48x148"},
-    "rafters":  {"spacing_mm": 900,  "member_section": "c24-48x198", "ridge_section": "gl30c-90x270", "verge_section": "c24-48x148"},
-    "purlins":  {"spacing_mm": 1200, "purlin_section": "gl30c-115x270", "ridge_section": "gl30c-115x270"},
-    "joists":   {"spacing_mm": 600,  "member_section": "c24-48x223"},
-    "open_side": {"column_section": "gl30c-140x140", "beam_section": "gl30c-115x270", "column_spacing_mm": 2400, "_note": "Katoksen avoimen sivun luonnosoletus (pohjamalli katos): pilarit moduulijaolla + yhtenäinen palkki. EI mitoitettu; vaatii rakennesuunnittelijan mitoituksen ja jäykistyssuunnitelman."},
-    "truss_render": {"width_mm": 48, "height_mm": 148, "_note": "Vain 3D-piirtoon: ristikon paarteiden piirtopaksuus. Todelliset mitat ristikkovalmistajalta."}
+    "trusses": {
+      "spacing_mm": 900,
+      "verge_section": "c24-48x148"
+    },
+    "rafters": {
+      "spacing_mm": 900,
+      "member_section": "c24-48x198",
+      "ridge_section": "gl30c-90x270",
+      "verge_section": "c24-48x148"
+    },
+    "purlins": {
+      "spacing_mm": 1200,
+      "purlin_section": "gl30c-115x270",
+      "ridge_section": "gl30c-115x270"
+    },
+    "joists": {
+      "spacing_mm": 600,
+      "member_section": "c24-48x223"
+    },
+    "open_side": {
+      "column_section": "gl30c-140x140",
+      "beam_section": "gl30c-115x270",
+      "column_spacing_mm": 2400,
+      "_note": "Katoksen avoimen sivun luonnosoletus (pohjamalli katos): pilarit moduulijaolla + yhtenäinen palkki. EI mitoitettu; vaatii rakennesuunnittelijan mitoituksen ja jäykistyssuunnitelman."
+    },
+    "truss_render": {
+      "width_mm": 48,
+      "height_mm": 148,
+      "_note": "Vain 3D-piirtoon: ristikon paarteiden piirtopaksuus. Todelliset mitat ristikkovalmistajalta."
+    }
   },
-  "spacing_choices_mm": [600, 900, 1200],
+  "spacing_choices_mm": [
+    600,
+    900,
+    1200
+  ],
   "span_table_format": {
     "_note": "Taulukko: {id, name, source, status (verified|preliminary), member_kind (rafter|joist|purlin|ridge_beam|beam), rows: [{section_id, spacing_mm, snow_load_kn_m2, max_span_mm}]}. Haku: sama poikkileikkaus, taulukon jako ≥ todellinen jako ja taulukon lumikuorma ≥ annettu (pienin tällainen). Lähteettömiä tai simuloituja taulukoita ei käytetä."
   },
@@ -77,9 +416,22 @@
       "agent_verified": false,
       "verification_note": "Standardin tekstiä ei ladattu (maksullinen standardi); kerroinsääntö tarkistettava standardista ja kansallisesta liitteestä (OQ-ST-007)."
     },
-    "mu1": {"flat_value": 0.8, "full_until_deg": 30, "zero_from_deg": 60, "rule": "0° ≤ α ≤ 30° → 0,8; 30° < α < 60° → 0,8 · (60 − α) / 30; α ≥ 60° → 0"},
-    "ce_default": {"value": 1.0, "status": "preliminary", "note": "Tuulensuojaisuuskerroin Ce oletus 1,0 (normaali maasto); suunnittelija vahvistaa."},
-    "ct_default": {"value": 1.0, "status": "preliminary", "note": "Lämpökerroin Ct oletus 1,0; suunnittelija vahvistaa."}
+    "mu1": {
+      "flat_value": 0.8,
+      "full_until_deg": 30,
+      "zero_from_deg": 60,
+      "rule": "0° ≤ α ≤ 30° → 0,8; 30° < α < 60° → 0,8 · (60 − α) / 30; α ≥ 60° → 0"
+    },
+    "ce_default": {
+      "value": 1.0,
+      "status": "preliminary",
+      "note": "Tuulensuojaisuuskerroin Ce oletus 1,0 (normaali maasto); suunnittelija vahvistaa."
+    },
+    "ct_default": {
+      "value": 1.0,
+      "status": "preliminary",
+      "note": "Lämpökerroin Ct oletus 1,0; suunnittelija vahvistaa."
+    }
   },
   "truss_rules": {
     "_note": "NR-ristikoiden (naulalevyrakenteiden) julkiset vähimmäismitat ja rajat. Malli EI mitoita ristikoita: säännöillä tarkistetaan luonnos (varoitukset, ei estoa) ja ne välitetään tilausluonnokseen. Ristikkovalmistaja mitoittaa.",
@@ -95,19 +447,127 @@
       "agent_verified": false,
       "verification_note": "PDF:ää ei voitu ladata kehitysympäristöstä 2026-12-13 (verkkorajaus); arvot ja liitteen 1 mittasuositukset tarkistettava ohjeesta (OQ-ST-008). Liitteen 1 arvoja ei ole viety kirjastoon."
     },
-    "min_thickness_mm": [{"max_span_mm": 18000, "value": 42}, {"max_span_mm": null, "value": 45}],
-    "min_chord_height_mm": [{"max_span_mm": 5000, "value": 68}, {"max_span_mm": null, "value": 90}],
-    "min_web_height_mm": [{"max_span_mm": 5000, "value": 58}, {"max_span_mm": null, "value": 68}],
+    "min_thickness_mm": [
+      {
+        "max_span_mm": 18000,
+        "value": 42
+      },
+      {
+        "max_span_mm": null,
+        "value": 45
+      }
+    ],
+    "min_chord_height_mm": [
+      {
+        "max_span_mm": 5000,
+        "value": 68
+      },
+      {
+        "max_span_mm": null,
+        "value": 90
+      }
+    ],
+    "min_web_height_mm": [
+      {
+        "max_span_mm": 5000,
+        "value": 58
+      },
+      {
+        "max_span_mm": null,
+        "value": 68
+      }
+    ],
     "braced_web_min_height_mm": 120,
-    "typical_lumber": {"thickness_mm": 42, "height_min_mm": 72, "height_max_mm": 223, "max_length_mm": 6000, "max_length_finger_jointed_mm": 15000},
-    "strength_class_range": {"min": "C18", "max": "C35", "also": ["C40"], "note": "Ohjeen mukaan lujuusluokat C18–C35 (C40). Käytettävä luokka ristikkovalmistajalta."},
-    "single_piece_max_height_mm": {"min": 3300, "max": 3800, "note": "Yksiosaisen ristikon korkeus enintään noin 3 300–3 800 mm (kuljetus); korkeammat kahdessa osassa."},
+    "typical_lumber": {
+      "thickness_mm": 42,
+      "height_min_mm": 72,
+      "height_max_mm": 223,
+      "max_length_mm": 6000,
+      "max_length_finger_jointed_mm": 15000
+    },
+    "strength_class_range": {
+      "min": "C18",
+      "max": "C35",
+      "also": [
+        "C40"
+      ],
+      "note": "Ohjeen mukaan lujuusluokat C18–C35 (C40). Käytettävä luokka ristikkovalmistajalta."
+    },
+    "single_piece_max_height_mm": {
+      "min": 3300,
+      "max": 3800,
+      "note": "Yksiosaisen ristikon korkeus enintään noin 3 300–3 800 mm (kuljetus); korkeammat kahdessa osassa."
+    },
     "span_basis": "L = ristikon jänneväli (mallissa tukiseinien/palkin ulkopintojen väli).",
     "truss_types": [
-      {"id": "gable", "name_fi": "harjaristikko", "status": "source_published", "note": "Nimetty NR-ohjeessa."},
-      {"id": "piggyback", "name_fi": "pukkiristikko", "status": "source_published", "note": "Nimetty NR-ohjeessa. Mallissa vain kaksiosaisen (korkean) ristikon yläosan merkintänä tilausluonnoksessa; geometriaa ei mallinneta. Käyttötapa tarkistettava ohjeesta (OQ-ST-008)."},
-      {"id": "mono", "name_fi": "pulpettiristikko", "status": "preliminary", "note": "Pulpettikatolle; nimeä ei ole tarkistettu ladatusta ohjeesta."},
-      {"id": "flat", "name_fi": "tasakattoristikko", "status": "preliminary", "note": "Aiempi luonnostuki; julkista lähdettä ei ole tarkistettu (OQ-ST-008)."}
+      {
+        "id": "gable",
+        "name_fi": "harjaristikko",
+        "status": "source_published",
+        "note": "Nimetty NR-ohjeessa ja KPR:n sivulla."
+      },
+      {
+        "id": "piggyback",
+        "name_fi": "pukkiristikko",
+        "status": "source_published",
+        "note": "Nimetty NR-ohjeessa. Mallissa vain kaksiosaisen (korkean) ristikon yläosan merkintänä tilausluonnoksessa; geometriaa ei mallinneta. Käyttötapa tarkistettava ohjeesta (OQ-ST-008)."
+      },
+      {
+        "id": "mono",
+        "name_fi": "pulpettiristikko",
+        "status": "source_published",
+        "note": "Pulpettikatolle. Tyyppi nimetty KPR:n sivulla (pulpettiristikko).",
+        "source": "Keminmaan Puurakenne Oy (KPR), https://www.kpr.fi/kattoristikot-omakotitaloon/ ja usein kysytyt kysymykset, haettu 2026-12-13"
+      },
+      {
+        "id": "flat",
+        "name_fi": "tasakattoristikko",
+        "status": "preliminary",
+        "note": "Aiempi luonnostuki; julkista lähdettä ei ole tarkistettu (OQ-ST-008)."
+      },
+      {
+        "id": "scissor",
+        "name_fi": "saksiristikko",
+        "status": "source_published",
+        "source": "Keminmaan Puurakenne Oy (KPR), https://www.kpr.fi/kattoristikot-omakotitaloon/ ja usein kysytyt kysymykset, haettu 2026-12-13",
+        "note": "Tyyppinimi valmistajan sivulta. Geometriaa ei mallinneta; valitaan tilausluonnokseen ja ristikkovalmistaja suunnittelee ja hinnoittelee (tarjouksella)."
+      },
+      {
+        "id": "attic",
+        "name_fi": "käyttöullakkoristikko",
+        "status": "source_published",
+        "source": "Keminmaan Puurakenne Oy (KPR), https://www.kpr.fi/kattoristikot-omakotitaloon/ ja usein kysytyt kysymykset, haettu 2026-12-13",
+        "note": "Tyyppinimi valmistajan sivulta. Geometriaa ei mallinneta; valitaan tilausluonnokseen ja ristikkovalmistaja suunnittelee ja hinnoittelee (tarjouksella)."
+      },
+      {
+        "id": "frame",
+        "name_fi": "kehäristikko",
+        "status": "source_published",
+        "source": "Keminmaan Puurakenne Oy (KPR), https://www.kpr.fi/kattoristikot-omakotitaloon/ ja usein kysytyt kysymykset, haettu 2026-12-13",
+        "note": "Tyyppinimi valmistajan sivulta. Geometriaa ei mallinneta; valitaan tilausluonnokseen ja ristikkovalmistaja suunnittelee ja hinnoittelee (tarjouksella)."
+      }
     ]
-  }
+  },
+  "truss_suppliers": [
+    {
+      "id": "kpr",
+      "name": "Keminmaan Puurakenne Oy (KPR)",
+      "url": "https://www.kpr.fi/",
+      "quote_url": "https://www.kpr.fi/tarjouspyynto/",
+      "quote_request_fields": [
+        "ristikkokaaviot",
+        "pohja- ja julkisivupiirustukset",
+        "katon muoto ja kaltevuus",
+        "rakennuksen mitat",
+        "rakennuspaikka",
+        "toivottu toimitusaika",
+        "erityistoiveet"
+      ],
+      "delivery": "valtakunnallinen; toimitusaika vahvistetaan tarjousvaiheessa",
+      "prices_published": false,
+      "source": "https://www.kpr.fi/kattoristikoiden-tarjouspyyntoopas/, haettu 2026-12-13",
+      "status": "source_published",
+      "note": "Omistajan valitsema ristikkotoimittaja (2026-12-13). Ei julkista hinnastoa eikä rajapintaa: tarjouspyyntö lomakkeella tai sähköpostilla; ristikkohinnat mallissa esimerkkejä."
+    }
+  ]
 }

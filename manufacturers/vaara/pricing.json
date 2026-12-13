@@ -1,97 +1,432 @@
 {
-  "_warning": "ESIMERKKIHINNAT – ei Vaaran hinnasto",
-  "is_example": true,
-  "manufacturer": "vaara",
-  "currency": "EUR",
-  "pricing_version": "0.1-example",
-  "vat_pct": 25.5,
-  "margin_pct": 18.0,
-  "overhead_pct": 8.0,
-  "raw_material": {
-    "_unit": "m3",
-    "vaara-raw-116x237": {"price": 520.0, "unit": "m3", "is_example": true},
-    "vaara-raw-116x288": {"price": 520.0, "unit": "m3", "is_example": true},
-    "vaara-raw-141x237": {"price": 520.0, "unit": "m3", "is_example": true},
-    "vaara-raw-141x288": {"price": 520.0, "unit": "m3", "is_example": true},
-    "vaara-raw-210x288": {"price": 540.0, "unit": "m3", "is_example": true},
-    "vaara-raw-248x288": {"price": 540.0, "unit": "m3", "is_example": true},
-    "vaara-raw-278x288": {"price": 540.0, "unit": "m3", "is_example": true}
+ "_warning": "ESIMERKKIHINNAT – ei Vaaran hinnasto",
+ "is_example": true,
+ "manufacturer": "vaara",
+ "currency": "EUR",
+ "pricing_version": "0.1-example",
+ "vat_pct": 25.5,
+ "margin_pct": 18.0,
+ "overhead_pct": 8.0,
+ "raw_material": {
+  "_unit": "m3",
+  "vaara-raw-116x237": {
+   "price": 520.0,
+   "unit": "m3",
+   "is_example": true
   },
-  "planing": {
-    "default": {"price": 2.4, "unit": "jm", "is_example": true}
+  "vaara-raw-116x288": {
+   "price": 520.0,
+   "unit": "m3",
+   "is_example": true
   },
-  "cross_cutting": {"price": 1.8, "unit": "kpl", "is_example": true, "_note": "€/katkaisu"},
-  "cnc": {
-    "corner_notch": {"price": 6.0, "unit": "tyosto", "is_example": true},
-    "dovetail_notch": {"price": 6.0, "unit": "tyosto", "is_example": true, "_note": "esimerkki; lohenpyrstösalvoksen hinta ei tiedossa"},
-    "city_notch": {"price": 6.0, "unit": "tyosto", "is_example": true, "_note": "esimerkki; citynurkan salvoksen hinta ei tiedossa"},
-    "t_notch": {"price": 6.0, "unit": "tyosto", "is_example": true},
-    "opening_cut": {"price": 4.0, "unit": "tyosto", "is_example": true},
-    "end_cut": {"price": 2.5, "unit": "tyosto", "is_example": true},
-    "gable_cut": {"price": 5.0, "unit": "tyosto", "is_example": true},
-    "dowel_hole": {"price": 1.2, "unit": "tyosto", "is_example": true},
-    "electrical": {"price": 3.5, "unit": "tyosto", "is_example": true}
+  "vaara-raw-141x237": {
+   "price": 520.0,
+   "unit": "m3",
+   "is_example": true
   },
-  "openings": {
-    "window": {"price": 420.0, "unit": "kpl", "is_example": true},
-    "door": {"price": 890.0, "unit": "kpl", "is_example": true}
+  "vaara-raw-141x288": {
+   "price": 520.0,
+   "unit": "m3",
+   "is_example": true
   },
-  "items": {
-    "roof": {"price": 95.0, "unit": "m2", "is_example": true},
-    "terrace": {"price": 120.0, "unit": "m2", "is_example": true, "note": "ESIMERKKI: terassi kokonaisuutena (kansi + runko + perustus), ks. terrace_*_example-erittely"},
-    "roof_excl_structure": {"price": 57.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - katon muut osat (kate, eristys, tarvikkeet) kun kantava rakenne, aluslaudoitus/ruoteet ja aluskate hinnoitellaan kattorakenteen riveinä (= roof 95 − roof_truss_example 38). EI Vaaran hinta"},
-    "roof_truss_example": {"price": 38.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - kattoristikko/kannatinrakenne, EI Vaaran hinta"},
-    "roof_cladding_example": {"price": 42.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - kate ja aluskate, EI Vaaran hinta"},
-    "roof_insulation_example": {"price": 28.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - kattoeriste, EI Vaaran hinta"},
-    "terrace_deck_example": {"price": 85.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - terassin lautalattia ja runko, EI Vaaran hinta"},
-    "terrace_foundation_example": {"price": 30.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - terassin perustus/pilarit, EI Vaaran hinta"},
-    "floor": {"price": 70.0, "unit": "m2", "is_example": true},
-    "foundation": {"price": 60.0, "unit": "m2", "is_example": true},
-    "insulation": {"price": 28.0, "unit": "m2", "is_example": true},
-    "accessories": {"price": 1.0, "unit": "erä", "is_example": true},
-    "hvac_electrical": {"price": 1.0, "unit": "erä", "is_example": true},
-    "labour": {"price": 52.0, "unit": "h", "is_example": true},
-    "packaging": {"price": 1.0, "unit": "erä", "is_example": true},
-    "transport": {"price": 2.2, "unit": "km", "is_example": true}
+  "vaara-raw-210x288": {
+   "price": 540.0,
+   "unit": "m3",
+   "is_example": true
   },
-  "structure": {
-    "_warning": "ESIMERKKIHINNAT – kantavat rakenteet (sahatavara, liimapuu, kattoristikot, kiinnikkeet, aluslaudoitus, aluskate). EI minkään toimittajan hinnasto; tarkistettava ennen tarjouskäyttöä (OPEN_QUESTIONS.md OQ-ST-004).",
-    "source": "esimerkki (testihinta, ei lähdettä)",
-    "status": "example",
-    "sawn_jm": {
-      "c24-48x98": {"price": 2.2, "unit": "jm", "is_example": true},
-      "c24-48x148": {"price": 3.2, "unit": "jm", "is_example": true},
-      "c24-48x173": {"price": 3.8, "unit": "jm", "is_example": true},
-      "c24-48x198": {"price": 4.3, "unit": "jm", "is_example": true},
-      "c24-48x223": {"price": 4.9, "unit": "jm", "is_example": true},
-      "c24-66x198": {"price": 6.2, "unit": "jm", "is_example": true},
-      "c24-75x225": {"price": 8.1, "unit": "jm", "is_example": true}
-    },
-    "glulam_m3": {
-      "GL30c": {"price": 950.0, "unit": "m3", "is_example": true}
-    },
-    "trusses": {
-      "_note": "€/kpl jännevälin (tukiseinien ulkopintojen väli) mukaan; price null = tarjouksella (ristikkovalmistaja mitoittaa ja hinnoittelee).",
-      "gable": [{"max_span_mm": 6000, "price": 95.0, "unit": "kpl", "is_example": true}, {"max_span_mm": 8000, "price": 125.0, "unit": "kpl", "is_example": true}, {"max_span_mm": 10000, "price": 160.0, "unit": "kpl", "is_example": true}, {"max_span_mm": null, "price": null, "unit": "kpl", "is_example": true}],
-      "mono": [{"max_span_mm": 5000, "price": 85.0, "unit": "kpl", "is_example": true}, {"max_span_mm": 7000, "price": 115.0, "unit": "kpl", "is_example": true}, {"max_span_mm": null, "price": null, "unit": "kpl", "is_example": true}],
-      "flat": [{"max_span_mm": 6000, "price": 90.0, "unit": "kpl", "is_example": true}, {"max_span_mm": null, "price": null, "unit": "kpl", "is_example": true}]
-    },
-    "connectors": {
-      "rafter_tie": {"price": 2.8, "unit": "kpl", "is_example": true},
-      "ridge_hanger": {"price": 4.5, "unit": "kpl", "is_example": true},
-      "purlin_bracket": {"price": 9.0, "unit": "kpl", "is_example": true},
-      "beam_bracket": {"price": 12.0, "unit": "kpl", "is_example": true},
-      "column_base": {"price": 38.0, "unit": "kpl", "is_example": true},
-      "column_cap": {"price": 24.0, "unit": "kpl", "is_example": true},
-      "settlement_adjuster": {"price": 45.0, "unit": "kpl", "is_example": true}
-    },
-    "sheathing": {
-      "boards-23x100": {"price": 14.0, "unit": "m2", "is_example": true},
-      "battens-32x100": {"price": 1.1, "unit": "jm", "is_example": true},
-      "counter-battens-22x50": {"price": 0.7, "unit": "jm", "is_example": true}
-    },
-    "underlay": {
-      "underlay-membrane": {"price": 4.5, "unit": "m2", "is_example": true}
-    }
+  "vaara-raw-248x288": {
+   "price": 540.0,
+   "unit": "m3",
+   "is_example": true
+  },
+  "vaara-raw-278x288": {
+   "price": 540.0,
+   "unit": "m3",
+   "is_example": true
   }
+ },
+ "planing": {
+  "default": {
+   "price": 2.4,
+   "unit": "jm",
+   "is_example": true
+  }
+ },
+ "cross_cutting": {
+  "price": 1.8,
+  "unit": "kpl",
+  "is_example": true,
+  "_note": "€/katkaisu"
+ },
+ "cnc": {
+  "corner_notch": {
+   "price": 6.0,
+   "unit": "tyosto",
+   "is_example": true
+  },
+  "dovetail_notch": {
+   "price": 6.0,
+   "unit": "tyosto",
+   "is_example": true,
+   "_note": "esimerkki; lohenpyrstösalvoksen hinta ei tiedossa"
+  },
+  "city_notch": {
+   "price": 6.0,
+   "unit": "tyosto",
+   "is_example": true,
+   "_note": "esimerkki; citynurkan salvoksen hinta ei tiedossa"
+  },
+  "t_notch": {
+   "price": 6.0,
+   "unit": "tyosto",
+   "is_example": true
+  },
+  "opening_cut": {
+   "price": 4.0,
+   "unit": "tyosto",
+   "is_example": true
+  },
+  "end_cut": {
+   "price": 2.5,
+   "unit": "tyosto",
+   "is_example": true
+  },
+  "gable_cut": {
+   "price": 5.0,
+   "unit": "tyosto",
+   "is_example": true
+  },
+  "dowel_hole": {
+   "price": 1.2,
+   "unit": "tyosto",
+   "is_example": true
+  },
+  "electrical": {
+   "price": 3.5,
+   "unit": "tyosto",
+   "is_example": true
+  }
+ },
+ "openings": {
+  "window": {
+   "price": 420.0,
+   "unit": "kpl",
+   "is_example": true
+  },
+  "door": {
+   "price": 890.0,
+   "unit": "kpl",
+   "is_example": true
+  }
+ },
+ "items": {
+  "roof": {
+   "price": 95.0,
+   "unit": "m2",
+   "is_example": true
+  },
+  "terrace": {
+   "price": 120.0,
+   "unit": "m2",
+   "is_example": true,
+   "note": "ESIMERKKI: terassi kokonaisuutena (kansi + runko + perustus), ks. terrace_*_example-erittely"
+  },
+  "roof_excl_structure": {
+   "price": 57.0,
+   "unit": "m2",
+   "is_example": true,
+   "_note": "ESIMERKKI - katon muut osat (kate, eristys, tarvikkeet) kun kantava rakenne, aluslaudoitus/ruoteet ja aluskate hinnoitellaan kattorakenteen riveinä (= roof 95 − roof_truss_example 38). EI Vaaran hinta"
+  },
+  "roof_truss_example": {
+   "price": 38.0,
+   "unit": "m2",
+   "is_example": true,
+   "_note": "ESIMERKKI - kattoristikko/kannatinrakenne, EI Vaaran hinta"
+  },
+  "roof_cladding_example": {
+   "price": 42.0,
+   "unit": "m2",
+   "is_example": true,
+   "_note": "ESIMERKKI - kate ja aluskate, EI Vaaran hinta"
+  },
+  "roof_insulation_example": {
+   "price": 28.0,
+   "unit": "m2",
+   "is_example": true,
+   "_note": "ESIMERKKI - kattoeriste, EI Vaaran hinta"
+  },
+  "terrace_deck_example": {
+   "price": 85.0,
+   "unit": "m2",
+   "is_example": true,
+   "_note": "ESIMERKKI - terassin lautalattia ja runko, EI Vaaran hinta"
+  },
+  "terrace_foundation_example": {
+   "price": 30.0,
+   "unit": "m2",
+   "is_example": true,
+   "_note": "ESIMERKKI - terassin perustus/pilarit, EI Vaaran hinta"
+  },
+  "floor": {
+   "price": 70.0,
+   "unit": "m2",
+   "is_example": true
+  },
+  "foundation": {
+   "price": 60.0,
+   "unit": "m2",
+   "is_example": true
+  },
+  "insulation": {
+   "price": 28.0,
+   "unit": "m2",
+   "is_example": true
+  },
+  "accessories": {
+   "price": 1.0,
+   "unit": "erä",
+   "is_example": true
+  },
+  "hvac_electrical": {
+   "price": 1.0,
+   "unit": "erä",
+   "is_example": true
+  },
+  "labour": {
+   "price": 52.0,
+   "unit": "h",
+   "is_example": true
+  },
+  "packaging": {
+   "price": 1.0,
+   "unit": "erä",
+   "is_example": true
+  },
+  "transport": {
+   "price": 2.2,
+   "unit": "km",
+   "is_example": true
+  }
+ },
+ "structure": {
+  "_warning": "Kantavien rakenteiden hinnat. Sahatavara, ruoteet, koolaus, raakapontti ja aluskate: Puumesta Oy:n verkkokaupan vähittäishinnat 2026-12-13 (alv 0 % -muunnos oletuksella, tarkista). Liimapuu, ristikot ja kiinnikkeet: ESIMERKKIHINTOJA (OQ-ST-004).",
+  "source": "Puumesta Oy verkkokauppa 2026-12-13 (osa riveistä) + esimerkkihinnat",
+  "status": "mixed",
+  "sawn_jm": {
+   "c24-48x98": {
+    "price": 2.3,
+    "unit": "jm",
+    "is_example": false,
+    "status": "retail_published",
+    "source": "Puumesta Oy verkkokauppa (Ylivieska), https://www.puumesta.fi/osasto/puutavara/sahatavara/mitallistettu-puutavara/ ja kattotuotteet, haettu 2026-12-13",
+    "retail_price_incl_vat": 2.89,
+    "product": "Mitallistettu C24 lankku, kuusi 48×98",
+    "note": "Vähittäishinta muunnettu alv 0 %:ksi olettaen, että verkkokaupan hinta sisältää ALV 25,5 % (kuluttajahinta; tarkista). Ei sopimushinta."
+   },
+   "c24-48x148": {
+    "price": 3.47,
+    "unit": "jm",
+    "is_example": false,
+    "status": "retail_published",
+    "source": "Puumesta Oy verkkokauppa (Ylivieska), https://www.puumesta.fi/osasto/puutavara/sahatavara/mitallistettu-puutavara/ ja kattotuotteet, haettu 2026-12-13",
+    "retail_price_incl_vat": 4.35,
+    "product": "Mitallistettu C24 lankku, kuusi 48×148",
+    "note": "Vähittäishinta muunnettu alv 0 %:ksi olettaen, että verkkokaupan hinta sisältää ALV 25,5 % (kuluttajahinta; tarkista). Ei sopimushinta."
+   },
+   "c24-48x173": {
+    "price": 4.06,
+    "unit": "jm",
+    "is_example": false,
+    "status": "retail_published",
+    "source": "Puumesta Oy verkkokauppa (Ylivieska), https://www.puumesta.fi/osasto/puutavara/sahatavara/mitallistettu-puutavara/ ja kattotuotteet, haettu 2026-12-13",
+    "retail_price_incl_vat": 5.1,
+    "product": "Mitallistettu C24 lankku, kuusi 48×173",
+    "note": "Vähittäishinta muunnettu alv 0 %:ksi olettaen, että verkkokaupan hinta sisältää ALV 25,5 % (kuluttajahinta; tarkista). Ei sopimushinta."
+   },
+   "c24-48x198": {
+    "price": 4.66,
+    "unit": "jm",
+    "is_example": false,
+    "status": "retail_published",
+    "source": "Puumesta Oy verkkokauppa (Ylivieska), https://www.puumesta.fi/osasto/puutavara/sahatavara/mitallistettu-puutavara/ ja kattotuotteet, haettu 2026-12-13",
+    "retail_price_incl_vat": 5.85,
+    "product": "Mitallistettu C24 lankku, kuusi 48×198",
+    "note": "Vähittäishinta muunnettu alv 0 %:ksi olettaen, että verkkokaupan hinta sisältää ALV 25,5 % (kuluttajahinta; tarkista). Ei sopimushinta."
+   },
+   "c24-48x223": {
+    "price": 6.06,
+    "unit": "jm",
+    "is_example": false,
+    "status": "retail_published",
+    "source": "Puumesta Oy verkkokauppa (Ylivieska), https://www.puumesta.fi/osasto/puutavara/sahatavara/mitallistettu-puutavara/ ja kattotuotteet, haettu 2026-12-13",
+    "retail_price_incl_vat": 7.6,
+    "product": "Mitallistettu C24 lankku, havu 48×222",
+    "note": "Vähittäishinta muunnettu alv 0 %:ksi olettaen, että verkkokaupan hinta sisältää ALV 25,5 % (kuluttajahinta; tarkista). Ei sopimushinta. Puumestan mitta 48×222 vastaa kirjaston 48×223:a."
+   },
+   "c24-66x198": {
+    "price": 6.2,
+    "unit": "jm",
+    "is_example": true,
+    "note": "Esimerkkihinta: mittaa ei löytynyt Puumestan verkkokaupasta 2026-12-13 (lähin 73×198 C24 9,80 €/m sis. alv)."
+   },
+   "c24-75x225": {
+    "price": 8.1,
+    "unit": "jm",
+    "is_example": true,
+    "note": "Esimerkkihinta: mittaa ei löytynyt Puumestan verkkokaupasta 2026-12-13 (lähin 73×198 C24 9,80 €/m sis. alv)."
+   }
+  },
+  "glulam_m3": {
+   "GL30c": {
+    "price": 950.0,
+    "unit": "m3",
+    "is_example": true,
+    "note": "Esimerkkihinta. Puumestalla liimapuupalkit ja -pilarit €/kpl ilman pituustietoa ja lujuusluokkaa (esim. 90×225 189–382,80 €, 115×270 389–479 €), joten €/m³-hintaa ei voitu johtaa luotettavasti."
+   }
+  },
+  "trusses": {
+   "_note": "€/kpl jännevälin (tukiseinien ulkopintojen väli) mukaan; price null = tarjouksella (ristikkovalmistaja mitoittaa ja hinnoittelee). Hinnat esimerkkejä: omistajan valitsema ristikkotoimittaja KPR (kpr.fi) ei julkaise hintoja; ristikot hinnoitellaan KPR:n tarjouksella.",
+   "gable": [
+    {
+     "max_span_mm": 6000,
+     "price": 95.0,
+     "unit": "kpl",
+     "is_example": true
+    },
+    {
+     "max_span_mm": 8000,
+     "price": 125.0,
+     "unit": "kpl",
+     "is_example": true
+    },
+    {
+     "max_span_mm": 10000,
+     "price": 160.0,
+     "unit": "kpl",
+     "is_example": true
+    },
+    {
+     "max_span_mm": null,
+     "price": null,
+     "unit": "kpl",
+     "is_example": true
+    }
+   ],
+   "mono": [
+    {
+     "max_span_mm": 5000,
+     "price": 85.0,
+     "unit": "kpl",
+     "is_example": true
+    },
+    {
+     "max_span_mm": 7000,
+     "price": 115.0,
+     "unit": "kpl",
+     "is_example": true
+    },
+    {
+     "max_span_mm": null,
+     "price": null,
+     "unit": "kpl",
+     "is_example": true
+    }
+   ],
+   "flat": [
+    {
+     "max_span_mm": 6000,
+     "price": 90.0,
+     "unit": "kpl",
+     "is_example": true
+    },
+    {
+     "max_span_mm": null,
+     "price": null,
+     "unit": "kpl",
+     "is_example": true
+    }
+   ]
+  },
+  "connectors": {
+   "rafter_tie": {
+    "price": 2.8,
+    "unit": "kpl",
+    "is_example": true
+   },
+   "ridge_hanger": {
+    "price": 4.5,
+    "unit": "kpl",
+    "is_example": true
+   },
+   "purlin_bracket": {
+    "price": 9.0,
+    "unit": "kpl",
+    "is_example": true
+   },
+   "beam_bracket": {
+    "price": 12.0,
+    "unit": "kpl",
+    "is_example": true
+   },
+   "column_base": {
+    "price": 38.0,
+    "unit": "kpl",
+    "is_example": true
+   },
+   "column_cap": {
+    "price": 24.0,
+    "unit": "kpl",
+    "is_example": true
+   },
+   "settlement_adjuster": {
+    "price": 45.0,
+    "unit": "kpl",
+    "is_example": true
+   }
+  },
+  "sheathing": {
+   "boards-23x100": {
+    "price": 9.98,
+    "unit": "m2",
+    "is_example": false,
+    "status": "retail_published",
+    "source": "Puumesta Oy verkkokauppa (Ylivieska), https://www.puumesta.fi/osasto/puutavara/sahatavara/mitallistettu-puutavara/ ja kattotuotteet, haettu 2026-12-13",
+    "retail_price_incl_vat": 12.53,
+    "product": "Raakaponttilauta 23×95 vajaasärmäinen (1,19 €/m)",
+    "note": "Vähittäishinta muunnettu alv 0 %:ksi olettaen, että verkkokaupan hinta sisältää ALV 25,5 % (kuluttajahinta; tarkista). Ei sopimushinta. m²-hinta = 1,19 €/m ÷ 0,095 m (peittäväksi leveydeksi oletettu nimellisleveys; todellinen peittävä leveys pienempi, tarkista)."
+   },
+   "battens-32x100": {
+    "price": 0.97,
+    "unit": "jm",
+    "is_example": false,
+    "status": "retail_published",
+    "source": "Puumesta Oy verkkokauppa (Ylivieska), https://www.puumesta.fi/osasto/puutavara/sahatavara/mitallistettu-puutavara/ ja kattotuotteet, haettu 2026-12-13",
+    "retail_price_incl_vat": 1.22,
+    "product": "Lauta 32×100 sahapintainen, VS/VL",
+    "note": "Vähittäishinta muunnettu alv 0 %:ksi olettaen, että verkkokaupan hinta sisältää ALV 25,5 % (kuluttajahinta; tarkista). Ei sopimushinta."
+   },
+   "counter-battens-22x50": {
+    "price": 0.49,
+    "unit": "jm",
+    "is_example": false,
+    "status": "retail_published",
+    "source": "Puumesta Oy verkkokauppa (Ylivieska), https://www.puumesta.fi/osasto/puutavara/sahatavara/mitallistettu-puutavara/ ja kattotuotteet, haettu 2026-12-13",
+    "retail_price_incl_vat": 0.61,
+    "product": "Koolausrima 21×48 mitallistettu",
+    "note": "Vähittäishinta muunnettu alv 0 %:ksi olettaen, että verkkokaupan hinta sisältää ALV 25,5 % (kuluttajahinta; tarkista). Ei sopimushinta. Puumestan 21×48 vastaa kirjaston 22×50-rimaa."
+   }
+  },
+  "underlay": {
+   "underlay-membrane": {
+    "price": 0.76,
+    "unit": "m2",
+    "is_example": false,
+    "status": "retail_published",
+    "source": "Puumesta Oy verkkokauppa (Ylivieska), https://www.puumesta.fi/osasto/puutavara/sahatavara/mitallistettu-puutavara/ ja kattotuotteet, haettu 2026-12-13",
+    "retail_price_incl_vat": 0.948,
+    "product": "Aluskate Roofproof 60 m² kondenssisuoja (56,90 €/rulla)",
+    "note": "Vähittäishinta muunnettu alv 0 %:ksi olettaen, että verkkokaupan hinta sisältää ALV 25,5 % (kuluttajahinta; tarkista). Ei sopimushinta. Vaihtoehto Rankka 60 m² 99,00 €/rulla."
+   }
+  }
+ }
 }

@@ -20,7 +20,8 @@ def test_pricing_file_flags():
         for k, v in d.items():
             if isinstance(v, dict):
                 if "price" in v:
-                    assert v["is_example"] is True, k
+                    # Ainoa poikkeus: julkaistu vähittäishinta lähteineen (Puumesta 2026-12-13, D-019)
+                    assert v["is_example"] is True or (v.get("status") == "retail_published" and v.get("source")), k
                 else:
                     walk(v)
     walk({k: v for k, v in PRICING.items() if isinstance(v, dict)})

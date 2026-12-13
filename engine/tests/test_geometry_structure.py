@@ -428,9 +428,10 @@ def test_costs_structure_lines_and_roof_without_double_counting():
     roof = next(l for l in c.internal_lines if l.category == "roof")
     assert roof0.unit_price_eur == 95.0 and roof.unit_price_eur == 57.0 and roof.quantity == roof0.quantity
     st = [l for l in c.internal_lines if l.category == "roof_structure"]
-    assert st and all(l.is_example_price for l in st)
+    # Puumestan vähittäishinnat (D-019) eivät ole esimerkkejä; liimapuu, ristikot ja kiinnikkeet ovat
+    assert st and any(l.is_example_price for l in st)
     sawn = next(l for l in st if "48 × 198" in l.description)
-    assert sawn.unit == "jm" and sawn.unit_price_eur == 4.3
+    assert sawn.unit == "jm" and sawn.unit_price_eur == 4.66 and not sawn.is_example_price   # Puumesta 5,85 € sis. alv
     glulam = next(l for l in st if "GL30c" in l.description)
     assert glulam.unit == "m3" and glulam.unit_price_eur == 950.0
     assert any(l.unit == "kpl" and "kiinnike" in l.description.lower() for l in st)

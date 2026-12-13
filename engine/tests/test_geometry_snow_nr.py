@@ -209,7 +209,9 @@ def test_nr_rules_source_and_status():
     names = {t["id"]: t["name_fi"] for t in tr["truss_types"]}
     assert names["gable"] == "harjaristikko" and names["piggyback"] == "pukkiristikko"
     assert names["mono"] == "pulpettiristikko"
-    assert not {"scissor", "attic"} & set(names)          # saksi-/ullakkoristikko: ei julkista lähdettä (OQ-ST-008)
+    # saksi-, käyttöullakko- ja kehäristikko: tyyppinimet KPR:n sivulta (omistajan valitsema toimittaja), ei geometriaa
+    kpr = {t["id"]: t for t in tr["truss_types"] if t["id"] in ("scissor", "attic", "frame")}
+    assert set(kpr) == {"scissor", "attic", "frame"} and all("kpr.fi" in t["source"] for t in kpr.values())
 
 
 @pytest.mark.parametrize("key,span,want", [
