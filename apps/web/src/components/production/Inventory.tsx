@@ -1,5 +1,6 @@
 "use client";
 import { Fragment, useRef, useState } from "react";
+import { ApiError } from "@/lib/api";
 import { listInventory, listMovements, receiveStock, scrapStock } from "@/lib/production";
 import { MOVEMENT_FI, SPECIES_FI, fmtMm, newIdempotencyKey, noteOk, receiveError, type ProdRights } from "@/lib/productionLogic";
 import { fmtDateTime } from "@/lib/salesLogic";
@@ -40,7 +41,11 @@ export default function Inventory({ rights }: { rights: ProdRights }) {
       setInfo(it.duplicate ? "Vastaanotto oli jo kirjattu (sama lähetys): saldoa ei lisätty uudelleen." : `Vastaanotettu ${f.qty} kpl. Saldo ${it.quantity_on_hand} kpl.`);
       if (!it.duplicate) { key.current = newIdempotencyKey(); setF({ ...f, qty: "", batch: "" }); }
       void p.reload();
-    }).catch((e) => setErr(errMsg(e)));
+    }).catch((e) => {
+      // BUG-036: sama avain eri sisällöllä → uusi avain seuraavaan yritykseen
+      if (e instanceof ApiError && e.code === "IDEMPOTENCY_MISMATCH") key.current = newIdempotencyKey();
+      setErr(errMsg(e));
+    });
   };
   return (
     <div className="p-4 grid grid-cols-1 xl:grid-cols-[1fr_24rem] gap-6" data-testid="inventory-view">

@@ -6,7 +6,8 @@ import {
   getCuttingPlan, getJobStock, getLoadPlan, getPackingPlan, jobExportUrl, labelsPdfUrl, linkShipments, listDeviations, listInspections, listLabels, stockAction,
 } from "@/lib/production";
 import {
-  DEVIATION_STATUS_FI, INSPECTION_FI, SEVERITY_FI, STAMP, STEP_FI, TOLERANCE_MISSING_TEXT, fmtKg, fmtMm, inspectionItems, noteOk, type ProdRights,
+  DEVIATION_STATUS_FI, INSPECTION_FI, SEVERITY_FI, STAMP, STEP_FI, TOLERANCE_MISSING_TEXT, fmtKg, fmtMm, inspectionItems, inventoryTruncatedText, labelPdfPages, noteOk,
+  type ProdRights,
 } from "@/lib/productionLogic";
 import type {
   Assembly, Checklist, Deviation, Inspection, JobCuttingPlan, JobStock, Label, LoadPlan, PackingPlan, ProductionJob, StepKind,
@@ -20,15 +21,25 @@ const Draft = ({ text = STAMP }: { text?: string }) => <span data-testid="draft-
 export function LabelsPanel({ job }: { job: ProductionJob }) {
   const p = usePaged<Label>((o) => listLabels(job.id, o, 50), [job.id]);
   const [err, setErr] = useState<string | null>(null);
-  const dl = (layout: "a4" | "roll") => downloadExport(labelsPdfUrl(job.id, layout), `tarrat-${job.number}-${layout}.pdf`).catch((e) => setErr(errMsg(e)));
+  const pages = labelPdfPages(p.total);
+  const [page, setPage] = useState(0);
+  const dl = (layout: "a4" | "roll") => {
+    const pg = pages[page] ?? { offset: 0, limit: 2000, label: "" };
+    return downloadExport(labelsPdfUrl(job.id, layout, pg.offset, pg.limit), `tarrat-${job.number}-${layout}${pages.length ? `-${pg.label}` : ""}.pdf`).catch((e) => setErr(errMsg(e)));
+  };
   return (
     <section className="space-y-2" data-testid="labels-panel">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="font-medium text-sm">QR-tarrat ({p.total ?? p.items.length} hirttä)</h4>
         <button className={btn} data-testid="labels-pdf-a4" onClick={() => void dl("a4")}>Lataa PDF (A4-arkki 3×8)</button>
         <button className={btn} data-testid="labels-pdf-roll" onClick={() => void dl("roll")}>Lataa PDF (tarrarulla 60×35 mm)</button>
+        {pages.length > 0 && (
+          <label className="text-xs flex items-center gap-1">Tarrat
+            <select aria-label="PDF-sivu" data-testid="labels-pdf-page" className="border rounded px-1" value={page} onChange={(e) => setPage(Number(e.target.value))}>
+              {pages.map((x, i) => <option key={i} value={i}>{x.label}</option>)}</select></label>)}
         {job.status === "draft" && <Draft />}
       </div>
+      {pages.length > 0 && <p className="text-xs bg-sky-50 border border-sky-300 rounded px-2 py-1" data-testid="labels-pdf-paged">Tarroja on {p.total}; PDF muodostetaan enintään 2 000 tarran erissä. Valitse tarra-alue ja lataa jokainen erä erikseen.</p>}
       <p className="text-xs text-slate-600">QR osoittaa skannaussivulle (/q/tunniste). Tunniste on satunnainen eikä sisällä henkilötietoja. Skannaus vaatii kirjautumisen ja vapautetun työn.</p>
       <ErrorLine msg={err ?? p.error} />
       <table className="w-full text-xs border-collapse" data-testid="labels-table">
@@ -54,6 +65,10 @@ export function PlanView({ plan }: { plan: JobCuttingPlan }) {
         <dt className="text-slate-500">Ostettava (m³)</dt><dd>{fmtM3(s.purchased_volume_m3)}</dd>
         <dt className="text-slate-500">Hyödynnettävä ylijäämä</dt><dd>{s.reusable_offcuts.length} kpl</dd>
       </dl>
+      {s.inventory_truncated && <p className="text-xs bg-amber-50 border border-amber-300 rounded px-2 py-1" data-testid="inventory-truncated">{inventoryTruncatedText(s.inventory_max_pieces)}</p>}
+      {s.reusable_offcuts.length > 0 && (
+        <details data-testid="reusable-offcuts"><summary className="text-xs cursor-pointer text-slate-600">Hyödynnettävä ylijäämä ({s.reusable_offcuts.length})</summary>
+          <ul className="text-xs mt-1">{s.reusable_offcuts.map((o, i) => <li key={i} data-testid="offcut" data-kind={o.kind ?? "raw"}>{o.kind === "profile" ? `valmis profiili ${o.profile_id ?? ""}` : `aihio ${o.raw_material_id ?? ""}`} · {fmtMm(o.length_mm)} <span className="text-slate-500">(palautuu varastoon {o.kind === "profile" ? "profiilina" : "aihiona"})</span></li>)}</ul></details>)}
       {s.to_purchase.length > 0 && (
         <table className="text-xs border-collapse" data-testid="to-purchase"><thead><tr className="text-left text-slate-500 border-b"><th className="pr-3">Ostettava aihio</th><th className="pr-3">Pituus</th><th className="pr-3">Kpl</th><th>m³</th></tr></thead>
           <tbody>{s.to_purchase.map((r, i) => <tr key={i} className="border-b"><td className="pr-3">{r.raw_material_id}</td><td className="pr-3">{fmtMm(r.length_mm)}</td><td className="pr-3">{r.quantity}</td><td>{fmtM3(r.volume_m3)}</td></tr>)}</tbody></table>)}
@@ -236,7 +251,7 @@ export function PackingPanel({ job, rights, onChanged }: { job: ProductionJob; r
           <p className="text-xs">{pack.bundles.length} nippua · {pack.logs_total} hirttä · {fmtM3(pack.volume_m3)} m³ · paino {fmtKg(pack.weight_kg)}</p>
           {pack.weight_kg == null && <p className="text-xs bg-sky-50 border border-sky-300 rounded px-2 py-1" data-testid="weight-missing">Painoa ei voida laskea, koska puun tiheys puuttuu (OQ-V-004). Pakkauslista ja kuormajako ovat luonnoksia, eikä painorajaa voida tarkistaa.</p>}
           <table className="w-full text-xs border-collapse" data-testid="bundles"><thead><tr className="text-left text-slate-500 border-b"><th>Nippu</th><th>Kerros</th><th>Hirsiä</th><th>Asennusjärjestys</th><th>Pisin</th><th>m³</th><th>kg</th></tr></thead>
-            <tbody>{pack.bundles.map((b) => <tr key={b.number} className="border-b"><td>{b.number}</td><td>{b.floor_id}</td><td>{b.log_ids.length}</td><td>{b.assembly_from}–{b.assembly_to}</td><td>{fmtMm(b.max_length_mm)}</td><td>{fmtM3(b.volume_m3)}</td><td>{b.weight_kg ?? "–"}</td></tr>)}</tbody></table>
+            <tbody>{pack.bundles.map((b) => <tr key={b.number} className="border-b" data-over={b.over_limit ? "true" : "false"}><td>{b.number}{b.over_limit && <span className="ml-1 text-[10px] bg-red-100 text-red-900 rounded px-1" data-testid="bundle-over-limit">ylittää rajan</span>}</td><td>{b.floor_id}</td><td>{b.log_ids.length}</td><td>{b.assembly_from}–{b.assembly_to}</td><td>{fmtMm(b.max_length_mm)}</td><td>{fmtM3(b.volume_m3)}</td><td>{b.weight_kg ?? "–"}</td></tr>)}</tbody></table>
           {pack.notes.length > 0 && <ul className="text-xs list-disc pl-4 text-slate-600">{pack.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}</>}
       </div>
 

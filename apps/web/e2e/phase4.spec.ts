@@ -71,12 +71,15 @@ test("vaihe 4: työ tilauksesta, portti, tarrat, skannaus, hyväksynnät, varast
   for (const c of ["ORDER_NOT_CONFIRMED", "PRODUCTION_BLOCKED", "VALIDATION_NOT_APPROVED", "APPROVAL_MISSING_STRUCTURAL", "APPROVAL_MISSING_MANUFACTURING"]) {
     await expect(check.locator(`[data-code="${c}"]`)).toBeVisible();
   }
+  await expect(check.locator('[data-code="SPECIES_MISSING"]')).toContainText("Puulajia ei ole valittu");
+  await expect(page.getByTestId("job-species-select")).toBeVisible();
   await expect(check).toContainText("Tilausta ei ole vahvistettu");
   await expect(check).toContainText("Rakennesuunnittelijan hyväksyntä puuttuu");
   await expect(page.getByTestId("simulated").first()).toBeVisible();
   await shot(page, "01-tyo-vapautusportti.png");
 
   await page.getByTestId("job-release").click();
+  await page.getByTestId("release-species").selectOption("any");
   await page.getByTestId("job-action-confirm").click();
   await expect(page.getByTestId("release-refused")).toBeVisible();
   await expect(page.getByTestId("release-refused-reasons").locator("[data-code]").first()).toBeVisible();

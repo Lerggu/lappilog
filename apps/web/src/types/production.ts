@@ -13,7 +13,7 @@ export interface Step {
 }
 export interface ProductionJob {
   id: string; number: string; status: JobStatus; status_label: string; order_id: string; order_number: string | null; project_id: string;
-  version: number; spec_hash: string; stale: boolean; note: string | null; planned_start: string | null; species: "pine" | "spruce" | null;
+  version: number; spec_hash: string; stale: boolean; note: string | null; planned_start: string | null; species: "pine" | "spruce" | "any" | null;
   released_at: string | null; hold_reason: string | null; cancel_reason: string | null; completed_at: string | null;
   created_at: string; updated_at: string | null; current_step?: string | null;
   steps?: Step[]; labels_total?: number; stock?: { cutting_plan_saved: boolean; issued_at: string | null; offcuts_returned_at: string | null };
@@ -64,7 +64,8 @@ export interface JobCuttingPlan {
   summary: {
     logs: number; new_bars: number; inventory_bars_used: number; pieces_from_inventory: number; inventory_used: Record<string, number>;
     to_purchase: { raw_material_id: string; length_mm: number; quantity: number; volume_m3: number }[];
-    purchased_volume_m3?: number; nominal_volume_m3?: number; reusable_offcuts: { source: string; bar_id: string; raw_material_id: string; length_mm: number }[];
+    purchased_volume_m3?: number; nominal_volume_m3?: number; reusable_offcuts: { source: string; bar_id: string; kind?: "raw" | "profile"; raw_material_id: string | null; profile_id?: string | null; length_mm: number }[];
+    inventory_truncated?: boolean; inventory_max_pieces?: number | null;
   };
   issues: unknown[]; spec_hash: string; draft: boolean; stamp: string;
 }
@@ -103,7 +104,7 @@ export interface Deviation {
 
 export interface Bundle {
   number: number; floor_id: string; log_ids: string[]; log_numbers: (string | number)[]; assembly_from: number; assembly_to: number;
-  max_length_mm: number; volume_m3: number; weight_kg: number | null;
+  max_length_mm: number; volume_m3: number; weight_kg: number | null; over_limit?: boolean;
 }
 export interface PackingPlan {
   bundles: Bundle[]; logs_total: number; volume_m3: number; weight_kg: number | null; draft: boolean; notes: string[]; params: Record<string, unknown>;

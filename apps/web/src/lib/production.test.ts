@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "./api";
 import {
-  RELEASE_REASON_FI, inspectionItems, jobActions, manufacturingFilesOutcome, nestedBlockers, newIdempotencyKey, productionRights, reasonsFromError,
+  RELEASE_REASON_FI, inspectionItems, inventoryTruncatedText, isJobSpecies, isTolerancesUnacknowledged, jobActions, labelPdfPages, logNumberError, stepStartErrorText, manufacturingFilesOutcome, nestedBlockers, newIdempotencyKey, productionRights, reasonsFromError,
   receiveError, releaseReasonText, scanErrorText, scanSummary, tokenFromCode,
 } from "./productionLogic";
 import { customerOrgIds } from "./salesLogic";
@@ -13,7 +13,7 @@ const err = (status: number, code: string, details?: unknown) => new ApiError(st
 
 describe("vapautusportin syyt", () => {
   it("jokaiselle API:n syykoodille on suomenkielinen otsikko ja ohje", () => {
-    for (const c of ["ORDER_NOT_CONFIRMED", "STALE", "PRODUCTION_BLOCKED", "VALIDATION_NOT_APPROVED", "APPROVAL_MISSING_STRUCTURAL", "APPROVAL_MISSING_MANUFACTURING", "CUSTOMER_APPROVAL_MISSING"]) {
+    for (const c of ["ORDER_NOT_CONFIRMED", "STALE", "PRODUCTION_BLOCKED", "VALIDATION_NOT_APPROVED", "APPROVAL_MISSING_STRUCTURAL", "APPROVAL_MISSING_MANUFACTURING", "CUSTOMER_APPROVAL_MISSING", "VALIDATION_MACHINE_CHANGED", "SPECIES_MISSING"]) {
       expect(RELEASE_REASON_FI[c]?.title.length).toBeGreaterThan(5);
       expect(RELEASE_REASON_FI[c].help.length).toBeGreaterThan(10);
     }
@@ -116,5 +116,46 @@ describe("vaiheen 3 sovitus", () => {
     expect(fieldsMissingText({ fields_missing: ["price", "weight"] })).toBe("Puuttuu: price, weight");
     expect(fieldsMissingText({ fields_missing: [] })).toBeNull();
     expect(fieldsMissingText({})).toBeNull();
+  });
+});
+
+describe("vaiheen 4 QA-korjaukset", () => {
+  it("puulaji: any sallittu, muu ei", () => {
+    expect(["pine", "spruce", "any"].every(isJobSpecies)).toBe(true);
+    expect(isJobSpecies("oak")).toBe(false);
+    expect(isJobSpecies("")).toBe(false);
+  });
+  it("TOLERANCES_UNACKNOWLEDGED tunnistetaan; muut 409 eivät", () => {
+    expect(isTolerancesUnacknowledged(err(409, "TOLERANCES_UNACKNOWLEDGED"))).toBe(true);
+    expect(isTolerancesUnacknowledged(err(409, "INCOMPLETE"))).toBe(false);
+    expect(isTolerancesUnacknowledged(new Error("x"))).toBe(false);
+    expect(formatApiError(409, "TOLERANCES_UNACKNOWLEDGED", "x")).toMatch(/toleranssit puuttuvat/);
+  });
+  it("virhekoodit suomeksi", () => {
+    expect(formatApiError(409, "IDEMPOTENCY_MISMATCH", "x")).toMatch(/idempotenssiavain/);
+    expect(formatApiError(409, "SPECIES_MISSING", "x")).toMatch(/puulaji/i);
+    expect(formatApiError(409, "LIMIT", "Varastossa voi olla enintään 5000 erää.")).toMatch(/Raja saavutettu: Varastossa/);
+    expect(formatApiError(503, "BUSY", "x")).toMatch(/kiireinen/);
+    expect(formatApiError(409, "PREVIOUS_STEP_MISSING", "x")).toMatch(/aiempien vaiheiden/);
+  });
+  it("start_step PREVIOUS_STEP_MISSING listaa puuttuvat vaiheet", () => {
+    expect(stepStartErrorText(err(409, "PREVIOUS_STEP_MISSING", { missing_steps: ["cutting"] }))).toMatch(/Katkaisu/);
+    expect(stepStartErrorText(err(409, "INCOMPLETE"))).toBeNull();
+  });
+  it("labels.pdf sivutus yli 2000 tarrasta", () => {
+    expect(labelPdfPages(2000)).toEqual([]);
+    expect(labelPdfPages(null)).toEqual([]);
+    expect(labelPdfPages(4500)).toEqual([{ offset: 0, limit: 2000, label: "1–2000" }, { offset: 2000, limit: 2000, label: "2001–4000" }, { offset: 4000, limit: 2000, label: "4001–4500" }]);
+  });
+  it("varaston katkaisu ja reklamaation hirsinumero", () => {
+    expect(inventoryTruncatedText(50000)).toMatch(/50\s?000/);
+    expect(inventoryTruncatedText(null)).toMatch(/yläraja/);
+    expect(logNumberError(new ApiError(422, "VALIDATION_ERROR", "log_number ei kelpaa"))).toMatch(/Hirsinumeroa/);
+    expect(logNumberError(new ApiError(422, "VALIDATION_ERROR", "description liian lyhyt"))).toBeNull();
+    expect(logNumberError(err(409, "NOT_DELIVERED"))).toBeNull();
+  });
+  it("release_check-syyt: uudet koodit näkyvät suomeksi", () => {
+    expect(releaseReasonText({ code: "SPECIES_MISSING" }).title).toMatch(/Puulaji/);
+    expect(releaseReasonText({ code: "VALIDATION_MACHINE_CHANGED" }).title).toMatch(/konetta/);
   });
 });

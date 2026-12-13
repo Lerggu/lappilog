@@ -12,6 +12,8 @@ export const RELEASE_REASON_FI: Record<string, { title: string; help: string }> 
   VALIDATION_NOT_APPROVED: { title: "Valmistusvalidointia ei ole ajettu ja hyväksytty", help: "Aja validointi Hyväksynnät-näkymässä; tuloksen statuksen on oltava läpäisty ja omistajan on hyväksyttävä se tälle versiolle." },
   APPROVAL_MISSING_STRUCTURAL: { title: "Rakennesuunnittelijan hyväksyntä puuttuu", help: "Pätevän rakennesuunnittelijan hyväksyntä kirjataan käsin (nimi ja pätevyys). Muutos suunnitelmaan mitätöi hyväksynnän." },
   APPROVAL_MISSING_MANUFACTURING: { title: "Valmistusteknisen hyväksyntä puuttuu", help: "Valmistusteknisen hyväksyntä kirjataan käsin. Muutos suunnitelmaan mitätöi hyväksynnän." },
+  VALIDATION_MACHINE_CHANGED: { title: "Validoinnissa käytettyä konetta on muutettu", help: "Kone on muuttunut tai vahvistamaton validoinnin jälkeen (rajat, toiminnot, tila tai passiivinen). Aja validointi uudelleen Hyväksynnät-näkymässä ja hyväksy se." },
+  SPECIES_MISSING: { title: "Puulajia ei ole valittu", help: "Valitse työlle puulaji (mänty, kuusi tai mikä tahansa) vapautuksen yhteydessä tai työn luonnissa. Ilman valintaa työ käyttäisi huomaamatta kaikkia puulajeja." },
   CUSTOMER_APPROVAL_MISSING: { title: "Asiakkaan hyväksymää tarjousta ei ole tälle versiolle", help: "Tarjouksen on oltava hyväksytty (accepted) samalle suunnitelman versiolle." },
 };
 export function releaseReasonText(r: ReleaseReason): { code: string; title: string; help: string; message: string } {
@@ -55,7 +57,10 @@ export const CHECK_STATUS_FI: Record<CheckStatus, string> = { ok: "OK", failed: 
 export const CLAIM_STATUS_FI: Record<ClaimStatus, string> = { open: "Avoin", in_progress: "Käsittelyssä", resolved: "Ratkaistu", rejected: "Hylätty" };
 export const MOVEMENT_FI: Record<string, string> = { receipt: "Vastaanotto", reserve: "Varaus", unreserve: "Varauksen purku", issue: "Otto", scrap: "Hylky", return_offcut: "Ylijäämän palautus" };
 export const APPROVAL_KIND_FI = { structural: "Rakennesuunnittelijan hyväksyntä", manufacturing: "Valmistusteknisen hyväksyntä" } as const;
-export const SPECIES_FI = { pine: "Mänty", spruce: "Kuusi" } as const;
+export const SPECIES_FI = { pine: "Mänty", spruce: "Kuusi", any: "Mikä tahansa" } as const;
+export type JobSpecies = "pine" | "spruce" | "any";
+export const JOB_SPECIES_OPTIONS: [JobSpecies, string][] = [["pine", "Mänty"], ["spruce", "Kuusi"], ["any", "Mikä tahansa (mänty tai kuusi)"]];
+export const isJobSpecies = (v: string): v is JobSpecies => v === "pine" || v === "spruce" || v === "any";
 
 export const TOLERANCE_MISSING_TEXT =
   "Toleranssit puuttuvat: Vaara ei ole vahvistanut mittatoleransseja (OQ-V-006). Mittaukset kirjataan ja poikkeamat lasketaan, mutta mittauksen hyväksymistä tai hylkäämistä ei voida päätellä automaattisesti. Päätös on tarkastajan.";
@@ -158,4 +163,41 @@ export function inspectionItems(vals: Record<string, { expected?: string; measur
     if (Object.keys(row).length > 1) out.push(row);
   }
   return out;
+}
+
+/** complete-toiminnon 409 TOLERANCES_UNACKNOWLEDGED → tarvitaan kuittaus (SEC-039). */
+export const TOLERANCES_ACK_TEXT = "Valmistajan toleranssit puuttuvat; tarkastukset tehty ilman vahvistettuja toleransseja";
+export const isTolerancesUnacknowledged = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "TOLERANCES_UNACKNOWLEDGED";
+
+/** start_step 409 PREVIOUS_STEP_MISSING suomeksi (BUG-045). */
+export function stepStartErrorText(e: unknown): string | null {
+  if (!(e instanceof ApiError) || e.code !== "PREVIOUS_STEP_MISSING") return null;
+  const d = e.detail && typeof e.detail === "object" ? (e.detail as { details?: { missing_steps?: unknown } }).details : undefined;
+  const miss = Array.isArray(d?.missing_steps) ? (d.missing_steps as string[]).map((s) => STEP_FI[s as StepKind] ?? s).join(", ") : "";
+  return `Vaihetta ei voi aloittaa, koska aiempi vaihe puuttuu${miss ? `: ${miss}` : ""}. Aloita aiemmat vaiheet ensin.`;
+}
+
+/** Validoinnin MACHINE_KIND-tarkistus (BUG-035): selite. */
+export const MACHINE_KIND_EXPLAIN = "Validointi vaatii työstökoneen (työstökeskus tai muu). Valittu kone on katkaisu-, höylä- tai pakkauskone, joten validointi ei voi läpäistä. Valitse työstökeskus (CNC) tai muu kone ja aja validointi uudelleen.";
+
+/** Katkaisusuunnitelman huomautukset: varaston katkaisu (BUG-040). */
+export function inventoryTruncatedText(max: number | null | undefined): string {
+  return `Varastosaldo oli suurempi kuin laskennan yläraja${max != null ? ` (${max.toLocaleString("fi-FI")} kpl)` : ""}, joten suunnitelmassa käytettiin vain osaa varastopätkistä. Loput ostetaan uusina; suunnitelma voi ostaa enemmän kuin tarpeen.`;
+}
+
+/** labels.pdf: sivujen määrä, kun tarroja on yli rajan (SEC-040). */
+export const LABELS_PDF_PAGE = 2000;
+export function labelPdfPages(total: number | null | undefined, per = LABELS_PDF_PAGE): { offset: number; limit: number; label: string }[] {
+  if (!total || total <= per) return [];
+  const out: { offset: number; limit: number; label: string }[] = [];
+  for (let o = 0; o < total; o += per) out.push({ offset: o, limit: per, label: `${o + 1}–${Math.min(o + per, total)}` });
+  return out;
+}
+
+/** Reklamaation log_number 422 (BUG-043): hirsinumeron on oltava tilauksen tuotantotyön tarroissa tai tilatun version mallissa. */
+export function logNumberError(e: unknown): string | null {
+  if (!(e instanceof ApiError) || e.status !== 422) return null;
+  const raw = JSON.stringify(e.detail ?? "") + e.message;
+  if (!/log_number|hirsi/i.test(raw)) return null;
+  return "Hirsinumeroa ei löydy tämän tilauksen hirsistä. Tarkista numero tarrasta tai jätä kenttä tyhjäksi.";
 }

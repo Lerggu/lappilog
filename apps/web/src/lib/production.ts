@@ -29,11 +29,12 @@ export const approveValidation = (id: string, confirm_manual_checks: boolean) =>
   request<ProductionValidation>("POST", `${PR}/validations/${enc(id)}/approve`, { confirm_manual_checks });
 
 // työt
-export const createJob = (b: { order_id: string; note?: string; planned_start?: string; species?: "pine" | "spruce" }) => request<ProductionJob>("POST", `${PR}/jobs`, b);
+export const createJob = (b: { order_id: string; note?: string; planned_start?: string; species?: "pine" | "spruce" | "any" }) => request<ProductionJob>("POST", `${PR}/jobs`, b);
 export const listJobs = (status: string | undefined, offset: number) => list<ProductionJob>(`${PR}/jobs`, { status }, offset);
 export const getJob = (id: string) => request<ProductionJob>("GET", `${PR}/jobs/${enc(id)}`);
-export const jobAction = (id: string, action: "release" | "hold" | "cancel" | "complete", note?: string) =>
-  request<ProductionJob>("POST", `${PR}/jobs/${enc(id)}/${action}`, note ? { note } : {});
+export interface JobActionExtra { species?: "pine" | "spruce" | "any"; acknowledge_missing_tolerances?: boolean }
+export const jobAction = (id: string, action: "release" | "hold" | "cancel" | "complete", note?: string, extra?: JobActionExtra) =>
+  request<ProductionJob>("POST", `${PR}/jobs/${enc(id)}/${action}`, { ...(note ? { note } : {}), ...(extra?.species && action === "release" ? { species: extra.species } : {}), ...(extra?.acknowledge_missing_tolerances && action === "complete" ? { acknowledge_missing_tolerances: true } : {}) });
 export const listJobEvents = (id: string, offset = 0) => list<JobEvent>(`${PR}/jobs/${enc(id)}/events`, {}, offset);
 export const manufacturingFiles = (id: string, format: "btlx" | "dxf" | "step" | "ifc" | "cnc") => request<unknown>("POST", `${PR}/jobs/${enc(id)}/manufacturing-files`, { format });
 export const stepAction = (id: string, kind: StepKind, action: "start" | "finish" | "skip", note?: string) =>
@@ -41,7 +42,7 @@ export const stepAction = (id: string, kind: StepKind, action: "start" | "finish
 
 // tarrat ja skannaus
 export const listLabels = (id: string, offset = 0, limit = 500) => list<Label>(`${PR}/jobs/${enc(id)}/labels`, {}, offset, limit);
-export const labelsPdfUrl = (id: string, layout: "a4" | "roll") => `${API_URL}${PR}/jobs/${enc(id)}/labels.pdf?layout=${layout}`;
+export const labelsPdfUrl = (id: string, layout: "a4" | "roll", offset = 0, limit = 2000) => `${API_URL}${PR}/jobs/${enc(id)}/labels.pdf?layout=${layout}&offset=${offset}&limit=${limit}`;
 export const scan = (code: string, step: StepKind, note?: string) => request<ScanResult>("POST", `${PR}/scan`, { code, step, ...(note ? { note } : {}) });
 
 // varasto

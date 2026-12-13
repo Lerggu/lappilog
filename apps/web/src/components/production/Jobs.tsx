@@ -5,8 +5,8 @@ import {
 } from "@/lib/production";
 import { listOrders } from "@/lib/sales";
 import {
-  ACTION_NEEDS_NOTE, JOB_ACTION_FI, JOB_STATUS_FI, STEP_FI, STEP_STATUS_FI, fmtMinutes, jobActions, manufacturingFilesOutcome, noteOk, pct, reasonsFromError,
-  type ProdRights,
+  ACTION_NEEDS_NOTE, JOB_ACTION_FI, JOB_SPECIES_OPTIONS, JOB_STATUS_FI, SPECIES_FI, STEP_FI, STEP_STATUS_FI, TOLERANCES_ACK_TEXT, fmtMinutes, isJobSpecies,
+  isTolerancesUnacknowledged, jobActions, manufacturingFilesOutcome, noteOk, pct, reasonsFromError, stepStartErrorText, type ProdRights,
 } from "@/lib/productionLogic";
 import { fmtDateTime } from "@/lib/salesLogic";
 import type { JobEvent, MachineProfile, Order, ProductionJob, ReleaseReason, Step } from "@/types";
@@ -18,7 +18,7 @@ const FILTERS: [string, string][] = [["", "Kaikki"], ["draft", "Luonnokset"], ["
 const TONE: Record<string, string> = { draft: "draft", released: "confirmed", in_progress: "in_production", on_hold: "expired", completed: "completed", cancelled: "cancelled" };
 
 function StepRow({ job, s, rights, machines, reload, setErr }: { job: ProductionJob; s: Step; rights: ProdRights; machines: MachineProfile[]; reload: () => void; setErr: (m: string | null) => void }) {
-  const run = (f: () => Promise<unknown>) => f().then(() => { setErr(null); reload(); }).catch((e) => setErr(errMsg(e)));
+  const run = (f: () => Promise<unknown>) => f().then(() => { setErr(null); reload(); }).catch((e) => setErr(stepStartErrorText(e) ?? errMsg(e)));
   const [skip, setSkip] = useState(false);
   const [note, setNote] = useState("");
   const active = job.status === "released" || job.status === "in_progress";
@@ -54,18 +54,37 @@ function ActionDialog({ job, action, onClose, onDone }: { job: ProductionJob; ac
   const [err, setErr] = useState<string | null>(null);
   const [reasons, setReasons] = useState<ReleaseReason[]>([]);
   const needNote = ACTION_NEEDS_NOTE[action];
+  const [species, setSpecies] = useState<string>(job.species ?? "");
+  const [needAck, setNeedAck] = useState(false);
+  const [ack, setAck] = useState(false);
+  const send = () => {
+    setErr(null); setReasons([]);
+    if (needNote && !noteOk(note)) return setErr("Syy on pakollinen (vähintään 3 merkkiä).");
+    const extra = { ...(action === "release" && isJobSpecies(species) ? { species } : {}), ...(action === "complete" && ack ? { acknowledge_missing_tolerances: true } : {}) };
+    jobAction(job.id, action, note.trim() || undefined, extra).then(onDone).catch((e) => {
+      if (action === "complete" && isTolerancesUnacknowledged(e)) { setNeedAck(true); return setErr(null); }
+      setReasons(reasonsFromError(e)); setErr(errMsg(e));
+    });
+  };
   return (
     <Modal title={`${JOB_ACTION_FI[action]} – ${job.number}`} onClose={onClose} testId="job-action-dialog">
       {action === "release" && <p className="text-sm">Vapautus on mahdollista vain, kun portti on auki. Porttia ei voi ohittaa. Vapautus ei lähetä mitään koneille.</p>}
       {action === "cancel" && <p className="text-sm">Peruutus purkaa varaukset eikä ole peruttavissa.</p>}
+      {action === "release" && (
+        <Field label={job.species ? "Puulaji" : "Puulaji (pakollinen, jos työlle ei ole valittu)"}>
+          <select aria-label="Puulaji" data-testid="release-species" className={inp} value={species} onChange={(e) => setSpecies(e.target.value)}>
+            <option value="">(ei valintaa)</option>{JOB_SPECIES_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </Field>)}
+      {needAck && (
+        <div role="alert" className="border border-amber-400 bg-amber-50 rounded p-2 text-sm space-y-1" data-testid="tolerance-ack">
+          <p><b>{TOLERANCES_ACK_TEXT}.</b> Työn voi merkitä valmiiksi vain kuittaamalla tämän; kuittaus kirjataan auditiin.</p>
+          <label className="flex items-center gap-1"><input type="checkbox" data-testid="tolerance-ack-check" checked={ack} onChange={(e) => setAck(e.target.checked)} />Kuittaan, että toleranssit puuttuvat</label>
+        </div>)}
       {(needNote || action === "release") && <Field label={needNote ? "Syy (pakollinen, ≥ 3 merkkiä)" : "Huomautus (valinnainen)"}><textarea aria-label="Huomautus" className={inp} rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>}
       {reasons.length > 0 ? <><p role="alert" className="text-sm text-red-800" data-testid="release-refused">{err}</p><ReasonList reasons={reasons} testId="release-refused-reasons" /></> : <ErrorLine msg={err} />}
-      <button data-testid="job-action-confirm" className={`${action === "cancel" ? "bg-red-700" : "bg-emerald-700"} text-white rounded px-3 py-1 text-sm`}
-        onClick={() => {
-          setErr(null); setReasons([]);
-          if (needNote && !noteOk(note)) return setErr("Syy on pakollinen (vähintään 3 merkkiä).");
-          jobAction(job.id, action, note.trim() || undefined).then(onDone).catch((e) => { setReasons(reasonsFromError(e)); setErr(errMsg(e)); });
-        }}>{JOB_ACTION_FI[action]}</button>
+      <button data-testid="job-action-confirm" disabled={needAck && !ack} className={`${action === "cancel" ? "bg-red-700" : "bg-emerald-700"} text-white rounded px-3 py-1 text-sm disabled:opacity-50`}
+        onClick={send}>{needAck ? "Kuittaa ja merkitse valmiiksi" : JOB_ACTION_FI[action]}</button>
     </Modal>
   );
 }
@@ -119,10 +138,10 @@ function JobDetail({ id, rights, onChanged }: { id: string; rights: ProdRights; 
     <div className="space-y-3" data-testid="job-detail" data-status={j.status}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-lg font-semibold">Työ {j.number}</h3><Badge status={TONE[j.status]} label={JOB_STATUS_FI[j.status]} testId="job-status" />
-        <span className="text-xs text-slate-500">tilaus {j.order_number ?? "–"} · malliversio v{j.version} · {j.labels_total ?? 0} hirttä</span>
+        <span className="text-xs text-slate-500">tilaus {j.order_number ?? "–"} · malliversio v{j.version} · {j.labels_total ?? 0} hirttä · puulaji <span data-testid="job-species">{j.species ? SPECIES_FI[j.species] : "ei valittu"}</span></span>
         {j.stale && <span className="text-xs bg-red-100 text-red-900 rounded px-1.5" data-testid="job-stale">Suunnitelma muuttunut</span>}
       </div>
-      {j.hold_reason && <p className="text-sm bg-amber-50 border border-amber-300 rounded px-2 py-1">Pysäytetty: {j.hold_reason}</p>}
+      {j.hold_reason && <p className="text-sm bg-amber-50 border border-amber-300 rounded px-2 py-1" data-testid="job-hold-reason">Pysäytetty: {j.hold_reason}</p>}
       {j.cancel_reason && <p className="text-sm bg-red-50 border border-red-300 rounded px-2 py-1">Peruttu: {j.cancel_reason}</p>}
       <ErrorLine msg={err} />
       <div className="flex gap-1 border-b text-sm flex-wrap" role="tablist">
@@ -155,6 +174,7 @@ function NewJob({ onCreated }: { onCreated: (j: ProductionJob) => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [sel, setSel] = useState("");
   const [note, setNote] = useState("");
+  const [species, setSpecies] = useState("");
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { listOrders(undefined, 0).then((r) => setOrders(r.items.filter((o) => o.status !== "cancelled" && o.status !== "completed"))).catch((e) => setErr(errMsg(e))); }, []);
   return (
@@ -163,9 +183,12 @@ function NewJob({ onCreated }: { onCreated: (j: ProductionJob) => void }) {
       <select aria-label="Tilaus" data-testid="job-order-select" className={inp} value={sel} onChange={(e) => setSel(e.target.value)}>
         <option value="">(valitse tilaus)</option>{orders.map((o) => <option key={o.id} value={o.id}>{o.number} · {o.status_label} · {o.customer_name ?? "–"}</option>)}
       </select>
+      <select aria-label="Työn puulaji" data-testid="job-species-select" className={inp} value={species} onChange={(e) => setSpecies(e.target.value)}>
+        <option value="">(puulaji valitaan vapautuksessa)</option>{JOB_SPECIES_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+      </select>
       <input aria-label="Työn huomautus" className={inp} placeholder="Huomautus (valinnainen)" value={note} onChange={(e) => setNote(e.target.value)} />
       <ErrorLine msg={err} />
-      <button className={btnPrimary} data-testid="job-create" disabled={!sel} onClick={() => createJob({ order_id: sel, ...(note.trim() ? { note: note.trim() } : {}) }).then((j) => { setSel(""); setNote(""); setErr(null); onCreated(j); }).catch((e) => setErr(errMsg(e)))}>Luo työ</button>
+      <button className={btnPrimary} data-testid="job-create" disabled={!sel} onClick={() => createJob({ order_id: sel, ...(note.trim() ? { note: note.trim() } : {}), ...(isJobSpecies(species) ? { species } : {}) }).then((j) => { setSel(""); setNote(""); setSpecies(""); setErr(null); onCreated(j); }).catch((e) => setErr(errMsg(e)))}>Luo työ</button>
       <p className="text-[11px] text-slate-500">Luonnostyö on sallittu vahvistamattomalle tilaukselle; vapautus vaatii portin.</p>
     </div>
   );
@@ -187,7 +210,8 @@ export default function Jobs({ rights }: { rights: ProdRights }) {
         <ul className="space-y-1" data-testid="job-list">{p.items.map((j) => (
           <li key={j.id}><button data-testid="job-item" onClick={() => setSel(j.id)} className={`w-full text-left border rounded px-2 py-1 text-sm ${cur === j.id ? "border-emerald-600 bg-emerald-50" : ""}`}>
             <div className="flex items-center gap-1"><b>{j.number}</b><span className="ml-auto"><Badge status={TONE[j.status]} label={JOB_STATUS_FI[j.status]} /></span></div>
-            <div className="text-xs text-slate-600">tilaus {j.order_number ?? "–"}{j.current_step ? ` · ${STEP_FI[j.current_step as keyof typeof STEP_FI] ?? j.current_step}` : ""}</div></button></li>))}
+            <div className="text-xs text-slate-600">tilaus {j.order_number ?? "–"}{j.current_step ? ` · ${STEP_FI[j.current_step as keyof typeof STEP_FI] ?? j.current_step}` : ""}</div>
+            {j.status === "on_hold" && j.hold_reason && <div className="text-xs text-amber-900" data-testid="job-item-hold">Pysäytetty: {j.hold_reason}</div>}</button></li>))}
           {!p.items.length && !p.loading && <li className="text-sm text-slate-500">Ei töitä.</li>}</ul>
         <Pager p={p} />
       </aside>

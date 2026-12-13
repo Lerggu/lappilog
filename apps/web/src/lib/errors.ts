@@ -55,6 +55,16 @@ export function formatApiError(status: number, code: string, message: string, de
       return "Konekohtaista vientiä ei ole vielä toteutettu: koneen rajapintaa ei ole varmistettu, eikä adapteria ole.";
     case "RELEASE_BLOCKED":
       return "Vapautusportti on kiinni. Katso syyt luettelosta; porttia ei voi ohittaa.";
+    case "IDEMPOTENCY_MISMATCH":
+      return "Sama idempotenssiavain on jo käytetty eri sisällöllä, joten vastaanottoa ei kirjattu. Tarkista tiedot ja lähetä lomake uudelleen uudella avaimella.";
+    case "PREVIOUS_STEP_MISSING":
+      return "Vaihetta ei voi aloittaa: aiempien vaiheiden on oltava vähintään käynnissä (tai valmiita) ennen tätä vaihetta.";
+    case "TOLERANCES_UNACKNOWLEDGED":
+      return "Valmistajan toleranssit puuttuvat; tarkastukset on tehty ilman vahvistettuja toleransseja. Kuittaa tilanne ennen työn merkitsemistä valmiiksi.";
+    case "SPECIES_MISSING":
+      return "Työlle ei ole valittu puulajia. Valitse mänty, kuusi tai \"mikä tahansa\".";
+    case "VALIDATION_MACHINE_CHANGED":
+      return "Validoinnissa käytettyä konetta on muutettu tai sitä ei ole vahvistettu. Aja validointi uudelleen.";
     case "INSUFFICIENT_STOCK":
       return "Varastossa ei ole riittävästi vapaata saldoa.";
     case "NOT_DELIVERED":

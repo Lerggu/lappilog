@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { claimAction, createPortalClaim, getClaim, listClaims } from "@/lib/production";
-import { CLAIM_STATUS_FI, noteOk } from "@/lib/productionLogic";
+import { CLAIM_STATUS_FI, logNumberError, noteOk } from "@/lib/productionLogic";
 import { fmtDateTime } from "@/lib/salesLogic";
 import type { Claim, ClaimStatus, Order, OrgInfo } from "@/types";
 import { Badge, ErrorLine, Field, Notice, Pager, btn, btnPrimary, errMsg, inp, usePaged } from "../sales/common";
@@ -85,13 +85,13 @@ export function PortalClaimForm({ order, onCreated }: { order: Pick<Order, "id" 
       <h4 className="font-medium text-sm">Tee reklamaatio</h4>
       <p className="text-xs text-slate-600">Reklamaation voi tehdä, kun tilaus on toimitettu tai jokin sen toimitus on lähetetty. Seuraa käsittelyä Reklamaatiot-näkymässä.</p>
       <Field label="Kuvaus (3–2000 merkkiä)"><textarea aria-label="Reklamaation kuvaus" className={inp} rows={3} maxLength={2000} value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
-      <Field label="Hirsinumero (valinnainen)"><input aria-label="Reklamaation hirsinumero" className={inp} value={log} onChange={(e) => setLog(e.target.value)} /></Field>
+      <Field label="Hirsinumero (valinnainen; oltava tilauksen hirsien numero)"><input aria-label="Reklamaation hirsinumero" className={inp} value={log} onChange={(e) => setLog(e.target.value)} /></Field>
       <ErrorLine msg={err} />
       {done && <Notice testId="claim-created">Reklamaatio {done.number} kirjattu. Tila: {CLAIM_STATUS_FI[done.status]}.</Notice>}
       <button className={btnPrimary} data-testid="portal-claim-submit" onClick={() => {
         if (!noteOk(desc)) return setErr("Kirjoita kuvaus (vähintään 3 merkkiä).");
         setErr(null);
-        createPortalClaim(order.id, { description: desc.trim(), ...(log.trim() ? { log_number: log.trim() } : {}) }).then((c) => { setDone(c); setDesc(""); setLog(""); onCreated?.(c); }).catch((e) => setErr(errMsg(e)));
+        createPortalClaim(order.id, { description: desc.trim(), ...(log.trim() ? { log_number: log.trim() } : {}) }).then((c) => { setDone(c); setDesc(""); setLog(""); onCreated?.(c); }).catch((e) => setErr(logNumberError(e) ?? errMsg(e)));
       }}>Lähetä reklamaatio</button>
     </section>
   );
