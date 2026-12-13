@@ -20,7 +20,9 @@ from .fittings import uses_components
 from .finishes import uses_finish
 from .structure import structural_tag, uses_structure
 from .geometry.site import analyze_site
-from .model import (COMPONENTS_SCHEMA_VERSION, FINISH_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION, SCHEMA_VERSION,
+from .loft import uses_loft
+from .model import (COMPONENTS_SCHEMA_VERSION, FINISH_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION, LOFT_SCHEMA_VERSION,
+                    SCHEMA_VERSION,
                     SITE_SCHEMA_VERSION, BuildingSpec, CuttingParams, GeneratedModel, Issue, Joint,
                     Library, Severity, WallResult)
 from .validate import SpecValidationError, has_blocking, prepare
@@ -29,8 +31,10 @@ __all__ = ["generate_model", "spec_hash", "canonical_spec_json", "SpecValidation
 
 
 def effective_schema_version(spec: BuildingSpec) -> str:
-    """Speksin käyttämien ominaisuuksien mukainen versio: 1.5 (tontti), 1.4 (kantavat rakenteet), 1.3 (finish),
-    1.2 (komponentit) tai 1.1."""
+    """Speksin käyttämien ominaisuuksien mukainen versio: 1.6 (parvi / polviseinä / terassikatos), 1.5 (tontti),
+    1.4 (kantavat rakenteet), 1.3 (finish), 1.2 (komponentit) tai 1.1."""
+    if uses_loft(spec):
+        return LOFT_SCHEMA_VERSION
     if uses_site(spec):
         return SITE_SCHEMA_VERSION
     if uses_structure(spec):
@@ -47,7 +51,7 @@ def uses_site(spec: BuildingSpec) -> bool:
     return spec.site is not None
 
 
-_NORMALIZED_VERSIONS = (SITE_SCHEMA_VERSION, SCHEMA_VERSION, FINISH_SCHEMA_VERSION, COMPONENTS_SCHEMA_VERSION)
+_NORMALIZED_VERSIONS = (LOFT_SCHEMA_VERSION, SITE_SCHEMA_VERSION, SCHEMA_VERSION, FINISH_SCHEMA_VERSION, COMPONENTS_SCHEMA_VERSION)
 
 
 def _canonical_dict(spec: BuildingSpec) -> dict:
@@ -59,6 +63,12 @@ def _canonical_dict(spec: BuildingSpec) -> dict:
     d = spec.model_dump(mode="json")
     if d.get("site") is None:
         d.pop("site", None)                      # schema 1.5: ei tonttia → hash ennallaan
+    for k in ("loft", "knee_wall_mm"):           # schema 1.6: ei parvea / polviseinää → hash ennallaan
+        if d.get(k) is None:
+            d.pop(k, None)
+    for t in d.get("terraces", []):
+        if isinstance(t, dict) and t.get("roof") is None:
+            t.pop("roof", None)                  # schema 1.6: kattamaton terassi → hash ennallaan
     eff = effective_schema_version(spec)
     if d.get("schema_version") in _NORMALIZED_VERSIONS:
         d["schema_version"] = eff
@@ -184,4 +194,6 @@ def generate_model(spec: BuildingSpec, library: Library, *, strict: bool = False
         finish=fin.result if fin is not None else None,
         structure=prep.structure.result if prep.structure is not None else None,
         site=site,
+        loft=prep.loft.result if prep.loft is not None else None,
+        terrace_roofs=prep.loft.terrace_roofs if prep.loft is not None else [],
     )

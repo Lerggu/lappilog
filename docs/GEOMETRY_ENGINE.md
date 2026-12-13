@@ -795,8 +795,8 @@ kokoluokan mitat (vain annettu mitta).
 
 Tilat jaetaan lännestä itään täyden syvyyden viipaleiksi (väliseinät W5…); löylyhuone on itäpäädyssä: kiuas
 takanurkassa, laude itäseinällä ja **laudeikkuna** `O9` (1000 × 400) itäseinälle `place_window(bench_window=true)`-
-työkalulla. `own_entrance = yes` lisää saunaosalle oman ulko-oven. Katettu terassi/kuisti ei ole mallinnettavissa
-(katto ei jatku terassin yli) → terassi on kattamaton taso ja rajoitus mainitaan kuvauksessa (OQ-TPL-002). Smart-
+työkalulla. `own_entrance = yes` lisää saunaosalle oman ulko-oven. Terassin katos on valittavissa (schema 1.6,
+`terrace_roof`, ks. "Katettu terassi"); suljettua kuistia ei mallinneta (OQ-TPL-002). Smart-
 malleja ei tehty (valmistaja selvittämättä).
 
 ### Vertailumallisto 2: Smartia ja Salvos (2026-12-13)
@@ -811,7 +811,7 @@ Kuusi omaa parametrista mallia, jotka vastaavat kokoluokaltaan ja tilaohjelmalta
 |---|---|---|---|---|
 | `pihasauna-panoraama` | Pihasauna panoraamaikkunalla ja pikkutuvalla | pikkutupa (jos ≥ 1 300 mm) + löylyhuone; S: vain löylyhuone | S 3100 × 2600 (8,0 Aava 8) · M 3800 × 2600 (10,0 Aava 10) · **L** 5000 × 2600 (13,0 Aava 13/4C) | width 3000–6000, depth 2400–3200, sauna_width 2000 (1700–2400), `panorama_width_mm` 1400 (800–1800; rajataan löylyhuoneeseen 300 mm nurkista, yksihuoneisessa myös oven tila), terrace 0 (0–2500), korkeus 2300, kaltevuus 9° (5–25), **pulpetti** (korkea räystäs edessä) / harja; 134 × 210 |
 | `pihasauna-tupa` | Pihasauna tuvalla ja kesäkeittiöllä | tupa ja kesäkeittiö, pesuhuone, löylyhuone (laudeikkuna) | S 6000 × 2600 (15,5) · M 6300 × 2800 (17,5) · **L** 6700 × 3000 (20) · XL 7700 × 3200 (24,5) · XXL 8200 × 3600 (29,5) | width 6000–10000, depth 2600–4000, sauna_width 2000, wash_width 1500 (1400–2400), `own_entrance`, terrace 1500 (0–3000); 134 × 210 |
-| `hirsihuvila-parvi` | Hirsihuvila korkealla harjalla (parvivaraus) | olohuone ja keittiö, kylpyhuone, makuuhuone; L/XL: makuuhuone 2 länsipäädyssä | S 6400 × 5000 (32) · **M** 7600 × 5600 (42,6) · L 9000 × 6200 (55,5) · XL 9500 × 6600 (62,5) | width 6200–11000, depth 4800–7200, bedroom_width 2600 (2200–3600), `bath_depth_mm` 2000 (1600–2800), terrace 2000, korkeus 2700, kaltevuus 38° (25–45), vain harjakatto; 202 × 260. Parvea ei mallinneta (OQ-TPL-006) |
+| `hirsihuvila-parvi` | Hirsihuvila korkealla harjalla (parvivaraus) | olohuone ja keittiö, kylpyhuone, makuuhuone; L/XL: makuuhuone 2 länsipäädyssä | S 6400 × 5000 (32) · **M** 7600 × 5600 (42,6) · L 9000 × 6200 (55,5) · XL 9500 × 6600 (62,5) | width 6200–11000, depth 4800–7200, bedroom_width 2600 (2200–3600), `bath_depth_mm` 2000 (1600–2800), terrace 2000, korkeus 2700, kaltevuus 38° (25–45), vain harjakatto; 202 × 260. Parvi `loft` (oletus kyllä) + polviseinä `knee_wall_mm` 0–1200 (schema 1.6, "Parvi ja 1,5-kerros") |
 | `minisauna` | Minisauna | pukuhuone (jos ≥ 1 300 mm) + löylyhuone (laudeikkuna); S: vain löylyhuone | S 2500 × 2400 (6) · **M** 3800 × 2400 (9) · L 4200 × 2600 (11) | width 2400–5000, depth 2200–3200, sauna_width 1900 (1700–2200), terrace 0 (0–2000), harja / pulpetti; 134 × 210. Ei lupavapausväitettä (OQ-TPL-008) |
 | `saunamokki-tupakeittio` | Saunamökki tupakeittiöllä ja kylpyhuoneella | [makuuhuone, jos tupakeittiölle jää ≥ 2 800 mm] tupakeittiö, kylpyhuone ja WC (etelä), löylyhuone (pohjoinen, laudeikkuna) | S 6600 × 4400 (29) · **M** 8000 × 4000 (32) · L 8600 × 5000 (43) | width 6000–11000, depth 3800–6000, wet_width 2200 (1800–2800), sauna_depth 1900 (1800–2200), bedroom_width 2400 (2200–3200), terrace 1500; 134 × 210 |
 | `vapaa-ajan-asunto-3mh` | Vapaa-ajan asunto, kolme makuuhuonetta | olohuone ja keittiö, kylpyhuone, makuuhuone (itä), makuuhuoneet 2 ja 3 (länsi) | S 10100 × 7200 (73) · **M** 10800 × 7600 (82) · L 11300 × 8000 (90) | width 9700–12000, depth 6600–8400, bedroom_width 3000 (2600–3500), `bath_depth_mm` 2200 (1800–2800), terrace 2500 (0–3500), kaltevuus 27°; 202 × 260; **ristikot** |
@@ -936,9 +936,218 @@ rakennusalat, rakennukset, lyhimmät etäisyydet, pohjoisnuoli (north_deg), mitt
 `apps/web/src/lib/site.ts` `sunPosition`: deklinaatio ja ajantasaus NOAA GML "General Solar Position Calculations",
 atsimuutti Meeus *Astronomical Algorithms* luku 13; tarkkuus noin ±0,5°, ei taittumista. Vaatii käyttäjän leveys-/pituusasteen.
 
+## Parvi ja 1,5-kerros (schema 1.6, `logengine/loft.py`)
+
+Luonnostason parvi tai 1,5-kerroksen yläkerta, polviseinä ja päätykolmion aukot. Kaikki parven mitat, rakennepaksuudet ja
+kynnysarvot ovat **simuloituja luonnosoletuksia** (`LoftParams`, OQ-LOFT-001). Ne eivät ole valmistajan tai viranomaisen
+arvoja. Ohjelma **ei** tarkista määräystenmukaisuutta: huonekorkeus, kerrosala, poistuminen, kaide ja portaat jäävät
+suunnittelijalle (`LOFT_REGULATIONS_NOT_CHECKED`). Välipohjapalkkien mitoitus kuuluu aina rakennesuunnittelijalle
+(`STRUCTURE_SIZING_REQUIRED`).
+
+### Versiointi (taaksepäin yhteensopiva)
+
+`LOFT_SCHEMA_VERSION = "1.6"` otetaan käyttöön vain, jos jokin seuraavista on asetettu: `spec.loft`, `spec.knee_wall_mm`
+tai `terraces[].roof` (`uses_loft`). Kanoninen hash-sanakirja poistaa nämä kentät, kun ne ovat `None`, joten vanhojen
+speksien `spec_hash` ja tulos eivät muutu. Tulosmallin `loft` ja `terrace_roofs` jätetään pois tyhjinä (`_V12_OUTPUT_KEYS`).
+Rakennekirjaston tunniste tulee hashiin myös silloin, kun parvi tai terassikatos tuottaa kantavia osia
+(`uses_structure`).
+
+### Speksi
+
+- `BuildingSpec.knee_wall_mm` (0–2 500): polviseinä.
+  - Ulkoseinien tavoitekorkeus on `target_wall_height_mm + knee_wall_mm`, ja kerrat pyöristyvät kuten ennenkin
+    (`WALL_HEIGHT_ROUNDED` mainitsee polviseinän).
+  - `WallLayout.ground_top` = alakerran korkeus ilman polviseinää.
+  - Ulkoseiniin liittyvät väliseinät rajataan isäntäseinän `ground_top`-korkeuteen. Väliseinät jäävät siis alakertaan.
+  - Päätykolmiot nousevat polviseinän päältä.
+  - Info-issue `KNEE_WALL`.
+- `BuildingSpec.loft: Loft`:
+  - `id` (oletus `L1`).
+  - `kind`: `loft` = parvi osalle pohja-alaa, avoin reuna ja kaide; `half_storey` = yläkerta koko sisäalalle.
+  - `side`: `start` tai `end` = harjan suuntainen pääty; `full` = koko sisäala.
+  - `depth_mm`: syvyys päätyseinän sisäpinnasta.
+  - `floor_z_mm`: puuttuessa = alakerran ulkoseinien `ground_top` + lattiarakenne.
+  - `joist_section` ja `joist_spacing_mm`: oletukset tulevat rakennekirjaston `system_defaults.joists`-kohdasta.
+  - `floor_build_up_mm`, `roof_build_up_mm`, `railing`, `railing_height_mm`.
+  - `access: LoftAccess` (`ladder`/`stair`, keskipiste ja mitat x/y-suunnassa).
+  - `rooms: list[Room]` ja `locked`.
+
+### Geometria
+
+- **Kehys:** u kulkee harjan suuntaan ja v poikittain (`interior_frame`). Parven alue on ulkoseinien sisäpintojen
+  suorakaide, joka rajataan u-suunnassa `side`- ja `depth`-arvoilla. Avoimet reunat (`open_edges`) ovat ne parven
+  reunat, jotka eivät ole seinää vasten.
+- **Korot:**
+  - `ground_storey_top_z_mm` = alakerran ulkoseinien `ground_top`.
+  - `joist_top_z_mm` = vasojen yläpinta.
+  - `floor_z_mm` = lattiapinta.
+  - `wall_top_z_mm` = kattolinjan taso (D-009).
+  - `knee_height_above_floor_mm` = seinän yläpinta − lattia.
+- **Vapaa korkeus:**
+  - Jokainen kattolape rajataan parven suorakaiteeseen.
+  - Lappeen alapinta = kattolinja − `roof_build_up_mm / cos(kaltevuus)`.
+  - Vyöhyke ≥ h rajataan puolitasolla `z_alapinta − floor_z ≥ h` (Sutherland–Hodgman).
+  - Kulkuaukon ala vähennetään.
+  - Kynnykset ovat 1 500 ja 2 200 mm (luonnos).
+  - `usable_area_m2` = ala ≥ 1 500 mm; `full_height_area_m2` = ala ≥ 2 200 mm.
+  - `clear_height_max_mm` = suurin vapaa korkeus parven alueella.
+  - Analyyttinen tarkistus on testissä `test_geometry_loft.py`.
+- **Kaiteet:** avoimille reunoille. Tikkaiden tai portaan kohdalle jätetään aukko (`railing_gap_mm`).
+- **Kulkuaukko:**
+  - Varauksen parven sisäpuolinen osa on välipohjan reikä (`access.hole`).
+  - Vasat katkaistaan, ja aukon reunoille tulevat vaihtopalkit (`trimmer`) ja vaihtosidepalkit (`header`).
+  - Itse tikkaita tai porrasta ei mallinneta.
+- **Huoneet:** parven huoneiden on oltava parven alueella; muuten `LOFT_ROOM_OUTSIDE`. Pinta-alat ovat tuloksessa
+  `loft.rooms`.
+
+### Kantavat osat (`structure.py`, source `loft`)
+
+Osat syntyvät rakennekirjaston poikkileikkauksista, ja kaikilla on status `simulated`.
+
+| Tunniste | Osa | Huomio |
+|---|---|---|
+| `LF-{L}-J01…` | Vasa (`floor_joist`) | k-jaolla v-suunnassa; tukipituus 100 mm kummassakin päässä (luonnos) |
+| aukon reunojen vasat | Vaihtopalkki (`trimmer`) | |
+| `LF-{L}-H1/H2` | Vaihtosidepalkki (`header`) | |
+| `LF-{L}-C{h}{i}` | Katkaistu vasa | |
+| `LF-{L}-RL{n}` | Kaide (`railing`) | piirtomitat 45 × 95, ei poikkileikkausta |
+
+Lisäksi muodostuu misc-materiaalit `loft_flooring` (m²) ja `loft_railing` (jm). Materiaaliryhmä on `loft`, ja kustannusten
+lähdeluokka on `loft_structure`. Hinnat tulevat `pricing.json` → `structure.misc`-kohdasta (`is_example: true`). Jos
+organisaation hinnastossa ei ole misc-rivejä, käytetään tiedoston esimerkkiriviä, jonka nimessä on merkintä
+"ESIMERKKI-oletushinta".
+
+### Päätykolmion aukot (sääntö R-10c, luonnos)
+
+Kun schema 1.6 on käytössä, ikkuna saa olla seinän yläpinnan yläpuolella päätykolmiossa tai pulpettipäädyssä, jos se
+mahtuu kattolinjan alle niin, että aukon yläpuolelle jää vähintään yksi hirsikerta molemmissa reunoissa. Tämä tuottaa
+info-issuen `OPENING_IN_GABLE`.
+
+- Hirsien generoija jakaa päätykolmion kerrat aukon kohdalta (`split_by_openings`).
+- Ilman 1.6-kenttiä vanha sääntö pätee: aukko seinän yläpinnan yläpuolella on virhe.
+- Liitosalueiden läheisyystarkistus ohittaa päätykolmion aukolle ne liittyvät seinät, jotka päättyvät aukon alareunan
+  alapuolelle.
+- `sill_mm`-yläraja on nostettu 3 000 → 8 000 mm (`add_window`, `update_opening`).
+
+### Issuet
+
+| Koodi | Taso | Selitys |
+|---|---|---|
+| `LOFT_NO_BUILDING` | warning | ei ulkoseiniä tai sisäala liian pieni |
+| `LOFT_DEPTH_DEFAULT` | info | syvyys oletuksesta |
+| `LOFT_DEPTH_CLIPPED` | warning | syvyys rajattu sisäpituuteen |
+| `LOFT_BELOW_INTERIOR_WALLS` | warning | käyttäjän lattiakorko on väliseinien yläpinnan alapuolella |
+| `LOFT_ACCESS_OUTSIDE` | warning | kulkuaukko ei osu parven reunaan tai alueelle |
+| `LOFT_STAIR_OPENING_RAILING` | info | porrasaukon reunakaide on suunnittelijan asia |
+| `LOFT_ACCESS_MISSING` | warning | ei kulkua |
+| `LOFT_RAILING_MISSING` | warning | avoin reuna ilman kaidetta |
+| `LOFT_NO_ROOF` | warning | ei kattoa, joten vapaata korkeutta ei laskettu |
+| `LOFT_LOW_HEADROOM` | warning | suurin vapaa korkeus < 1 500 mm |
+| `LOFT_ROOM_OUTSIDE` | warning | huone parven ulkopuolella |
+| `LOFT_JOISTS_AT_OPENING` | warning | vasat osuvat seinän aukon kohdalle |
+| `LOFT_GEOMETRY_SIMULATED` | info | |
+| `LOFT_REGULATIONS_NOT_CHECKED` | info | |
+| `LOFT_JOIST_POCKETS_NOT_MACHINED` | blocks_production | vasojen kolot ja tuennat hirsiin mallintamatta (OQ-LOFT-002) |
+| `KNEE_WALL` | info | |
+| `OPENING_IN_GABLE` | info | |
+
+### Työkalut (`ops.py`)
+
+- **`set_loft`**:
+  - Luo tai päivittää parven (patch).
+  - Oletussyvyys = max(1 200, min(sisäpituus − 600, round(0,4 · sisäpituus, −2))).
+  - Validointi hylkää seuraavat:
+    - syvyys, joka on suurempi kuin sisäpituus
+    - `depth_mm`, kun `side = full`
+    - tuntematon tai väärän käyttötarkoituksen poikkileikkaus
+    - huoneet, jotka ovat parven ulkopuolella (toleranssi 50 mm)
+  - `access_kind` sijoittaa kulun automaattisesti. Varaukset ovat luonnosarvoja (OQ-LOFT-003):
+    - parvella (`side` = `start` tai `end`) varaus tulee alakertaan avoimen reunan eteen ja keskelle: tikkaat
+      600 × 1 200, porras 1 000 × 2 800
+    - `side = full`: välipohjan aukko päätyseinän ja räystässeinän nurkkaan: tikkaille luukku 700 × 1 000, portaalle
+      1 000 × 2 800
+  - `none` poistaa kulun.
+- **`remove_loft`**: poistaa parven.
+- **`set_knee_wall`**: 0 tai `null` poistaa polviseinän.
+- **Lukitus:** `loft.locked` estää muutokset ilman vahvistusta. `create_building` nollaa parven ja polviseinän.
+
+## Katettu terassi (schema 1.6, `loft.py` `_terrace_roofs`)
+
+Valinnainen katos terassin päälle: `Terrace.roof: TerraceRoof`. Kentät:
+
+- `type`: `extension` = päärakennuksen lappeen jatke; `shed` = oma pulpetti; `gable` = oma harja
+- `pitch_deg`, `overhang_mm` (300), `eave_z_mm`
+- `post_section`, `beam_section`, `rafter_section`, `post_spacing_mm`, `rafter_spacing_mm`, `locked`
+
+Tulos on `GeneratedModel.terrace_roofs: list[TerraceRoofResult]`, jonka kentät ovat:
+
+- `planes` ja `lines`: `TR-{T}-S1/S2`, `E1/E2`, `R1`
+- `area_m2`, `plan_area_m2`, `high_z_mm`, `eave_z_mm`, `clear_height_mm`, `posts`
+- `attached_side` ja `attached_wall_ids`
+- `requested_type` (pyydetty) ja `type` (toteutunut)
+
+### Toiminta
+
+- **Liittyminen:** terassi liittyy ulkoseinään, jos sen reuna on enintään 150 mm seinän ulkopinnasta. Muuten katos
+  on vapaasti seisova (`TERRACE_ROOF_FREESTANDING`), ja sen korkea reuna on omilla pilareilla.
+- **`extension`:**
+  - Sallittu vain räystässivulla. Räystässivu tunnistetaan pääkaton korosta ±1 mm seinäpinnasta.
+  - Kaltevuus on sama kuin pääkatolla (`TERRACE_ROOF_PITCH_FROM_MAIN`). Kaltevuutta ei saa antaa.
+  - Muualla moottori tekee pulpetin (`TERRACE_ROOF_EXTENSION_UNSUPPORTED`, `type = shed`). Työkalu hylkää lappeen
+    jatkeen päätysivulla jo ennen generointia.
+- **`shed`:** oletuskaltevuus on 14° (luonnos), ja korkea reuna on seinällä räystäslinjan alapuolella.
+- **`gable`:** harja on kohtisuorassa seinään nähden.
+- **Rakenneosat** (source `terrace_roof`):
+  - pilarit `…P{k}`, palkit `…B` ja seinäpuu `TR-{T}-LG`
+  - parret `TR-{T}-R01…` (harjakatoksessa `-S1/-S2`)
+  - harjapalkki `TR-{T}-RB` ja harjapilari `TR-{T}-RP`
+  - liittimet
+  - Oletukset tulevat `system_defaults.open_side`-kohdasta (pilarit gl30c-140x140, palkki gl30c-115x270, k2400) ja
+    `rafters`-kohdasta (c24-48x198 k900).
+  - Katteen misc-rivi on `terrace_roof_cover` (m²).
+  - Kustannusten lähdeluokka on `terrace_roof`.
+- **Varoitukset:**
+  - `TERRACE_ROOF_LOW_CLEARANCE`: vapaa korkeus palkin alla < 2 000 mm (luonnos). Tyypillistä lappeen jatkeelle
+    matalalla räystäällä.
+  - `TERRACE_ROOF_JUNCTION`: katoksen ja pääkaton liitos, pellitys ja vesikatto ovat suunnittelijan asia.
+  - `TERRACE_ROOF_BBOX`: ei-suorakaiteinen terassi katetaan rajaavalla suorakaiteella.
+  - `TERRACE_ROOF_EMPTY`.
+  - `TERRACE_ROOF_SIMULATED` (info).
+- **Työkalu `set_terrace_roof`:**
+  - `none` poistaa katoksen.
+  - Poikkileikkausten käyttötarkoitukset tarkistetaan.
+  - `terraces[T].roof.locked` lukitsee katoksen.
+
+## Käyttöliittymä (apps/web)
+
+- **3D (`View3D.tsx`, käytössä myös konfiguraattorin `Viewer`-näkymässä):**
+  - parven lattialaatta kulkuaukkoineen
+  - terassikatosten lappeet ja linjat (katon näyttötila koskee myös niitä)
+  - parven ja katoksen osat näkyvät aina, kattorakenne vain valinnalla
+  - three.js-objekteilla ei ole data-*-attribuutteja (käytetään `userData`)
+- **2D (`Plan2D.tsx` + `LoftPlan2D.tsx`):**
+  - kerrosvalinta Pohjakerros / Parvi (tai Yläkerta)
+  - parven tasolla alue, vapaan korkeuden vyöhykkeet ≥ 1 500 / ≥ 2 200 mm, kulkuaukko, kaiteet, huoneet ja selite
+  - pohjakerroksessa parven reuna katkoviivana ja terassikatokset katon ääriviivan kanssa
+- **Oikea paneeli (`LoftPanel.tsx`):**
+  - parvi tai yläkerta, polviseinä ja pinta-alayhteenveto
+  - terassieditorissa katoksen tyyppi, kaltevuus ja räystäs
+- **Konfiguraattori:** pohjamallien parametrit `loft` (kyllä/ei), `knee_wall_mm` ja `terrace_roof`
+  (ei / jatke / pulpetti / harja). Hintaryhmä `loft` näytetään vain, kun sille on rivejä.
+
+## Pohjamallit: parvi ja terassikatos
+
+- **`hirsihuvila-parvi` ("Hirsihuvila parvella"):**
+  - Parametrit `loft` (oletus kyllä) ja `knee_wall_mm` (0–1 200).
+  - `set_loft side=end`: syvyys on makuuhuoneen leveys + väliseinä, kulkuna tikkaat.
+  - Päätyikkuna 800 × 800 itäpäädyssä, alareuna parven lattia + 600 mm. Jos ikkuna ei mahdu, jätetään vain merkintä.
+  - Korvaa OQ-TPL-006:n tilavarauksen.
+- **Kaikki pohjamallit, joilla on `terrace_depth_mm`:** parametri `terrace_roof` (oletus `none`, joten vanhat tulokset
+  eivät muutu). Lappeen jatke vaihtuu pulpetiksi, jos terassi ei ole räystässivulla, ja tästä jätetään merkintä.
+
 ## Rajoitukset (vaihe 2)
 
-- Vain akselinsuuntaiset suorat seinät, yksi kerros (taso 0); X-liitos vain kahden väliseinän välillä.
+- Vain akselinsuuntaiset suorat seinät, yksi hirsikerros (taso 0) + valinnainen parvi / 1,5-kerroksen yläkerta (schema 1.6, ei toista hirsikerrosta); X-liitos vain kahden väliseinän välillä.
 - L/T/U: siivet aina päärungon samalta pitkältä sivulta (U) / yksi siipi (L, T); ei kiertoa muihin kulmiin kuin 90°.
 - Ristipäädyn kattolaaksojen kattotuolit, laaksopalkit ja harjojen liitos ovat yksinkertaistuksia; pulpetti vain
   suorakaiteelle; aumakattoa ei ole.
@@ -948,8 +1157,8 @@ atsimuutti Meeus *Astronomical Algorithms* luku 13; tarkkuus noin ±0,5°, ei ta
 - Ei karapuita, tappeja, tiivisteitä eikä sähkövarauksia omina osinaan (vain merkintä aukon katkaisussa).
 - Pintakäsittely: pinta-alat luonnoksia (ei nurkkaulkonemia, profiilimuotoja, sisäkattoa); käsittelykerrat ja katteen
   hukka simuloituja; katteen limitys/kiinnikkeet/listat eivät sisälly.
-- Pohjamallit: yksi kerros, akselinsuuntaiset seinät; grillikota ei tuettu; katettua terassia/kuistia ei mallinneta
-  (terassi on kattamaton taso, OQ-TPL-002); vertailumallien kokoluokat ovat johdettuja (OQ-TPL-001); ovien kääntösuuntia ja kiukaan eteen jäävää
+- Pohjamallit: yksi kerros, akselinsuuntaiset seinät; grillikota ei tuettu; terassikatos valinnainen (`terrace_roof`, schema 1.6), kuistin
+  seinät eivät; vertailumallien kokoluokat ovat johdettuja (OQ-TPL-001); ovien kääntösuuntia ja kiukaan eteen jäävää
   kulkutilaa ei tarkisteta.
 - Komponentit: kalusteet vain tason 0 kerroksessa; savupiipun läpivientiä katon rakenteeseen tai hormin vetoa ei
   mallinneta; lauteet suora/L/U/porras (muut tyypit suorana), ei jakkaraa eikä vinoja/kaarevia lauteita; karmin paikka seinän syvyyssuunnassa (keskellä) on luonnos.

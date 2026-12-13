@@ -28,3 +28,6 @@
 
 ## 2026-12-13 – Esittelysivusto
 - Julkinen esittelysivu `/esittely` (docs/ESITTELYSIVU.md): hero, näin se toimii, 10 näkymän esittely oikeilla kuvakaappauksilla, ominaisuudet, kohderyhmät, piirustukset, hyväksyntäketju, materiaalikirjasto, UKK. E2E 2/2 läpi.
+
+## 2026-12-13 ilta
+- Smartia- ja Salvos-kokoluokkia vastaavat 6 pohjamallia (yht. 24), parvi ja 1,5-kerros, katettu terassi, seinäpiirustukset hirsinumeroin (PDF) ja materiaali-Excel. Testit: engine 1508, API 774, web 244.

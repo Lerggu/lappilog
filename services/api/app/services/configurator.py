@@ -94,15 +94,17 @@ LEVEL_INFO = {
                 "includes": ["Hirsipaketti", "Perustus, lattia, eristys, asennus ja viimeistely"], "price_supported": False},
 }
 GROUPS = (("log_frame", "Hirsirunko"), ("windows_doors", "Ikkunat ja ovet"), ("roof", "Katto"),
-          ("roof_structure", "Kattorakenne"),
+          ("roof_structure", "Kattorakenne"), ("loft", "Parvi"),
           ("surface_treatment", "Pintakäsittely"), ("fixtures", "Varusteet ja terassi"), ("delivery", "Toimitus"))
 GROUP_LABEL = dict(GROUPS)
+OPTIONAL_GROUPS = {"loft"}   # schema 1.6: ryhmä listataan vain, kun sille on hintarivejä
 SOURCE_GROUP = {
     "raw_material": "log_frame", "planing": "log_frame", "cross_cutting": "log_frame", "cnc": "log_frame",
     "floor": "log_frame", "foundation": "log_frame", "insulation": "log_frame",
     "windows_doors": "windows_doors", "windows": "windows_doors", "doors": "windows_doors", "openings": "windows_doors",
     "trims": "windows_doors", "roof": "roof", "roofing": "roof", "finishes": "surface_treatment",
     "roof_structure": "roof_structure", "structural_members": "roof_structure",
+    "loft_structure": "loft", "terrace_roof": "fixtures",          # schema 1.6: parvi, terassikatos
     "terrace": "fixtures", "chimney": "fixtures", "sauna": "fixtures", "accessories": "fixtures",
     "hvac_electrical": "fixtures", "transport": "delivery", "packaging": "delivery", "labour": "delivery",
 }
@@ -114,10 +116,11 @@ COMPONENT_LABEL = {"windows": "Ikkuna", "doors": "Ovi", "trims": "Vuorilauta", "
 PARAM_STEP = {  # parametri → vaihe (UI-ryhmittely)
     "width_mm": "size", "depth_mm": "size", "target_wall_height_mm": "size", "profile_id": "profile",
     "roof_type": "roof", "roof_pitch_deg": "roof", "terrace_depth_mm": "extras", "heater_type": "sauna",
-    "size": "size", "own_entrance": "layout"}
+    "size": "size", "own_entrance": "layout",
+    "loft": "extras", "terrace_roof": "extras", "knee_wall_mm": "size"}   # schema 1.6
 CHOICE_LABELS = {"gable": "Harjakatto", "shed": "Pulpettikatto", "flat": "Tasakatto", "wood": "Puukiuas",
                  "electric": "Sähkökiuas", "S": "S", "M": "M", "L": "L", "XL": "XL", "XXL": "XXL",
-                 "no": "Ei", "yes": "Kyllä"}
+                 "no": "Ei", "yes": "Kyllä", "none": "Ei katosta", "extension": "Katon jatke"}
 STEPS = [("template", "Pohjamalli"), ("size", "Mitat"), ("layout", "Tilat"), ("sauna", "Sauna"),
          ("profile", "Hirsiprofiili"),
          ("roof", "Katto"), ("windows_doors", "Ikkunat ja ovet"), ("surface_treatment", "Pintakäsittely"),
@@ -578,6 +581,8 @@ def _compute_price(db: Session, org: Organization, spec: BuildingSpec) -> dict[s
         if gid == "delivery":      # kuljetus riippuu osoitteesta; hinnastossa ei etäisyyttä → aina tarjouksella
             groups.append({"id": gid, "label": label, "net_cents": None, "gross_cents": None, "price_status": "quote"})
             continue
+        if gid in OPTIONAL_GROUPS and gid not in present and gid not in quote_groups:
+            continue               # valinnainen ryhmä (parvi) näytetään vain, kun mallissa on sitä
         status = "partial" if gid in quote_groups else ("priced" if gid in present else "none")   # none = ei valintaa
         groups.append({"id": gid, "label": label, "net_cents": sums[gid], "gross_cents": gross_alloc[gid],
                        "price_status": status})
@@ -693,7 +698,7 @@ def _candidates(step: str, cfg: dict[str, Any]) -> list[tuple[str, Optional[str]
             if p is not None:
                 out += [(f"heater_type:{v}", None, {"params": {"heater_type": v}}, None) for v in p.choices]
     elif step == "extras":
-        for name in ("terrace_depth_mm", "heater_type"):
+        for name in ("terrace_depth_mm", "heater_type", "terrace_roof", "loft"):
             p = P.get(name)
             if p is None:
                 continue

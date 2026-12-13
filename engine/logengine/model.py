@@ -21,6 +21,10 @@ SCHEMA_VERSION = "1.4"  # 1.4: kantavat rakenteet (Roof.structure, BuildingSpec.
 # 1.5: tontti (BuildingSpec.site, GeneratedModel.site). Speksin oletusversio pysyy 1.4:nä; 1.5 on käytössä vain, kun
 # speksissä on tontti (generate.effective_schema_version). Speksi ilman tonttia → hash ja malli ennallaan.
 SITE_SCHEMA_VERSION = "1.5"
+# 1.6: parvi / 1,5-kerros (BuildingSpec.loft, BuildingSpec.knee_wall_mm) ja katettu terassi (Terrace.roof);
+# GeneratedModel.loft ja GeneratedModel.terrace_roofs. Käytössä vain, kun jokin näistä on asetettu
+# (generate.effective_schema_version); muuten hash ja malli ennallaan. Ks. docs/GEOMETRY_ENGINE.md "Parvi".
+LOFT_SCHEMA_VERSION = "1.6"
 FINISH_SCHEMA_VERSION = "1.3"  # 1.3: pintakäsittely ja katemateriaali (BuildingSpec.finish, GeneratedModel.finish)
 # 1.2: komponentit (Opening.trim_*_ref, Floor.fixtures, GeneratedModel.fixtures/opening_details)
 COMPONENTS_SCHEMA_VERSION = "1.2"
@@ -169,10 +173,35 @@ class Room(_M):
     polygon: list[Point2]                   # sisäpinnan monikulmio (informatiivinen MVP:ssä)
 
 
+TerraceRoofType = Literal["extension", "shed", "gable"]
+
+
+class TerraceRoof(_M):
+    """Terassin katos (schema 1.6). LUONNOS: ei rakennelaskentaa (STRUCTURE_SIZING_REQUIRED).
+
+    type: extension = päärakennuksen lappeen jatke (sama kaltevuus, vain räystässivulle), shed = oma pulpetti
+    rakennuksesta poispäin, gable = erillinen harjakatto (harja kohtisuoraan rakennuksen seinää vastaan). None-arvot =
+    luonnosoletus (rakennekirjaston system_defaults: open_side / rafters; kaltevuus extension/gable = päärakennuksen,
+    shed = TerraceRoofParams). Ks. docs/GEOMETRY_ENGINE.md "Katettu terassi"."""
+    type: TerraceRoofType = "shed"
+    pitch_deg: Optional[float] = Field(None, gt=0, lt=60)
+    overhang_mm: float = Field(300, ge=0, le=1500, description="Räystään vaakaulottuma terassin reunasta, mm")
+    eave_z_mm: Optional[float] = Field(None, gt=0, le=10000, description=(
+        "Katoksen kiinnityskorko seinällä (shed: korkea reuna rakennuksen ulkopinnassa; gable: räystäslinja); "
+        "None = automaattinen (päärakennuksen räystään korko / seinän yläpinta)"))
+    post_section: Optional[str] = None       # rakennekirjasto, uses column
+    beam_section: Optional[str] = None       # rakennekirjasto, uses beam
+    rafter_section: Optional[str] = None     # rakennekirjasto, uses rafter
+    post_spacing_mm: Optional[float] = Field(None, ge=600, le=6000)
+    rafter_spacing_mm: Optional[float] = Field(None, ge=300, le=1500)
+    locked: bool = False
+
+
 class Terrace(_M):
     id: str
     polygon: list[Point2]
     level_mm: float = 0
+    roof: Optional[TerraceRoof] = None      # schema 1.6: katos (None jätetään kanonisesta JSONista pois)
 
 
 class FixtureKind(str, Enum):
@@ -398,6 +427,43 @@ class Site(_M):
     buildings: list[SiteBuilding] = []      # lukitus: locked_fields-polku (esim. "site.placement", "site.buildings[SB1]")
 
 
+# ---------------------------------------------------------------- parvi ja 1,5-kerros (schema 1.6)
+
+class LoftAccess(_M):
+    """Parven kulkuaukko (tikkaat / porras) suorakaiteena pohjassa: keskipiste ja mitat x- ja y-suunnassa.
+    Parven sisäpuolinen osa on välipohjan aukko (vasat katkaistaan, vaihtopalkit); parven avoimen reunan ylittävä osa
+    jättää kaiteeseen aukon. Itse tikkaita/porrasta ei mallinneta (vain varaus)."""
+    kind: Literal["ladder", "stair"] = "ladder"
+    x_mm: float
+    y_mm: float
+    size_x_mm: float = Field(gt=0, le=6000)
+    size_y_mm: float = Field(gt=0, le=6000)
+
+
+class Loft(_M):
+    """Parvi tai 1,5-kerroksen yläkerta (schema 1.6). Alue on päärungon (katon siipi A / ulkoseinien suorakaide)
+    sisäpintojen rajaama suorakaide: side = start/end = parvi harjan suuntaisen akselin alku-/loppupäädyssä
+    (depth_mm sisäpinnasta), full = koko sisäala. None-arvot = luonnosoletukset (LoftParams, rakennekirjasto
+    system_defaults.joists). Välipohjapalkit (vasat) tukeutuvat räystässeiniin. EI rakennelaskentaa.
+    Ks. docs/GEOMETRY_ENGINE.md "Parvi ja 1,5-kerros"."""
+    id: str = "L1"
+    kind: Literal["loft", "half_storey"] = "loft"
+    side: Literal["start", "end", "full"] = "start"
+    depth_mm: Optional[float] = Field(None, gt=0, le=30000, description="Parven syvyys päätyseinän sisäpinnasta, mm")
+    floor_z_mm: Optional[float] = Field(None, gt=0, le=10000, description=(
+        "Parven lattiapinnan korko z = 0:sta; None = alakerran seinäkorkeus (kertoihin pyöristetty) + lattiarakenne"))
+    joist_section: Optional[str] = None      # rakennekirjasto, uses joist
+    joist_spacing_mm: Optional[float] = Field(None, ge=300, le=1200)
+    floor_build_up_mm: Optional[float] = Field(None, ge=0, le=500, description="Lattiarakenne vasojen päällä, mm")
+    roof_build_up_mm: Optional[float] = Field(None, ge=0, le=1000, description=(
+        "Kattorakenteen paksuus kattolinjan alapuolella lappeen normaalin suunnassa, mm (vapaan korkeuden laskentaan)"))
+    railing: bool = True
+    railing_height_mm: Optional[float] = Field(None, ge=600, le=1500)
+    access: Optional[LoftAccess] = None
+    rooms: list[Room] = []                   # parven / yläkerran huoneet (sisäpinnan monikulmio)
+    locked: bool = False
+
+
 class BuildingSpec(_M):
     """Suunnitelman tarkoitus. Tämä on se, mitä AI-työkalut muuttavat."""
     schema_version: str = SCHEMA_VERSION
@@ -417,6 +483,10 @@ class BuildingSpec(_M):
     columns: list[Column] = []              # schema 1.4: pilarit
     beams: list[Beam] = []                  # schema 1.4: palkit
     site: Optional[Site] = None             # schema 1.5: tontti, sijoittelu ja muut rakennukset (None = ei tonttia)
+    # schema 1.6: polviseinä = ulkoseinien korotus alakerran tavoiteseinäkorkeuden yläpuolelle (1,5-kerros). Väliseinät
+    # jäävät alakerran korkeuteen. None jätetään kanonisesta JSONista pois.
+    knee_wall_mm: Optional[float] = Field(None, ge=0, le=2500)
+    loft: Optional[Loft] = None             # schema 1.6: parvi / yläkerta (None jätetään kanonisesta JSONista pois)
     locked_fields: list[str] = Field([], description="Rakennustason lukitut ominaisuudet JSON-polkuina")
 
 
@@ -960,8 +1030,9 @@ class StructuralMember(_M):
     bottom_chord. Ristikoiden width/height ovat None (valmistaja mitoittaa); piirtopaksuus `render_*`."""
     id: str
     kind: Literal["truss", "rafter", "verge_rafter", "valley_rafter", "ridge_beam", "purlin", "ridge_purlin", "joist",
-                  "column", "beam"]
-    source: Literal["roof", "user"] = "roof"
+                  "column", "beam", "floor_joist", "trimmer", "header", "railing"]
+    # schema 1.6: loft = parven välipohja ja kaide, terrace_roof = terassin katos
+    source: Literal["roof", "user", "loft", "terrace_roof"] = "roof"
     wing_id: Optional[str] = None
     section_id: Optional[str] = None
     material: Optional[str] = None
@@ -1027,8 +1098,9 @@ class RoofSnowLoad(_M):
 class StructureMaterial(_M):
     """Määrärivi materiaaliluetteloon ja hankintaan. ref = poikkileikkaus-, kiinnike-, laudoitus- tai ristikkotyyppi."""
     key: str                         # yksilöivä, esim. "roof:sawn:c24-48x198", "roof:truss:gable:A"
-    group: Literal["roof", "columns_beams"]
-    category: Literal["sawn", "glulam", "truss", "connector", "sheathing", "underlay"]
+    group: Literal["roof", "columns_beams", "loft", "terrace_roof"]
+    # misc (schema 1.6): parven lattia ja kaide, terassikatoksen kate (pricing.json structure.misc, esimerkkihinnat)
+    category: Literal["sawn", "glulam", "truss", "connector", "sheathing", "underlay", "misc"]
     ref: str
     description: str
     quantity: float
@@ -1121,7 +1193,82 @@ class SiteResult(_M):
     status: DataStatus = DataStatus.simulated
 
 
-_V12_OUTPUT_KEYS = ("fixtures", "opening_details", "component_catalog", "finish", "structure", "site")
+# ---------------------------------------------------------------- parvi ja katettu terassi: tulos (schema 1.6)
+
+class LoftZone(_M):
+    """Parven alue, jossa vapaa korkeus (lattiapinnasta kattorakenteen alapintaan) ≥ min_clear_height_mm."""
+    min_clear_height_mm: float
+    polygons: list[list[Point2]]     # vastapäivään; voi olla useita (esim. harjan molemmin puolin yhtenäinen = 1)
+    area_m2: float
+
+
+class LoftRailing(_M):
+    id: str
+    start: Point2
+    end: Point2
+    length_mm: float
+
+
+class LoftAccessResult(_M):
+    kind: Literal["ladder", "stair"]
+    polygon: list[Point2]            # varauksen suorakaide (pohja)
+    hole: Optional[list[Point2]] = None   # välipohjan aukko (parven sisäpuolinen osa); None = ei aukkoa
+    hole_area_m2: float = 0
+    railing_gap_mm: float = 0        # kaiteen aukko parven avoimella reunalla
+
+
+class LoftResult(_M):
+    """Parven / yläkerran luonnostulos. Kaikki korot z = 0:sta (alimman hirsikerran alapinta). status simulated."""
+    loft_id: str
+    kind: Literal["loft", "half_storey"]
+    side: Literal["start", "end", "full"]
+    region: list[Point2]             # parven suorakaide (sisäpinnat), vastapäivään
+    open_edges: list[Literal["-x", "+x", "-y", "+y"]] = []   # reunat, jotka eivät ole ulkoseinää vasten
+    ground_storey_top_z_mm: float    # alakerran seinäkorkeus kertoihin pyöristettynä (välipohjan kannatustaso)
+    joist_top_z_mm: float
+    floor_z_mm: float                # lattiapinta
+    floor_z_status: DataStatus = DataStatus.simulated
+    floor_build_up_mm: float
+    roof_build_up_mm: float
+    wall_top_z_mm: float             # ulkoseinien yläpinta (kattolinjan taso)
+    knee_wall_mm: Optional[float] = None          # speksin polviseinä (alakerran tavoitekorkeuden yläpuolella)
+    knee_height_above_floor_mm: float             # ulkoseinän yläpinta − parven lattiapinta (negatiivinen = alle)
+    gross_area_m2: float             # suorakaide − välipohjan aukko
+    clear_height_max_mm: Optional[float] = None   # None = kattoa ei muodostettu
+    zones: list[LoftZone] = []
+    usable_area_m2: Optional[float] = None        # vapaa korkeus ≥ ensimmäinen raja (oletus 1 500 mm)
+    full_height_area_m2: Optional[float] = None   # vapaa korkeus ≥ toinen raja (oletus 2 200 mm)
+    railing_height_mm: Optional[float] = None
+    railings: list[LoftRailing] = []
+    access: Optional[LoftAccessResult] = None
+    rooms: list[RoomResult] = []
+    status: DataStatus = DataStatus.simulated
+    notes: list[str] = []
+
+
+class TerraceRoofResult(_M):
+    terrace_id: str
+    type: Literal["extension", "shed", "gable"]
+    requested_type: Literal["extension", "shed", "gable"]
+    pitch_deg: float
+    pitch_status: DataStatus = DataStatus.simulated
+    overhang_mm: float
+    attached_side: Optional[Literal["-x", "+x", "-y", "+y"]] = None   # terassin reuna, joka on rakennusta vasten
+    attached_wall_ids: list[str] = []
+    planes: list[RoofPlane] = []
+    lines: list[RoofLine] = []
+    area_m2: float = 0
+    plan_area_m2: float = 0
+    high_z_mm: float                 # ylin kohta (pulpetin korkea reuna / harja)
+    eave_z_mm: float                 # räystään reuna (alin kohta)
+    clear_height_mm: Optional[float] = None   # vapaa korkeus terassin pinnasta palkin alapintaan (matalin)
+    posts: int = 0
+    status: DataStatus = DataStatus.simulated
+    notes: list[str] = []
+
+
+_V12_OUTPUT_KEYS = ("fixtures", "opening_details", "component_catalog", "finish", "structure", "site", "loft",
+                    "terrace_roofs")
 
 
 def _v12_optional_in_schema(schema: dict) -> None:
@@ -1154,6 +1301,8 @@ class GeneratedModel(_M):
     finish: Optional[FinishResult] = None        # schema 1.3: pintakäsittely ja kate; jätetään pois, kun None
     structure: Optional[StructureResult] = None  # schema 1.4: kantavat rakenteet; jätetään pois, kun None
     site: Optional[SiteResult] = None            # schema 1.5: tontin analyysi; jätetään pois, kun None
+    loft: Optional[LoftResult] = None            # schema 1.6: parvi / yläkerta; jätetään pois, kun None
+    terrace_roofs: list[TerraceRoofResult] = []  # schema 1.6: terassikatokset; jätetään pois, kun tyhjä
 
     @model_serializer(mode="wrap")
     def _omit_empty_v12(self, handler):

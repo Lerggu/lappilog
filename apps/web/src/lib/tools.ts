@@ -164,6 +164,31 @@ export const addBeam = (start: { x: number; y: number }, end: { x: number; y: nu
 export const updateStructuralMember = (member_id: string, patch: Record<string, unknown>): ToolCall =>
   ({ tool: "update_structural_member", args: { member_id, ...patch } });
 export const removeStructuralMember = (member_id: string): ToolCall => ({ tool: "remove_structural_member", args: { member_id } });
+// ---- Parvi, polviseinä ja terassikatos (engine ops.py set_loft / remove_loft / set_knee_wall / set_terrace_roof;
+// docs/GEOMETRY_ENGINE.md "Parvi ja 1,5-kerros", "Katettu terassi"). Puuttuvat kentät = palvelimen oletukset.
+export type LoftKind = "loft" | "half_storey";
+export type LoftSide = "start" | "end" | "full";
+export type LoftAccessKind = "ladder" | "stair" | "none";
+export interface LoftPatch {
+  kind?: LoftKind; side?: LoftSide; depth_mm?: number | null; floor_z_mm?: number | null;
+  railing?: boolean; railing_height_mm?: number | null; access_kind?: LoftAccessKind;
+  joist_section?: string | null; joist_spacing_mm?: number | null;
+}
+export const setLoft = (patch: LoftPatch = {}): ToolCall => {
+  const args: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) if (v !== undefined && v !== null) args[k] = v;
+  return { tool: "set_loft", args };
+};
+export const removeLoft = (): ToolCall => ({ tool: "remove_loft", args: {} });
+export const setKneeWall = (knee_wall_mm: number | null): ToolCall =>
+  ({ tool: "set_knee_wall", args: { knee_wall_mm: knee_wall_mm && knee_wall_mm > 0 ? knee_wall_mm : null } });
+export type TerraceRoofKind = "extension" | "shed" | "gable" | "none";
+export const setTerraceRoof = (terrace_id: string, type: TerraceRoofKind, extra: { pitch_deg?: number | null; overhang_mm?: number | null } = {}): ToolCall => {
+  const args: Record<string, unknown> = { terrace_id, type };
+  if (type !== "none" && type !== "extension" && extra.pitch_deg != null) args.pitch_deg = extra.pitch_deg;
+  if (type !== "none" && extra.overhang_mm != null) args.overhang_mm = extra.overhang_mm;
+  return { tool: "set_terrace_roof", args };
+};
 /** Pilarin/palkin lukitus: set_lock ei tunne kohdetta member, joten lukitaan polku (columns[C1] / beams[B1]; engine ops.py _t_set_lock target=field). */
 export const memberLockPath = (member_id: string): string => `${member_id.startsWith("B") ? "beams" : "columns"}[${member_id}]`;
 export const setMemberLock = (member_id: string, locked: boolean): ToolCall =>

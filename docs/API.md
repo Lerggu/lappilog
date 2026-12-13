@@ -311,17 +311,19 @@ kerran per käyttäjä + versio + muoto + sisältö (toistuvat lataukset eivät 
 Luottamusraja (SEC-038, D-011): `report.pdf` näyttää sisäisen kustannuksen, kustannusrivit, katteen ja säästön euroina vain valmistajan
 owner/designer-roolille; muille (viewer, production) vain asiakashinnan (alv 0 % ja sis. alv). `model.json` jättää pois `cost_eur`.
 
-### Suunnitteluviennit: `model.ifc` ja `permit-drawings.pdf` (CLAUDE.md §10, docs/DOCUMENTS.md)
+### Suunnitteluviennit: `model.ifc`, `permit-drawings.pdf`, `wall-drawings.pdf` ja `materials.xlsx` (CLAUDE.md §5/§10, docs/DOCUMENTS.md)
 Samat reitti- ja oikeussäännöt kuin muilla viennillä (`GET /api/projects/{id}/export/{kind}`, JWT-kirjautuminen, projektin
 organisaation jäsen, muu organisaatio 404, kirjaus `documents`/audit kerran, `Cache-Control: no-store`). Upotus- ja
 konfiguraattorisessiot eivät ole JWT-kirjautumisia eivätkä pääse reiteille (401); julkisia vientireittejä ei ole.
 Nämä ovat **suunnitteluvientejä, eivät §9-valmistustiedostoja**: ne eivät vaadi tuotantovapautusta, eivät sisällä hintoja tai
-sisäisiä kustannuksia (sama sisältö kaikille rooleille) ja on leimattu luonnokseksi.
+sisäisiä kustannuksia (sama sisältö kaikille rooleille; poikkeus `materials.xlsx`, ks. alla) ja on leimattu luonnokseksi.
 | kind | Content-Type | Sisältö |
 |---|---|---|
 | `model.ifc` | `application/x-step` | IFC4 (SPF, mm): IfcProject → IfcSite (jos tontti) → IfcBuilding → IfcBuildingStorey; IfcWall (+ IfcOpeningElement, IfcWindow/IfcDoor), IfcSpace (huoneet, NetFloorArea), IfcRoof + IfcSlab ROOF, IfcColumn/IfcBeam/IfcMember (kantavat rakenteet), IfcSlab (terassit), kiintokalusteiden osat (IfcBuildingElementProxy), muut tontin rakennukset massamalleina. Pset_Lappilog*: hirsiprofiili/tuotetunnus/status/lähde, `SpecHash`, `Version`, `DesignStatus`, `ProductionBlocked`. Otsikossa ja IfcProjectin kuvauksessa huomautus "LUONNOS – ei valmistustiedosto, ei rakennesuunnitelma". Query `detail=walls` (oletus; seinä = yksi kappale, päätykolmio hirsikerroksittain) tai `detail=logs` (yksittäiset hirret IfcMember-osina) |
 | `permit-drawings.pdf` | `application/pdf` | Monisivuinen A3-vaaka-PDF: kansilehti + tunnusluvut, asemapiirros (vain kun tontti), pohjapiirros kerroksittain, julkisivut (4), leikkaus A–A; nimiö ja leima "ALUSTAVA – EI RAKENNUSLUPA-ASIAKIRJA" jokaisella sivulla. `lang` fi/en/sv/de |
-Tiedostonimi `<projekti>_v<versio>_model.ifc` / `_permit-drawings.pdf`. IFC on deterministinen samalle päivälle (GlobalId:t johdetaan
+| `wall-drawings.pdf` | `application/pdf` | Seinäpiirustukset/hirsikaaviot, A3 vaaka: jokaiselle seinälle sivu (tai useampi): julkisivu hirsikerroksineen, hirsinumerot (= `logs.csv`), aukot, liitokset/nurkat, työstömerkinnät, mittaketjut, kerroskorkeudet, mittakaava ja seinäkohtainen hirsiluettelo; nimiö (projekti, rakennus, seinä, mittakaava, päiväys, versio + spec_hash, tarkastusstatus, sivu x/y); leima "LUONNOS – ei valmistuspiirustus" kun tuotanto estetty/arvot simuloituja. `lang` fi/en/sv/de |
+| `materials.xlsx` | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` | Excel: Tiedot, Hirsiluettelo (1 rivi / hirsi), Katkaisusuunnitelma, Materiaalit, Rakenteet, Aukot, Kustannukset. Simuloidut/esimerkkiarvot merkitty. **Luottamusraja (D-011):** sisäiset kustannukset, kate, hirsikohtainen kustannus ja säästö € vain valmistajaorganisaation owner/designer (`can_see_internal`); muille Kustannukset-välilehdellä vain asiakashinta. `lang` fi/en/sv/de |
+Tiedostonimi `<projekti>_v<versio>_model.ifc` / `_permit-drawings.pdf` / `_wall-drawings.pdf` / `_materials.xlsx`. IFC on deterministinen samalle päivälle (GlobalId:t johdetaan
 `spec_hash`ista); ilman `ifcopenshell`-kirjastoa `model.ifc` palauttaa 501.
 
 ## Kirjasto ja muut

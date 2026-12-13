@@ -33,6 +33,7 @@ from .model import (BuildingSpec, DataStatus, Issue, Library, Point3, RoofResult
 
 if TYPE_CHECKING:  # pragma: no cover
     from .geometry.roof import RoofComputation, _Rect
+    from .loft import LoftOutput
     from .validate import FloorPrep
 
 MM3_TO_M3 = 1e-9
@@ -42,7 +43,9 @@ SYSTEM_NAMES_FI = {"trusses": "kattoristikot", "rafters": "kattoparret ja harjap
                    "none": "ei kantavaa rakennetta"}
 KIND_NAMES_FI = {"truss": "kattoristikko", "rafter": "kattoparsi", "verge_rafter": "päätyräystään parsi",
                  "valley_rafter": "laaksoparsi", "ridge_beam": "harjapalkki", "purlin": "orsi",
-                 "ridge_purlin": "harjaorsi", "joist": "vasa", "column": "pilari", "beam": "palkki"}
+                 "ridge_purlin": "harjaorsi", "joist": "vasa", "column": "pilari", "beam": "palkki",
+                 "floor_joist": "välipohjapalkki", "trimmer": "vaihtopalkin kantava palkki", "header": "vaihtopalkki",
+                 "railing": "kaide"}
 
 
 # ------------------------------------------------------------------ kirjasto
@@ -105,7 +108,8 @@ def find_section(lib: Library, sid: Optional[str]) -> Optional[StructuralSection
 
 def uses_structure(spec: BuildingSpec) -> bool:
     """Käyttääkö speksi schema 1.4:n kantavien rakenteiden kenttiä (vaikuttaa spec_hashiin ja schema_versioon)."""
-    return spec.roof.structure is not None or bool(spec.columns) or bool(spec.beams)
+    return spec.roof.structure is not None or bool(spec.columns) or bool(spec.beams) or \
+        spec.loft is not None or any(t.roof is not None for t in spec.terraces)   # schema 1.6: parvi, katos
 
 
 def system_default(lib: Library, key: str, name: str) -> Optional[object]:
@@ -163,6 +167,7 @@ class _Ctx:
         self.sizing: list[SizingCheck] = []
         self.sizing_targets: list[tuple] = []      # (kohde, laji, poikkileikkaus, jänneväli, jako)
         self.notes: list[str] = []
+        self.extra_materials: list[StructureMaterial] = []   # schema 1.6: parven lattia/kaide, katoksen kate (misc)
         render = self.sl.system_defaults.get("truss_render") or {}
         self.render_w = float(render.get("width_mm") or 48.0) if isinstance(render.get("width_mm"), (int, float)) else 48.0
         self.render_h = float(render.get("height_mm") or 148.0) if isinstance(render.get("height_mm"), (int, float)) else 148.0
@@ -816,7 +821,7 @@ def _materials(c: _Ctx, roof: Optional[RoofResult], st) -> list[StructureMateria
         if m.kind == "truss" or m.section_id is None or m.width_mm is None:
             continue
         sec = next(s for s in c.sl.sections if s.id == m.section_id)
-        g = "roof" if m.source == "roof" else "columns_beams"
+        g = {"roof": "roof", "user": "columns_beams"}.get(m.source, m.source)
         groups.setdefault((g, sec.kind, sec.id), []).append(m)
     for (g, kind, sid), ms in sorted(groups.items()):
         sec = next(s for s in c.sl.sections if s.id == sid)
@@ -879,15 +884,16 @@ def _materials(c: _Ctx, roof: Optional[RoofResult], st) -> list[StructureMateria
             out.append(StructureMaterial(key=f"roof:underlay:{it.id}", group="roof", category="underlay", ref=it.id,
                                          description=it.name or it.id, quantity=round(q, 3), unit="m2",
                                          note=it.note or ""))
-    order = {"roof": 0, "columns_beams": 1}
-    cat = {"truss": 0, "glulam": 1, "sawn": 2, "connector": 3, "sheathing": 4, "underlay": 5}
+    out += c.extra_materials
+    order = {"roof": 0, "columns_beams": 1, "loft": 2, "terrace_roof": 3}
+    cat = {"truss": 0, "glulam": 1, "sawn": 2, "connector": 3, "sheathing": 4, "underlay": 5, "misc": 6}
     return sorted(out, key=lambda m: (order[m.group], cat[m.category], m.key))
 
 
 # ------------------------------------------------------------------ pääfunktio
 
 def compute_structure(spec: BuildingSpec, lib: Library, floors: list["FloorPrep"],
-                      roof_comp: Optional["RoofComputation"]) -> StructureOutput:
+                      roof_comp: Optional["RoofComputation"], lft: Optional["LoftOutput"] = None) -> StructureOutput:
     if not uses_structure(spec):
         return StructureOutput()
     c = _Ctx(spec, lib)
@@ -985,6 +991,10 @@ def compute_structure(spec: BuildingSpec, lib: Library, floors: list["FloorPrep"
     _nr_trusses(c, snow, rsl)
     if spec.columns or spec.beams:
         _user_members(c, floors, roof, T)
+    if lft is not None:     # schema 1.6: parven välipohja ja kaide, terassikatokset
+        from .loft import add_loft_members, add_terrace_roof_members
+        add_loft_members(c, lft)
+        add_terrace_roof_members(c, lft)
     if c.members or (st is not None and st.system != RoofStructureSystem.none):
         c.issue("STRUCTURE_GEOMETRY_SIMULATED", Severity.info,
                 "Kantavien rakenteiden geometria ja määrät ovat luonnosarvoja: osat piirretään kattolinjan alapuolelle "

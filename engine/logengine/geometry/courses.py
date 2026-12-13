@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Literal, Optional
 
 from ..model import BuildingSpec, Issue, Severity
 from .rounding import fmt_mm
@@ -37,6 +37,8 @@ class WallLayout:
     phase: int                     # 0 = alkaa täydellä hirrellä, 1 = alkaa puolikkaalla alahirrellä
     top_z: float
     slots: list[CourseSlot] = field(default_factory=list)
+    # schema 1.6: alakerran seinäkorkeus kertoihin pyöristettynä (välipohjan kannatustaso). Ilman polviseinää = top_z.
+    ground_top: float = 0.0
 
 
 def course_slots(n: int, H: float, nominal: float, phase: int) -> list[CourseSlot]:
@@ -58,10 +60,13 @@ def compute_layouts(geoms: list[WallGeom], topo: Topology, spec: BuildingSpec) -
     by_id = {g.id: g for g in geoms}
     ridge = spec.roof.ridge_axis
 
-    def make(g: WallGeom, n: int) -> WallLayout:
+    knee = float(spec.knee_wall_mm or 0.0)    # schema 1.6: polviseinä korottaa vain ulkoseiniä
+
+    def make(g: WallGeom, n: int, ground_n: Optional[int] = None) -> WallLayout:
         H = g.course_height
         phase = 1 if g.axis == ridge else 0
-        return WallLayout(n, H, phase, n * H, course_slots(n, H, float(g.profile.height_mm), phase))
+        gt = (ground_n if ground_n is not None else n) * H
+        return WallLayout(n, H, phase, n * H, course_slots(n, H, float(g.profile.height_mm), phase), ground_top=gt)
 
     def exterior_hosts(g: WallGeom) -> list[WallGeom]:
         ids = [e.other_id for e in topo.ends[g.id].values() if e.other_id]
@@ -79,16 +84,21 @@ def compute_layouts(geoms: list[WallGeom], topo: Topology, spec: BuildingSpec) -
         if not g.is_exterior and x_partners(g):
             x_only.append(g)      # vaihe 2: väliseinä, joka liittyy muihin vain ristiliitoksella
             continue
-        n = nearest_count(spec.target_wall_height_mm, g.course_height)
-        layouts[g.id] = make(g, n)
-        if abs(n * g.course_height - spec.target_wall_height_mm) > 0.05:
+        target = spec.target_wall_height_mm + (knee if g.is_exterior else 0.0)
+        n = nearest_count(target, g.course_height)
+        ground_n = nearest_count(spec.target_wall_height_mm, g.course_height) if knee and g.is_exterior else None
+        layouts[g.id] = make(g, n, ground_n)
+        if abs(n * g.course_height - target) > 0.05:
+            what = f"{fmt_mm(spec.target_wall_height_mm)} + polviseinä {fmt_mm(knee)} = {fmt_mm(target)}" \
+                if knee and g.is_exterior else fmt_mm(target)
             issues.append(Issue(
                 code="WALL_HEIGHT_ROUNDED", severity=Severity.info,
-                message=f"Seinän {g.id} korkeus pyöristyy hirsikertoihin: tavoite {fmt_mm(spec.target_wall_height_mm)} mm, "
+                message=f"Seinän {g.id} korkeus pyöristyy hirsikertoihin: tavoite {what} mm, "
                         f"toteutuu {fmt_mm(n * g.course_height)} mm ({n} × {fmt_mm(g.course_height)} mm).",
                 entity_id=g.id))
     for g in pending:
-        host_top = min(layouts[h.id].top_z for h in exterior_hosts(g))
+        # polviseinä: väliseinä jää alakerran korkeuteen (ground_top = top_z ilman polviseinää)
+        host_top = min(layouts[h.id].ground_top for h in exterior_hosts(g))
         n = max(1, int(math.floor(host_top / g.course_height + 1e-9)))
         layouts[g.id] = make(g, n)
         if abs(n * g.course_height - host_top) > 0.05:

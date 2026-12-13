@@ -183,6 +183,10 @@ class _Sheets:
             version, date, L
         self.total = 0
         self.lang = "fi"
+        # leimat: oletus lupapiirustussarjan leima; seinäpiirustukset (wall_drawings.py) asettavat omansa
+        self.stamp1: Optional[str] = None
+        self.stamp2: Optional[str] = None
+        self.stamp_color = RED
 
     def frame(self, kind_title: str, scale_label: str, index: int) -> None:
         c, L = self.c, self.L
@@ -214,8 +218,8 @@ class _Sheets:
             _txt(c, cx + 1.5, mid - 4, lab, 6, color=GREY)
             _txt(c, cx + 1.5, y0 + 3, val, 8.5, bold=True)
         # leima nimiön yläpuolella (aina näkyvissä jokaisella sivulla)
-        _txt(c, x0 + 3, tb_top + 7.5, L("permit.stamp"), 11, bold=True, color=RED)
-        _txt(c, x0 + 3, tb_top + 2.5, L("permit.stamp2"), 7, bold=True, color=RED)
+        _txt(c, x0 + 3, tb_top + 7.5, self.stamp1 or L("permit.stamp"), 11, bold=True, color=self.stamp_color)
+        _txt(c, x0 + 3, tb_top + 2.5, self.stamp2 or L("permit.stamp2"), 7, bold=True, color=self.stamp_color)
 
     def title(self, text: str, x: float, y: float, N: Optional[int]) -> None:
         _txt(self.c, x, y, text + (f"  {self.L('permit.scale_short', n=N)}" if N else ""), 10, bold=True)

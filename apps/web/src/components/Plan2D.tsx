@@ -10,12 +10,15 @@ import FixturePlan2D from "./Fixtures2D";
 import { roomCenter } from "./Fixtures";
 import { addBeam, addColumn, addFixture, addInteriorWall, moveOpening, removeWall, removeWallMessage } from "@/lib/tools";
 import { isUserMember, planLine, sectionsFor } from "@/lib/structure";
+import { planFloors, type PlanFloor } from "@/lib/loft";
+import { LoftLegend, LoftOutlineOnGround, LoftPlanLayer, TerraceRoofPlan } from "./LoftPlan2D";
 
 const pts = (poly: [number, number][]) => poly.map(([x, y]) => `${x},${-y}`).join(" ");
 
 export default function Plan2D() {
   const { spec, model, library, selection, select, runTool, mock, role, busy, showRoof, setShowRoof, ask, placing, setPlacing, structTool, setStructTool } = useStore();
   const [showStructPlan, setShowStructPlan] = useState(false);
+  const [floorSel, setFloorSel] = useState<PlanFloor>("ground");
   const [beamFirst, setBeamFirst] = useState<{ x: number; y: number } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ id: string; offset: number; grab: number } | null>(null);
@@ -36,6 +39,10 @@ export default function Plan2D() {
   const walls = allWalls(spec);
   const openings = allOpenings(spec);
   const font = Math.max(b.w, b.h) / 55;
+  const floors = planFloors(model);
+  const loft = model?.loft ?? null;
+  const onLoft = floorSel === "loft" && !!loft;
+  const shownWalls = onLoft ? walls.filter((w) => w.kind === "exterior") : walls;
 
   const toWorld = (e: React.PointerEvent): { x: number; y: number } => {
     const svg = svgRef.current!;
@@ -105,7 +112,7 @@ export default function Plan2D() {
     <div className="h-full w-full relative">
       <svg ref={svgRef} viewBox={`${b.x} ${-(b.y + b.h)} ${b.w} ${b.h}`} className="h-full w-full bg-white select-none"
         style={{ touchAction: "none" }} onPointerDown={(e) => { if (e.target === e.currentTarget) select(null); }}>
-        {spec.terraces.map((tr) => {
+        {!onLoft && spec.terraces.map((tr) => {
           const sel = selection?.kind === "terrace" && selection.id === tr.id;
           const c = polygonCentroid(tr.polygon);
           const area = model?.terraces.find((x) => x.terrace_id === tr.id)?.area_m2;
@@ -118,7 +125,7 @@ export default function Plan2D() {
             </g>
           );
         })}
-        {rooms.map((r) => {
+        {!onLoft && rooms.map((r) => {
           const c = polygonCentroid(r.polygon);
           const sel = selection?.kind === "room" && selection.id === r.id;
           return (
@@ -131,7 +138,7 @@ export default function Plan2D() {
             </g>
           );
         })}
-        {walls.map((w) => {
+        {shownWalls.map((w) => {
           const t = profileWidth(library, w.profile_id);
           const sel = selection?.kind === "wall" && selection.id === w.id;
           const d = wallDir(w);
@@ -144,6 +151,7 @@ export default function Plan2D() {
             <g key={w.id}>
               <polygon points={pts(wallPlanRect(w, t))} fill={w.kind === "exterior" ? "#c9a977" : "#d9c7a5"}
                 stroke={sel ? "#d97706" : "#5b4527"} strokeWidth={sel ? font * 0.25 : font * 0.12}
+                fillOpacity={onLoft ? 0.45 : 1} pointerEvents={onLoft ? "none" : undefined}
                 onPointerDown={(e) => { if (drawing) return; e.stopPropagation(); select({ kind: "wall", id: w.id }); }} className="cursor-pointer" data-wall={w.id} />
               <text x={label.x} y={-label.y} fontSize={font} textAnchor="middle" dominantBaseline="middle" fill="#333">
                 {w.id} · {fmtMm(wallLength(w))}{w.locked ? " 🔒" : ""}
@@ -151,7 +159,9 @@ export default function Plan2D() {
             </g>
           );
         })}
-        {openings.map((o) => {
+        {onLoft && loft && <LoftPlanLayer spec={spec} loft={loft} font={font} selectedRoom={null} onSelectRoom={() => undefined} />}
+        {!onLoft && loft && <LoftOutlineOnGround loft={loft} font={font} />}
+        {!onLoft && openings.map((o) => {
           const w = walls.find((x) => x.id === o.wall_id);
           if (!w) return null;
           const t = profileWidth(library, w.profile_id);
@@ -200,7 +210,7 @@ export default function Plan2D() {
           const l = planLine(m);
           return l ? <line key={m.id} x1={l.x1} y1={-l.y1} x2={l.x2} y2={-l.y2} stroke="#92400e" strokeWidth={font * 0.08} strokeDasharray={`${font * 0.5} ${font * 0.35}`} pointerEvents="none" data-struct-line={m.kind} /> : null;
         })}
-        {(model?.structure?.members ?? []).filter(isUserMember).map((m) => {
+        {!onLoft && (model?.structure?.members ?? []).filter(isUserMember).map((m) => {
           const on = selection?.kind === "member" && selection.id === m.id;
           const pick = (e: React.PointerEvent) => { if (drawing || structTool) return; e.stopPropagation(); select({ kind: "member", id: m.id }); };
           if (m.kind === "column") {
@@ -220,13 +230,14 @@ export default function Plan2D() {
             </g>
           );
         })}
-        {(model?.fixtures ?? []).map((f) => <FixturePlan2D key={f.fixture_id} f={f} font={font} toWorld={toWorld} canEdit={canEdit} drawing={drawing || !!placing} />)}
+        {!onLoft && (model?.fixtures ?? []).map((f) => <FixturePlan2D key={f.fixture_id} f={f} font={font} toWorld={toWorld} canEdit={canEdit} drawing={drawing || !!placing} />)}
         {showRoof && model?.roof?.lines.map((l) => (
           <line key={l.id} x1={l.start.x} y1={-l.start.y} x2={l.end.x} y2={-l.end.y} pointerEvents="none"
             stroke={l.kind === "ridge" ? "#7f1d1d" : l.kind === "valley" ? "#1d4ed8" : "#78350f"}
             strokeWidth={font * (l.kind === "ridge" ? 0.18 : 0.12)} strokeDasharray={`${font * 0.9} ${font * 0.5}`} data-roof-line={l.kind} />
         ))}
-        {model?.joints.filter((j) => j.kind === "x_joint").map((j) => (
+        {showRoof && !onLoft && (model?.terrace_roofs?.length ?? 0) > 0 && <TerraceRoofPlan roofs={model!.terrace_roofs} font={font} />}
+        {!onLoft && model?.joints.filter((j) => j.kind === "x_joint").map((j) => (
           <circle key={j.id} cx={j.position.x} cy={-j.position.y} r={font * 0.7} fill="none" stroke="#c026d3" strokeWidth={font * 0.15} pointerEvents="none" />
         ))}
         {first && cursor && <line x1={first.x} y1={-first.y} x2={cursor.x} y2={-cursor.y} stroke="#059669" strokeWidth={font * 0.3} strokeDasharray={`${font} ${font * 0.5}`} pointerEvents="none" />}
@@ -247,11 +258,23 @@ export default function Plan2D() {
         )}
       </svg>
       <div className="absolute right-2 top-2 flex flex-col items-end gap-1 text-xs">
+        {floors.length > 1 && (
+          <div className="bg-white/90 border rounded flex overflow-hidden" role="group" aria-label={tr("loft.floor_select")} data-testid="plan-floor-select">
+            {floors.map((f) => (
+              <button key={f} data-testid={`plan-floor-${f}`} aria-pressed={(onLoft ? "loft" : "ground") === f}
+                className={`px-2 py-1 ${(onLoft ? "loft" : "ground") === f ? "bg-emerald-700 text-white" : ""}`}
+                onClick={() => { setFloorSel(f); setDrawing(false); setFirst(null); }}>
+                {tr(f === "loft" ? (loft?.kind === "half_storey" ? "loft.floor_upper" : "loft.floor_loft") : "loft.floor_ground")}
+              </button>
+            ))}
+          </div>
+        )}
+        {onLoft && loft && <LoftLegend loft={loft} />}
         <label className="bg-white/90 border rounded px-2 py-1 flex items-center gap-1"><input type="checkbox" checked={showRoof} onChange={(e) => setShowRoof(e.target.checked)} />{tr("plan.roof_outline")}</label>
         {(model?.structure?.members.some((m) => m.source === "roof") ?? false) && (
           <label className="bg-white/90 border rounded px-2 py-1 flex items-center gap-1"><input type="checkbox" data-testid="plan-structure-toggle" checked={showStructPlan} onChange={(e) => setShowStructPlan(e.target.checked)} />{tr("struct.plan_toggle")}</label>
         )}
-        {canEdit && (
+        {canEdit && !onLoft && (
           <button data-testid="draw-wall" disabled={busy} onClick={() => { setDrawing((d) => !d); setFirst(null); setCursor(null); }}
             className={`border rounded px-2 py-1 disabled:opacity-40 ${drawing ? "bg-emerald-700 text-white" : "bg-white/90"}`}>
             {drawing ? tr("plan.cancel_draw") : tr("plan.draw_wall")}

@@ -514,6 +514,210 @@
    "title": "Foundation",
    "type": "object"
   },
+  "Loft": {
+   "additionalProperties": false,
+   "description": "Parvi tai 1,5-kerroksen yl\u00e4kerta (schema 1.6). Alue on p\u00e4\u00e4rungon (katon siipi A / ulkoseinien suorakaide)\nsis\u00e4pintojen rajaama suorakaide: side = start/end = parvi harjan suuntaisen akselin alku-/loppup\u00e4\u00e4dyss\u00e4\n(depth_mm sis\u00e4pinnasta), full = koko sis\u00e4ala. None-arvot = luonnosoletukset (LoftParams, rakennekirjasto\nsystem_defaults.joists). V\u00e4lipohjapalkit (vasat) tukeutuvat r\u00e4yst\u00e4sseiniin. EI rakennelaskentaa.\nKs. docs/GEOMETRY_ENGINE.md \"Parvi ja 1,5-kerros\".",
+   "properties": {
+    "id": {
+     "default": "L1",
+     "title": "Id",
+     "type": "string"
+    },
+    "kind": {
+     "default": "loft",
+     "enum": [
+      "loft",
+      "half_storey"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "side": {
+     "default": "start",
+     "enum": [
+      "start",
+      "end",
+      "full"
+     ],
+     "title": "Side",
+     "type": "string"
+    },
+    "depth_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "maximum": 30000,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Parven syvyys p\u00e4\u00e4tysein\u00e4n sis\u00e4pinnasta, mm",
+     "title": "Depth Mm"
+    },
+    "floor_z_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "maximum": 10000,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Parven lattiapinnan korko z = 0:sta; None = alakerran sein\u00e4korkeus (kertoihin py\u00f6ristetty) + lattiarakenne",
+     "title": "Floor Z Mm"
+    },
+    "joist_section": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Joist Section"
+    },
+    "joist_spacing_mm": {
+     "anyOf": [
+      {
+       "maximum": 1200,
+       "minimum": 300,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Joist Spacing Mm"
+    },
+    "floor_build_up_mm": {
+     "anyOf": [
+      {
+       "maximum": 500,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Lattiarakenne vasojen p\u00e4\u00e4ll\u00e4, mm",
+     "title": "Floor Build Up Mm"
+    },
+    "roof_build_up_mm": {
+     "anyOf": [
+      {
+       "maximum": 1000,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Kattorakenteen paksuus kattolinjan alapuolella lappeen normaalin suunnassa, mm (vapaan korkeuden laskentaan)",
+     "title": "Roof Build Up Mm"
+    },
+    "railing": {
+     "default": true,
+     "title": "Railing",
+     "type": "boolean"
+    },
+    "railing_height_mm": {
+     "anyOf": [
+      {
+       "maximum": 1500,
+       "minimum": 600,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Railing Height Mm"
+    },
+    "access": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/LoftAccess"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "rooms": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Room"
+     },
+     "title": "Rooms",
+     "type": "array"
+    },
+    "locked": {
+     "default": false,
+     "title": "Locked",
+     "type": "boolean"
+    }
+   },
+   "title": "Loft",
+   "type": "object"
+  },
+  "LoftAccess": {
+   "additionalProperties": false,
+   "description": "Parven kulkuaukko (tikkaat / porras) suorakaiteena pohjassa: keskipiste ja mitat x- ja y-suunnassa.\nParven sis\u00e4puolinen osa on v\u00e4lipohjan aukko (vasat katkaistaan, vaihtopalkit); parven avoimen reunan ylitt\u00e4v\u00e4 osa\nj\u00e4tt\u00e4\u00e4 kaiteeseen aukon. Itse tikkaita/porrasta ei mallinneta (vain varaus).",
+   "properties": {
+    "kind": {
+     "default": "ladder",
+     "enum": [
+      "ladder",
+      "stair"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "x_mm": {
+     "title": "X Mm",
+     "type": "number"
+    },
+    "y_mm": {
+     "title": "Y Mm",
+     "type": "number"
+    },
+    "size_x_mm": {
+     "exclusiveMinimum": 0,
+     "maximum": 6000,
+     "title": "Size X Mm",
+     "type": "number"
+    },
+    "size_y_mm": {
+     "exclusiveMinimum": 0,
+     "maximum": 6000,
+     "title": "Size Y Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "x_mm",
+    "y_mm",
+    "size_x_mm",
+    "size_y_mm"
+   ],
+   "title": "LoftAccess",
+   "type": "object"
+  },
   "Opening": {
    "additionalProperties": false,
    "properties": {
@@ -1376,6 +1580,17 @@
      "default": 0,
      "title": "Level Mm",
      "type": "number"
+    },
+    "roof": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/TerraceRoof"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     }
    },
    "required": [
@@ -1383,6 +1598,130 @@
     "polygon"
    ],
    "title": "Terrace",
+   "type": "object"
+  },
+  "TerraceRoof": {
+   "additionalProperties": false,
+   "description": "Terassin katos (schema 1.6). LUONNOS: ei rakennelaskentaa (STRUCTURE_SIZING_REQUIRED).\n\ntype: extension = p\u00e4\u00e4rakennuksen lappeen jatke (sama kaltevuus, vain r\u00e4yst\u00e4ssivulle), shed = oma pulpetti\nrakennuksesta poisp\u00e4in, gable = erillinen harjakatto (harja kohtisuoraan rakennuksen sein\u00e4\u00e4 vastaan). None-arvot =\nluonnosoletus (rakennekirjaston system_defaults: open_side / rafters; kaltevuus extension/gable = p\u00e4\u00e4rakennuksen,\nshed = TerraceRoofParams). Ks. docs/GEOMETRY_ENGINE.md \"Katettu terassi\".",
+   "properties": {
+    "type": {
+     "default": "shed",
+     "enum": [
+      "extension",
+      "shed",
+      "gable"
+     ],
+     "title": "Type",
+     "type": "string"
+    },
+    "pitch_deg": {
+     "anyOf": [
+      {
+       "exclusiveMaximum": 60,
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Pitch Deg"
+    },
+    "overhang_mm": {
+     "default": 300,
+     "description": "R\u00e4yst\u00e4\u00e4n vaakaulottuma terassin reunasta, mm",
+     "maximum": 1500,
+     "minimum": 0,
+     "title": "Overhang Mm",
+     "type": "number"
+    },
+    "eave_z_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "maximum": 10000,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Katoksen kiinnityskorko sein\u00e4ll\u00e4 (shed: korkea reuna rakennuksen ulkopinnassa; gable: r\u00e4yst\u00e4slinja); None = automaattinen (p\u00e4\u00e4rakennuksen r\u00e4yst\u00e4\u00e4n korko / sein\u00e4n yl\u00e4pinta)",
+     "title": "Eave Z Mm"
+    },
+    "post_section": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Post Section"
+    },
+    "beam_section": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Beam Section"
+    },
+    "rafter_section": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Rafter Section"
+    },
+    "post_spacing_mm": {
+     "anyOf": [
+      {
+       "maximum": 6000,
+       "minimum": 600,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Post Spacing Mm"
+    },
+    "rafter_spacing_mm": {
+     "anyOf": [
+      {
+       "maximum": 1500,
+       "minimum": 300,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Rafter Spacing Mm"
+    },
+    "locked": {
+     "default": false,
+     "title": "Locked",
+     "type": "boolean"
+    }
+   },
+   "title": "TerraceRoof",
    "type": "object"
   },
   "Terrain": {
@@ -1642,6 +1981,31 @@
    "anyOf": [
     {
      "$ref": "#/$defs/Site"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "knee_wall_mm": {
+   "anyOf": [
+    {
+     "maximum": 2500,
+     "minimum": 0,
+     "type": "number"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Knee Wall Mm"
+  },
+  "loft": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/Loft"
     },
     {
      "type": "null"

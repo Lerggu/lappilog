@@ -549,6 +549,322 @@
    "title": "JointKind",
    "type": "string"
   },
+  "LoftAccessResult": {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "enum": [
+      "ladder",
+      "stair"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "polygon": {
+     "items": {
+      "$ref": "#/$defs/Point2"
+     },
+     "title": "Polygon",
+     "type": "array"
+    },
+    "hole": {
+     "anyOf": [
+      {
+       "items": {
+        "$ref": "#/$defs/Point2"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hole"
+    },
+    "hole_area_m2": {
+     "default": 0,
+     "title": "Hole Area M2",
+     "type": "number"
+    },
+    "railing_gap_mm": {
+     "default": 0,
+     "title": "Railing Gap Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "kind",
+    "polygon"
+   ],
+   "title": "LoftAccessResult",
+   "type": "object"
+  },
+  "LoftRailing": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "start": {
+     "$ref": "#/$defs/Point2"
+    },
+    "end": {
+     "$ref": "#/$defs/Point2"
+    },
+    "length_mm": {
+     "title": "Length Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "id",
+    "start",
+    "end",
+    "length_mm"
+   ],
+   "title": "LoftRailing",
+   "type": "object"
+  },
+  "LoftResult": {
+   "additionalProperties": false,
+   "description": "Parven / yl\u00e4kerran luonnostulos. Kaikki korot z = 0:sta (alimman hirsikerran alapinta). status simulated.",
+   "properties": {
+    "loft_id": {
+     "title": "Loft Id",
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "loft",
+      "half_storey"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "side": {
+     "enum": [
+      "start",
+      "end",
+      "full"
+     ],
+     "title": "Side",
+     "type": "string"
+    },
+    "region": {
+     "items": {
+      "$ref": "#/$defs/Point2"
+     },
+     "title": "Region",
+     "type": "array"
+    },
+    "open_edges": {
+     "default": [],
+     "items": {
+      "enum": [
+       "-x",
+       "+x",
+       "-y",
+       "+y"
+      ],
+      "type": "string"
+     },
+     "title": "Open Edges",
+     "type": "array"
+    },
+    "ground_storey_top_z_mm": {
+     "title": "Ground Storey Top Z Mm",
+     "type": "number"
+    },
+    "joist_top_z_mm": {
+     "title": "Joist Top Z Mm",
+     "type": "number"
+    },
+    "floor_z_mm": {
+     "title": "Floor Z Mm",
+     "type": "number"
+    },
+    "floor_z_status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "floor_build_up_mm": {
+     "title": "Floor Build Up Mm",
+     "type": "number"
+    },
+    "roof_build_up_mm": {
+     "title": "Roof Build Up Mm",
+     "type": "number"
+    },
+    "wall_top_z_mm": {
+     "title": "Wall Top Z Mm",
+     "type": "number"
+    },
+    "knee_wall_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Knee Wall Mm"
+    },
+    "knee_height_above_floor_mm": {
+     "title": "Knee Height Above Floor Mm",
+     "type": "number"
+    },
+    "gross_area_m2": {
+     "title": "Gross Area M2",
+     "type": "number"
+    },
+    "clear_height_max_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Clear Height Max Mm"
+    },
+    "zones": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/LoftZone"
+     },
+     "title": "Zones",
+     "type": "array"
+    },
+    "usable_area_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Usable Area M2"
+    },
+    "full_height_area_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Full Height Area M2"
+    },
+    "railing_height_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Railing Height Mm"
+    },
+    "railings": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/LoftRailing"
+     },
+     "title": "Railings",
+     "type": "array"
+    },
+    "access": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/LoftAccessResult"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "rooms": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/RoomResult"
+     },
+     "title": "Rooms",
+     "type": "array"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "notes": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Notes",
+     "type": "array"
+    }
+   },
+   "required": [
+    "loft_id",
+    "kind",
+    "side",
+    "region",
+    "ground_storey_top_z_mm",
+    "joist_top_z_mm",
+    "floor_z_mm",
+    "floor_build_up_mm",
+    "roof_build_up_mm",
+    "wall_top_z_mm",
+    "knee_height_above_floor_mm",
+    "gross_area_m2"
+   ],
+   "title": "LoftResult",
+   "type": "object"
+  },
+  "LoftZone": {
+   "additionalProperties": false,
+   "description": "Parven alue, jossa vapaa korkeus (lattiapinnasta kattorakenteen alapintaan) \u2265 min_clear_height_mm.",
+   "properties": {
+    "min_clear_height_mm": {
+     "title": "Min Clear Height Mm",
+     "type": "number"
+    },
+    "polygons": {
+     "items": {
+      "items": {
+       "$ref": "#/$defs/Point2"
+      },
+      "type": "array"
+     },
+     "title": "Polygons",
+     "type": "array"
+    },
+    "area_m2": {
+     "title": "Area M2",
+     "type": "number"
+    }
+   },
+   "required": [
+    "min_clear_height_mm",
+    "polygons",
+    "area_m2"
+   ],
+   "title": "LoftZone",
+   "type": "object"
+  },
   "Log": {
    "additionalProperties": false,
    "properties": {
@@ -1961,7 +2277,11 @@
       "ridge_purlin",
       "joist",
       "column",
-      "beam"
+      "beam",
+      "floor_joist",
+      "trimmer",
+      "header",
+      "railing"
      ],
      "title": "Kind",
      "type": "string"
@@ -1970,7 +2290,9 @@
      "default": "roof",
      "enum": [
       "roof",
-      "user"
+      "user",
+      "loft",
+      "terrace_roof"
      ],
      "title": "Source",
      "type": "string"
@@ -2145,7 +2467,9 @@
     "group": {
      "enum": [
       "roof",
-      "columns_beams"
+      "columns_beams",
+      "loft",
+      "terrace_roof"
      ],
      "title": "Group",
      "type": "string"
@@ -2157,7 +2481,8 @@
       "truss",
       "connector",
       "sheathing",
-      "underlay"
+      "underlay",
+      "misc"
      ],
      "title": "Category",
      "type": "string"
@@ -2488,6 +2813,145 @@
     "bbox"
    ],
    "title": "TerraceResult",
+   "type": "object"
+  },
+  "TerraceRoofResult": {
+   "additionalProperties": false,
+   "properties": {
+    "terrace_id": {
+     "title": "Terrace Id",
+     "type": "string"
+    },
+    "type": {
+     "enum": [
+      "extension",
+      "shed",
+      "gable"
+     ],
+     "title": "Type",
+     "type": "string"
+    },
+    "requested_type": {
+     "enum": [
+      "extension",
+      "shed",
+      "gable"
+     ],
+     "title": "Requested Type",
+     "type": "string"
+    },
+    "pitch_deg": {
+     "title": "Pitch Deg",
+     "type": "number"
+    },
+    "pitch_status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "overhang_mm": {
+     "title": "Overhang Mm",
+     "type": "number"
+    },
+    "attached_side": {
+     "anyOf": [
+      {
+       "enum": [
+        "-x",
+        "+x",
+        "-y",
+        "+y"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Attached Side"
+    },
+    "attached_wall_ids": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Attached Wall Ids",
+     "type": "array"
+    },
+    "planes": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/RoofPlane"
+     },
+     "title": "Planes",
+     "type": "array"
+    },
+    "lines": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/RoofLine"
+     },
+     "title": "Lines",
+     "type": "array"
+    },
+    "area_m2": {
+     "default": 0,
+     "title": "Area M2",
+     "type": "number"
+    },
+    "plan_area_m2": {
+     "default": 0,
+     "title": "Plan Area M2",
+     "type": "number"
+    },
+    "high_z_mm": {
+     "title": "High Z Mm",
+     "type": "number"
+    },
+    "eave_z_mm": {
+     "title": "Eave Z Mm",
+     "type": "number"
+    },
+    "clear_height_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Clear Height Mm"
+    },
+    "posts": {
+     "default": 0,
+     "title": "Posts",
+     "type": "integer"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "notes": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Notes",
+     "type": "array"
+    }
+   },
+   "required": [
+    "terrace_id",
+    "type",
+    "requested_type",
+    "pitch_deg",
+    "overhang_mm",
+    "high_z_mm",
+    "eave_z_mm"
+   ],
+   "title": "TerraceRoofResult",
    "type": "object"
   },
   "TrimPiece": {
@@ -2870,6 +3334,25 @@
     }
    ],
    "default": null
+  },
+  "loft": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/LoftResult"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "terrace_roofs": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/TerraceRoofResult"
+   },
+   "title": "Terrace Roofs",
+   "type": "array"
   }
  },
  "required": [

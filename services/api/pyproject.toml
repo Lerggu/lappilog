@@ -18,6 +18,7 @@ dependencies = [
   "segno>=1.6",                     # QR-koodit tarroihin (vaihe 4, puhdas Python, ei riippuvuuksia)
   "anthropic>=2.20",
   "jsonschema>=4.20",
+  "openpyxl>=3.1",                  # materials.xlsx (Excel-työkirja, CLAUDE.md §10)
   "ifcopenshell>=0.8",              # IFC4-vienti (model.ifc, CLAUDE.md §10); pip-pyörä sisältää kirjaston, ei järjestelmäpaketteja
 ]
 

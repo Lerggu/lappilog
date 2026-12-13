@@ -6,6 +6,7 @@ import { removeTerrace, setRoofOverhang, setRoofType, updateTerrace, createBuild
 import type { CornerType } from "@/types";
 import { CORNER_OPTIONS } from "@/lib/corners";
 import { t as tr } from "@/i18n";
+import { TerraceRoofControls } from "./LoftPanel";
 
 export function NumField({ label, value, onCommit, disabled, step = 1, testId }: { label: string; value: number; onCommit: (v: number) => void; disabled?: boolean; step?: number; testId?: string }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -129,6 +130,7 @@ function TerraceEditor({ id }: { id: string }) {
         </>
       ) : <p className="text-xs text-slate-500">{tr("p2.monikulmioterassin_muoto_muutetaan_chatissa_tassa")}</p>}
       <NumField label={tr("p2.korko_mm")} value={t.level_mm} step={50} disabled={!canEdit || busy} onCommit={(v) => patch({ level_mm: v })} />
+      <TerraceRoofControls id={id} />
       {res && res.materials.length > 0 && (
         <ul className="text-xs list-disc pl-4 text-slate-600">
           {res.materials.map((m) => <li key={m.item}>{m.description}: {m.quantity} {m.unit} <span className="text-slate-400">({m.status})</span></li>)}

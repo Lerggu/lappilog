@@ -32,9 +32,15 @@ def make(tid: str, lib=LIB, **params):
     return apply_tool(BASE, "create_from_template", {"template_id": tid, **params}, library=lib)
 
 
+# Terassikatoksen (schema 1.6) suunnitteluvaroitukset (vapaa korkeus, kattojen liittymä) eivät ole pohjamallin
+# sijoitteluvirheitä: ne kuvaavat valitun katosratkaisun geometrisia seurauksia ja testataan test_geometry_loft.py:ssä.
+DESIGN_WARNINGS = ("TERRACE_ROOF_LOW_CLEARANCE", "TERRACE_ROOF_JUNCTION")
+
+
 def layout_problems(model) -> list[str]:
     return [f"{i.code}: {i.message}" for i in model.issues
-            if i.severity == Severity.error or (i.severity == Severity.warning and i.code.startswith(LAYOUT_PREFIXES))]
+            if i.severity == Severity.error or (i.severity == Severity.warning and i.code.startswith(LAYOUT_PREFIXES)
+                                                and i.code not in DESIGN_WARNINGS)]
 
 
 def test_list_templates():

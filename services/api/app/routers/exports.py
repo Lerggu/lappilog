@@ -1,5 +1,6 @@
 """Viennit: logs.csv, cutting.csv, model.json, report.pdf, purchase-order-draft.pdf, site-plan.svg, site-plan.pdf,
-model.ifc (IFC4, suunnitteluvienti) ja permit-drawings.pdf (alustava lupapiirustussarja, A3).
+model.ifc (IFC4, suunnitteluvienti), permit-drawings.pdf (alustava lupapiirustussarja, A3),
+wall-drawings.pdf (seinäpiirustukset/hirsikaaviot, A3) ja materials.xlsx (Excel-työkirja).
 Sisältö muodostetaan aina nykyisestä versiosta; metatiedot tallennetaan documents-tauluun."""
 from __future__ import annotations
 
@@ -22,7 +23,9 @@ from ..errors import not_found
 from ..ratelimit import heavy_compute
 from ..exports.csv_export import cutting_csv, logs_csv
 from ..exports import ifc as ifc_export
+from ..exports.materials_xlsx import materials_xlsx
 from ..exports.permit_drawings import permit_drawings_pdf
+from ..exports.wall_drawings import wall_drawings_pdf
 from ..exports.pdf import purchase_order_pdf, report_pdf
 from ..exports.site_plan import site_plan_pdf, site_plan_svg
 from ..services import engine as eng
@@ -39,7 +42,10 @@ KINDS = {"logs.csv": "text/csv; charset=utf-8", "cutting.csv": "text/csv; charse
          "site-plan.svg": "image/svg+xml; charset=utf-8", "site-plan.pdf": "application/pdf",
          # §10: suunnitteluvientejä (EI §9-valmistustiedostoja; ei vaadi tuotantovapautusta, ei hintoja). JWT-kirjautuminen
          # vaaditaan (get_ctx): upotus-/konfiguraattorisessiot eivät pääse näihin reitteihin.
-         "model.ifc": "application/x-step", "permit-drawings.pdf": "application/pdf"}
+         "model.ifc": "application/x-step", "permit-drawings.pdf": "application/pdf",
+         # §5/§10: seinäpiirustukset (hirsinumerot = logs.csv) ja Excel-työkirja; suunnitteluvientejä, ei tuotantovapautusporttia (D-021)
+         "wall-drawings.pdf": "application/pdf",
+         "materials.xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
 
 
 def _safe(name: str) -> str:
@@ -78,6 +84,10 @@ def export(project_id: str, kind: str,
         with heavy_compute():
             body = permit_drawings_pdf(project_name=p.name, version=pv.version, spec=spec, model=model, lib=lib,
                                        lang=ctx.lang, date=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    elif kind == "wall-drawings.pdf":
+        with heavy_compute():
+            body = wall_drawings_pdf(project_name=p.name, version=pv.version, spec=spec, model=model, lib=lib,
+                                     lang=ctx.lang, date=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
     elif kind == "model.json":
         dump = model.model_dump(mode="json")
         if not ctx.can_see_internal:      # SEC-038: ei sisäisiä kustannuksia (cost_eur) muille kuin owner/designer
@@ -88,6 +98,12 @@ def export(project_id: str, kind: str,
         mats = eng.materials_for(spec, model, eng.pricing(db, ctx.org_id, spec.manufacturer, p.country or ctx.org.country))
         if kind == "cutting.csv":
             body = cutting_csv(mats["cutting_plan"])
+        elif kind == "materials.xlsx":
+            with heavy_compute():
+                # D-011/SEC-038: sisäiset kustannukset, kate ja hirsikohtainen cost_eur vain owner/designer valmistajaorganisaatiossa
+                body = materials_xlsx(project_name=p.name, version=pv.version, spec=spec, model=model, lib=lib, materials=mats,
+                                      internal=ctx.can_see_internal, lang=ctx.lang,
+                                      date=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
         elif kind == "report.pdf":
             with heavy_compute():
                 # SEC-038: sisäinen kustannus/kate vain valmistajan owner/designer (Ctx.can_see_internal, D-011)

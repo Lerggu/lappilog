@@ -113,6 +113,22 @@ export type Type = "plinth" | "slab" | "strip";
 export type Id7 = string;
 export type Polygon1 = Point2[];
 export type LevelMm = number;
+export type Type1 = "extension" | "shed" | "gable";
+export type PitchDeg1 = number | null;
+/**
+ * Räystään vaakaulottuma terassin reunasta, mm
+ */
+export type OverhangMm1 = number;
+/**
+ * Katoksen kiinnityskorko seinällä (shed: korkea reuna rakennuksen ulkopinnassa; gable: räystäslinja); None = automaattinen (päärakennuksen räystään korko / seinän yläpinta)
+ */
+export type EaveZMm = number | null;
+export type PostSection = string | null;
+export type BeamSection = string | null;
+export type RafterSection = string | null;
+export type PostSpacingMm = number | null;
+export type RafterSpacingMm = number | null;
+export type Locked4 = boolean;
 export type Terraces = Terrace[];
 export type FootprintShape = "rectangle" | "L" | "T" | "U";
 export type WidthMm1 = number;
@@ -135,14 +151,14 @@ export type BaseZMm = number;
 export type HeightMm1 = number | null;
 export type SectionId = string;
 export type Purpose = ("terrace_canopy" | "open_space" | "ridge_support" | "other") | null;
-export type Locked4 = boolean;
+export type Locked5 = boolean;
 export type Columns = Column[];
 export type Id9 = string;
 export type TopZMm = number | null;
 export type SectionId1 = string;
 export type SupportIds = string[];
 export type Purpose1 = ("terrace_canopy" | "open_space" | "ridge_support" | "other") | null;
-export type Locked5 = boolean;
+export type Locked6 = boolean;
 export type Beams = Beam[];
 export type Boundary = Point2[];
 /**
@@ -224,6 +240,37 @@ export type HeightMm2 = number | null;
 export type Floors1 = number;
 export type LinkedProjectId = string | null;
 export type Buildings = SiteBuilding[];
+export type KneeWallMm = number | null;
+export type Id12 = string;
+export type Kind1 = "loft" | "half_storey";
+export type Side = "start" | "end" | "full";
+/**
+ * Parven syvyys päätyseinän sisäpinnasta, mm
+ */
+export type DepthMm1 = number | null;
+/**
+ * Parven lattiapinnan korko z = 0:sta; None = alakerran seinäkorkeus (kertoihin pyöristetty) + lattiarakenne
+ */
+export type FloorZMm = number | null;
+export type JoistSection = string | null;
+export type JoistSpacingMm = number | null;
+/**
+ * Lattiarakenne vasojen päällä, mm
+ */
+export type FloorBuildUpMm = number | null;
+/**
+ * Kattorakenteen paksuus kattolinjan alapuolella lappeen normaalin suunnassa, mm (vapaan korkeuden laskentaan)
+ */
+export type RoofBuildUpMm = number | null;
+export type Railing = boolean;
+export type RailingHeightMm = number | null;
+export type Kind2 = "ladder" | "stair";
+export type XMm4 = number;
+export type YMm4 = number;
+export type SizeXMm = number;
+export type SizeYMm = number;
+export type Rooms1 = Room[];
+export type Locked7 = boolean;
 /**
  * Rakennustason lukitut ominaisuudet JSON-polkuina
  */
@@ -252,7 +299,7 @@ export type KerfMm = number;
 export type EndAllowanceMm = number;
 export type MinReusableOffcutMm = number;
 export type StockLengthMm = number | null;
-export type Id12 = string;
+export type Id13 = string;
 export type RawMaterialId = string;
 export type ProfileId1 = string;
 export type StockLengthMm1 = number;
@@ -288,7 +335,7 @@ export type EffectiveCourseHeightMm = number;
  */
 export type DataStatus2 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Walls1 = WallResult[];
-export type Id13 = string;
+export type Id14 = string;
 export type Number = number;
 export type FloorId = string;
 export type WallId2 = string;
@@ -306,7 +353,7 @@ export type TopCut = {
 } | null;
 export type VolumeM3 = number;
 export type WeightKg = number | null;
-export type Id14 = string;
+export type Id15 = string;
 export type MachiningKind =
   | "corner_notch"
   | "dovetail_notch"
@@ -326,7 +373,7 @@ export type AssemblyOrder = number;
 export type QrPayload = string;
 export type CostEur = number | null;
 export type Logs = Log[];
-export type Id15 = string;
+export type Id16 = string;
 export type JointKind =
   | "corner_cross"
   | "corner_short"
@@ -341,28 +388,28 @@ export type Joints = Joint[];
 export type Issues2 = Issue[];
 export type ProductionBlocked = boolean;
 export type RoofType1 = "gable" | "shed" | "flat";
-export type PitchDeg1 = number;
-export type OverhangMm1 = number;
+export type PitchDeg2 = number;
+export type OverhangMm2 = number;
 export type BaseZMm1 = number;
-export type EaveZMm = number;
+export type EaveZMm1 = number;
 export type RidgeZMm = number;
-export type Id16 = string;
+export type Id17 = string;
 export type WingId = string | null;
-export type Kind1 = "slope" | "flat";
+export type Kind3 = "slope" | "flat";
 export type Polygon3 = Point3[];
 export type SlopeDeg = number;
 export type PlanAreaM2 = number;
 export type AreaM2 = number;
 export type Planes = RoofPlane[];
-export type Id17 = string;
-export type Kind2 = "ridge" | "valley" | "eave" | "verge";
+export type Id18 = string;
+export type Kind4 = "ridge" | "valley" | "eave" | "verge";
 export type WingId1 = string | null;
 export type LengthMm4 = number;
 export type Lines = RoofLine[];
 export type AreaM21 = number;
 export type PlanAreaM21 = number;
 export type WingId2 = string;
-export type Kind3 = "rafter_pair" | "rafter" | "joist";
+export type Kind5 = "rafter_pair" | "rafter" | "joist";
 export type Axis = "x" | "y";
 export type SpacingMm1 = number;
 export type Count = number;
@@ -384,7 +431,7 @@ export type Name3 = string;
 export type Function1 = string | null;
 export type AreaM22 = number;
 export type PerimeterMm = number;
-export type Rooms1 = RoomResult[];
+export type Rooms2 = RoomResult[];
 export type TerraceId = string;
 export type AreaM23 = number;
 export type PerimeterMm1 = number;
@@ -409,8 +456,8 @@ export type RotationDeg3 = number;
 export type Footprint1 = Point2[];
 export type HeightMm4 = number;
 export type Round = boolean;
-export type Id18 = string;
-export type Kind4 = "body" | "chimney_stack" | "bench_tier" | "flue" | "bench_step";
+export type Id19 = string;
+export type Kind6 = "body" | "chimney_stack" | "bench_tier" | "flue" | "bench_step";
 export type Tier = number | null;
 export type Parts = FixturePart[];
 export type RoofZMm = number | null;
@@ -433,11 +480,11 @@ export type FrameDepthMm = number | null;
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
 export type DataStatus7 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
-export type Side = "exterior" | "interior";
+export type Side1 = "exterior" | "interior";
 export type TrimRef = string;
 export type WidthMm2 = number | null;
 export type ThicknessMm = number | null;
-export type Id19 = string;
+export type Id20 = string;
 export type Position = "head" | "sill" | "left" | "right";
 export type LengthMm6 = number;
 export type Pieces1 = TrimPiece[];
@@ -449,7 +496,7 @@ export type DataStatus8 = "verified" | "preliminary" | "simulated" | "missing" |
 export type Trims = OpeningTrimResult[];
 export type OpeningDetails = OpeningDetailResult[];
 export type ComponentCatalog = string | null;
-export type Side1 = "exterior" | "interior";
+export type Side2 = "exterior" | "interior";
 export type ProductRef4 = string;
 export type ProductCategory1 = string | null;
 export type ColorCode = string | null;
@@ -478,7 +525,7 @@ export type DataStatus10 = "verified" | "preliminary" | "simulated" | "missing" 
 export type Notes2 = string[];
 export type Surfaces = FinishSurface[];
 export type ProductRef5 = string;
-export type Type1 = string | null;
+export type Type2 = string | null;
 export type ColorCode1 = string | null;
 export type ColorName1 = string | null;
 export type Hex1 = string | null;
@@ -492,7 +539,7 @@ export type WastePct = number;
 export type DataStatus11 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type AreaM25 = number | null;
 export type WeightKg1 = number | null;
-export type PitchDeg2 = number | null;
+export type PitchDeg3 = number | null;
 export type MinPitchDeg = number | null;
 export type MaxPitchDeg = number | null;
 /**
@@ -502,8 +549,8 @@ export type DataStatus12 = "verified" | "preliminary" | "simulated" | "missing" 
 export type SpacingMm2 = number | null;
 export type Sheathing1 = string | null;
 export type Underlay1 = string | null;
-export type Id20 = string;
-export type Kind5 =
+export type Id21 = string;
+export type Kind7 =
   | "truss"
   | "rafter"
   | "verge_rafter"
@@ -513,8 +560,12 @@ export type Kind5 =
   | "ridge_purlin"
   | "joist"
   | "column"
-  | "beam";
-export type Source2 = "roof" | "user";
+  | "beam"
+  | "floor_joist"
+  | "trimmer"
+  | "header"
+  | "railing";
+export type Source2 = "roof" | "user" | "loft" | "terrace_roof";
 export type WingId3 = string | null;
 export type SectionId2 = string | null;
 export type Material = string | null;
@@ -527,7 +578,7 @@ export type VolumeM31 = number | null;
 export type Outline2 = Point3[];
 export type BottomChord = Point3[];
 export type SpanMm = number | null;
-export type PitchDeg3 = number | null;
+export type PitchDeg4 = number | null;
 export type DependsOn = string[];
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
@@ -538,10 +589,10 @@ export type WingId4 = string;
 export type TrussType = "gable" | "mono" | "flat";
 export type Count1 = number;
 export type SpanMm1 = number;
-export type PitchDeg4 = number;
+export type PitchDeg5 = number;
 export type SpacingMm3 = number;
 export type ActualSpacingMm = number;
-export type OverhangMm2 = number;
+export type OverhangMm3 = number;
 export type TopChordLengthMm = number;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
@@ -558,8 +609,8 @@ export type GroundSnowLoadKnM2 = number | null;
 export type RoofSnowLoadKnM2 = number | null;
 export type Trusses = TrussScheduleRow[];
 export type Key = string;
-export type Group = "roof" | "columns_beams";
-export type Category1 = "sawn" | "glulam" | "truss" | "connector" | "sheathing" | "underlay";
+export type Group = "roof" | "columns_beams" | "loft" | "terrace_roof";
+export type Category1 = "sawn" | "glulam" | "truss" | "connector" | "sheathing" | "underlay" | "misc";
 export type Ref = string;
 export type Description2 = string;
 export type Quantity2 = number;
@@ -600,7 +651,7 @@ export type GroundKnM2 = number;
 export type DataStatus17 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type GroundSource = string | null;
 export type Country = string | null;
-export type PitchDeg5 = number;
+export type PitchDeg6 = number;
 export type Mu1 = number;
 export type Ce = number;
 export type Ct = number;
@@ -622,10 +673,10 @@ export type NorthDeg1 = number;
 export type BoundaryAreaM2 = number | null;
 export type BoundaryPerimeterMm = number | null;
 export type BoundaryValid = boolean | null;
-export type Id21 = string;
+export type Id22 = string;
 export type Name4 = string;
 export type IsMain = boolean;
-export type Kind6 = string;
+export type Kind8 = string;
 export type Polygon4 = Point2[];
 export type FootprintAreaM2 = number;
 export type Floors2 = number;
@@ -657,9 +708,74 @@ export type DataStatus21 = "verified" | "preliminary" | "simulated" | "missing" 
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
 export type DataStatus22 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
+export type LoftId = string;
+export type Kind9 = "loft" | "half_storey";
+export type Side3 = "start" | "end" | "full";
+export type Region = Point2[];
+export type OpenEdges = ("-x" | "+x" | "-y" | "+y")[];
+export type GroundStoreyTopZMm = number;
+export type JoistTopZMm = number;
+export type FloorZMm1 = number;
+/**
+ * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
+ */
+export type DataStatus23 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
+export type FloorBuildUpMm1 = number;
+export type RoofBuildUpMm1 = number;
+export type WallTopZMm = number;
+export type KneeWallMm1 = number | null;
+export type KneeHeightAboveFloorMm = number;
+export type GrossAreaM21 = number;
+export type ClearHeightMaxMm = number | null;
+export type MinClearHeightMm = number;
+export type Polygons = Point2[][];
+export type AreaM26 = number;
+export type Zones = LoftZone[];
+export type UsableAreaM2 = number | null;
+export type FullHeightAreaM2 = number | null;
+export type RailingHeightMm1 = number | null;
+export type Id23 = string;
+export type LengthMm8 = number;
+export type Railings = LoftRailing[];
+export type Kind10 = "ladder" | "stair";
+export type Polygon5 = Point2[];
+export type Hole = Point2[] | null;
+export type HoleAreaM2 = number;
+export type RailingGapMm = number;
+export type Rooms3 = RoomResult[];
+/**
+ * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
+ */
+export type DataStatus24 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
+export type Notes4 = string[];
+export type TerraceId1 = string;
+export type Type3 = "extension" | "shed" | "gable";
+export type RequestedType = "extension" | "shed" | "gable";
+export type PitchDeg7 = number;
+/**
+ * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
+ */
+export type DataStatus25 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
+export type OverhangMm4 = number;
+export type AttachedSide = ("-x" | "+x" | "-y" | "+y") | null;
+export type AttachedWallIds = string[];
+export type Planes1 = RoofPlane[];
+export type Lines1 = RoofLine[];
+export type AreaM27 = number;
+export type PlanAreaM22 = number;
+export type HighZMm = number;
+export type EaveZMm2 = number;
+export type ClearHeightMm = number | null;
+export type Posts = number;
+/**
+ * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
+ */
+export type DataStatus26 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
+export type Notes5 = string[];
+export type TerraceRoofs = TerraceRoofResult[];
 export type Manufacturer1 = string;
 export type Version = string;
-export type Id22 = string;
+export type Id24 = string;
 export type ProductCode = string | null;
 export type Name5 = string;
 export type WidthMm4 = number;
@@ -669,7 +785,7 @@ export type Unit3 = string | null;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus23 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
+export type DataStatus27 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Source4 = string | null;
 export type Note5 = string | null;
 export type RawMaterialId1 = string;
@@ -677,16 +793,16 @@ export type Species = string[];
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus24 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
+export type DataStatus28 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Profiles = LogProfile[];
-export type Id23 = string;
+export type Id25 = string;
 export type WidthMm5 = number;
 export type HeightMm9 = number;
 export type StandardLengthsMm = number[];
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus25 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
+export type DataStatus29 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type RawMaterials = RawMaterialProfile[];
 export type Version1 = string;
 export type Digest = string;
@@ -696,7 +812,7 @@ export type CatalogVersion = string | null;
 export type Checked = string | null;
 export type ItemCount = number;
 export type Catalogs = ComponentCatalogInfo[];
-export type Id24 = string;
+export type Id26 = string;
 export type Manufacturer2 = string | null;
 export type Model = string | null;
 export type Category3 = string | null;
@@ -704,7 +820,7 @@ export type Status = string | null;
 export type PriceEur = number | null;
 export type PriceStatus = string | null;
 export type PriceUnit = string | null;
-export type Type2 = string | null;
+export type Type4 = string | null;
 export type WidthMm6 = number | null;
 export type HeightMm10 = number | null;
 export type MinW = number | null;
@@ -714,7 +830,7 @@ export type MaxH = number | null;
 export type FrameDepthMm1 = number | null;
 export type UValue = number | null;
 export type Windows = WindowProduct[];
-export type Id25 = string;
+export type Id27 = string;
 export type Manufacturer3 = string | null;
 export type Model1 = string | null;
 export type Category4 = string | null;
@@ -722,13 +838,13 @@ export type Status1 = string | null;
 export type PriceEur1 = number | null;
 export type PriceStatus1 = string | null;
 export type PriceUnit1 = string | null;
-export type Type3 = string | null;
+export type Type5 = string | null;
 export type WidthMm7 = number | null;
 export type HeightMm11 = number | null;
 export type FrameDepthMm2 = number | null;
 export type UValue1 = number | null;
 export type Doors = DoorProduct[];
-export type Id26 = string;
+export type Id28 = string;
 export type Manufacturer4 = string | null;
 export type Model2 = string | null;
 export type Category5 = string | null;
@@ -741,9 +857,9 @@ export type WidthMm8 = number | null;
 export type ThicknessMm1 = number | null;
 export type Profile = string | null;
 export type Wood = string | null;
-export type LengthMm8 = number | null;
+export type LengthMm9 = number | null;
 export type Trims1 = TrimProduct[];
-export type Id27 = string;
+export type Id29 = string;
 export type Manufacturer5 = string | null;
 export type Model3 = string | null;
 export type Category6 = string | null;
@@ -751,7 +867,7 @@ export type Status3 = string | null;
 export type PriceEur3 = number | null;
 export type PriceStatus3 = string | null;
 export type PriceUnit3 = string | null;
-export type Type4 = string | null;
+export type Type6 = string | null;
 export type FlueDiameterMm = number | null;
 export type OuterWMm = number | null;
 export type OuterDMm = number | null;
@@ -760,7 +876,7 @@ export type TempClass = string | null;
 export type ClearanceCombustibleMm = number | null;
 export type WeightKgPerM = number | null;
 export type Chimneys = ChimneyProduct[];
-export type Id28 = string;
+export type Id30 = string;
 export type Manufacturer6 = string | null;
 export type Model4 = string | null;
 export type Category7 = string | null;
@@ -768,12 +884,12 @@ export type Status4 = string | null;
 export type PriceEur4 = number | null;
 export type PriceStatus4 = string | null;
 export type PriceUnit4 = string | null;
-export type Type5 = string | null;
+export type Type7 = string | null;
 export type PowerKw = number | null;
 export type RoomMinM3 = number | null;
 export type RoomMaxM3 = number | null;
 export type WidthMm9 = number | null;
-export type DepthMm1 = number | null;
+export type DepthMm2 = number | null;
 export type HeightMm12 = number | null;
 export type StonesKg = number | null;
 export type ClearanceSideMm = number | null;
@@ -785,7 +901,7 @@ export type FlueDiameterMm1 = number | null;
 export type OuterDiameterMm1 = number | null;
 export type MinRoomHeightMm = number | null;
 export type SaunaHeaters = SaunaHeaterProduct[];
-export type Id29 = string;
+export type Id31 = string;
 export type Manufacturer7 = string | null;
 export type Model5 = string | null;
 export type Category8 = string | null;
@@ -793,19 +909,19 @@ export type Status5 = string | null;
 export type PriceEur5 = number | null;
 export type PriceStatus5 = string | null;
 export type PriceUnit5 = string | null;
-export type Type6 = string | null;
+export type Type8 = string | null;
 export type Tiers = number | null;
 export type TopBenchHeightMm = number | null;
 export type TopBenchToCeilingMm = number | null;
-export type DepthMm2 = number | null;
-export type LengthMm9 = number | null;
+export type DepthMm3 = number | null;
+export type LengthMm10 = number | null;
 export type StepMm = number | null;
 export type TierRiseRangeMm = number[] | null;
 export type StepRiseRangeMm = number[] | null;
 export type Wood1 = string | null;
 export type Parametric = boolean | null;
 export type SaunaBenches = SaunaBenchProduct[];
-export type Id30 = string;
+export type Id32 = string;
 export type Manufacturer8 = string | null;
 export type Model6 = string | null;
 export type Category9 = string | null;
@@ -823,7 +939,7 @@ export type CoverageRangeM2PerL1 = number[] | null;
 export type CoverageBasis = string | null;
 export type PackSizesL = number[] | null;
 export type Finishes = FinishProduct[];
-export type Id31 = string;
+export type Id33 = string;
 export type Manufacturer9 = string | null;
 export type Model7 = string | null;
 export type Category10 = string | null;
@@ -831,7 +947,7 @@ export type Status7 = string | null;
 export type PriceEur7 = number | null;
 export type PriceStatus7 = string | null;
 export type PriceUnit7 = string | null;
-export type Type7 = string | null;
+export type Type9 = string | null;
 export type MinPitchDeg1 = number | null;
 export type MaxPitchDeg1 = number | null;
 export type WeightKgM2 = number | null;
@@ -847,9 +963,9 @@ export type Roofing = RoofingProduct[];
 export type LoadIssues = string[];
 export type Version2 = string;
 export type Digest1 = string;
-export type Id32 = string;
+export type Id34 = string;
 export type Name7 = string | null;
-export type Kind7 = "sawn" | "glulam";
+export type Kind11 = "sawn" | "glulam";
 export type Material1 = string | null;
 export type WidthMm10 = number;
 export type HeightMm13 = number;
@@ -857,9 +973,9 @@ export type Status8 = string | null;
 export type Source13 = string | null;
 export type Uses = string[];
 export type Sections = StructuralSection[];
-export type Id33 = string;
+export type Id35 = string;
 export type Name8 = string | null;
-export type Kind8 = string | null;
+export type Kind12 = string | null;
 export type Unit4 = string | null;
 export type WastePct1 = number | null;
 export type SpacingMm5 = number | null;
@@ -870,7 +986,7 @@ export type Connectors = StructuralItem[];
 export type Sheathing2 = StructuralItem[];
 export type Underlays = StructuralItem[];
 export type SpacingChoicesMm = number[];
-export type Id34 = string;
+export type Id36 = string;
 export type Name9 = string | null;
 export type Source14 = string | null;
 export type Status10 = string | null;
@@ -911,6 +1027,8 @@ export interface BuildingSpec {
   columns?: Columns;
   beams?: Beams;
   site?: Site | null;
+  knee_wall_mm: KneeWallMm;
+  loft: Loft | null;
   locked_fields: LockedFields;
 }
 export interface Floor {
@@ -1024,6 +1142,27 @@ export interface Terrace {
   id: Id7;
   polygon: Polygon1;
   level_mm: LevelMm;
+  roof: TerraceRoof | null;
+}
+/**
+ * Terassin katos (schema 1.6). LUONNOS: ei rakennelaskentaa (STRUCTURE_SIZING_REQUIRED).
+ *
+ * type: extension = päärakennuksen lappeen jatke (sama kaltevuus, vain räystässivulle), shed = oma pulpetti
+ * rakennuksesta poispäin, gable = erillinen harjakatto (harja kohtisuoraan rakennuksen seinää vastaan). None-arvot =
+ * luonnosoletus (rakennekirjaston system_defaults: open_side / rafters; kaltevuus extension/gable = päärakennuksen,
+ * shed = TerraceRoofParams). Ks. docs/GEOMETRY_ENGINE.md "Katettu terassi".
+ */
+export interface TerraceRoof {
+  type: Type1;
+  pitch_deg: PitchDeg1;
+  overhang_mm: OverhangMm1;
+  eave_z_mm: EaveZMm;
+  post_section: PostSection;
+  beam_section: BeamSection;
+  rafter_section: RafterSection;
+  post_spacing_mm: PostSpacingMm;
+  rafter_spacing_mm: RafterSpacingMm;
+  locked: Locked4;
 }
 /**
  * Pohjamuoto, josta create_building muodosti ulkoseinät (vaihe 2). Informatiivinen + mittamuutosten pohja.
@@ -1067,7 +1206,7 @@ export interface Column {
   height_mm: HeightMm1;
   section_id: SectionId;
   purpose: Purpose;
-  locked: Locked4;
+  locked: Locked5;
 }
 /**
  * Palkki (schema 1.4): vaakasuora, akseli pohjassa start → end. top_z_mm = yläpinnan korko
@@ -1081,7 +1220,7 @@ export interface Beam {
   section_id: SectionId1;
   support_ids: SupportIds;
   purpose: Purpose1;
-  locked: Locked5;
+  locked: Locked6;
 }
 /**
  * Tontti (schema 1.5). Paikallinen koordinaatisto (mm): x itään ja y pohjoiseen, kun north_deg = 0 (D-003).
@@ -1161,6 +1300,41 @@ export interface SiteBuilding {
   floors: Floors1;
   linked_project_id: LinkedProjectId;
 }
+/**
+ * Parvi tai 1,5-kerroksen yläkerta (schema 1.6). Alue on päärungon (katon siipi A / ulkoseinien suorakaide)
+ * sisäpintojen rajaama suorakaide: side = start/end = parvi harjan suuntaisen akselin alku-/loppupäädyssä
+ * (depth_mm sisäpinnasta), full = koko sisäala. None-arvot = luonnosoletukset (LoftParams, rakennekirjasto
+ * system_defaults.joists). Välipohjapalkit (vasat) tukeutuvat räystässeiniin. EI rakennelaskentaa.
+ * Ks. docs/GEOMETRY_ENGINE.md "Parvi ja 1,5-kerros".
+ */
+export interface Loft {
+  id: Id12;
+  kind: Kind1;
+  side: Side;
+  depth_mm: DepthMm1;
+  floor_z_mm: FloorZMm;
+  joist_section: JoistSection;
+  joist_spacing_mm: JoistSpacingMm;
+  floor_build_up_mm: FloorBuildUpMm;
+  roof_build_up_mm: RoofBuildUpMm;
+  railing: Railing;
+  railing_height_mm: RailingHeightMm;
+  access: LoftAccess | null;
+  rooms: Rooms1;
+  locked: Locked7;
+}
+/**
+ * Parven kulkuaukko (tikkaat / porras) suorakaiteena pohjassa: keskipiste ja mitat x- ja y-suunnassa.
+ * Parven sisäpuolinen osa on välipohjan aukko (vasat katkaistaan, vaihtopalkit); parven avoimen reunan ylittävä osa
+ * jättää kaiteeseen aukon. Itse tikkaita/porrasta ei mallinneta (vain varaus).
+ */
+export interface LoftAccess {
+  kind: Kind2;
+  x_mm: XMm4;
+  y_mm: YMm4;
+  size_x_mm: SizeXMm;
+  size_y_mm: SizeYMm;
+}
 export interface CostBreakdown {
   currency: Currency;
   internal_lines: InternalLines;
@@ -1207,7 +1381,7 @@ export interface CuttingParams {
   stock_length_mm: StockLengthMm;
 }
 export interface StockBar {
-  id: Id12;
+  id: Id13;
   raw_material_id: RawMaterialId;
   profile_id: ProfileId1;
   stock_length_mm: StockLengthMm1;
@@ -1233,7 +1407,7 @@ export interface GeneratedModel {
   issues: Issues2;
   production_blocked: ProductionBlocked;
   roof: RoofResult | null;
-  rooms: Rooms1;
+  rooms: Rooms2;
   terraces: Terraces1;
   fixtures?: Fixtures1;
   opening_details?: OpeningDetails;
@@ -1241,6 +1415,8 @@ export interface GeneratedModel {
   finish?: FinishResult | null;
   structure?: StructureResult | null;
   site?: SiteResult | null;
+  loft: LoftResult | null;
+  terrace_roofs: TerraceRoofs;
 }
 export interface WallResult {
   wall_id: WallId1;
@@ -1251,7 +1427,7 @@ export interface WallResult {
   effective_course_height_status: DataStatus2;
 }
 export interface Log {
-  id: Id13;
+  id: Id14;
   number: Number;
   floor_id: FloorId;
   wall_id: WallId2;
@@ -1278,7 +1454,7 @@ export interface Point3 {
   z: Z;
 }
 export interface MachiningOperation {
-  id: Id14;
+  id: Id15;
   kind: MachiningKind;
   position_mm: PositionMm;
   length_mm: LengthMm3;
@@ -1288,17 +1464,17 @@ export interface Params1 {
   [k: string]: number | string;
 }
 export interface Joint {
-  id: Id15;
+  id: Id16;
   kind: JointKind;
   wall_ids: WallIds1;
   position: Point2;
 }
 export interface RoofResult {
   type: RoofType1;
-  pitch_deg: PitchDeg1;
-  overhang_mm: OverhangMm1;
+  pitch_deg: PitchDeg2;
+  overhang_mm: OverhangMm2;
   base_z_mm: BaseZMm1;
-  eave_z_mm: EaveZMm;
+  eave_z_mm: EaveZMm1;
   ridge_z_mm: RidgeZMm;
   planes: Planes;
   lines: Lines;
@@ -1309,17 +1485,17 @@ export interface RoofResult {
   status: DataStatus4;
 }
 export interface RoofPlane {
-  id: Id16;
+  id: Id17;
   wing_id: WingId;
-  kind: Kind1;
+  kind: Kind3;
   polygon: Polygon3;
   slope_deg: SlopeDeg;
   plan_area_m2: PlanAreaM2;
   area_m2: AreaM2;
 }
 export interface RoofLine {
-  id: Id17;
-  kind: Kind2;
+  id: Id18;
+  kind: Kind4;
   wing_id: WingId1;
   start: Point3;
   end: Point3;
@@ -1330,7 +1506,7 @@ export interface RoofLine {
  */
 export interface RafterLayout {
   wing_id: WingId2;
-  kind: Kind3;
+  kind: Kind5;
   axis: Axis;
   spacing_mm: SpacingMm1;
   count: Count;
@@ -1391,8 +1567,8 @@ export interface Box3 {
   max: Point3;
 }
 export interface FixturePart {
-  id: Id18;
-  kind: Kind4;
+  id: Id19;
+  kind: Kind6;
   box: Box3;
   tier: Tier;
 }
@@ -1415,7 +1591,7 @@ export interface OpeningDetailResult {
   trims: Trims;
 }
 export interface OpeningTrimResult {
-  side: Side;
+  side: Side1;
   trim_ref: TrimRef;
   face_normal: Point2;
   width_mm: WidthMm2;
@@ -1425,7 +1601,7 @@ export interface OpeningTrimResult {
   status: DataStatus8;
 }
 export interface TrimPiece {
-  id: Id19;
+  id: Id20;
   position: Position;
   length_mm: LengthMm6;
   box: Box3;
@@ -1445,7 +1621,7 @@ export interface RenderColors {
  * Kuullotteen määrä yhdelle pintaryhmälle (luonnos). liters = area_m2 × coats / coverage_m2_per_l.
  */
 export interface FinishSurface {
-  side: Side1;
+  side: Side2;
   product_ref: ProductRef4;
   product_category: ProductCategory1;
   color_code: ColorCode;
@@ -1467,7 +1643,7 @@ export interface FinishSurface {
 }
 export interface RoofingResult {
   product_ref: ProductRef5;
-  type: Type1;
+  type: Type2;
   color_code: ColorCode1;
   color_name: ColorName1;
   hex: Hex1;
@@ -1478,7 +1654,7 @@ export interface RoofingResult {
   waste_status: DataStatus11;
   area_m2: AreaM25;
   weight_kg: WeightKg1;
-  pitch_deg: PitchDeg2;
+  pitch_deg: PitchDeg3;
   min_pitch_deg: MinPitchDeg;
   max_pitch_deg: MaxPitchDeg;
   status: DataStatus12;
@@ -1510,8 +1686,8 @@ export interface StructureResult {
  * bottom_chord. Ristikoiden width/height ovat None (valmistaja mitoittaa); piirtopaksuus `render_*`.
  */
 export interface StructuralMember {
-  id: Id20;
-  kind: Kind5;
+  id: Id21;
+  kind: Kind7;
   source: Source2;
   wing_id: WingId3;
   section_id: SectionId2;
@@ -1528,7 +1704,7 @@ export interface StructuralMember {
   outline: Outline2;
   bottom_chord: BottomChord;
   span_mm: SpanMm;
-  pitch_deg: PitchDeg3;
+  pitch_deg: PitchDeg4;
   depends_on: DependsOn;
   status: DataStatus13;
 }
@@ -1540,10 +1716,10 @@ export interface TrussScheduleRow {
   truss_type: TrussType;
   count: Count1;
   span_mm: SpanMm1;
-  pitch_deg: PitchDeg4;
+  pitch_deg: PitchDeg5;
   spacing_mm: SpacingMm3;
   actual_spacing_mm: ActualSpacingMm;
-  overhang_mm: OverhangMm2;
+  overhang_mm: OverhangMm3;
   top_chord_length_mm: TopChordLengthMm;
   status: DataStatus14;
   note: Note2;
@@ -1600,7 +1776,7 @@ export interface RoofSnowLoad {
   ground_status: DataStatus17;
   ground_source: GroundSource;
   country: Country;
-  pitch_deg: PitchDeg5;
+  pitch_deg: PitchDeg6;
   mu1: Mu1;
   ce: Ce;
   ct: Ct;
@@ -1631,10 +1807,10 @@ export interface SiteResult {
   status: DataStatus22;
 }
 export interface SiteBuildingResult {
-  id: Id21;
+  id: Id22;
   name: Name4;
   is_main: IsMain;
-  kind: Kind6;
+  kind: Kind8;
   polygon: Polygon4;
   footprint_area_m2: FootprintAreaM2;
   floors: Floors2;
@@ -1657,6 +1833,77 @@ export interface SiteDistance {
   b: Point2;
   overlaps: Overlaps;
 }
+/**
+ * Parven / yläkerran luonnostulos. Kaikki korot z = 0:sta (alimman hirsikerran alapinta). status simulated.
+ */
+export interface LoftResult {
+  loft_id: LoftId;
+  kind: Kind9;
+  side: Side3;
+  region: Region;
+  open_edges: OpenEdges;
+  ground_storey_top_z_mm: GroundStoreyTopZMm;
+  joist_top_z_mm: JoistTopZMm;
+  floor_z_mm: FloorZMm1;
+  floor_z_status: DataStatus23;
+  floor_build_up_mm: FloorBuildUpMm1;
+  roof_build_up_mm: RoofBuildUpMm1;
+  wall_top_z_mm: WallTopZMm;
+  knee_wall_mm: KneeWallMm1;
+  knee_height_above_floor_mm: KneeHeightAboveFloorMm;
+  gross_area_m2: GrossAreaM21;
+  clear_height_max_mm: ClearHeightMaxMm;
+  zones: Zones;
+  usable_area_m2: UsableAreaM2;
+  full_height_area_m2: FullHeightAreaM2;
+  railing_height_mm: RailingHeightMm1;
+  railings: Railings;
+  access: LoftAccessResult | null;
+  rooms: Rooms3;
+  status: DataStatus24;
+  notes: Notes4;
+}
+/**
+ * Parven alue, jossa vapaa korkeus (lattiapinnasta kattorakenteen alapintaan) ≥ min_clear_height_mm.
+ */
+export interface LoftZone {
+  min_clear_height_mm: MinClearHeightMm;
+  polygons: Polygons;
+  area_m2: AreaM26;
+}
+export interface LoftRailing {
+  id: Id23;
+  start: Point2;
+  end: Point2;
+  length_mm: LengthMm8;
+}
+export interface LoftAccessResult {
+  kind: Kind10;
+  polygon: Polygon5;
+  hole: Hole;
+  hole_area_m2: HoleAreaM2;
+  railing_gap_mm: RailingGapMm;
+}
+export interface TerraceRoofResult {
+  terrace_id: TerraceId1;
+  type: Type3;
+  requested_type: RequestedType;
+  pitch_deg: PitchDeg7;
+  pitch_status: DataStatus25;
+  overhang_mm: OverhangMm4;
+  attached_side: AttachedSide;
+  attached_wall_ids: AttachedWallIds;
+  planes: Planes1;
+  lines: Lines1;
+  area_m2: AreaM27;
+  plan_area_m2: PlanAreaM22;
+  high_z_mm: HighZMm;
+  eave_z_mm: EaveZMm2;
+  clear_height_mm: ClearHeightMm;
+  posts: Posts;
+  status: DataStatus26;
+  notes: Notes5;
+}
 export interface Library {
   manufacturer: Manufacturer1;
   version: Version;
@@ -1666,7 +1913,7 @@ export interface Library {
   structural: StructuralLibrary | null;
 }
 export interface LogProfile {
-  id: Id22;
+  id: Id24;
   product_code: ProductCode;
   name: Name5;
   width_mm: WidthMm4;
@@ -1675,28 +1922,28 @@ export interface LogProfile {
   raw_material_id: RawMaterialId1;
   species: Species;
   density_kg_m3: SourcedValue1;
-  status: DataStatus24;
+  status: DataStatus28;
 }
 export interface SourcedValue {
   value: Value;
   unit: Unit3;
-  status: DataStatus23;
+  status: DataStatus27;
   source: Source4;
   note: Note5;
 }
 export interface SourcedValue1 {
   value: Value;
   unit: Unit3;
-  status: DataStatus23;
+  status: DataStatus27;
   source: Source4;
   note: Note5;
 }
 export interface RawMaterialProfile {
-  id: Id23;
+  id: Id25;
   width_mm: WidthMm5;
   height_mm: HeightMm9;
   standard_lengths_mm: StandardLengthsMm;
-  status: DataStatus25;
+  status: DataStatus29;
 }
 /**
  * Komponenttikirjasto. `version` = luettujen tiedostojen versiot; `digest` = sisällön sha256 (spec_hash).
@@ -1723,7 +1970,7 @@ export interface ComponentCatalogInfo {
   item_count: ItemCount;
 }
 export interface WindowProduct {
-  id: Id24;
+  id: Id26;
   manufacturer: Manufacturer2;
   model: Model;
   category: Category3;
@@ -1732,7 +1979,7 @@ export interface WindowProduct {
   price_eur: PriceEur;
   price_status: PriceStatus;
   price_unit: PriceUnit;
-  type: Type2;
+  type: Type4;
   width_mm: WidthMm6;
   height_mm: HeightMm10;
   size_range: SizeRange | null;
@@ -1748,7 +1995,7 @@ export interface SizeRange {
   max_h: MaxH;
 }
 export interface DoorProduct {
-  id: Id25;
+  id: Id27;
   manufacturer: Manufacturer3;
   model: Model1;
   category: Category4;
@@ -1757,7 +2004,7 @@ export interface DoorProduct {
   price_eur: PriceEur1;
   price_status: PriceStatus1;
   price_unit: PriceUnit1;
-  type: Type3;
+  type: Type5;
   width_mm: WidthMm7;
   height_mm: HeightMm11;
   size_range: SizeRange | null;
@@ -1765,7 +2012,7 @@ export interface DoorProduct {
   u_value: UValue1;
 }
 export interface TrimProduct {
-  id: Id26;
+  id: Id28;
   manufacturer: Manufacturer4;
   model: Model2;
   category: Category5;
@@ -1779,10 +2026,10 @@ export interface TrimProduct {
   thickness_mm: ThicknessMm1;
   profile: Profile;
   wood: Wood;
-  length_mm: LengthMm8;
+  length_mm: LengthMm9;
 }
 export interface ChimneyProduct {
-  id: Id27;
+  id: Id29;
   manufacturer: Manufacturer5;
   model: Model3;
   category: Category6;
@@ -1791,7 +2038,7 @@ export interface ChimneyProduct {
   price_eur: PriceEur3;
   price_status: PriceStatus3;
   price_unit: PriceUnit3;
-  type: Type4;
+  type: Type6;
   flue_diameter_mm: FlueDiameterMm;
   outer_w_mm: OuterWMm;
   outer_d_mm: OuterDMm;
@@ -1801,7 +2048,7 @@ export interface ChimneyProduct {
   weight_kg_per_m: WeightKgPerM;
 }
 export interface SaunaHeaterProduct {
-  id: Id28;
+  id: Id30;
   manufacturer: Manufacturer6;
   model: Model4;
   category: Category7;
@@ -1810,12 +2057,12 @@ export interface SaunaHeaterProduct {
   price_eur: PriceEur4;
   price_status: PriceStatus4;
   price_unit: PriceUnit4;
-  type: Type5;
+  type: Type7;
   power_kw: PowerKw;
   room_min_m3: RoomMinM3;
   room_max_m3: RoomMaxM3;
   width_mm: WidthMm9;
-  depth_mm: DepthMm1;
+  depth_mm: DepthMm2;
   height_mm: HeightMm12;
   stones_kg: StonesKg;
   clearance_side_mm: ClearanceSideMm;
@@ -1828,7 +2075,7 @@ export interface SaunaHeaterProduct {
   min_room_height_mm: MinRoomHeightMm;
 }
 export interface SaunaBenchProduct {
-  id: Id29;
+  id: Id31;
   manufacturer: Manufacturer7;
   model: Model5;
   category: Category8;
@@ -1837,12 +2084,12 @@ export interface SaunaBenchProduct {
   price_eur: PriceEur5;
   price_status: PriceStatus5;
   price_unit: PriceUnit5;
-  type: Type6;
+  type: Type8;
   tiers: Tiers;
   top_bench_height_mm: TopBenchHeightMm;
   top_bench_to_ceiling_mm: TopBenchToCeilingMm;
-  depth_mm: DepthMm2;
-  length_mm: LengthMm9;
+  depth_mm: DepthMm3;
+  length_mm: LengthMm10;
   step_mm: StepMm;
   tier_rise_range_mm: TierRiseRangeMm;
   step_rise_range_mm: StepRiseRangeMm;
@@ -1853,7 +2100,7 @@ export interface SaunaBenchProduct {
  * Pintakäsittelytuote yhdellä värisävyllä (finishes.json; category wall_stain | interior_stain).
  */
 export interface FinishProduct {
-  id: Id30;
+  id: Id32;
   manufacturer: Manufacturer8;
   model: Model6;
   category: Category9;
@@ -1876,7 +2123,7 @@ export interface FinishProduct {
  * Katemateriaali (roofing.json). type: felt | metal | tile | shingle | other.
  */
 export interface RoofingProduct {
-  id: Id31;
+  id: Id33;
   manufacturer: Manufacturer9;
   model: Model7;
   category: Category10;
@@ -1885,7 +2132,7 @@ export interface RoofingProduct {
   price_eur: PriceEur7;
   price_status: PriceStatus7;
   price_unit: PriceUnit7;
-  type: Type7;
+  type: Type9;
   min_pitch_deg: MinPitchDeg1;
   max_pitch_deg: MaxPitchDeg1;
   weight_kg_m2: WeightKgM2;
@@ -1915,9 +2162,9 @@ export interface StructuralLibrary {
   load_issues: LoadIssues1;
 }
 export interface StructuralSection {
-  id: Id32;
+  id: Id34;
   name: Name7;
-  kind: Kind7;
+  kind: Kind11;
   material: Material1;
   width_mm: WidthMm10;
   height_mm: HeightMm13;
@@ -1929,9 +2176,9 @@ export interface StructuralSection {
  * Liitosdetalji, aluslaudoitus tai aluskate (määräsääntö luonnos).
  */
 export interface StructuralItem {
-  id: Id33;
+  id: Id35;
   name: Name8;
-  kind: Kind8;
+  kind: Kind12;
   unit: Unit4;
   waste_pct: WastePct1;
   spacing_mm: SpacingMm5;
@@ -1945,7 +2192,7 @@ export interface SystemDefaults {
   };
 }
 export interface SpanTable {
-  id: Id34;
+  id: Id36;
   name: Name9;
   source: Source14;
   status: Status10;

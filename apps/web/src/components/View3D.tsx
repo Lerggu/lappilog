@@ -10,7 +10,8 @@ import Site3D from "./Site3D";
 import { FAMILY_PALETTE, stainBlend } from "@/lib/components";
 import { cameraFor, type ViewPreset } from "@/lib/configurator";
 import { memberBoxes, visibleMembers } from "@/lib/structure";
-import type { Log, RoofPlane, RoofLine, Terrace, Joint, StructuralMember } from "@/types";
+import { loftSlab, terraceRoofGeometry } from "@/lib/loft";
+import type { Log, LoftResult, RoofPlane, RoofLine, Terrace, Joint, StructuralMember } from "@/types";
 
 const S = 0.001; // mm -> m
 /** Puun oma väri (kuullotteen alla); kerrat vaihtelevat hieman, jotta hirsikerrat erottuvat. */
@@ -59,7 +60,7 @@ function RoofPlaneMesh({ plane, lift, color, opacity }: { plane: RoofPlane; lift
     return g;
   }, [plane]);
   return (
-    <mesh geometry={geo} position={[0, lift, 0]} data-roof-plane={plane.id}>
+    <mesh geometry={geo} position={[0, lift, 0]} userData={{ roofPlane: plane.id }}>
       <meshStandardMaterial color={color} transparent={opacity < 1} opacity={opacity} side={THREE.DoubleSide} depthWrite={opacity >= 0.85} />
     </mesh>
   );
@@ -97,7 +98,7 @@ function TerraceSlab({ terrace, selected, onSelect }: { terrace: Terrace; select
 function MemberMesh({ member, selected, lift, onSelect }: { member: StructuralMember; selected: boolean; lift: number; onSelect: () => void }) {
   const boxes = useMemo(() => memberBoxes(member), [member]);
   const geos = useMemo(() => boxes.map((b) => new THREE.BoxGeometry(...b.size)), [boxes]);
-  const base = member.source === "user" ? "#8a6a43" : member.material?.startsWith("GL") ? "#c99a5b" : "#e0c28c";
+  const base = member.source === "user" || member.source === "terrace_roof" ? "#8a6a43" : member.source === "loft" ? "#b0895a" : member.material?.startsWith("GL") ? "#c99a5b" : "#e0c28c";
   return (
     <group position={[0, lift, 0]}>
       {boxes.map((b, i) => (
@@ -110,9 +111,27 @@ function MemberMesh({ member, selected, lift, onSelect }: { member: StructuralMe
   );
 }
 
+/** Parven / yläkerran lattialaatta (kulkuaukko reikänä). Valinta: ei omaa valintaa; välipohjapalkit ovat MemberMesh-osia. */
+function LoftSlab({ loft, lift }: { loft: LoftResult; lift: number }) {
+  const slab = useMemo(() => loftSlab(loft), [loft]);
+  const geo = useMemo(() => {
+    const shape = new THREE.Shape(slab.outer.map((p) => new THREE.Vector2(p.x * S, p.y * S)));
+    if (slab.hole && slab.hole.length >= 3) shape.holes.push(new THREE.Path(slab.hole.map((p) => new THREE.Vector2(p.x * S, p.y * S))));
+    const g = new THREE.ExtrudeGeometry(shape, { depth: slab.thickness_mm * S, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2); // (x, y, syvyys) -> (x, z, -y)
+    return g;
+  }, [slab]);
+  return (
+    <mesh geometry={geo} position={[0, (slab.top_z_mm - slab.thickness_mm) * S + lift, 0]} userData={{ loft: loft.loft_id }} receiveShadow>
+      <meshStandardMaterial color="#d9b98a" transparent opacity={0.85} side={THREE.DoubleSide} />
+      <lineSegments><edgesGeometry args={[geo]} /><lineBasicMaterial color="#6b4f2a" /></lineSegments>
+    </mesh>
+  );
+}
+
 function XJointMarker({ joint, height }: { joint: Joint; height: number }) {
   return (
-    <group position={[joint.position.x * S, 0, -joint.position.y * S]} data-x-joint={joint.id}>
+    <group position={[joint.position.x * S, 0, -joint.position.y * S]} userData={{ xJoint: joint.id }}>
       <mesh position={[0, height * S / 2, 0]}>
         <cylinderGeometry args={[0.05, 0.05, height * S + 0.2, 12]} />
         <meshStandardMaterial color="#c026d3" emissive="#701a75" />
@@ -214,6 +233,7 @@ export default function View3D({ exploded = false, view, human = false, dims = n
   const spanX = (Math.max(...ext.map((p) => p.x)) - Math.min(...ext.map((p) => p.x))) * S;
   // "aside": katto nostetaan 2,5 m ja siirretään rakennuksen leveyden + 1,5 m verran sivulle (metreinä, kolmen akselin ryhmäsiirto)
   const roofOffset: [number, number, number] = roofState === "aside" ? [spanX + 1.5, 2.5, 0] : [0, 0, 0];
+  const terraceRoof = terraceRoofGeometry(model);
   const logs = cutZ != null ? model.logs.filter((l) => l.origin.z < cutZ) : model.logs;
   return (
     <Canvas shadows frameloop={lowPower ? "demand" : "always"} dpr={lowPower ? [1, 1.5] : undefined} camera={{ position: [tx + camD * 0.6, camD * 0.5, tz + camD * 0.9], fov: 45, near: 0.1, far: 300 }}
@@ -240,9 +260,16 @@ export default function View3D({ exploded = false, view, human = false, dims = n
           <RoofLines lines={model.roof.lines} lift={liftRoof} />
         </group>
       )}
+      {roofState !== "off" && terraceRoof.planes.length > 0 && (
+        <group position={roofOffset}>
+          {terraceRoof.planes.map((p) => <RoofPlaneMesh key={p.id} plane={p} lift={liftRoof} color={roofHex ?? "#b45309"} opacity={roofChosen ? 0.92 : 0.38} />)}
+          <RoofLines lines={terraceRoof.lines} lift={liftRoof} />
+        </group>
+      )}
+      {model.loft && (cutZ == null || model.loft.floor_z_mm < cutZ) && <LoftSlab loft={model.loft} lift={exploded ? liftRoof * 0.5 : 0} />}
       {visibleMembers(model.structure, showStructure ?? storeStructure).map((m) => (
         <MemberMesh key={m.id} member={m} selected={selection?.kind === "member" && selection.id === m.id}
-          lift={exploded && m.source === "roof" ? liftRoof : 0} onSelect={() => select({ kind: "member", id: m.id })} />
+          lift={exploded && (m.source === "roof" || m.source === "terrace_roof") ? liftRoof : exploded && m.source === "loft" ? liftRoof * 0.5 : 0} onSelect={() => select({ kind: "member", id: m.id })} />
       ))}
       <FixturesAndOpenings3D model={model} selection={selection} select={select} hideOpenings={cutZ != null} />
       {spec.terraces.map((tr) => (

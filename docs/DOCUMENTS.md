@@ -1,8 +1,8 @@
-# Dokumentit: IFC-vienti ja alustava lupapiirustussarja (CLAUDE.md §10)
+# Dokumentit: IFC-vienti, lupapiirustussarja, seinäpiirustukset ja Excel (CLAUDE.md §5, §10)
 
-**Tila: toteutettu luonnostilassa (2026-12-13).** Molemmat ovat *suunnitteluvientejä*, eivät §9-valmistustiedostoja eivätkä
+**Tila: toteutettu luonnostilassa (2026-12-13).** Kaikki neljä (`model.ifc`, `permit-drawings.pdf`, `wall-drawings.pdf`, `materials.xlsx`) ovat *suunnitteluvientejä*, eivät §9-valmistustiedostoja eivätkä
 rakennuslupa-asiakirjoja. Ne eivät vaadi tuotantovapautusta (valmistustiedostojen portti ei koske niitä), mutta ne on leimattu
-luonnokseksi, niissä ei ole hintoja tai sisäisiä kustannuksia, ja ne vaativat JWT-kirjautumisen projektin organisaatiossa
+luonnokseksi, niissä ei ole sisäisiä kustannuksia muille kuin valmistajan owner/designer-roolille (hintoja vain `materials.xlsx`:ssä, asiakashinta), ja ne vaativat JWT-kirjautumisen projektin organisaatiossa
 (upotus- ja konfiguraattorisessioille ei ole vientireittejä). Reitit: `docs/API.md` "Suunnitteluviennit".
 
 ## model.ifc (IFC4)
@@ -39,8 +39,47 @@ luonnokseksi, niissä ei ole hintoja tai sisäisiä kustannuksia, ja ne vaativat
 - Rajoitukset: perustusta ei mallinneta; z = 0 on alimman hirren alapinta (ei tonttikorko); tehollinen nousukorkeus on simuloitu; ei energia-,
   palo-, LVIS- tai esteettömyysselvityksiä; kuntakohtaiset vaatimukset avoinna (OQ-DOC-001); sv/de ovat luonnoskäännöksiä.
 
+## wall-drawings.pdf (seinäpiirustukset ja hirsikaaviot)
+- Toteutus: `services/api/app/exports/wall_drawings.py` (reportlab, A3 vaaka, `invariant=1`, deterministinen); nimiö ja kehys jaettu
+  `permit_drawings._Sheets`-luokan kanssa (leimat vaihdettavissa). Kielet fi/en/sv/de (`pdf_glossary.json`, avaimet `wall.*`).
+- Sivut: jokaiselle seinälle (kerrosjärjestyksessä) yksi A3-sivu; jos seinän hirsiluettelo ei mahdu (~46 riviä), seinälle tulee
+  useampi sivu (piirros toistuu, luettelo jatkuu). Sivumäärä >= seinien määrä.
+- Sivun sisältö: seinän julkisivu hirsikerroksittain (vasen reuna = seinän alkupiste, ks. sivun huomautus); jokainen hirsi numeroituna
+  samalla numerolla kuin `logs.csv` ja `materials.xlsx`; päätykolmion hirret viistettyinä; aukot (tunnus, mitat, parapetti z);
+  liitokset ja nurkat (nurkkatyyppi + risteävä seinä, T-liitos, jatkos); työstöt punaisina merkintöinä (salvokset, reiät, sähkövaraus;
+  aukon katkaisu, päätykatkaisu ja päätykolmion viisto näkyvät muodossa); kerrosnumerot vasemmalla ja kerrosten yläreunan korko oikealla;
+  seinän korkeusmitta; mittaketjut (aukkojen paikat ja seinän pituus keskilinjalla); mittajana; seinäkohtainen hirsiluettelo (numero,
+  kerta, profiili, pituus, työstöt).
+- Nimiö: projekti, rakennus, piirustuslaji (Seinäpiirustus <seinä>), mittakaava (1:20…1:500, valitaan seinän koon mukaan), päiväys, versio
+  + `spec_hash`-lyhenne (8 merkkiä), tarkastusstatus (suunnitelman status + "tarkastamaton"), sivu x/y.
+- Leima: "LUONNOS – ei valmistuspiirustus" (punainen), kun `production_blocked` tai tehollinen nousukorkeus on simuloitu/puuttuu; muuten
+  "SUUNNITTELUPIIRUSTUS – EI VALMISTUSTIEDOSTO". Lisäksi sivulla huomautus simuloidusta nousukorkeudesta. Geometria on alustava
+  suorakulmainen hirsigeometria (§5); ei DXF/STEP-profiileja eikä konekohtaisia työstötietoja.
+- Ei hintoja eikä sisäisiä kustannuksia (sama sisältö kaikille rooleille). Ei tuotantovapautusporttia (D-021): suunnitteluvienti.
+
+## materials.xlsx (Excel-työkirja)
+- Toteutus: `services/api/app/exports/materials_xlsx.py` (openpyxl, riippuvuus `pyproject.toml`). Kielet fi/en/sv/de (avaimet `xlsx.*`).
+- Välilehdet: **Tiedot** (projekti, versio, `spec_hash`, päiväys, status, tuotannon esto, tehollinen nousukorkeus + status, hinnaston
+  esimerkkimerkintä, yleisö, leima "LUONNOS – esimerkki- ja simuloidut arvot"), **Hirsiluettelo** (1 rivi / hirsi: numero, id, kerros,
+  seinä, kerta, osa, profiili, pituus, alku, korkeus, tilavuus, paino, työstöt, liitokset, asennusjärjestys, QR; sisäinen kustannus vain
+  `can_see_internal`), **Katkaisusuunnitelma** (1 rivi / pala, kuten cutting.csv), **Materiaalit** (hirret profiileittain, ostettava /
+  nimellinen / todellinen tilavuus, hukka, hyödynnettävä ylijäämä, materiaalitase, terassi-, rakenne- ja kuullote/kate-rivit statuksineen),
+  **Rakenteet** (seinät tehollisine nousukorkeuksineen + statuksineen, katto, kantavat osat, ristikot, huoneet, terassit), **Aukot**,
+  **Kustannukset**.
+- Luottamusraja (D-011/SEC-038, sama kuin report.pdf): `ctx.can_see_internal` (valmistajan owner/designer) → sisäiset kustannusrivit, kate,
+  hirsikohtainen cost_eur ja katkaisun säästö €; muut (viewer, asiakasorganisaatio) → Kustannukset-välilehdellä vain asiakashinta (ilman
+  ALV / sis. ALV) ja Hirsiluettelossa ei kustannussaraketta. Esimerkkihinnat merkitty ("ESIMERKKIHINTA").
+- Deterministinen: kiinteä tekijä, luonti-/muokkausaika = vientipäivä, zip-jäsenten aikaleimat kiinteät. Merkkijonosolut tallennetaan
+  aina tekstinä (ei kaavoina; kaavainjektio estetty).
+- Ei tuotantovapautusporttia (suunnitteluvienti); ei valmistustiedosto.
+
 ## Testit
 `services/api/tests/test_permit_exports.py`: IFC-entiteetit, `ifcopenshell.validate`, geometrian ulottuma, `detail=logs`, sauna + tontti
 (IfcSite, TrueNorth, IfcSpace, sijoitus), PDF-sisältö (`pdftotext`/`pdfinfo`: sivumäärä, A3, nimiö, leima, mittakaavat, tunnusluvut), roolit
 (viewer, asiakasorganisaatio, toinen organisaatio 404, ei kirjautumista/sessiotunniste 401), ei julkisia reittejä, kirjaus kerran.
 Esimerkkien tallennus: `PERMIT_EXAMPLES_DIR=/polku/ pytest -k write_example`.
+
+`services/api/tests/test_wall_materials_exports.py` (wall-drawings.pdf ja materials.xlsx): sivumäärä >= seinät, nimiö, leima, hirsinumerot
+luettelossa, kielet, determinismi, usean sivun seinä; xlsx: välilehdet, rivimäärä = hirret, katkaisurivit, sisäiset kustannukset eivät näy
+viewerille/asiakasorganisaatiolle, kaavainjektio, roolit, toinen organisaatio 404, ei kirjautumista 401, kirjaus kerran.
+Esimerkit: `PERMIT_EXAMPLES_DIR=/polku/ pytest -k write_wall_material`.

@@ -157,6 +157,14 @@ def P_PITCH(default: float = 30, lo: float = 10, hi: float = 45) -> TemplatePara
     return _num("roof_pitch_deg", "Kattokaltevuus", default, lo, hi, unit="deg")
 
 
+# schema 1.6: terassin katos (lisätään automaattisesti malleihin, joissa on terassiparametri) ja parvi
+P_TERRACE_ROOF = TemplateParam("terrace_roof", "Terassin katos", "choice", "none",
+                               choices=("none", "extension", "shed", "gable"))
+P_LOFT = TemplateParam("loft", "Parvi", "choice", "yes", choices=("yes", "no"))
+P_KNEE = TemplateParam("knee_wall_mm", "Polviseinä (ulkoseinien korotus parven kohdalla)", "number", 0, 0, 1200,
+                       step=100)
+
+
 def P_HEIGHT(default: float = 2600, lo: float = 2200, hi: float = 3200) -> TemplateParam:
     return _num("target_wall_height_mm", "Tavoiteseinäkorkeus", default, lo, hi)
 
@@ -1059,10 +1067,34 @@ def _villa_grid(p: dict, b: Builder, *, west_bedrooms: int) -> None:
 
 
 def _villa_loft(p: dict, b: Builder) -> None:
-    """Hirsihuvila korkealla harjalla (vertailu: Smartia Suvanto 50/89, Saana 66, Suvanto 100). Moottori ei tue
-    parvea (yksi kerros), joten parvi on vain tilavaraus korkean harjan alla (OQ-TPL-006). XL: toinen makuuhuone
-    länsipäädyssä."""
+    """Hirsihuvila korkealla harjalla (vertailu: Smartia Suvanto 50/89, Saana 66, Suvanto 100). XL: toinen
+    makuuhuone länsipäädyssä. Parvi (schema 1.6, oletus kyllä) itäpään kylpyhuoneen ja makuuhuoneen yllä: syvyys =
+    itäsarakkeen leveys + väliseinä, tikkaat olohuoneen puolelle, kaide avoimelle reunalle; valinnainen polviseinä.
+    Parven päätyikkuna itäpäätyyn, jos se mahtuu päätykolmioon. Luonnos (OQ-TPL-006, OQ-LOFT-001…006)."""
     _villa_grid(p, b, west_bedrooms=1 if p.get("size") in ("L", "XL") else 0)
+    knee = float(p.get("knee_wall_mm") or 0)
+    if knee > 0:
+        b.tool("set_knee_wall", {"knee_wall_mm": knee})
+    if p.get("loft", "yes") != "yes":
+        return
+    depth = round(float(p["bedroom_width_mm"]) + b.ti, 1)
+    b.tool("set_loft", {"kind": "loft", "side": "end", "depth_mm": depth, "access_kind": "ladder"})
+    from .validate import prepare
+    prep = prepare(b.spec, b.lib)
+    res = prep.loft.result if prep.loft is not None else None
+    if res is None:                                   # pragma: no cover - parvi muodostuu aina päärungolle
+        return
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    sill = round(res.floor_z_mm + 600.0, 1)           # luonnos: parven päätyikkunan alareuna 600 mm lattiasta
+    from .ops import ToolError
+    try:
+        b.window("O8", "y", x1, (Y0 + Y1) / 2, 800, 800, sill)
+        b.notes.append(f"parven päätyikkuna O8 (800 × 800, alareuna {sill:.0f} mm) itäpäädyn päätykolmiossa")
+    except ToolError:
+        b.notes.append("parven päätyikkuna ei mahdu itäpäädyn päätykolmioon (kattokulma / syvyys)")
+    if res.usable_area_m2 is not None:
+        b.notes.append(f"parvi {res.gross_area_m2:.1f} m², vapaa korkeus ≥ 1,5 m: {res.usable_area_m2:.1f} m² "
+                       "(luonnos)")
 
 
 def _leisure_home(p: dict, b: Builder) -> None:
@@ -1290,8 +1322,8 @@ TEMPLATES: dict[str, Template] = {t.id: t for t in [
     Template(
         "pihasauna-panoraama", "Pihasauna panoraamaikkunalla ja pikkutuvalla",
         "Pulpettikattoinen pihasauna: löylyhuone (kiuas, laude) ja leveä panoraamaikkuna etuseinässä lauteen "
-        "yläpuolella; isommissa koissa pikkutupa/pukuhuone. Korkea räystäs etusivulla. Terassi valinnainen (kattamaton "
-        "taso; katettua terassia ei mallinneta). Kokovariantit S–L (johdetut luonnosmitat).", "sauna",
+        "yläpuolella; isommissa koissa pikkutupa/pukuhuone. Korkea räystäs etusivulla. Terassi valinnainen; katos "
+        "valittavissa (terrace_roof). Kokovariantit S–L (johdetut luonnosmitat).", "sauna",
         (P_SIZE(V_PANORAMA, "L"),
          _num("width_mm", "Leveys (ulkomitta)", _vdef(V_PANORAMA, "L").width_mm, 3000, 6000),
          _num("depth_mm", "Syvyys (ulkomitta)", _vdef(V_PANORAMA, "L").depth_mm, 2400, 3200),
@@ -1324,21 +1356,22 @@ TEMPLATES: dict[str, Template] = {t.id: t for t in [
                   f"Saaga-pihasaunoja (20–29,8 m²), {REF_SMARTIA}. Runkosyvyys oletettu.",
         variants=V_LOUNGE),
     Template(
-        "hirsihuvila-parvi", "Hirsihuvila korkealla harjalla (parvivaraus)",
-        "Hirsihuvila: olohuone ja keittiö, kylpyhuone ja makuuhuone; isommissa koissa toinen makuuhuone. Jyrkkä "
-        "harjakatto varaa tilan parvelle, mutta parvea ei mallinneta (moottori tukee yhtä kerrosta). Terassi "
-        "etusivulla. Kokovariantit S–XL (johdetut luonnosmitat).", "cottage",
+        "hirsihuvila-parvi", "Hirsihuvila parvella",
+        "Hirsihuvila: olohuone ja keittiö, kylpyhuone ja makuuhuone; isommissa koissa toinen makuuhuone. Jyrkän "
+        "harjakaton alla parvi itäpään yllä (välipohjapalkit, kaide, tikkaat, päätyikkuna; vapaan korkeuden alueet "
+        "lasketaan), valinnainen polviseinä. Terassi etusivulla. Kokovariantit S–XL (johdetut luonnosmitat).",
+        "cottage",
         (P_SIZE(V_VILLA, "M"),
          _num("width_mm", "Leveys (ulkomitta)", _vdef(V_VILLA, "M").width_mm, 6200, 11000),
          _num("depth_mm", "Syvyys (ulkomitta)", _vdef(V_VILLA, "M").depth_mm, 4800, 7200),
          _num("bedroom_width_mm", "Makuuhuoneen sisäleveys", 2600, 2200, 3600), P_BATH_DEPTH,
          P_TERRACE(2000, hi=3500), P_HEIGHT(2700, 2400, 3200), P_PITCH(38, 25, 45), P_ROOF("gable", ("gable",)),
-         P_PROFILE),
+         P_PROFILE, P_LOFT, P_KNEE),
         ("Olohuone ja keittiö", "Kylpyhuone", "Makuuhuone"), _villa_loft,
-        features=("kylpyhuone", "makuuhuone", "parvivaraus", "terassi"), roof_structure="rafters",
+        features=("kylpyhuone", "makuuhuone", "parvi", "terassi"), roof_structure="rafters",
         reference="Vastaa kokoluokaltaan Smartian hirsihuviloita Suvanto 50 parvella (32 m²), Saana 66 parvella "
                   "(42,6 m²), Suvanto 89 parvella (55,5 m²) ja Suvanto 100 (62,5 m²; parvesta ei tietoa), "
-                  f"{REF_SMARTIA}. Runkosyvyys, huonejako ja kattokulma oletettuja; parvea ei mallinneta.",
+                  f"{REF_SMARTIA}. Runkosyvyys, huonejako, kattokulma ja parven syvyys oletettuja.",
         variants=V_VILLA),
     Template(
         "minisauna", "Minisauna",
@@ -1380,7 +1413,7 @@ TEMPLATES: dict[str, Template] = {t.id: t for t in [
     Template(
         "vapaa-ajan-asunto-3mh", "Vapaa-ajan asunto, kolme makuuhuonetta",
         "Vapaa-ajan asunto tai pihamökki: olohuone ja keittiö, kolme makuuhuonetta ja kylpyhuone; terassi tai "
-        "veranta etusivulla (kattamaton taso). Keittiökalusteita ei mallinneta. Kokovariantit S–L (johdetut "
+        "veranta etusivulla (katos valittavissa, terrace_roof). Keittiökalusteita ei mallinneta. Kokovariantit S–L (johdetut "
         "luonnosmitat).", "cottage",
         (P_SIZE(V_LEISURE, "M"),
          _num("width_mm", "Leveys (ulkomitta)", _vdef(V_LEISURE, "M").width_mm, 9700, 12000),
@@ -1404,6 +1437,11 @@ UNSUPPORTED_TEMPLATES = [
                "monikulmaisen kodan seinät, viistonurkat ja aumakatto puuttuvat. Ei mallina ennen vinojen seinien "
                "tukea."},
 ]
+
+# schema 1.6: terassikatos-valinta kaikkiin malleihin, joilla on terassiparametri (oletus none = ennallaan)
+for _t in list(TEMPLATES.values()):
+    if any(_p.name == "terrace_depth_mm" for _p in _t.params) and not any(_p.name == "terrace_roof" for _p in _t.params):
+        object.__setattr__(_t, "params", _t.params + (P_TERRACE_ROOF,))
 
 TEMPLATE_IDS = tuple(TEMPLATES)
 
@@ -1474,6 +1512,26 @@ def resolve_params(t: Template, given: dict[str, Any], lib: Library) -> dict[str
     return out
 
 
+def _apply_terrace_roof(b: Builder, p: dict) -> None:
+    """Terassin katos (schema 1.6) pohjamallin terasseille. Lappeen jatke vain, jos terassi on kaltevan katon
+    räystässivulla; muuten oma pulpetti (huomautus)."""
+    kind = p.get("terrace_roof") or "none"
+    if kind == "none":
+        return
+    if not b.spec.terraces:
+        b.notes.append("terassin katosta ei lisätty: mallissa ei ole terassia (terassin syvyys 0)")
+        return
+    from .ops import ToolError
+    for tr in b.spec.terraces:
+        try:
+            b.tool("set_terrace_roof", {"terrace_id": tr.id, "type": kind})
+        except ToolError:
+            if kind != "extension":
+                raise
+            b.tool("set_terrace_roof", {"terrace_id": tr.id, "type": "shed"})
+            b.notes.append(f"terassin {tr.id} katos tehtiin omana pulpettina (lappeen jatke ei mahdollinen)")
+
+
 def instantiate(template_id: str, given: dict[str, Any], base: BuildingSpec, lib: Library,
                 run: Callable[[BuildingSpec, str, dict], BuildingSpec], name: Optional[str] = None
                 ) -> tuple[BuildingSpec, str, list[str]]:
@@ -1487,6 +1545,7 @@ def instantiate(template_id: str, given: dict[str, Any], base: BuildingSpec, lib
     b = Builder(base, lib, run)
     b.heater_explicit = given.get("heater_type") is not None
     t.build(p, b)
+    _apply_terrace_roof(b, p)
     used = {k: v for k, v in p.items() if not k.startswith("_")}
     summary = (f"Luotiin pohjamallista {t.name} ({t.id}): "
                + ", ".join(f"{k} {v:g}" if isinstance(v, float) else f"{k} {v}" for k, v in used.items()) + ".")

@@ -427,6 +427,27 @@
     "product": "Aluskate Roofproof 60 m² kondenssisuoja (56,90 €/rulla)",
     "note": "Vähittäishinta muunnettu alv 0 %:ksi olettaen, että verkkokaupan hinta sisältää ALV 25,5 % (kuluttajahinta; tarkista). Ei sopimushinta. Vaihtoehto Rankka 60 m² 99,00 €/rulla."
    }
+  },
+  "misc": {
+   "_note": "ESIMERKKIHINTOJA (schema 1.6: parvi ja terassikatos). EIVÄT Vaaran tai minkään toimittajan hintoja; vahvistettava (OQ-LOFT-005).",
+   "loft_flooring": {
+    "price": 35.0,
+    "unit": "m2",
+    "is_example": true,
+    "_note": "ESIMERKKI – parven lattialaudoitus vasojen päällä (asennettuna, luonnos)"
+   },
+   "loft_railing": {
+    "price": 120.0,
+    "unit": "jm",
+    "is_example": true,
+    "_note": "ESIMERKKI – parven puukaide (luonnos)"
+   },
+   "terrace_roof_cover": {
+    "price": 42.0,
+    "unit": "m2",
+    "is_example": true,
+    "_note": "ESIMERKKI – terassikatoksen kate, aluskate ja ruoteet (= items.roof_cladding_example)"
+   }
   }
  }
 }

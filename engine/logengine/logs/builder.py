@@ -268,6 +268,25 @@ def build_floor(spec: BuildingSpec, fp: FloorPrep, lib: Library, params: LogRule
                                                 f"{fmt_mm(params.min_log_segment_mm)} mm).", entity_id=log_id))
                 built.append(BuiltLog((r1(z0), floor_index, g.index, r1(a), slot.index, seg_no), log))
 
+        def split_by_openings(course: int, a: float, b: float, lt: Tag, rt: Tag, z0: float, z1: float,
+                              counter: list[int]) -> list[tuple[float, float, Tag, Tag]]:
+            """Päätykolmio-/pulpettikerran kappaleet: aukot (schema 1.6, päätyikkunat) katkaisevat kerran. Ilman
+            päätyaukkoja sama kuin make_pieces (aiemmat mallit ennallaan)."""
+            blocked = sorted(
+                (r1(o.offset_mm), r1(o.offset_mm + o.width_mm), o.id) for o in openings
+                if _overlap(z0, z1, o.sill_mm, o.sill_mm + o.height_mm + params.opening_top_allowance_mm) > EPS
+                and _overlap(a, b, o.offset_mm, o.offset_mm + o.width_mm) > EPS)
+            out: list[tuple[float, float, Tag, Tag]] = []
+            cur, ltag = a, lt
+            for lo, hi, oid in blocked:
+                if lo - cur > EPS:
+                    out += make_pieces(course, cur, lo, ltag, Tag("opening", oid), counter)
+                cur = max(cur, hi)
+                ltag = Tag("opening", oid)
+            if b - cur > EPS:
+                out += make_pieces(course, cur, b, ltag, rt, counter)
+            return out
+
         # --- seinän suorakaiteen muotoiset kerrat
         for slot in lay.slots:
             z0, z1 = slot.z_bottom, slot.z_bottom + slot.eff_height
@@ -308,7 +327,8 @@ def build_floor(spec: BuildingSpec, fp: FloorPrep, lib: Library, params: LogRule
                         idx = base_idx + j
                         slot = CourseSlot(idx, zb, min(H, cap - zb), h, "full")
                         counter = sp_count.setdefault(idx, [0])
-                        pieces = make_pieces(idx, r1(sl), r1(sr), Tag("shed_raise"), Tag("shed_raise"), counter)
+                        pieces = split_by_openings(idx, r1(sl), r1(sr), Tag("shed_raise"), Tag("shed_raise"), zb,
+                                                   zb + slot.eff_height, counter)
                         emit(slot, pieces, None, next_seg.get(idx, 1))
                         next_seg[idx] = next_seg.get(idx, 1) + len(pieces)
                         j += 1
@@ -331,7 +351,7 @@ def build_floor(spec: BuildingSpec, fp: FloorPrep, lib: Library, params: LogRule
                     counter = sp_count.setdefault(idx, [0])
                     lt = Tag("roof") if reg.slope_left else Tag("shed_abut")
                     rt = Tag("roof") if reg.slope_right else Tag("shed_abut")
-                    pieces = make_pieces(idx, a, b, lt, rt, counter)
+                    pieces = split_by_openings(idx, a, b, lt, rt, zb, zb + slot.eff_height, counter)
                     emit(slot, pieces, gc, next_seg.get(idx, 1))
                     next_seg[idx] = next_seg.get(idx, 1) + len(pieces)
                     j += 1

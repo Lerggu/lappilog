@@ -2,7 +2,7 @@
 import { fmtNumber, t } from "@/i18n";
 import { useState, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
-import { allOpenings, allWalls, fmtMm, profileWidth, wallLength } from "@/lib/geometry";
+import { allOpenings, allWalls, fmtM2, fmtMm, profileWidth, wallLength } from "@/lib/geometry";
 import { addOpening, removeOpening, setCornerType, setLock, setLogProfile, updateDimensions, updateOpening, type ToolCall } from "@/lib/tools";
 import { CORNER_OPTIONS, cornerGlyph } from "@/lib/corners";
 import { NumField } from "./ui";
@@ -11,6 +11,7 @@ import { FinishSection, RoofMaterialSection } from "./FinishRoof";
 import { issueHint, issueSelection, issueTitle } from "@/lib/issues";
 import { CostsView, FinishQuantities, CuttingPlanView } from "./Materials";
 import { MemberEditor, StructureSection } from "./StructurePanel";
+import { LoftSection } from "./LoftPanel";
 import { NewBuildingSection, RoofSection, RoomsSection, TerraceEditor, TerracesSection } from "./PhaseTwoPanels";
 import { removeWall, removeWallMessage } from "@/lib/tools";
 import type { CornerType, Issue } from "@/types";
@@ -257,6 +258,7 @@ export default function RightPanel() {
       <Section title={`${t("tab.roof")} (${model.roof ? t("right.planes", { n: model.roof.planes.length }) : "–"})`}><RoofSection /></Section>
       <Section title={t("struct.title")}><StructureSection /></Section>
       <Section title={t("right.roofing")}><RoofMaterialSection /></Section>
+      <Section title={model.loft ? `${t("loft.section")} (${fmtM2(model.loft.gross_area_m2)})` : t("loft.section")} open={!!model.loft}><LoftSection /></Section>
       <Section title={`${t("right.rooms")} (${model.rooms.length})`}><RoomsSection /></Section>
       <Section title={`${t("right.fixtures")} (${model.fixtures?.length ?? 0})`}><FixturesSection /></Section>
       <Section title={t("right.finish")}><FinishSection /></Section>

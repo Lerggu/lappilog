@@ -24,6 +24,8 @@ DESIGN_TOOLS = frozenset({
     "create_from_template",
     # Kantavat rakenteet (schema 1.4, docs/GEOMETRY_ENGINE.md "Kantavat rakenteet"): luonnos, ei rakennelaskentaa.
     "set_roof_structure", "add_column", "add_beam", "update_structural_member", "remove_structural_member",
+    # Parvi, polviseinä ja terassikatos (schema 1.6, docs/GEOMETRY_ENGINE.md "Parvi ja 1,5-kerros"): luonnos.
+    "set_loft", "remove_loft", "set_knee_wall", "set_terrace_roof",
     # Tontti (schema 1.5): AI saa ehdottaa sijoittelua ja muita rakennuksia (massamalleja), ei tontin tietoja.
     "place_building", "add_site_building", "update_site_building", "remove_site_building",
 })

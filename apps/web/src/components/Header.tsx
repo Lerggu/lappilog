@@ -33,6 +33,12 @@ export default function Header() {
         {!mock && projectId && (
           <button className="border rounded px-2 py-0.5 text-sm" title={t("header.ifc_title")} data-testid="export-ifc" onClick={() => downloadExport(backend.exportUrl(projectId, "model.ifc"), t("header.ifc_file")).catch(() => {})}>{t("header.ifc")}</button>
         )}
+        {!mock && projectId && (
+          <button className="border rounded px-2 py-0.5 text-sm" title={t("header.wall_title")} data-testid="export-wall-drawings" onClick={() => downloadExport(backend.exportUrl(projectId, "wall-drawings.pdf"), t("header.wall_file")).catch(() => {})}>{t("header.wall_pdf")}</button>
+        )}
+        {!mock && projectId && (
+          <button className="border rounded px-2 py-0.5 text-sm" title={t("header.xlsx_title")} data-testid="export-materials-xlsx" onClick={() => downloadExport(backend.exportUrl(projectId, "materials.xlsx"), t("header.xlsx_file")).catch(() => {})}>{t("header.xlsx")}</button>
+        )}
       </div>
       {model?.production_blocked && (
         <div className="basis-full text-sm bg-orange-100 border border-orange-400 text-orange-900 rounded px-2 py-1 font-medium">

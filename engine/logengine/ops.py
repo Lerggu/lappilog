@@ -35,7 +35,8 @@ from .fittings import FIXTURE_PARAMS
 from .library import load_library
 from .countries import get_country, ground_snow_load_source, ground_snow_load_values
 from .model import (Beam, BuildingSpec, Column, CornerType, DesignStatus, DoorProduct, Finish, Fixture, FixtureKind,
-                    Floor, Footprint, FootprintShape, Issue, Library, Opening, OpeningKind, Point2, Roof,
+                    Floor, Footprint, FootprintShape, Issue, Library, Loft, LoftAccess, Opening, OpeningKind, Point2, Roof,
+                    TerraceRoof,
                     RoofingProduct, RoofStructure, RoofStructureSystem, RoofType, RoofWing, Room, Severity, Terrace,
                     Wall, WallKind, WindowProduct, SITE_COORD_MAX, DataStatus, Site, SiteArea, SiteBuilding, Terrain,
                     TerrainPoint)
@@ -283,7 +284,7 @@ class _OpeningBase(_A):
 class AddWindowArgs(_OpeningBase):
     width_mm: float = Field(1200, ge=200, le=6000)
     height_mm: float = Field(1200, ge=200, le=3000)
-    sill_mm: float = Field(900, ge=0, le=3000, description="Alareunan korkeus z=0:sta")
+    sill_mm: float = Field(900, ge=0, le=8000, description="Alareunan korkeus z=0:sta (yli seinän yläpinnan vain parven/yläkerran päätyikkunalle, schema 1.6)")
 
 
 class AddDoorArgs(_OpeningBase):
@@ -302,7 +303,7 @@ class UpdateOpeningArgs(_A):
     opening_id: str
     width_mm: Optional[float] = Field(None, ge=200, le=6000)
     height_mm: Optional[float] = Field(None, ge=200, le=3000)
-    sill_mm: Optional[float] = Field(None, ge=0, le=3000)
+    sill_mm: Optional[float] = Field(None, ge=0, le=8000)
     offset_mm: Optional[float] = Field(None, ge=0, le=30000)
     product_ref: Optional[str] = Field(None, max_length=100)
 
@@ -599,6 +600,65 @@ class RemoveStructuralMemberArgs(_A):
     member_id: str = Field(min_length=1, max_length=40)
 
 
+# ------------------------------------------------------------------ argumenttimallit: parvi, polviseinä, katos (1.6)
+
+class LoftAccessArgs(_A):
+    kind: Literal["ladder", "stair"] = Field("ladder", description="ladder = tikkaat, stair = porras")
+    x_mm: Coord = Field(description="Kulkuaukon (varauksen) keskipiste x, mm")
+    y_mm: Coord = Field(description="Keskipiste y, mm")
+    size_x_mm: float = Field(gt=0, le=6000, description="Varauksen mitta x-suunnassa, mm")
+    size_y_mm: float = Field(gt=0, le=6000, description="Varauksen mitta y-suunnassa, mm")
+
+
+class LoftRoomArgs(_A):
+    id: Optional[str] = _id_field()
+    name: str = Field(min_length=1, max_length=100)
+    function: Optional[str] = Field(None, max_length=60)
+    polygon: list[P2] = Field(min_length=3, max_length=64, description="Sisäpinnan monikulmio parven tasolla, mm")
+
+
+class SetLoftArgs(_A):
+    kind: Optional[Literal["loft", "half_storey"]] = Field(None, description=(
+        "loft = parvi osalle pohja-alaa (avoin reuna + kaide), half_storey = 1,5-kerroksen yläkerta koko sisäalalle"))
+    side: Optional[Literal["start", "end", "full"]] = Field(None, description=(
+        "Parven paikka harjan suunnassa: start = pienemmän koordinaatin pääty, end = suuremman, full = koko sisäala"))
+    depth_mm: Optional[float] = Field(None, ge=600, le=30000, description="Parven syvyys päätyseinän sisäpinnasta, mm")
+    floor_z_mm: Optional[float] = Field(None, gt=0, le=10000, description=(
+        "Parven lattiapinnan korko z=0:sta, mm; puuttuva = alakerran seinäkorkeus + lattiarakenne"))
+    joist_section: Optional[_SectionRef] = Field(None, description="Välipohjapalkit (rakennekirjasto, uses joist)")
+    joist_spacing_mm: Optional[float] = Field(None, ge=300, le=1200)
+    floor_build_up_mm: Optional[float] = Field(None, ge=0, le=500)
+    roof_build_up_mm: Optional[float] = Field(None, ge=0, le=1000)
+    railing: Optional[bool] = Field(None, description="Kaide parven avoimille reunoille (oletus true)")
+    railing_height_mm: Optional[float] = Field(None, ge=600, le=1500)
+    access_kind: Optional[Literal["ladder", "stair", "none"]] = Field(None, description=(
+        "Kulku parvelle automaattisella sijoituksella (avoimen reunan keskelle / porrasaukko); none poistaa"))
+    access: Optional[LoftAccessArgs] = Field(None, description="Kulkuaukko tarkasti (ohittaa access_kind-sijoituksen)")
+    rooms: Optional[list[LoftRoomArgs]] = Field(None, max_length=12, description="Parven / yläkerran huoneet (korvaa)")
+
+
+class SetKneeWallArgs(_A):
+    knee_wall_mm: Optional[float] = Field(description=(
+        "Polviseinä: ulkoseinien korotus alakerran tavoiteseinäkorkeuden yläpuolelle, mm (0–2500); 0 tai null poistaa"),
+        ge=0, le=2500)
+
+
+class SetTerraceRoofArgs(_A):
+    terrace_id: str = Field(min_length=1, max_length=40)
+    type: Literal["extension", "shed", "gable", "none"] = Field(description=(
+        "extension = päärakennuksen lappeen jatke (vain räystässivulla), shed = oma pulpetti, gable = oma harja, "
+        "none = poistaa katoksen"))
+    pitch_deg: Optional[float] = Field(None, gt=0, lt=60, description="Kaltevuus; puuttuva = oletus (ei extension)")
+    overhang_mm: Optional[float] = Field(None, ge=0, le=1500)
+    eave_z_mm: Optional[float] = Field(None, gt=0, le=10000, description=(
+        "Kiinnityskorko seinällä (pulpetin korkea reuna / harjakatoksen räystäslinja), mm; puuttuva = automaattinen"))
+    post_section: Optional[_SectionRef] = None
+    beam_section: Optional[_SectionRef] = None
+    rafter_section: Optional[_SectionRef] = None
+    post_spacing_mm: Optional[float] = Field(None, ge=600, le=6000)
+    rafter_spacing_mm: Optional[float] = Field(None, ge=300, le=1500)
+
+
 # ------------------------------------------------------------------ argumenttimallit: pohjamallit
 
 class ListTemplatesArgs(_A):
@@ -630,6 +690,11 @@ class CreateFromTemplateArgs(_A):
     own_entrance: Optional[Literal["no", "yes"]] = Field(None, description="Pesu-/kylpytuvan oma sisäänkäynti ulkoa")
     panorama_width_mm: Optional[float] = Field(None, ge=500, le=6000, description="Panoraamaikkunan leveys, mm")
     bath_depth_mm: Optional[float] = Field(None, ge=500, le=10000, description="Kylpyhuoneen sisäsyvyys, mm")
+    # schema 1.6
+    terrace_roof: Optional[Literal["none", "extension", "shed", "gable"]] = Field(None, description=(
+        "Terassin katos (mallit, joilla terassi): extension = katon jatke (räystässivulla), shed, gable, none"))
+    loft: Optional[Literal["yes", "no"]] = Field(None, description="Parvi (hirsihuvila-parvi)")
+    knee_wall_mm: Optional[float] = Field(None, ge=0, le=2500, description="Polviseinä, mm (hirsihuvila-parvi)")
 
 
 def _describe_template_limits() -> None:
@@ -1112,6 +1177,13 @@ def _locked_hits(old: BuildingSpec, new: BuildingSpec, paths: list[str]) -> list
                 why = f"aukon seinä {sorted(walls)[0]} on lukittu"
         if why is None and old.roof.locked and (p == "roof" or p.startswith("roof.")):
             why = "katto on lukittu"
+        if why is None and old.loft is not None and old.loft.locked and (p == "loft" or p.startswith("loft.")):
+            why = "parvi on lukittu"
+        if why is None and ".roof" in p and p.startswith("terraces["):
+            tid = p[len("terraces["):].split("]", 1)[0]
+            tt = next((x for x in old.terraces if x.id == tid), None)
+            if tt is not None and tt.roof is not None and tt.roof.locked:
+                why = f"terassin {tid} katos on lukittu"
         if why is None:
             for lf in old.locked_fields:
                 if _path_matches(lf, p):
@@ -1156,6 +1228,9 @@ def _t_create_building(s: BuildingSpec, a: CreateBuildingArgs, lib: Library, ctx
         walls.append(Wall(id=f"W{i}", start=Point2(x=_r(x0), y=_r(y0)), end=Point2(x=_r(x1), y=_r(y1)), profile_id=pid))
     s.floors = [Floor(id="F0", level=0, walls=walls)]
     s.terraces = []
+    if s.loft is not None or s.knee_wall_mm is not None:
+        notes.append("parvi ja polviseinä poistettiin")
+        s.loft, s.knee_wall_mm = None, None
     if s.columns or s.beams:
         notes.append(f"pilarit ja palkit ({len(s.columns) + len(s.beams)} kpl) poistettiin")
         s.columns, s.beams = [], []
@@ -2155,6 +2230,189 @@ def _t_set_roof_structure(s: BuildingSpec, a: SetRoofStructureArgs, lib: Library
     return msg + " Ei rakennelaskentaa: vaatii rakennesuunnittelijan mitoituksen."
 
 
+# ------------------------------------------------------------------ parvi, polviseinä ja terassikatos (schema 1.6)
+
+# Kulkuvarausten LUONNOSmitat (simuloitu, ei määräysarvoja; OQ-LOFT-003): (leveys avoimen reunan suunnassa, pituus)
+LADDER_RESERVATION_MM = (600.0, 1200.0)
+STAIR_RESERVATION_MM = (1000.0, 2800.0)
+HATCH_RESERVATION_MM = (700.0, 1000.0)
+_LOFT_KIND_FI = {"loft": "parvi", "half_storey": "1,5-kerroksen yläkerta"}
+
+
+def _frame_of(s: BuildingSpec, lib: Library) -> tuple[str, float, float, float, float]:
+    from .loft import interior_frame
+    prep = prepare(s, lib)
+    fr = interior_frame(s, prep.floors, prep.roof)
+    if fr is None:
+        raise ToolError("VALIDATION_ERROR", "Parvea ei voi lisätä: rakennuksella ei ole ulkoseinien muodostamaa "
+                                            "päärunkoa (luo ensin rakennus).")
+    if prep.roof is None or prep.roof.result is None:
+        raise ToolError("VALIDATION_ERROR", "Parvea ei voi lisätä: katon geometriaa ei muodostettu (ks. katon "
+                                            "varoitukset); parven vapaa korkeus lasketaan katosta.")
+    return fr
+
+
+def _auto_access(kind: str, loft_kind: str, side: str, fr: tuple[str, float, float, float, float], u0: float,
+                 u1: float) -> Optional[LoftAccess]:
+    axis, U0, U1, V0, V1 = fr
+    vm = (V0 + V1) / 2
+    if kind == "none":
+        return None
+    if side != "full":
+        edge, sgn = (u1, 1.0) if side == "start" else (u0, -1.0)
+        w, ln = LADDER_RESERVATION_MM if kind == "ladder" else STAIR_RESERVATION_MM
+        uc, vc, su, sv = edge + sgn * ln / 2, vm, ln, w      # varaus avoimen reunan edessä (alakerrassa)
+    else:
+        w, ln = HATCH_RESERVATION_MM if kind == "ladder" else STAIR_RESERVATION_MM
+        uc, vc, su, sv = U0 + ln / 2, V0 + w / 2, ln, w      # aukko päätyseinän ja räystässeinän nurkkaan
+    x, y = (uc, vc) if axis == "x" else (vc, uc)
+    sx, sy = (su, sv) if axis == "x" else (sv, su)
+    return LoftAccess(kind=kind, x_mm=_r(x), y_mm=_r(y), size_x_mm=_r(sx), size_y_mm=_r(sy))
+
+
+def _t_set_loft(s: BuildingSpec, a: SetLoftArgs, lib: Library, ctx: dict) -> str:
+    fr = _frame_of(s, lib)
+    axis, U0, U1, V0, V1 = fr
+    cur = s.loft
+    given = a.model_fields_set
+    base = cur.model_copy(deep=True) if cur is not None else Loft()
+    upd: dict[str, Any] = {}
+    for k in ("kind", "side", "depth_mm", "floor_z_mm", "joist_section", "joist_spacing_mm", "floor_build_up_mm",
+              "roof_build_up_mm", "railing", "railing_height_mm"):
+        if k in given:
+            v = getattr(a, k)
+            if v is None and k in ("kind", "side", "railing"):
+                v = Loft.model_fields[k].default
+            upd[k] = v
+    if "kind" in given and a.kind == "half_storey" and "side" not in given:
+        upd["side"] = "full"
+    if "kind" in given and a.kind == "loft" and "side" not in given and base.side == "full":
+        upd["side"] = "start"
+    new = base.model_copy(update=upd)
+    length = U1 - U0
+    if new.side == "full":
+        if "depth_mm" in given and a.depth_mm is not None:
+            raise ToolError("VALIDATION_ERROR", "Syvyyttä ei anneta, kun parvi kattaa koko sisäalan (side: full); "
+                                                "valitse side start tai end.",
+                            details=[{"loc": ["depth_mm"], "type": "not_allowed"}])
+        new = new.model_copy(update={"depth_mm": None})
+    else:
+        if new.depth_mm is None:
+            new = new.model_copy(update={"depth_mm": _r(max(1200.0, min(length - 600.0, round(length * 0.4 / 100) * 100)))})
+        if new.depth_mm > length - TOL:
+            raise ToolError("VALIDATION_ERROR",
+                            f"Parven syvyys {_fmt(new.depth_mm)} mm ylittää rakennuksen sisäpituuden harjan suunnassa "
+                            f"({_fmt(length)} mm); käytä side: full (koko sisäala).",
+                            details=[{"loc": ["depth_mm"], "type": "too_deep"}])
+    if new.joist_section is not None:
+        _check_section(lib, new.joist_section, ("joist",), "Välipohjapalkit", "joist_section")
+    u0, u1 = (U0, U1) if new.side == "full" else ((U0, U0 + new.depth_mm) if new.side == "start"
+                                                  else (U1 - new.depth_mm, U1))
+    reposition = ("side" in given or "kind" in given or "depth_mm" in given) and cur is not None and \
+        cur.access is not None and "access" not in given and "access_kind" not in given
+    if "access" in given:
+        new = new.model_copy(update={"access": LoftAccess(**a.access.model_dump()) if a.access else None})
+    elif "access_kind" in given or cur is None or reposition:
+        kind = a.access_kind or (cur.access.kind if cur is not None and cur.access is not None else
+                                 ("stair" if new.kind == "half_storey" else "ladder"))
+        new = new.model_copy(update={"access": _auto_access(kind, new.kind, new.side, fr, u0, u1)})
+    if "rooms" in given:
+        rooms = []
+        used = {r.id for r in (a.rooms or []) if r.id}
+        n = 0
+        rx0, rx1 = (u0, u1) if axis == "x" else (V0, V1)
+        ry0, ry1 = (V0, V1) if axis == "x" else (u0, u1)
+        for r in a.rooms or []:
+            rid = r.id
+            if rid is None:
+                n += 1
+                while f"LR{n}" in used:
+                    n += 1
+                rid = f"LR{n}"
+            pts = [Point2(x=_r(p.x), y=_r(p.y)) for p in r.polygon]
+            if any(p.x < rx0 - ROOM_INSIDE_TOL_MM or p.x > rx1 + ROOM_INSIDE_TOL_MM or p.y < ry0 - ROOM_INSIDE_TOL_MM
+                   or p.y > ry1 + ROOM_INSIDE_TOL_MM for p in pts):
+                raise ToolError("VALIDATION_ERROR", f"Parven huone {r.name} ulottuu parven alueen ulkopuolelle.",
+                                details=[{"loc": ["rooms"], "type": "outside_loft"}])
+            if abs(polygon_area([(p.x, p.y) for p in pts])) < LIMITS["min_room_area_mm2"]:
+                raise ToolError("VALIDATION_ERROR", f"Parven huone {r.name} on liian pieni (alle 0,5 m²).")
+            rooms.append(Room(id=rid, name=r.name, function=r.function, polygon=pts))
+        if len({r.id for r in rooms}) != len(rooms):
+            raise ToolError("VALIDATION_ERROR", "Parven huoneiden tunnisteet toistuvat.")
+        new = new.model_copy(update={"rooms": rooms})
+    s.loft = new
+    what = _LOFT_KIND_FI[new.kind]
+    pos = "koko sisäala" if new.side == "full" else \
+        f"{'alku' if new.side == 'start' else 'loppu'}päädyssä, syvyys {_fmt(new.depth_mm)} mm"
+    acc = {"ladder": "tikkaat", "stair": "porras"}.get(new.access.kind, "") if new.access else "ei kulkua"
+    msg = f"{'Asetettiin' if cur is not None else 'Lisättiin'} {what} ({pos}; kulku: {acc})."
+    return msg + (" Välipohjapalkit ja vapaat korkeudet ovat luonnosta; ei rakennelaskentaa (vaatii "
+                  "rakennesuunnittelijan mitoituksen).")
+
+
+def _t_remove_loft(s: BuildingSpec, a: "NoArgs", lib: Library, ctx: dict) -> str:
+    if s.loft is None:
+        raise ToolError("NOT_FOUND", "Suunnitelmassa ei ole parvea.")
+    s.loft = None
+    return "Poistettiin parvi (välipohja, kaide ja kulkuaukko)."
+
+
+def _t_set_knee_wall(s: BuildingSpec, a: SetKneeWallArgs, lib: Library, ctx: dict) -> str:
+    v = a.knee_wall_mm
+    if not v:
+        if s.knee_wall_mm is None:
+            return "Polviseinää ei ole."
+        s.knee_wall_mm = None
+        return "Poistettiin polviseinä (ulkoseinät alakerran korkeuteen)."
+    s.knee_wall_mm = _r(v)
+    return (f"Asetettiin polviseinä {_fmt(v)} mm: ulkoseinät korotetaan {_fmt(s.target_wall_height_mm)} + {_fmt(v)} mm "
+            "korkeuteen (hirsikertoihin pyöristettynä); väliseinät jäävät alakerran korkeuteen. Jäykistys ja "
+            "kattorakenteen tuenta vaativat rakennesuunnittelijan mitoituksen.")
+
+
+_TERRACE_ROOF_FI = {"extension": "päärakennuksen lappeen jatke", "shed": "pulpettikatos", "gable": "harjakatos"}
+
+
+def _t_set_terrace_roof(s: BuildingSpec, a: SetTerraceRoofArgs, lib: Library, ctx: dict) -> str:
+    t = _find_terrace(s, a.terrace_id)
+    if a.type == "none":
+        if t.roof is None:
+            raise ToolError("NOT_FOUND", f"Terassilla {t.id} ei ole katosta.")
+        s.terraces = [x.model_copy(update={"roof": None}) if x.id == t.id else x for x in s.terraces]
+        return f"Poistettiin terassin {t.id} katos."
+    given = a.model_fields_set - {"terrace_id", "type"}
+    base = t.roof.model_copy() if t.roof is not None and t.roof.type == a.type else \
+        TerraceRoof(type=a.type, **({k: getattr(t.roof, k) for k in ("overhang_mm", "post_section", "beam_section",
+                                                                   "rafter_section", "post_spacing_mm",
+                                                                   "rafter_spacing_mm")} if t.roof else {}))
+    upd = {k: getattr(a, k) for k in sorted(given)}
+    if "overhang_mm" in upd and upd["overhang_mm"] is None:
+        upd["overhang_mm"] = TerraceRoof.model_fields["overhang_mm"].default
+    new = base.model_copy(update=upd)
+    if a.type == "extension" and new.pitch_deg is not None:
+        raise ToolError("VALIDATION_ERROR", "Lappeen jatkeen kaltevuus on päärakennuksen katon kaltevuus; älä anna "
+                                            "pitch_deg (valitse shed tai gable omalle kaltevuudelle).",
+                        details=[{"loc": ["pitch_deg"], "type": "not_allowed"}])
+    for k, uses, what in (("post_section", ("column",), "Katoksen pilarit"), ("beam_section", ("beam",), "Katoksen palkit"),
+                          ("rafter_section", ("rafter",), "Katoksen parret")):
+        v = getattr(new, k)
+        if v is not None:
+            _check_section(lib, v, uses, what, k)
+    s.terraces = [x.model_copy(update={"roof": new}) if x.id == t.id else x for x in s.terraces]
+    if a.type == "extension":
+        from .loft import compute_loft
+        prep = prepare(s, lib)
+        out = compute_loft(s, lib, prep.floors, prep.roof)
+        if any(i.code == "TERRACE_ROOF_EXTENSION_UNSUPPORTED" and i.entity_id == t.id for i in out.issues):
+            raise ToolError("VALIDATION_ERROR",
+                            f"Terassin {t.id} katosta ei voi tehdä päärakennuksen lappeen jatkeena: terassi ei ole "
+                            "kaltevan katon räystässivulla. Valitse shed (oma pulpetti) tai gable.",
+                            details=[{"loc": ["type"], "type": "extension_unsupported"}])
+    return (f"Terassille {t.id} asetettiin katos: {_TERRACE_ROOF_FI[a.type]}"
+            + (f", {new.pitch_deg:g}°" if new.pitch_deg is not None else "")
+            + ". Pilarit, palkit ja parret luonnoksena; vaatii rakennesuunnittelijan mitoituksen.")
+
+
 def _find_member(s: BuildingSpec, mid: str) -> tuple[str, Column | Beam]:
     for c in s.columns:
         if c.id == mid:
@@ -2811,6 +3069,23 @@ _REGISTRY: list[tuple[str, ToolKind, type[BaseModel], str, Optional[Callable]]] 
      "section_id, support_ids, purpose) tietoja.", _t_update_structural_member),
     ("remove_structural_member", "mutate", RemoveStructuralMemberArgs,
      "Poistaa pilarin tai palkin (pilari poistetaan myös palkkien tuista).", _t_remove_structural_member),
+    ("set_loft", "mutate", SetLoftArgs,
+     "Lisää tai muuttaa parven (kind loft: osa pohja-alasta päädyssä, side start/end, depth_mm; avoin reuna saa "
+     "kaiteen) tai 1,5-kerroksen yläkerran (kind half_storey: koko sisäala). Välipohjapalkit räystässeinien varassa, "
+     "lattian korko (floor_z_mm), kulku (access_kind ladder/stair/none tai access-suorakaide) ja yläkerran huoneet "
+     "(rooms). Malli laskee vapaan korkeuden alueet (≥ 1 500 / ≥ 2 200 mm) katosta. Luonnos, ei rakennelaskentaa.",
+     _t_set_loft),
+    ("remove_loft", "mutate", NoArgs, "Poistaa parven / yläkerran (välipohja, kaide, kulkuaukko, huoneet).",
+     _t_remove_loft),
+    ("set_knee_wall", "mutate", SetKneeWallArgs,
+     "Asettaa polviseinän (1,5-kerros): ulkoseinät korotetaan knee_wall_mm alakerran tavoiteseinäkorkeuden "
+     "yläpuolelle, jolloin yläkerta mahtuu harjakaton alle; väliseinät jäävät alakerran korkeuteen. 0/null poistaa.",
+     _t_set_knee_wall),
+    ("set_terrace_roof", "mutate", SetTerraceRoofArgs,
+     "Asettaa terassille katoksen: extension (päärakennuksen lappeen jatke, vain räystässivulla), shed (oma pulpetti "
+     "rakennuksesta poispäin) tai gable (oma harjakatos); none poistaa. Pilarit (post_section, post_spacing_mm), "
+     "palkit, parret ja räystäs (overhang_mm) luonnoksena rakennekirjaston oletuksilla. Ei rakennelaskentaa.",
+     _t_set_terrace_roof),
     ("set_site_boundary", "mutate", SetSiteBoundaryArgs,
      "Asettaa tonttirajan monikulmiona tontin paikallisessa koordinaatistossa (mm). Arvo käyttäjän aineistosta "
      "(ei AI:n käytössä). [] poistaa rajan.", _t_set_site_boundary),

@@ -64,10 +64,10 @@ export function memberBoxes(m: StructuralMember): BoxSpec[] {
   return out;
 }
 
-export type MemberGroup = "roof" | "user";
-/** Näytettävät osat: käyttäjän pilarit/palkit aina; kattorakenne vain kun showRoofStructure. */
+export type MemberGroup = "roof" | "user" | "loft" | "terrace_roof";
+/** Näytettävät osat: käyttäjän pilarit/palkit, parven välipohja ja terassikatos aina; kattorakenne vain kun showRoofStructure. */
 export function visibleMembers(structure: StructureResult | null | undefined, showRoofStructure: boolean): StructuralMember[] {
-  return (structure?.members ?? []).filter((m) => m.source === "user" || showRoofStructure);
+  return (structure?.members ?? []).filter((m) => m.source !== "roof" || showRoofStructure);
 }
 
 const PLAN_KINDS = new Set(["truss", "rafter", "joist", "purlin", "ridge_purlin", "ridge_beam"]);
@@ -99,9 +99,11 @@ export function allowedSystems(roofType: string | undefined): ("trusses" | "raft
   return roofType === "flat" ? ["trusses", "rafters", "none"] : ["trusses", "rafters", "purlins", "none"];
 }
 
-/** Rakenneyhteenveto ryhmittäin (roof / columns_beams): kpl, jm ja m³ materiaalirivien summana. null-tilavuus ei lasketa nollaksi. */
-export function materialTotals(structure: StructureResult | null | undefined): Record<"roof" | "columns_beams", { count: number; jm: number; m3: number | null }> {
-  const r = { roof: { count: 0, jm: 0, m3: null as number | null }, columns_beams: { count: 0, jm: 0, m3: null as number | null } };
+/** Rakenneyhteenveto ryhmittäin (roof / columns_beams / loft / terrace_roof): kpl, jm ja m³ materiaalirivien summana. null-tilavuus ei lasketa nollaksi. */
+export type MaterialGroupKey = "roof" | "columns_beams" | "loft" | "terrace_roof";
+export function materialTotals(structure: StructureResult | null | undefined): Record<MaterialGroupKey, { count: number; jm: number; m3: number | null }> {
+  const z = () => ({ count: 0, jm: 0, m3: null as number | null });
+  const r: Record<MaterialGroupKey, { count: number; jm: number; m3: number | null }> = { roof: z(), columns_beams: z(), loft: z(), terrace_roof: z() };
   for (const m of structure?.materials ?? []) {
     const g = r[m.group];
     if (m.category === "sawn" || m.category === "glulam" || m.category === "truss") g.count += m.count ?? 0;

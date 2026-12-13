@@ -11,6 +11,7 @@ Virhekäytäntö (ks. docs/GEOMETRY_ENGINE.md §Virheet):
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -22,6 +23,7 @@ from .geometry.roof import GableRegion, RoofComputation, compute_roof
 from .fittings import FittingsResult, compute_fittings
 from .finishes import FinishOutput, compute_finish
 from .structure import StructureOutput, compute_structure
+from .loft import LoftOutput, compute_loft, uses_loft
 from .logs.corners import CORNER_RULES
 from .logs.params import DEFAULT_PARAMS, LogRuleParams
 from .model import (BuildingSpec, DataStatus, Floor, Issue, Library, Opening, Severity)
@@ -46,6 +48,7 @@ class FloorPrep:
     layouts: dict[str, WallLayout]
     openings: dict[str, list[Opening]] = field(default_factory=dict)   # kelvolliset aukot seinittäin
     roof_regions: dict[str, list[GableRegion]] = field(default_factory=dict)  # päätykolmio-/pulpettialueet
+    roof_tan: Optional[float] = None    # tan(kattokaltevuus), kun päätyalueet on laskettu (schema 1.6 päätyaukot)
 
 
 @dataclass
@@ -56,6 +59,7 @@ class Prepared:
     fittings: Optional["FittingsResult"] = None   # schema 1.2: aukkotuotteet, vuorilaudat ja kalusteet
     finish: Optional["FinishOutput"] = None       # schema 1.3: pintakäsittely ja kate
     structure: Optional["StructureOutput"] = None  # schema 1.4: kantavat rakenteet
+    loft: Optional["LoftOutput"] = None           # schema 1.6: parvi ja terassikatokset
 
 
 def _issue(issues: list[Issue], code: str, sev: Severity, msg: str, entity: str | None = None) -> None:
@@ -75,7 +79,29 @@ def joint_regions(fp: FloorPrep, g: WallGeom) -> list[tuple[float, float, str]]:
     return sorted(regs)
 
 
-def _validate_openings(fp: FloorPrep, issues: list[Issue], params: LogRuleParams, seen_ids: set[str]) -> None:
+def _gable_fit(fp: FloorPrep, g, lo: float, hi: float, top: float) -> bool:
+    """Schema 1.6: mahtuuko aukko [lo, hi] × (…, top] seinän päätykolmion / pulpettipäädyn kattolinjan alle niin, että
+    aukon yläpuolelle jää vähintään yksi hirsikerta molemmissa reunoissa (luonnossääntö, R-10c)."""
+    lay = fp.layouts[g.id]
+    for reg in fp.roof_regions.get(g.id, []):
+        if lo < reg.s_left - EPS or hi > reg.s_right + EPS:
+            continue
+        if reg.kind == "shed_raise":
+            z_lo = z_hi = float(reg.z_cap if reg.z_cap is not None else lay.top_z)
+        else:
+            tan_p = fp.roof_tan or 0.0
+
+            def zl(s: float) -> float:
+                d = min((s - reg.s_left) if reg.slope_left else 1e12, (reg.s_right - s) if reg.slope_right else 1e12)
+                return lay.top_z + max(d, 0.0) * tan_p
+            z_lo, z_hi = zl(lo), zl(hi)
+        if top + lay.course_height <= min(z_lo, z_hi) + EPS:
+            return True
+    return False
+
+
+def _validate_openings(fp: FloorPrep, issues: list[Issue], params: LogRuleParams, seen_ids: set[str],
+                       gable_openings: bool = False) -> None:
     by_id = {g.id: g for g in fp.geoms}
     declared = {w.id for w in fp.floor.walls}
     for o in fp.floor.openings:
@@ -100,13 +126,23 @@ def _validate_openings(fp: FloorPrep, issues: list[Issue], params: LogRuleParams
                    f"(keskilinjan pituus {fmt_mm(g.length)} mm).", o.id)
             continue
         regs = joint_regions(fp, g)
+        top0 = o.sill_mm + o.height_mm + params.opening_top_allowance_mm
+        if gable_openings and g.is_exterior and top0 > lay.top_z + EPS:
+            # schema 1.6: päätykolmion aukko – liitokset, joiden risteävä seinä jää aukon alareunan alapuolelle
+            # (esim. väliseinä alakerrassa), eivät koske aukkoa
+            jtop = {j.id: max((fp.layouts[w].top_z for w in j.wall_ids if w != g.id and w in fp.layouts),
+                              default=lay.top_z) for j in fp.topo.joints}
+            regs = [r for r in regs if jtop.get(r[2], lay.top_z) > o.sill_mm + EPS]
         hit = [r for r in regs if min(hi, r[1]) - max(lo, r[0]) > EPS]
         if hit:
             _issue(issues, "OPENING_AT_JOINT", Severity.error,
                    f"Aukko {o.id} osuu liitokseen {hit[0][2]} (risteävän seinän kohdalle).", o.id)
             continue
         top = o.sill_mm + o.height_mm + params.opening_top_allowance_mm
-        if top > lay.top_z + EPS:
+        in_gable = False
+        if top > lay.top_z + EPS and gable_openings and g.is_exterior and _gable_fit(fp, g, lo, hi, top):
+            in_gable = True     # schema 1.6: parven / yläkerran ikkuna päätykolmiossa
+        if top > lay.top_z + EPS and not in_gable:
             _issue(issues, "OPENING_ABOVE_WALL_TOP", Severity.error,
                    f"Aukon {o.id} yläreuna {fmt_mm(top)} mm on seinän {g.id} yläpinnan {fmt_mm(lay.top_z)} mm "
                    "yläpuolella.", o.id)
@@ -131,7 +167,12 @@ def _validate_openings(fp: FloorPrep, issues: list[Issue], params: LogRuleParams
                        f"Aukon {o.id} reuna on {fmt_mm(max(gap, 0))} mm liitoksesta {r[2]} (simuloitu vähimmäisetäisyys "
                        f"{fmt_mm(params.opening_min_edge_distance_mm)} mm).", o.id)
                 break
-        if not any(s.z_bottom >= top - EPS for s in lay.slots):
+        if in_gable:
+            _issue(issues, "OPENING_IN_GABLE", Severity.info,
+                   f"Aukko {o.id} on seinän {g.id} päätykolmiossa (yläreuna {fmt_mm(top)} mm > seinän yläpinta "
+                   f"{fmt_mm(lay.top_z)} mm): päätyhirret katkaistaan aukon kohdalta; aukon yläpuolelle jää vähintään "
+                   "yksi kerta (luonnossääntö R-10c, simuloitu).", o.id)
+        elif not any(s.z_bottom >= top - EPS for s in lay.slots):
             _issue(issues, "OPENING_NO_LOG_ABOVE", Severity.warning,
                    f"Aukon {o.id} yläpuolelle ei jää yhtään ehjää hirsikertaa seinällä {g.id}.", o.id)
 
@@ -143,6 +184,7 @@ def prepare(spec: BuildingSpec, lib: Library, params: LogRuleParams = DEFAULT_PA
                f"Speksin valmistaja '{spec.manufacturer}' ei vastaa kirjastoa '{lib.manufacturer}'.", spec.id)
 
     floors: list[FloorPrep] = []
+    early_roof: Optional[RoofComputation] = None
     floor_ids: set[str] = set()
     opening_ids: set[str] = set()
     for f in spec.floors:
@@ -163,7 +205,13 @@ def prepare(spec: BuildingSpec, lib: Library, params: LogRuleParams = DEFAULT_PA
         layouts, lay_issues = compute_layouts(geoms, topo, spec)
         issues += lay_issues
         fp = FloorPrep(f, geoms, topo, layouts)
-        _validate_openings(fp, issues, params, opening_ids)
+        if not floors and geoms:
+            # Katto lasketaan ensimmäisestä (tason 0) kerroksesta ennen aukkojen tarkistusta, jotta päätykolmion aukot
+            # (schema 1.6) voidaan tarkistaa. Katon issuet lisätään samaan kohtaan kuin ennen (järjestys ennallaan).
+            early_roof = compute_roof(spec, geoms, topo, layouts)
+            fp.roof_regions = early_roof.regions
+            fp.roof_tan = math.tan(math.radians(spec.roof.pitch_deg))
+        _validate_openings(fp, issues, params, opening_ids, gable_openings=uses_loft(spec))
         floors.append(fp)
 
         by_id = {g.id: g for g in geoms}
@@ -238,7 +286,7 @@ def prepare(spec: BuildingSpec, lib: Library, params: LogRuleParams = DEFAULT_PA
     roof_comp: Optional[RoofComputation] = None
     if floors and floors[0].geoms:
         fp0 = floors[0]
-        roof_comp = compute_roof(spec, fp0.geoms, fp0.topo, fp0.layouts)
+        roof_comp = early_roof
         fp0.roof_regions = roof_comp.regions
         issues += roof_comp.issues
     ext0 = [g for g in floors[0].geoms if g.is_exterior] if floors else []
@@ -269,9 +317,12 @@ def prepare(spec: BuildingSpec, lib: Library, params: LogRuleParams = DEFAULT_PA
     fin = compute_finish(spec, lib, floors, roof_comp.result if roof_comp is not None else None)
     issues += fin.issues
     # Kantavat rakenteet (schema 1.4): vain jos speksi käyttää roof.structure-, columns- tai beams-kenttiä.
-    stc = compute_structure(spec, lib, floors, roof_comp)
+    # Parvi / 1,5-kerros ja terassikatokset (schema 1.6): tulos + kantavat osat rakenteisiin (compute_structure).
+    lft = compute_loft(spec, lib, floors, roof_comp)
+    issues += lft.issues
+    stc = compute_structure(spec, lib, floors, roof_comp, lft)
     issues += stc.issues
-    return Prepared(floors, issues, roof_comp, fit, fin, stc)
+    return Prepared(floors, issues, roof_comp, fit, fin, stc, lft)
 
 
 def validate_spec(spec: BuildingSpec, library: Library) -> list[Issue]:

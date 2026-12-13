@@ -146,7 +146,10 @@ def component_cost_lines(model: GeneratedModel, lib: Library) -> tuple[list[Cost
 
 # ------------------------------------------------------------------ kantavat rakenteet (schema 1.4)
 
-STRUCTURE_COST_CATEGORY = {"roof": "roof_structure", "columns_beams": "structural_members"}
+STRUCTURE_COST_CATEGORY = {"roof": "roof_structure", "columns_beams": "structural_members",
+                           "loft": "loft_structure", "terrace_roof": "terrace_roof"}   # schema 1.6
+STRUCTURE_GROUP_LABEL = {"roof": "Kattorakenne", "columns_beams": "Pilarit ja palkit", "loft": "Parvi / välipohja",
+                         "terrace_roof": "Terassin katos"}
 # Katon €/m²-rivi, kun kantava rakenne hinnoitellaan omina riveinään (ei tuplalaskentaa). ESIMERKKI-oletus vain, jos
 # hinnastossa ei ole riviä items.roof_excl_structure (rivi merkitään aina is_example_price).
 EXAMPLE_ROOF_EXCL_STRUCTURE = {"price": 57.0, "unit": "m2", "is_example": True}
@@ -199,8 +202,20 @@ def structure_cost_lines(model: GeneratedModel, pricing: dict, lib: Library) -> 
             e = (prices.get("sheathing") or {}).get(m.ref)
         elif m.category == "underlay":
             e = (prices.get("underlay") or {}).get(m.ref)
+        misc_fallback = False
+        if m.category == "misc":
+            # schema 1.6: parven lattia ja kaide, katoksen kate. Organisaation hinnastosta puuttuva rivi → tiedoston
+            # ESIMERKKIrivi (merkitään), ei nollaa.
+            e = (prices.get("misc") or {}).get(m.ref)
+            if not isinstance(e, dict) and not fallback:
+                try:
+                    e = ((load_pricing(pricing.get("manufacturer", lib.manufacturer)).get("structure") or {})
+                         .get("misc") or {}).get(m.ref)
+                    misc_fallback = isinstance(e, dict)
+                except (OSError, ValueError):     # pragma: no cover
+                    e = None
         cat = STRUCTURE_COST_CATEGORY[m.group]
-        desc = f"{'Kattorakenne' if m.group == 'roof' else 'Pilarit ja palkit'}: {m.description}"
+        desc = f"{STRUCTURE_GROUP_LABEL[m.group]}: {m.description}"
         if not isinstance(e, dict) or e.get("price") is None or e.get("unit") != m.unit:
             why = "hinta puuttuu (tarjouksella)" if not isinstance(e, dict) or e.get("price") is None else \
                 f"hinnan yksikkö {e.get('unit')} ei vastaa määrän yksikköä {m.unit}"
@@ -209,12 +224,13 @@ def structure_cost_lines(model: GeneratedModel, pricing: dict, lib: Library) -> 
             lines.append(CostLine(category=cat, description=f"{desc} – hinta puuttuu", quantity=qty, unit=m.unit,
                                   unit_price_eur=0.0, total_eur=0.0, is_example_price=False))
             continue
-        if fallback:
+        if fallback or misc_fallback:
             desc += " (ESIMERKKI-oletushinta, hinnastossa ei riviä)"
         price = float(e["price"])
         lines.append(CostLine(category=cat, description=desc, quantity=qty, unit=m.unit, unit_price_eur=price,
                               total_eur=qty * price,
-                              is_example_price=bool(e.get("is_example", pricing.get("is_example", True)) or fallback)))
+                              is_example_price=bool(e.get("is_example", pricing.get("is_example", True)) or fallback
+                                                    or misc_fallback)))
     return lines, issues
 
 

@@ -104,15 +104,64 @@ Päivitetty 2026-12-12. Status: avoin / selvitetty. Kysymykset Vaaran Palkki Oy:
 - OQ-DOC-004 [OMISTAJA] avoin: IFC-sisältö: seinä on yksi IfcWall (tai `detail=logs`: hirret IfcMember-osina ilman seinäkohtaisia aukkoleikkauksia hirsissä); ei IfcRelSpaceBoundary-, materiaalikerros-, IfcQuantity- (paitsi tilojen NetFloorArea) eikä rakenneanalyysimalleja; perustuksia, ikkunatuotegeometriaa (karmi = aukon kokoinen laatikko) tai maastoa ei viedä. Katto-/terassilevyjen paksuus on nimellinen piirtopaksuus (150 / 50 mm), ei suunnitteluarvo. Tarvitaanko IfcOpenShell-API:n sijaan IFC-tiedostojen tuonti (round-trip) tai Pset-nimet buildingSMART-standardin mukaisiksi (Pset_WallCommon yms.)?
 - OQ-DOC-005 [OMISTAJA] avoin: Lupapiirustusten sisältö: pohjapiirrokseen ei merkitä materiaaleja/huoneiden pintoja, julkisivuihin ei maanpinnan korkeuksia (z = 0 alin hirsi, ei tonttikorkoa), leikkaus vain yksi (A–A, kohtisuoraan harjaa vasten) eikä rakennekerroksia (perustus, lattia, kattorakenteen mitat) kuin mallissa olevat; vesikaton rakenne näkyy vain jos kantava kattorakenne on valittu. Lisäksi sv/de-teksti on luonnoskäännös (draft_translation).
 
+## Parvi, polviseinä ja terassikatos (2026-12-13, schema 1.6, docs/GEOMETRY_ENGINE.md "Parvi ja 1,5-kerros", "Katettu terassi")
+- OQ-LOFT-001 [SUUNNITTELIJA/OMISTAJA] avoin: Parven luonnosoletukset `LoftParams` (simulated) ovat omia oletuksia eivätkä valmistajan tai viranomaisen arvoja. Ne on vahvistettava suunnittelijalta:
+  - lattiarakenne vasojen päällä 28 mm
+  - kattorakenteen paksuus kattolinjan alla 250 mm (lappeen normaalin suunnassa)
+  - vasan tukipituus hirsiseinässä 100 mm kummassakin päässä
+  - kaiteen korkeus 1 000 mm
+  - vapaan korkeuden raja-arvot 1 500 / 2 200 mm. Ohjelma ilmoittaa pinta-alat näillä rajoilla, mutta ei väitä niitä kerrosalaksi tai huoneistoalaksi (laskentasääntö ja kansalliset määräykset on tarkistettava).
+
+  Välipohjapalkkien oletus `system_defaults.joists` (c24-48x223 k600) on rakennekirjaston luonnosoletus, ja mitoitus kuuluu rakennesuunnittelijalle (`STRUCTURE_SIZING_REQUIRED`).
+- OQ-LOFT-002 [VAARA/SUUNNITTELIJA] avoin: Miten välipohjapalkit tuetaan VAARA Stabil -hirsiseinään? Vaihtoehtoja ovat lovi tai kolo hirressä, palkkikenkä ja seinään kiinnitetty kannatinpuu. Avoinna ovat myös työstömitat, painumavara ja palkin pään etäisyys hirren päästä tai nurkasta.
+
+  Nykytila:
+  - Kolot ja tuennat eivät ole mallissa hirsien työstöinä, mistä seuraa `LOFT_JOIST_POCKETS_NOT_MACHINED` (blocks_production).
+  - `LOFT_JOISTS_AT_OPENING` varoittaa, jos vasat osuvat aukon kohdalle.
+
+  Polviseinän jäykistys (pitkä ulkoseinä ilman välipohjaa tai sidepuita) ja harjakaton vaakavoimat vaativat rakennesuunnittelijan.
+- OQ-LOFT-003 [OMISTAJA/SUUNNITTELIJA] avoin: Kulkuvarausten koot `ops.py`:ssä ovat luonnosarvoja:
+  - tikkaat 600 × 1 200 mm
+  - porras 1 000 × 2 800 mm
+  - luukku 700 × 1 000 mm
+
+  Vahvistettavaksi:
+  - porrastyypit ja -tuotteet
+  - porrasaukon kaide (`LOFT_STAIR_OPENING_RAILING` on info)
+  - tikkaiden ja portaan sallittavuus asuinkäytössä: määräystenmukaisuutta ei tarkisteta (`LOFT_REGULATIONS_NOT_CHECKED`)
+- OQ-LOFT-004 [SUUNNITTELIJA/OMISTAJA] avoin: Terassikatoksen luonnosoletukset `TerraceRoofParams` (simulated) on vahvistettava:
+  - oman pulpettikatoksen kaltevuus 14°
+  - vapaan korkeuden varoitusraja 2 000 mm
+  - seinään liittymisen toleranssi 150 mm
+  - räystäs 300 mm
+  - pilarit ja palkit `system_defaults.open_side`-kohdasta: gl30c-140x140 / gl30c-115x270, k2400
+  - parret `rafters`-kohdasta: c24-48x198 k900
+
+  Lappeen jatke matalalla räystäällä antaa usein `TERRACE_ROOF_LOW_CLEARANCE`. Ratkaisu (loivempi jatke, oma pulpetti) on suunnittelijan valinta, eikä ohjelma muuta sitä itse. Katoksen ja pääkaton liitoksen vesikattodetaljit, pellitykset ja perustukset puuttuvat (`TERRACE_ROOF_JUNCTION`). Pilarianturat ja jäykistys kuuluvat rakennesuunnittelijalle.
+- OQ-LOFT-005 [OMISTAJA] avoin: Esimerkkihinnat `pricing.json` → `structure.misc` (`is_example: true`) on korvattava oikealla hinnastolla:
+  - parven lattialaudoitus 35 €/m²
+  - parven kaide 120 €/jm
+  - terassikatoksen kate 42 €/m²
+
+  Rakennepuun hinnat tulevat olemassa olevista `structure`-riveistä (OQ-ST-004).
+- OQ-LOFT-006 [VAARA/SUUNNITTELIJA] avoin: Päätykolmion aukkojen luonnossääntö R-10c: aukon yläpuolelle on jäätävä vähintään yksi ehjä hirsikerta kattolinjan alle molemmissa reunoissa. Lisäksi avoinna ovat VAARA-hirren päätykolmion aukkojen työstö- ja painumavarasäännöt (karapuut, yläpuolinen painumarako) sekä päätykolmion jäykistys aukon kohdalla.
+
 ## Vertailumalleja vastaavat pohjamallit ja saunan muokkaus (2026-12-13, docs/GEOMETRY_ENGINE.md "Vertailumalleja vastaavat pohjamallit", "Saunan lauteet ja ikkunat")
 - OQ-TPL-001 [OMISTAJA] avoin: Tervaksen mallien (Teno, Naruska, Nellim, Sevetti, Havu, Naava, Lastu, Lokka) tarkat ulkomitat ja pohjaratkaisut. Mallistoon tehtiin omat parametriset mallit, jotka vastaavat **kokoluokaltaan** julkaistuja pinta-aloja (tervas.fi ja piharakennusesite 11/2023, haettu 2026-12-13). Pohjapiirustuksia ei käytetty. Avoimia ovat myös: onko ala sisä- vai ulkomittojen mukaan (luonnos tulkitsee ulkomitoiksi), runkosyvyydet (lähteestä vain Teno; Naruska, Nellim/Sevetti, Lokka oletuksia, `depth_source`), huonejako ja aukkojen paikat. Kokoluokkien mitat ovat `preliminary`. Varmista myös, että vertailumallin nimen mainitseminen `reference`-kentässä (ei mallinimissä) on omistajan mielestä hyväksyttävää.
-- OQ-TPL-002 [OMISTAJA] avoin: Katettua terassia/kuistia ei voi mallintaa (katto ei jatku terassin yli; seinän poisto `keep_roof_outline`-asetuksella antoi ROOF_WINGS_MISMATCH / EXTERIOR_PERIMETER_OPEN). Kuisti- ja terassimalleissa terassi on kattamaton taso, ja rajoitus mainitaan kuvauksessa. Katoksen tai terassikaton tuki on jatkotyötä (pilarit + palkki + katon jatke).
+- OQ-TPL-002 [OMISTAJA] **osittain ratkaistu 2026-12-13 (schema 1.6)**: Terassille voi lisätä katoksen `set_terrace_roof`-työkalulla tai pohjamallin `terrace_roof`-parametrilla. Vaihtoehdot ovat päärakennuksen lappeen jatke (vain räystässivulla), oma pulpetti tai oma harja. Mukana ovat pilarit, palkit ja parret, ja katos näkyy 3D:ssä, 2D:ssä ja kustannuksissa (docs/GEOMETRY_ENGINE.md "Katettu terassi"). Oletus pohjamalleissa on yhä `none`, joten vanhat tulokset eivät muutu. **Avoinna:** kuistin seinät ja suljettu kuisti eivät ole mallissa; kenen tuotevalikoimaan katos kuuluu (hirsipaketti vai lisävaruste); oletusarvot (OQ-LOFT-004).
 - OQ-TPL-003 [OMISTAJA] avoin: Smart-mallien valmistaja on selvittämättä; malleja ei tehty.
 - OQ-TPL-004 [OMISTAJA] avoin (2026-12-13): Smartia- (smartia.fi) ja Salvos-mallien (salvos.fi) mukaiset omat pohjamallit `pihasauna-panoraama`, `pihasauna-tupa`, `hirsihuvila-parvi`, `minisauna`, `saunamokki-tupakeittio`, `vapaa-ajan-asunto-3mh` vastaavat vain **kokoluokaltaan** julkisia pinta-aloja ja tilaohjelmia. Avoimia: ulkomitat ja runkosyvyydet (kaikki `depth_source` = oletus), onko ilmoitettu ala ulko- vai sisämittojen mukaan (luonnos tulkitsee ulkomitoiksi, kuten OQ-TPL-001), huonejako, aukkojen paikat, kattokulmat ja seinäkorkeudet. Smartian omat seinärakenteet (58 × 145 / 90 × 170 lamelli) eivät koske malleja: seinät ovat aina VAARA-profiileja. Vahvista myös, tarkoittaako OQ-TPL-003:n "Smart" Smartiaa.
 - OQ-TPL-005 [OMISTAJA] avoin: Pinta-aloja, joita lähde ei anna suoraan, on johdettu mallinimestä (luonnos, `reference_area_m2`): Smartia Aava 20 (20 m²), Salvos Vuolu 73 / Vaarna 82 / Vaarna 90–91 (73 / 82 / 90 m²; lähteessä vain kokonaisalat 115 / 107 / 134 m²). Saaga-pihasaunojen (20–29,8 m²) mallikohtaisia aloja ei käytetty. Kokonaisalan ja kerrosalan ero on tulkittu terassiksi/kuistiksi (Salvos); terassin oletussyvyys on oma luonnosarvo. Aava 13 -sarjan muita variantteja (9,5–13 m²), Aava 10 terassilla (6,5 m²), Aava 19 aitta, Suvanto 56 ja Venla 80 ei mallinnettu erikseen.
-- OQ-TPL-006 [OMISTAJA] avoin: Moottori tukee vain yhtä kerrosta, joten `hirsihuvila-parvi` mallinnetaan yksikerroksisena jyrkällä harjakatolla (oletus 38°, 25–45°) ja parvi on vain tilavaraus (ei parven lattiaa, portaita, kaiteita, kerrosalaa eikä kuormia). Parvi- tai välipohjatuki on jatkotyötä. Suvanto 100:n parvesta ei ole lähdetietoa.
+- OQ-TPL-006 [OMISTAJA] **osittain ratkaistu 2026-12-13 (schema 1.6)**: Parvi ja 1,5-kerroksen yläkerta mallinnetaan nyt. Mukana ovat lattia, välipohjapalkit, kaiteet, tikkaiden tai portaan varaus, vapaan korkeuden vyöhykkeet ≥ 1 500 / ≥ 2 200 mm, polviseinä ja päätyikkunat (docs/GEOMETRY_ENGINE.md "Parvi ja 1,5-kerros"). `hirsihuvila-parvi` käyttää parvea oletuksena; parametrit `loft` ja `knee_wall_mm`. **Avoinna:** parven syvyys ja sijainti vertailumalleissa (Suvanto 100:n parvesta ei ole lähdetietoa); toista hirsikerrosta (täysi 2-kerroksinen) ei tueta; parven kuormia ja rakennetta ei mitoiteta (rakennesuunnittelija). Lisäksi OQ-LOFT-001…006.
 - OQ-TPL-007 [OMISTAJA] avoin: Luonnosyksinkertaistukset: `saunamokki-tupakeittio` yhdistää vertailumallien erillisen WC:n kylpyhuoneeseen ("Kylpyhuone ja WC") ja jättää eteisen pois (Luppo 46); makuuhuone lisätään vain, jos tupakeittiölle jää ≥ 2 800 mm. `vapaa-ajan-asunto-3mh` ei sisällä erillistä eteistä tai WC:tä (Vaarna 82/91), verantaa eikä katettua terassia (OQ-TPL-002). Keittiökalusteita ei mallinneta missään mallissa. `pihasauna-panoraama`: Aava 13/4C:n huonekorkeudet 2 480 / 2 090 mm on tulkittu pulpettikatoksi, jonka korkea räystäs on edessä; kattokulma 9° ja seinäkorkeus 2 300 mm ovat oletuksia, ei johdettu huonekorkeuksista. Panoraamaikkunan koko (oletus 1 400 × 500, alareuna ylin laude + 200 mm) on luonnos (ks. OQ-SAUNA-002).
 - OQ-TPL-008 [OMISTAJA/KUNTA] avoin: `minisauna`-mallin vertailumallit on valmistajan mukaan lupavapaita. Ohjelma ei väitä mallia lupavapaaksi; luvantarve riippuu kunnan rakennusjärjestyksestä ja kaavasta. Tarvitaanko kuntakohtainen ohje tai varoitus käyttöliittymään?
 - OQ-SAUNA-001 [OMISTAJA/LAUDEVALMISTAJA] avoin: Lauteiden mitoitussäännöt ovat luonnosarvoja (`ComponentRules`, status simulated): L/U-siiven oletuspituus 1 500 mm takaseinästä (työkalu valitsee pisimmän mahtuvan 50 mm:n askelin), askelman syvyys 300 mm ja nousu 300 mm (jos tuotteella ei ole `step_rise_range_mm`-tietoa), siiven minimi = tasojen syvyys + 100 mm, U-lauteen minimipituus 2 × syvyys + 300 mm ja lauteen välys seinästä 5 mm. Vahvistettava laudevalmistajalta tai suunnittelijalta, samoin kulmaratkaisu (tasot porrastuvat myös siivessä) ja se, lasketaanko askelma "tasoksi" (kirjaston `generic-stepped` tiers 3 = kaksi istuintasoa + askelma; luonnos tulkitsee niin).
 - OQ-SAUNA-002 [OMISTAJA/SUUNNITTELIJA] avoin: Laudeikkunan alareunan korkeus ylimmän lauteen yläpuolella (luonnos 200 mm) ja oletuskoko 1000 × 400. Lisäksi avoinna: lasin turvallisuusvaatimukset löylyhuoneessa ja ikkunan etäisyys kiukaasta (kiuasvalmistajan ohje). Konfiguraattorissa lisätyn ikkunan koko on 900 × 900 (luonnos).
 - OQ-SAUNA-003 [OMISTAJA] avoin: Lauteilla ei ole hintaa kirjastossa (`sauna_benches.json`), joten muodon ja tasojen vaihto näkyy "tarjouksella". Lauteiden hinnoitteluperuste (€/jm, €/kpl muodon mukaan) tarvitaan. Jakkaraa (irtojakkara/askelma) ei ole mallinnettu.
+
+## Seinäpiirustukset ja Excel (2026-12-13)
+- OQ-WALL-001: Seinäpiirustuksen geometria on alustava suorakulmainen hirsigeometria; oikeat profiilit (DXF/STEP) sekä nurkka- ja T-salvosten mitat odottavat Vaaran tietoja (OQ-V-009).
+- OQ-WALL-002: Hirsikerrat piirretään simuloidulla nousukorkeudella; ei valmistuspiirustus ennen vahvistettua nousukorkeutta ja hyväksyttyä validointia.
+- OQ-WALL-003: Sähkövarausten ja tiivisteiden korkeuksia sekä salvosten sisämittoja ei piirretä (puuttuvat tai simuloituja).
+- OQ-XLSX-001: Excelissä on lisävälilehti "Tiedot" (status, tuotannon esto, nousukorkeus, esimerkkihinnat). Pidetäänkö?
+- OQ-XLSX-002: Kustannukset-välilehti näkyy kaikille, mutta muille kuin valmistajan sisäisille rooleille vain asiakashintana. Poistetaanko se kokonaan muilta?
