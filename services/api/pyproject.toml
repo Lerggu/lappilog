@@ -15,6 +15,7 @@ dependencies = [
   "pyjwt>=2.8",
   "argon2-cffi>=23.1",
   "reportlab>=4.2",
+  "segno>=1.6",                     # QR-koodit tarroihin (vaihe 4, puhdas Python, ei riippuvuuksia)
   "anthropic>=2.20",
   "jsonschema>=4.20",
 ]

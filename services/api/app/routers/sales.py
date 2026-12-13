@@ -40,7 +40,7 @@ def _total(response: Response, n: int) -> None:
 class InvitationIn(In):
     email: str = Field(min_length=3, max_length=320)
     name: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]] = None
-    purpose: Literal["customer", "reseller"] = "customer"
+    purpose: Literal["customer", "reseller", "production"] = "customer"
     kind: Literal["individual", "organization"] = "individual"
     organization_name: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]] = None
     project_id: Optional[uuid.UUID] = None

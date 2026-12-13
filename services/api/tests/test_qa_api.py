@@ -468,7 +468,12 @@ def test_no_manufacturing_export_endpoint_exists(client, owner, project):
     for kind in ("btlx", "btl", "dxf", "step", "ifc", "production.json", "cnc.csv", "manufacturing.json"):
         assert client.get(f"{P(pid)}/export/{kind}", headers=h).status_code == 404, kind
     paths = client.get("/api/openapi.json").json()["paths"]
-    assert not [p for p in paths if "production" in p.lower() or "btlx" in p.lower() or "cnc" in p.lower()]
+    # Vaihe 4 lisäsi /api/production/* (tuotantotyöt, varasto …) mutta ei valmistustiedostojen latausta: ainoa
+    # tiedostoon viittaava reitti on POST …/manufacturing-files, joka palauttaa aina virheen (409/501, ks. test_phase4).
+    assert not [p for p in paths if "btlx" in p.lower() or "cnc" in p.lower() or p.lower().endswith((".dxf", ".step", ".ifc"))]
+    assert not [p for p in paths if "production" in p.lower() and "manufacturing-files" in p.lower()
+                and "get" in paths[p]]
+    assert [p for p in paths if "manufacturing-files" in p] == ["/api/production/jobs/{job_id}/manufacturing-files"]
     assert client.get(P(pid) + "/export/model.json", headers=h).json()["production_blocked"] is True
 
 

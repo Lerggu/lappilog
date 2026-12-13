@@ -89,8 +89,18 @@ Laskentajärjestys: suorat sisäiset rivit -> `overhead`-rivi (`overhead_pct` su
 `manufacturers/vaara/pricing.json`: kaikki hinnat ovat ESIMERKKIHINTOJA (`"_warning"`, `"is_example": true`).
 `CostLine.is_example_price` perii rivin `is_example`-arvon; `contains_example_prices` = jokin rivi on esimerkki.
 
+## Varastopätkät (`optimize/stock.py`, vaihe 4)
+`optimize_with_inventory(logs, library, params, inventory: list[InventoryPiece], bar_price_eur, time_limit_s) -> StockAwarePlan`.
+Varastoerä `InventoryPiece(id, raw_material_id, length_mm, quantity, profile_id?)`; `profile_id` rajaa käytön yhteen profiiliin. Algoritmi:
+profiileittain (järjestyksessä) varastopätkät lyhimmästä pisimpään (tasatilanne id, järjestysnumero); kuhunkin pätkään sijoitetaan
+jäljellä olevista hirsistä pisimmästä lyhimpään kaikki, jotka mahtuvat (sama kapasiteettisääntö `capacity.py`: päätyvarat, terä);
+jäljelle jäävät hirret optimoidaan normaalisti uusille aihioille (`optimize_cutting`, muuttumaton). Tyhjä varasto → täsmälleen sama
+suunnitelma kuin `optimize_cutting`. Tulos: `plan` (vain uudet aihiot), `inventory_bars[]`, `new_bars`, `inventory_used{item_id: kpl}`,
+`pieces_from_inventory`, `reusable_offcuts[]` (palautettavissa varastoon; `offcut_reusable` ≥ `min_reusable_offcut_mm`).
+Deterministinen: syötteen järjestys ei vaikuta tulokseen. Varastoerillä ei ole hintaa, joten säästöä euroina ei lasketa.
+
 ## Rajaukset / avoimet
 
-- Höyläyshukka ja työstöhukka (`actual_volume_m3`), varasto, laatu, kone- ja kuljetusrajat: ei vielä mallinnettu.
+- Höyläyshukka ja työstöhukka (`actual_volume_m3`), laatu, konekohtaiset rajat: ei vielä mallinnettu (varasto ja kuormarajat: vaihe 4, docs/PRODUCTION.md).
 - Kappaleiden jatkaminen (splice) ei kuulu optimointiin; ylävirta tuottaa jatkokset.
 - Hinnat ovat esimerkkejä; oikea hinnasto OPEN_QUESTIONS.

@@ -14,7 +14,7 @@ from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, Fo
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-ROLES = ("owner", "designer", "viewer", "customer")
+ROLES = ("owner", "designer", "viewer", "customer", "production")
 
 
 class Base(DeclarativeBase):
@@ -66,7 +66,8 @@ class User(Base):
 class Membership(Base):
     __tablename__ = "memberships"
     __table_args__ = (UniqueConstraint("user_id", "organization_id"),
-                      CheckConstraint("role in ('owner','designer','viewer','customer')", name="ck_memberships_role"))
+                      CheckConstraint("role in ('owner','designer','viewer','customer','production')",
+                                      name="ck_memberships_role"))
     id: Mapped[uuid.UUID] = _pk()
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"),
                                                nullable=False, index=True)
@@ -272,7 +273,8 @@ class PortalInvitation(Base):
     """Kertakäyttöinen, vanheneva kutsu. Kantaan tallennetaan vain tokenin SHA-256-tiiviste."""
     __tablename__ = "portal_invitations"
     __table_args__ = (Index("ix_portal_invitations_org_created", "organization_id", "created_at"),
-                      CheckConstraint("purpose in ('customer','reseller')", name="ck_portal_invitations_purpose"),
+                      CheckConstraint("purpose in ('customer','reseller','production')",
+                                      name="ck_portal_invitations_purpose"),
                       CheckConstraint("kind in ('individual','organization')", name="ck_portal_invitations_kind"))
     id: Mapped[uuid.UUID] = _pk()
     organization_id: Mapped[uuid.UUID] = _org_fk()                      # kutsuja (valmistaja tai jälleenmyyjä)
@@ -478,3 +480,373 @@ class ResellerAgreement(Base):
     created_by: Mapped[Optional[uuid.UUID]] = _user_fk()
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+# ------------------------------------------------------------------ vaihe 4: teollinen valmistus (docs/PRODUCTION.md)
+
+class MachineProfile(Base):
+    """Yleinen koneprofiili (ei konekohtaista adapteria). status = unverified, kunnes ihminen vahvistaa rajat lähteineen."""
+    __tablename__ = "machine_profiles"
+    __table_args__ = (UniqueConstraint("organization_id", "name"),
+                      CheckConstraint("kind in ('saw','planer','joinery_cnc','packing','other')", name="ck_machine_profiles_kind"),
+                      CheckConstraint("status in ('unverified','verified')", name="ck_machine_profiles_status"),
+                      CheckConstraint("(max_length_mm is null or max_length_mm > 0) and (max_width_mm is null or max_width_mm > 0)"
+                                      " and (max_height_mm is null or max_height_mm > 0)", name="ck_machine_profiles_limits"))
+    id: Mapped[uuid.UUID] = _pk()
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    max_length_mm: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))
+    max_width_mm: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))
+    max_height_mm: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))
+    supported_operations: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="unverified", server_default="unverified")
+    verification_source: Mapped[Optional[str]] = mapped_column(Text)
+    verified_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    created_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class DesignApproval(Base):
+    """Suunnitelman hyväksyntä (CLAUDE.md §14). Sidottu versioon + spec_hashiin; suunnitelman muutos mitätöi."""
+    __tablename__ = "design_approvals"
+    __table_args__ = (Index("ix_design_approvals_project", "project_id", "kind", "approved_at"),
+                      CheckConstraint("kind in ('structural','manufacturing','customer')", name="ck_design_approvals_kind"))
+    id: Mapped[uuid.UUID] = _pk()
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"),
+                                                  nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    spec_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    approver_user_id: Mapped[Optional[uuid.UUID]] = _user_fk()
+    approver_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    qualification: Mapped[Optional[str]] = mapped_column(String(300))
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    approved_at: Mapped[datetime] = _created()
+    invalidated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    invalidated_reason: Mapped[Optional[str]] = mapped_column(String(200))
+
+
+class ProductionValidation(Base):
+    """Valmistusvalidoinnin ajo (engine.production.validate_for_production) + ihmisen hyväksyntä."""
+    __tablename__ = "production_validations"
+    __table_args__ = (Index("ix_production_validations_project", "project_id", "created_at"),
+                      CheckConstraint("status in ('passed','incomplete','failed')", name="ck_production_validations_status"))
+    id: Mapped[uuid.UUID] = _pk()
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"),
+                                                  nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    spec_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    machine_profile_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                                    ForeignKey("machine_profiles.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    manual_checks: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    created_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    created_at: Mapped[datetime] = _created()
+    approved_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    manual_confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    invalidated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+JOB_STATUSES = ("draft", "released", "in_progress", "on_hold", "completed", "cancelled")
+STEP_KINDS = ("cutting", "planing", "machining", "quality", "packing", "loading")
+
+
+class ProductionJob(Base):
+    __tablename__ = "production_jobs"
+    __table_args__ = (UniqueConstraint("organization_id", "number"),
+                      Index("uq_production_jobs_order_active", "order_id", unique=True,
+                            postgresql_where=text("status <> 'cancelled'")),
+                      Index("ix_production_jobs_org_status", "organization_id", "status", "created_at"),
+                      CheckConstraint("status in ('draft','released','in_progress','on_hold','completed','cancelled')",
+                                      name="ck_production_jobs_status"))
+    id: Mapped[uuid.UUID] = _pk()
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    number: Mapped[str] = mapped_column(String(40), nullable=False)
+    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.id", ondelete="RESTRICT"),
+                                                nullable=False, index=True)
+    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="RESTRICT"),
+                                                  nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    spec_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft", server_default="draft")
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    planned_start: Mapped[Optional[date]] = mapped_column(Date)
+    species: Mapped[Optional[str]] = mapped_column(String(20))
+    cutting_plan: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)      # varastopätkät huomioiva suunnitelma (varauksen hetki)
+    packing_plan: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    release_snapshot: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    released_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    released_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    hold_reason: Mapped[Optional[str]] = mapped_column(Text)
+    cancel_reason: Mapped[Optional[str]] = mapped_column(Text)
+    offcuts_returned_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    stock_issued_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class ProductionStep(Base):
+    __tablename__ = "production_steps"
+    __table_args__ = (UniqueConstraint("job_id", "kind"),
+                      Index("ix_production_steps_queue", "machine_profile_id", "queue_position"),
+                      CheckConstraint("status in ('pending','in_progress','done','skipped')", name="ck_production_steps_status"),
+                      CheckConstraint("kind in ('cutting','planing','machining','quality','packing','loading')",
+                                      name="ck_production_steps_kind"))
+    id: Mapped[uuid.UUID] = _pk()
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("production_jobs.id", ondelete="CASCADE"),
+                                              nullable=False)
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", server_default="pending")
+    machine_profile_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                                    ForeignKey("machine_profiles.id", ondelete="SET NULL"))
+    queue_position: Mapped[Optional[int]] = mapped_column(Integer)
+    estimated_minutes: Mapped[Optional[int]] = mapped_column(Integer)
+    estimate_basis: Mapped[str] = mapped_column(String(20), nullable=False, default="simulated", server_default="simulated")
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    started_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    finished_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    skip_reason: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class ProductionLabel(Base):
+    """Hirren QR-tarra. token on satunnainen (ei arvattavissa), sisältö ei sisällä henkilötietoja."""
+    __tablename__ = "production_labels"
+    __table_args__ = (UniqueConstraint("job_id", "log_id"), UniqueConstraint("token"),
+                      Index("ix_production_labels_job_order", "job_id", "assembly_order"))
+    id: Mapped[uuid.UUID] = _pk()
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("production_jobs.id", ondelete="CASCADE"),
+                                              nullable=False)
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    token: Mapped[str] = mapped_column(String(32), nullable=False)
+    log_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    floor_id: Mapped[str] = mapped_column(String(50), nullable=False)
+    wall_id: Mapped[str] = mapped_column(String(50), nullable=False)
+    course: Mapped[int] = mapped_column(Integer, nullable=False)
+    assembly_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    profile_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    length_mm: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    created_at: Mapped[datetime] = _created()
+
+
+class ProductionScan(Base):
+    __tablename__ = "production_scans"
+    __table_args__ = (UniqueConstraint("label_id", "step_kind"), Index("ix_production_scans_job", "job_id", "step_kind"))
+    id: Mapped[uuid.UUID] = _pk()
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("production_jobs.id", ondelete="CASCADE"),
+                                              nullable=False)
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    label_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("production_labels.id", ondelete="CASCADE"),
+                                                nullable=False)
+    step_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    user_id: Mapped[Optional[uuid.UUID]] = _user_fk()
+    created_at: Mapped[datetime] = _created()
+
+
+class ProductionEvent(Base):
+    """Työn tapahtumaloki (tilasiirrot, vaiheet, skannaukset, varasto, laatu). Vain lisäys."""
+    __tablename__ = "production_events"
+    __table_args__ = (Index("ix_production_events_job", "job_id", "created_at"),)
+    id: Mapped[uuid.UUID] = _pk()
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("production_jobs.id", ondelete="CASCADE"),
+                                              nullable=False)
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)    # job | step | scan | stock | quality | logistics
+    action: Mapped[str] = mapped_column(String(50), nullable=False)
+    from_status: Mapped[Optional[str]] = mapped_column(String(20))
+    to_status: Mapped[Optional[str]] = mapped_column(String(20))
+    step_kind: Mapped[Optional[str]] = mapped_column(String(20))
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    user_id: Mapped[Optional[uuid.UUID]] = _user_fk()
+    created_at: Mapped[datetime] = _created()
+
+
+class InventoryItem(Base):
+    __tablename__ = "inventory_items"
+    __table_args__ = (Index("ix_inventory_items_lookup", "organization_id", "raw_material_id", "length_mm"),
+                      CheckConstraint("quantity_on_hand >= 0", name="ck_inventory_items_on_hand"),
+                      CheckConstraint("quantity_reserved >= 0 and quantity_reserved <= quantity_on_hand",
+                                      name="ck_inventory_items_reserved"),
+                      CheckConstraint("length_mm > 0", name="ck_inventory_items_length"),
+                      CheckConstraint("kind in ('raw','profile')", name="ck_inventory_items_kind"),
+                      CheckConstraint("species is null or species in ('pine','spruce')", name="ck_inventory_items_species"),
+                      CheckConstraint("source in ('purchase','offcut','adjustment')", name="ck_inventory_items_source"))
+    id: Mapped[uuid.UUID] = _pk()
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    raw_material_id: Mapped[Optional[str]] = mapped_column(String(100))
+    profile_id: Mapped[Optional[str]] = mapped_column(String(100))
+    species: Mapped[Optional[str]] = mapped_column(String(10))
+    length_mm: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    quantity_on_hand: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    quantity_reserved: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    location: Mapped[Optional[str]] = mapped_column(String(100))
+    batch: Mapped[Optional[str]] = mapped_column(String(100))
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="purchase", server_default="purchase")
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class InventoryMovement(Base):
+    """Varastotapahtuma (vain lisäys; korjaus = vastakirjaus). kind: receipt|reserve|unreserve|issue|scrap|return_offcut."""
+    __tablename__ = "inventory_movements"
+    __table_args__ = (Index("ix_inventory_movements_item", "item_id", "created_at"),
+                      Index("ix_inventory_movements_org", "organization_id", "created_at"),
+                      Index("uq_inventory_movements_idem", "organization_id", "idempotency_key", unique=True,
+                            postgresql_where=text("idempotency_key is not null")),
+                      CheckConstraint("quantity > 0", name="ck_inventory_movements_qty"),
+                      CheckConstraint("kind in ('receipt','reserve','unreserve','issue','scrap','return_offcut')",
+                                      name="ck_inventory_movements_kind"))
+    id: Mapped[uuid.UUID] = _pk()
+    seq: Mapped[int] = mapped_column(BigInteger, Identity(always=True), nullable=False, unique=True)
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("inventory_items.id", ondelete="RESTRICT"),
+                                               nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    job_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                        ForeignKey("production_jobs.id", ondelete="SET NULL"))
+    reason: Mapped[Optional[str]] = mapped_column(Text)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(100))
+    on_hand_after: Mapped[int] = mapped_column(Integer, nullable=False)
+    reserved_after: Mapped[int] = mapped_column(Integer, nullable=False)
+    user_id: Mapped[Optional[uuid.UUID]] = _user_fk()
+    created_at: Mapped[datetime] = _created()
+
+
+class InventoryReservation(Base):
+    __tablename__ = "inventory_reservations"
+    __table_args__ = (UniqueConstraint("job_id", "item_id"),
+                      CheckConstraint("status in ('reserved','issued','released')", name="ck_inventory_reservations_status"),
+                      CheckConstraint("quantity > 0", name="ck_inventory_reservations_qty"))
+    id: Mapped[uuid.UUID] = _pk()
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("production_jobs.id", ondelete="CASCADE"),
+                                              nullable=False)
+    item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("inventory_items.id", ondelete="RESTRICT"),
+                                               nullable=False, index=True)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="reserved", server_default="reserved")
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class QualityInspection(Base):
+    __tablename__ = "quality_inspections"
+    __table_args__ = (Index("ix_quality_inspections_job", "job_id", "created_at"),
+                      CheckConstraint("status in ('passed','failed','tolerance_missing','incomplete')",
+                                      name="ck_quality_inspections_status"))
+    id: Mapped[uuid.UUID] = _pk()
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("production_jobs.id", ondelete="CASCADE"),
+                                              nullable=False)
+    step_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    label_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                          ForeignKey("production_labels.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    items: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    inspector_id: Mapped[Optional[uuid.UUID]] = _user_fk()
+    created_at: Mapped[datetime] = _created()
+
+
+class QualityDeviation(Base):
+    __tablename__ = "quality_deviations"
+    __table_args__ = (Index("ix_quality_deviations_job", "job_id", "status"),
+                      CheckConstraint("status in ('open','rework','rejected','resolved')", name="ck_quality_deviations_status"),
+                      CheckConstraint("severity in ('minor','major','critical')", name="ck_quality_deviations_severity"))
+    id: Mapped[uuid.UUID] = _pk()
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("production_jobs.id", ondelete="CASCADE"),
+                                              nullable=False)
+    step_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    label_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                          ForeignKey("production_labels.id", ondelete="SET NULL"))
+    inspection_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                               ForeignKey("quality_inspections.id", ondelete="SET NULL"))
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(String(10), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="open", server_default="open")
+    disposition_note: Mapped[Optional[str]] = mapped_column(Text)
+    resolution_note: Mapped[Optional[str]] = mapped_column(Text)
+    reported_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    decided_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    resolved_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class ProductionLoad(Base):
+    """Kuorma (kuormasuunnitelman rivi); shipment_id kytkee vaiheen 3 toimitukseen."""
+    __tablename__ = "production_loads"
+    __table_args__ = (UniqueConstraint("job_id", "load_no"),)
+    id: Mapped[uuid.UUID] = _pk()
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("production_jobs.id", ondelete="CASCADE"),
+                                              nullable=False)
+    load_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    bundle_numbers: Mapped[list[int]] = mapped_column(JSONB, nullable=False)
+    logs_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    max_length_mm: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    volume_m3: Mapped[float] = mapped_column(Numeric(12, 6), nullable=False)
+    weight_kg: Mapped[Optional[float]] = mapped_column(Numeric(12, 3))
+    over_limit: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    limits: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    shipment_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                             ForeignKey("shipments.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _created()
+
+
+class Claim(Base):
+    """Reklamaatio (tilaus / toimitus / hirsi). Asiakas tekee portaalista omalle tilaukselleen (customer_org_id)."""
+    __tablename__ = "claims"
+    __table_args__ = (UniqueConstraint("organization_id", "number"),
+                      Index("ix_claims_org_status", "organization_id", "status", "created_at"),
+                      Index("ix_claims_customer", "customer_org_id", "created_at"),
+                      CheckConstraint("status in ('open','in_progress','resolved','rejected')", name="ck_claims_status"))
+    id: Mapped[uuid.UUID] = _pk()
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    number: Mapped[str] = mapped_column(String(40), nullable=False)
+    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.id", ondelete="CASCADE"),
+                                                nullable=False, index=True)
+    shipment_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                             ForeignKey("shipments.id", ondelete="SET NULL"))
+    log_number: Mapped[Optional[int]] = mapped_column(Integer)
+    customer_org_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                                 ForeignKey("organizations.id", ondelete="SET NULL"))
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open", server_default="open")
+    resolution: Mapped[Optional[str]] = mapped_column(Text)           # näkyy asiakkaalle
+    internal_notes: Mapped[Optional[str]] = mapped_column(Text)       # vain valmistaja
+    filed_via: Mapped[str] = mapped_column(String(20), nullable=False, default="staff", server_default="staff")
+    created_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class ClaimEvent(Base):
+    __tablename__ = "claim_events"
+    __table_args__ = (Index("ix_claim_events_claim", "claim_id", "created_at"),)
+    id: Mapped[uuid.UUID] = _pk()
+    claim_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("claims.id", ondelete="CASCADE"),
+                                                nullable=False)
+    from_status: Mapped[Optional[str]] = mapped_column(String(20))
+    to_status: Mapped[str] = mapped_column(String(20), nullable=False)
+    note: Mapped[Optional[str]] = mapped_column(Text)               # näkyy asiakkaalle
+    user_id: Mapped[Optional[uuid.UUID]] = _user_fk()
+    created_at: Mapped[datetime] = _created()

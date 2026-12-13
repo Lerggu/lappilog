@@ -70,6 +70,11 @@ class Ctx:
         return self.org_kind == "reseller"
 
     @property
+    def is_production_staff(self) -> bool:
+        """Vaihe 4: valmistajan tuotantohenkilöstö (owner/designer + rooli production: luku, skannaus, laaduntarkastus)."""
+        return self.is_manufacturer and self.role in ("owner", "designer", "production")
+
+    @property
     def can_see_internal(self) -> bool:
         """Luottamusraja (pääagentin päätös P1): sisäiset kustannukset/kate vain valmistajaorganisaation owner/designer-roolille.
         Viewer-rooli ja asiakasorganisaatio (kind != manufacturer) saavat vain asiakashinnan."""
@@ -137,4 +142,11 @@ def require_manufacturer_editor(ctx: Ctx = Depends(require_editor)) -> Ctx:
 def require_manufacturer_owner(ctx: Ctx = Depends(require_owner)) -> Ctx:
     if not ctx.is_manufacturer:
         raise forbidden("Toiminto on tarkoitettu valmistajaorganisaatiolle.")
+    return ctx
+
+
+def require_production_staff(ctx: Ctx = Depends(get_ctx)) -> Ctx:
+    """Tuotannon luku, skannaus ja laaduntarkastus: valmistajan owner/designer/production."""
+    if not ctx.is_production_staff:
+        raise forbidden("Toiminto on tarkoitettu valmistajan tuotantohenkilöstölle.")
     return ctx

@@ -47,6 +47,12 @@ class Settings(BaseSettings):
     # 0 = ei luoteta otsakkeeseen lainkaan (käytetään suoran yhteyden osoitetta).
     TRUSTED_PROXY_HOPS: int = 1
 
+    # Vaihe 4 (kuormasuunnittelun oletusrajat; ESIMERKKIARVOJA – omistaja/logistiikka vahvistaa, ks. OPEN_QUESTIONS.md).
+    # Pyyntö voi aina antaa omat rajat; vastaus kertoo `limits_source`: "request" | "default_example".
+    LOAD_MAX_LENGTH_MM: float = 13600.0
+    LOAD_MAX_WEIGHT_KG: float = 24000.0
+    LOAD_MAX_VOLUME_M3: float = 80.0
+
     @model_validator(mode="after")
     def _defaults(self):
         dev = self.APP_ENV in ("dev", "test")

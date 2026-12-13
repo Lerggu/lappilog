@@ -84,17 +84,20 @@ def _new_version(db: Session, ctx: Ctx, project: Project, spec: BuildingSpec, ev
     project.current_version = pv.version
     project.updated_at = datetime.now(timezone.utc)
     if event is not None:
-        mark_drafts_stale(db, project, pv.version)
+        mark_drafts_stale(db, project, pv.version, pv.spec_hash)
     return pv
 
 
-def mark_drafts_stale(db: Session, project: Project, current_version: int) -> None:
+def mark_drafts_stale(db: Session, project: Project, current_version: int, spec_hash: Optional[str] = None) -> None:
     """Suunnitelman muutos mitätöi aiemmista versioista tehdyt avoimet luonnokset (CLAUDE.md §14, BUG-008):
     draft-tilaiset tilausluonnokset → stale. Tarjoukset eivät ole enää tässä: tarjous vanhenee vain, jos
     spec_hash muuttuu (BUG-020); tila lasketaan lukiessa lennossa (quotations.current_hash) ja tallennetaan
     kirjoittavassa pyynnössä (_ensure_current). Hyväksytty/hylätty tarjous säilyy ennallaan."""
     db.execute(update(PurchaseOrder).where(PurchaseOrder.project_id == project.id, PurchaseOrder.status == "draft",
                                            PurchaseOrder.version < current_version).values(status="stale"))
+    # Vaihe 4 (§14): muutos mitätöi hyväksynnät ja validoinnit; vapautetut työt pysäytetään (on_hold).
+    from . import production as prod
+    prod.on_spec_changed(db, project, current_version, spec_hash)
 
 
 def create_project(db: Session, ctx: Ctx, name: str, template: str = "test_building",

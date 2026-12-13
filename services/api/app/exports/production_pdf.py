@@ -1,0 +1,137 @@
+"""Tuotannon PDF:t (reportlab + segno): QR-tarrat (A4-arkki tai tarrarulla) ja kokoonpano-ohje.
+
+QR-sisältö on lyhyt URL (`{PUBLIC_BASE_URL}/q/<token>`): ei henkilötietoja, ei mittoja. Luonnostilassa (työ ei ole
+vapautettu) jokaisessa tarrassa ja sivulla on leima "LUONNOS – ei valmistukseen".
+"""
+from __future__ import annotations
+
+import io
+from typing import Any
+
+import segno
+from logengine.production import label_lines
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.units import mm
+from reportlab.pdfbase.pdfmetrics import stringWidth
+from reportlab.pdfgen import canvas
+from reportlab.platypus import Spacer
+
+from .pdf import FONT, FONT_B, T, P, _Frame, _doc, _styles, _table
+
+STAMP = "LUONNOS – ei valmistukseen"
+
+
+def qr_matrix(content: str) -> list[list[int]]:
+    """QR-koodin bittimatriisi (virheenkorjaus M, hiljainen alue piirretään erikseen)."""
+    q = segno.make(content, error="m", micro=False)
+    return [list(row) for row in q.matrix]
+
+
+def _draw_qr(c: canvas.Canvas, content: str, x: float, y: float, size: float) -> None:
+    m = qr_matrix(content)
+    n = len(m)
+    cell = size / n
+    c.setFillColor(colors.black)
+    for r, row in enumerate(m):
+        for col, bit in enumerate(row):
+            if bit:
+                c.rect(x + col * cell, y + size - (r + 1) * cell, cell + 0.01, cell + 0.01, stroke=0, fill=1)
+
+
+def _label(c: canvas.Canvas, x: float, y: float, w: float, h: float, lines: list[str], url: str, draft: bool) -> None:
+    c.setStrokeColor(colors.grey)
+    c.setLineWidth(0.3)
+    c.rect(x, y, w, h)
+    q = min(h - 6 * mm, w * 0.45)
+    _draw_qr(c, url, x + 2 * mm, y + (h - q) / 2 + (1.5 * mm if draft else 0), q)
+    tx = x + q + 4 * mm
+    c.setFillColor(colors.black)
+    c.setFont(FONT_B, 10)
+    c.drawString(tx, y + h - 7 * mm, T(lines[1]))
+    c.setFont(FONT, 6.5)
+    avail = x + w - tx - 1.5 * mm
+    ty = y + h - 11.5 * mm
+    for i, ln in enumerate([lines[0], lines[2], lines[3]]):
+        s = T(ln)
+        while stringWidth(s, FONT, 6.5) > avail and len(s) > 4:
+            s = s[:-2]
+        c.drawString(tx, ty - i * 3.4 * mm, s)
+    if draft:
+        c.setFillColor(colors.HexColor("#b00020"))
+        c.setFont(FONT_B, 5.5)
+        c.drawString(x + 2 * mm, y + 1.6 * mm, T(STAMP))
+        c.setFillColor(colors.black)
+
+
+def labels_pdf(*, job_number: str, project_name: str, version: int, labels: list[dict[str, Any]], base_url: str,
+               draft: bool, layout: str = "a4") -> bytes:
+    """labels: [{number, log_id, wall_id, floor_id, course, assembly_order, token}]. layout: a4 (3×8 / sivu) | roll (60×35 mm)."""
+    buf = io.BytesIO()
+
+    class _L:       # label_lines käyttää vain näitä kenttiä
+        def __init__(self, d): self.__dict__.update(d)
+
+    def lines(d): return label_lines(project_name, version, _L(d))   # type: ignore[arg-type]
+
+    url = lambda d: f"{base_url.rstrip('/')}/q/{d['token']}"
+    if layout == "roll":
+        W, H = 60 * mm, 35 * mm
+        c = canvas.Canvas(buf, pagesize=(W, H))
+        c.setTitle(T(f"{job_number} – QR-tarrat"))
+        for d in labels:
+            _label(c, 0.5 * mm, 0.5 * mm, W - 1 * mm, H - 1 * mm, lines(d), url(d), draft)
+            c.showPage()
+        if not labels:
+            c.showPage()
+        c.save()
+        return buf.getvalue()
+    pw, ph = A4
+    cols, rows = 3, 8
+    mx, my = 7.5 * mm, 10 * mm
+    cw, chh = (pw - 2 * mx) / cols, (ph - 2 * my) / rows
+    c = canvas.Canvas(buf, pagesize=A4)
+    c.setTitle(T(f"{job_number} – QR-tarrat"))
+    per = cols * rows
+    for i, d in enumerate(labels):
+        k = i % per
+        if i and k == 0:
+            c.showPage()
+        r, col = divmod(k, cols)
+        _label(c, mx + col * cw, ph - my - (r + 1) * chh, cw, chh, lines(d), url(d), draft)
+    if not labels:
+        c.setFont(FONT, 9)
+        c.drawString(mx, ph - my, T("Ei tarroja."))
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def assembly_pdf(*, project_name: str, version: int, status: str, job_number: str, sequence: list[dict[str, Any]],
+                 draft: bool) -> bytes:
+    """Asennusjärjestys kerroksittain ja hirsikerroittain: hirsinumerot, seinät, kerrat."""
+    S = _styles()
+    buf = io.BytesIO()
+    frame = _Frame("AI Log Designer – kokoonpano-ohje", project_name, version, status, STAMP,
+                   f"työ {job_number}" + ("" if draft else " (vapautettu)"))
+    doc = _doc(buf, f"{project_name} – kokoonpano-ohje")
+    story: list = [P("KOKOONPANO-OHJE", S["h1"]),
+                   P(STAMP + ". Asennusjärjestys on laskettu simuloiduilla hirsisäännöillä; ei rakennesuunnitelma eikä "
+                     "työnjohdon ohje (CLAUDE.md §14).", S["warn"]), Spacer(1, 4),
+                   P("Asenna hirret kerros kerrokselta ja hirsikerta kerralta numerojärjestyksessä. Numero on tarrassa ja "
+                     "QR-koodin takana.", S["body"])]
+    for fl in sequence:
+        story.append(P(f"Kerros {fl['floor_id']}", S["h2"]))
+        for c in fl["courses"]:
+            rows = [["Seinä", "Hirsinumerot (asennusjärjestyksessä)", "Kpl", "Yht. pituus m"]]
+            for w in c["walls"]:
+                nums = ", ".join(f"{l['number']:04d}" for l in w["logs"])
+                rows.append([w["wall_id"], nums, str(len(w["logs"])),
+                             f"{sum(l['length_mm'] for l in w['logs']) / 1000:.2f}".replace(".", ",")])
+            story.append(P(f"Hirsikerta {c['course'] + 1}", S["body"]))
+            story.append(_table([[T(x) for x in r] for r in rows], [20 * mm, 115 * mm, 12 * mm, 33 * mm], font_size=7.5))
+            story.append(Spacer(1, 3))
+    if not sequence:
+        story.append(P("Ei hirsiä.", S["body"]))
+    doc.build(story, onFirstPage=frame, onLaterPages=frame)
+    return buf.getvalue()

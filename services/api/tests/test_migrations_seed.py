@@ -142,3 +142,46 @@ def test_bootstrap_password_rotation_only_when_requested(client):
     assert "password_rotated" in out["created"]
     assert client.post("/api/auth/login", json={"email": email, "password": "vanha-salasana-12"}).status_code == 401
     assert client.post("/api/auth/login", json={"email": email, "password": "uusi-salasana-123"}).status_code == 200
+
+
+def test_0006_phase4_tables_roles_and_downgrade():
+    """Vaihe 4: uudet taulut + rooli production; downgrade poistaa production-jäsenyydet ja -kutsut ja palauttaa vanhat rajoitteet."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+    reset_db(MIG_DB)
+    cfg = alembic_cfg(MIG_DB)
+    command.upgrade(cfg, "head")
+    eng = create_engine(MIG_DB)
+    phase4 = {"machine_profiles", "design_approvals", "production_validations", "production_jobs", "production_steps",
+              "production_labels", "production_scans", "production_events", "inventory_items", "inventory_movements",
+              "inventory_reservations", "quality_inspections", "quality_deviations", "production_loads", "claims",
+              "claim_events"}
+    assert phase4 <= set(inspect(eng).get_table_names())
+    ids = {k: str(uuid.uuid4()) for k in ("m", "u1", "u2", "i")}
+    with eng.begin() as c:
+        c.execute(text("insert into organizations (id, name, kind) values (:m,'M','manufacturer')"), ids)
+        c.execute(text("insert into users (id, email, password_hash) values (:u1,'a@x.test','x'), (:u2,'b@x.test','x')"), ids)
+        c.execute(text("insert into memberships (user_id, organization_id, role, id) values (:u1,:m,'production',gen_random_uuid()),"
+                       " (:u2,:m,'owner',gen_random_uuid())"), ids)
+        c.execute(text("insert into portal_invitations (id, organization_id, purpose, kind, email, token_hash, expires_at) values"
+                       " (:i,:m,'production','individual','p@x.test','h1', now() + interval '1 day')"), ids)
+        # varasto: CHECK-rajoitteet (saldo ei negatiivinen, varattu <= saldo)
+        c.execute(text("insert into inventory_items (id, organization_id, kind, raw_material_id, length_mm, quantity_on_hand, source)"
+                       " values (gen_random_uuid(), :m, 'raw', 'r', 1000, 2, 'purchase')"), ids)
+    for bad in ("quantity_on_hand = -1", "quantity_reserved = 3"):
+        with pytest.raises(IntegrityError):
+            with eng.begin() as c:
+                c.execute(text(f"update inventory_items set {bad}"))
+    command.downgrade(cfg, "0005")
+    names = set(inspect(eng).get_table_names())
+    assert not (phase4 & names)
+    with eng.connect() as c:
+        assert c.scalar(text("select count(*) from memberships where role = 'production'")) == 0
+        assert c.scalar(text("select count(*) from memberships where role = 'owner'")) == 1
+        assert c.scalar(text("select count(*) from portal_invitations where purpose = 'production'")) == 0
+    with pytest.raises(IntegrityError):
+        with eng.begin() as c:
+            c.execute(text("insert into memberships (user_id, organization_id, role, id) values (:u1,:m,'production',gen_random_uuid())"), ids)
+    command.upgrade(cfg, "head")
+    assert phase4 <= set(inspect(eng).get_table_names())
+    eng.dispose()

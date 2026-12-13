@@ -84,3 +84,33 @@ tarjouspyynnöt (vanhin jää). Downgrade pudottaa lisäykset (`customer_notes` 
 
 Kaikki tilasiirrot kirjataan lisäksi `audit_logs`iin (`invitation.*`, `share.*`, `quote_request.*`, `order.*`, `shipment.*`, `comment.create`,
 `quotation.portal_decision`, `purchase_order.mark_sent`, `reseller.agreement_update`, `org.settings`).
+
+
+## Vaihe 4 – migraatio 0006 (teollinen valmistus)
+Muutokset: `memberships.role` += `production`; `portal_invitations.purpose` += `production`. Uudet taulut alla. Downgrade pudottaa taulut ja
+poistaa `production`-jäsenyydet ja -kutsut (tuotantodata menetetään). Kaikilla tauluilla `organization_id` (valmistaja); kyselyt rajataan siihen.
+Listat: limit + indeksi (`ix_*`); ei kyselyjä silmukassa (vaiheet ja laskurit haetaan joukkona).
+
+| Taulu | Keskeiset sarakkeet | Huom. |
+|---|---|---|
+| machine_profiles | name, kind (`saw/planer/joinery_cnc/packing/other`), max_length/width/height_mm?, supported_operations (JSONB), status (`unverified/verified`), verification_source, verified_by/at, active | uniikki (org, name); CHECK rajat > 0; ei konekohtaista adapteria |
+| design_approvals | project_id, version, spec_hash, kind (`structural/manufacturing/customer`), approver_user_id, approver_name, qualification, note, approved_at, invalidated_at, invalidated_reason | indeksi (project, kind, approved_at); mitätöinti `on_spec_changed` |
+| production_validations | project_id, version, spec_hash, machine_profile_id?, status (`passed/incomplete/failed`), checks (JSONB), manual_checks, approved_by/at, manual_confirmed, invalidated_at | indeksi (project, created_at) |
+| production_jobs | number (`TYO-vvvv-nnnn`), order_id (RESTRICT), project_id (RESTRICT), version, spec_hash, status (`draft/released/in_progress/on_hold/completed/cancelled`), note, planned_start, species, cutting_plan (JSONB, varauksen hetken suunnitelma), packing_plan (JSONB), release_snapshot (JSONB: validointi + hyväksynnät), released_by/at, hold_reason, cancel_reason, offcuts_returned_at, stock_issued_at, completed_at | uniikki (org, number); osittainen uniikki `uq_production_jobs_order_active` (yksi ei-peruttu työ per tilaus); indeksi (org, status, created_at) |
+| production_steps | job_id, kind (`cutting/planing/machining/quality/packing/loading`), seq, status (`pending/in_progress/done/skipped`), machine_profile_id?, queue_position?, estimated_minutes, estimate_basis (`simulated`), started/finished_at/by, skip_reason | uniikki (job, kind); indeksi (machine, queue_position) = konejono |
+| production_labels | job_id, token (uniikki, satunnainen 12 merkkiä), log_id, number, floor_id, wall_id, course, assembly_order, profile_id, length_mm | uniikki (job, log_id); QR-sisältö = `{PUBLIC_BASE_URL}/q/{token}`; ei henkilötietoja |
+| production_scans | job_id, label_id, step_kind, user_id | uniikki (label, step) → idempotentti skannaus |
+| production_events | job_id, kind (`job/step/scan/stock/quality/logistics`), action, from/to_status, step_kind, note, data (JSONB), user_id | vain lisäys; indeksi (job, created_at) |
+| inventory_items | kind (`raw/profile`), raw_material_id, profile_id?, species (`pine/spruce`)?, length_mm, quantity_on_hand, quantity_reserved, location, batch, source (`purchase/offcut/adjustment`) | CHECK on_hand ≥ 0, 0 ≤ reserved ≤ on_hand, length > 0; indeksi (org, raw_material, length) |
+| inventory_movements | seq (identity), item_id (RESTRICT), kind (`receipt/reserve/unreserve/issue/scrap/return_offcut`), quantity > 0, job_id?, reason, idempotency_key?, on_hand_after, reserved_after, user_id | vain lisäys (korjaus = vastatapahtuma); osittainen uniikki (org, idempotency_key) |
+| inventory_reservations | job_id, item_id, quantity > 0, status (`reserved/issued/released`) | uniikki (job, item) |
+| quality_inspections | job_id, step_kind, label_id?, status (`passed/failed/tolerance_missing/incomplete`), items (JSONB), note, inspector_id | indeksi (job, created_at) |
+| quality_deviations | job_id, step_kind, label_id?, inspection_id?, description, severity (`minor/major/critical`), status (`open/rework/rejected/resolved`), disposition_note, resolution_note, reported_by/decided_by/resolved_by | indeksi (job, status) |
+| production_loads | job_id, load_no, bundle_numbers (JSONB), logs_count, max_length_mm, volume_m3, weight_kg?, over_limit, limits (JSONB), shipment_id? (vaiheen 3 toimitus, SET NULL) | uniikki (job, load_no) |
+| claims | organization_id (valmistaja), number (`REK-vvvv-nnnn`), order_id, shipment_id?, log_number?, customer_org_id (asiakasrajaus, BUG-023), description, status (`open/in_progress/resolved/rejected`), resolution (näkyy asiakkaalle), internal_notes (vain valmistaja), filed_via | uniikki (org, number); indeksit (org, status, created_at), (customer_org_id, created_at) |
+| claim_events | claim_id, from/to_status, note (näkyy asiakkaalle), user_id | indeksi (claim, created_at) |
+
+Auditointi (`audit_logs`): `production_job.{create,release,release.refused,hold,auto_hold,complete,cancel}`, `production_step.{start,finish,skip,assign}`,
+`production.{scan,labels_pdf,export,packing_plan,load_plan,link_shipments}`, `manufacturing_files.refused`, `machine.{create,update}`,
+`approval.{structural,manufacturing,revoke}`, `validation.{run,approve}`, `inventory.{receive,scrap,reserve,release_reservation,issue,return_offcuts}`,
+`quality.{inspection,deviation,deviation.*}`, `claim.{create,start,resolve,reject}`.

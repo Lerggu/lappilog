@@ -409,6 +409,8 @@ def order_transition(db: Session, ctx: Ctx, order: Order, project: Project, acti
         order.confirmed_by, order.confirmed_at = ctx.user_id, now
     if action == "cancel":
         order.cancel_reason = note.strip()
+        from . import production as prod        # vaihe 4: aktiiviset tuotantotyöt perutaan, varaukset puretaan
+        prod.cancel_jobs_for_order(db, ctx, order, f"Tilaus peruttu: {note.strip()}")
         for sh in db.scalars(select(Shipment).where(Shipment.order_id == order.id,
                                                     Shipment.status.in_(("planned", "dispatched")))):
             _event(db, ctx, order, "shipment", sh.status, "cancelled", "Tilaus peruttu", sh.id)

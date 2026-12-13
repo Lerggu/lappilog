@@ -55,7 +55,7 @@ def can_see_internal(ctx: Ctx) -> bool:
 
 
 def is_viewer(ctx: Ctx) -> bool:
-    return ctx.role == "viewer"
+    return ctx.role in ("viewer", "production")
 
 
 def effective_status(q: Quotation, cur_hash: Optional[str] = None) -> str:

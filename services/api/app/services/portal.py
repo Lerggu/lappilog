@@ -139,6 +139,13 @@ def create_invitation(db: Session, ctx: Ctx, *, purpose: str, kind: str, email: 
         if project_id or customer_id or target_org_id:
             raise ApiError(422, "VALIDATION_ERROR", "Jälleenmyyjän kutsuun ei liity projektia, asiakasta tai kohdeorganisaatiota.")
         kind = "organization"
+    elif purpose == "production":
+        if not ctx.is_manufacturer or ctx.role != "owner":
+            raise forbidden("Tuotantokäyttäjän kutsuminen vaatii valmistajaorganisaation omistajan roolin.")
+        if commission_pct is not None or project_id or customer_id or target_org_id or organization_name:
+            raise ApiError(422, "VALIDATION_ERROR", "Tuotantokäyttäjän kutsuun ei liity provisiota, projektia, asiakasta "
+                           "eikä organisaatiota.")
+        kind = "individual"
     else:
         if not (ctx.is_manufacturer or ctx.is_reseller):
             raise forbidden("Asiakkaan voi kutsua valmistaja- tai jälleenmyyjäorganisaatio.")
@@ -257,7 +264,9 @@ def accept_invitation(db: Session, token: str, password: str, display_name: Opti
         except IntegrityError:
             raise ApiError(409, "ACCEPT_CONFLICT", "Kutsua ei voitu hyväksyä juuri nyt; yritä hetken kuluttua uudelleen.") from None
     name = user.display_name or "Käyttäjä"
-    if inv.target_org_id is not None:
+    if inv.purpose == "production":
+        org = inviter          # tuotantokäyttäjä liitetään kutsujan (valmistajan) organisaatioon
+    elif inv.target_org_id is not None:
         org = db.get(Organization, inv.target_org_id)
         if org is None or org.kind != "customer":
             raise ApiError(410, "INVITATION_REVOKED", "Kutsun kohdeorganisaatio ei ole enää käytettävissä.")
@@ -266,7 +275,7 @@ def accept_invitation(db: Session, token: str, password: str, display_name: Opti
                            kind="reseller" if inv.purpose == "reseller" else "customer")
         db.add(org)
         db.flush()
-    role = "owner" if inv.purpose == "reseller" else "customer"
+    role = {"reseller": "owner", "production": "production"}.get(inv.purpose, "customer")
     db.add(Membership(user_id=user.id, organization_id=org.id, role=role))
     if inv.purpose == "reseller":
         db.add(ResellerAgreement(manufacturer_org_id=inv.organization_id, reseller_org_id=org.id,
