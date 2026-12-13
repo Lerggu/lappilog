@@ -60,7 +60,7 @@ export default function Elevations() {
               {wallOpenings.map((o) => <DimH key={`dw-${o.id}`} x1={o.offset_mm} x2={o.offset_mm + o.width_mm} y={dimY1} font={font} testId="opening-width" />)}
               <DimH x1={ex.minX} x2={ex.maxX} y={dimY2} font={font} label={t("elev.length", { wall: fmtMm(wallLength(w)), logs: fmtMm(ex.maxX - ex.minX) })} testId="overall-length" />
               <DimV x={rMaxX + font * 2} y1={ty(0)} y2={ty(ex.maxZ)} font={font} label={`${t("right.wall")} ${fmtMm(ex.maxZ)}`} testId="wall-height" />
-              {topZ > ex.maxZ + 1 && <DimV x={rMaxX + font * 4.5} y1={ty(0)} y2={ty(topZ)} font={font} label={`Harja ${fmtMm(topZ)}`} testId="total-height" />}
+              {topZ > ex.maxZ + 1 && <DimV x={rMaxX + font * 4.5} y1={ty(0)} y2={ty(topZ)} font={font} label={t("elev.ridge", { v: fmtMm(topZ) })} testId="total-height" />}
               {wallOpenings.map((o) => (
                 <DimV key={`dh-${o.id}`} x={o.offset_mm + o.width_mm + font * 1.1} y1={ty(o.sill_mm)} y2={ty(o.sill_mm + o.height_mm)} font={font * 0.8} testId="opening-height" />
               ))}

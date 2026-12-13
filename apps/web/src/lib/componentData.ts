@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useStore } from "./store";
 import { buildComponentQuery, type ComponentItem, type ComponentPage, type ComponentQuery, type TemplatesResponse } from "./components";
 import type { Backend } from "./api";
+import { t } from "@/i18n";
 
 /** Kirjastodata on staattista (versioitu): välimuisti elää istunnon, avaimena haku. Virhe ei jää välimuistiin. */
 const pages = new Map<string, Promise<ComponentPage>>();
@@ -37,7 +38,7 @@ export function useComponents(q: ComponentQuery | null): Loaded<ComponentPage> {
     if (!q || key === null) return;
     let alive = true;
     fetchComponents(backend, q).then((data) => { if (alive) setSt({ key, data, error: null }); })
-      .catch((e: unknown) => { if (alive) setSt({ key, data: null, error: e instanceof Error ? e.message : "Haku epäonnistui" }); });
+      .catch((e: unknown) => { if (alive) setSt({ key, data: null, error: e instanceof Error ? e.message : t("compdata.haku_epaonnistui") }); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [backend, key]);
@@ -64,7 +65,7 @@ export function useTemplates(): Loaded<TemplatesResponse> {
   useEffect(() => {
     let alive = true;
     fetchTemplates(backend).then((data) => { if (alive) setSt({ data, loading: false, error: null }); })
-      .catch((e: unknown) => { if (alive) setSt({ data: null, loading: false, error: e instanceof Error ? e.message : "Mallien haku epäonnistui" }); });
+      .catch((e: unknown) => { if (alive) setSt({ data: null, loading: false, error: e instanceof Error ? e.message : t("compdata.mallien_haku_epaonnistui") }); });
     return () => { alive = false; };
   }, [backend]);
   return st;

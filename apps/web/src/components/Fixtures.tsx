@@ -1,5 +1,5 @@
 "use client";
-import { numLocale } from "@/i18n";
+import { numLocale, t as tr, tmap } from "@/i18n";
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { useProduct } from "@/lib/componentData";
@@ -11,7 +11,7 @@ import type { Fixture, Opening } from "@/types";
 import ProductPicker, { ProductSummary } from "./ProductPicker";
 import { NumField } from "./ui";
 
-export const FIXTURE_LABEL: Record<FixtureKind, string> = { sauna_heater: "Kiuas", chimney: "Savupiippu", sauna_bench: "Lauteet" };
+export const FIXTURE_LABEL: Record<FixtureKind, string> = tmap("fixture");
 
 /** Huoneen mitoitustilavuuden arvio kiukaan suodatukseen: ala × matalin seinän yläpinta × 1,5 (moottorin hirsikerroin, ei lasipintoja). Vain ehdotus. */
 export function estimateRoomVolume(areaM2: number | undefined, wallTopMm: number | undefined): number | null {
@@ -42,11 +42,11 @@ export function FixturesSection() {
   const fixtures = model.fixtures ?? [];
   const start = (kind: FixtureKind, item: ComponentItem | null) => {
     setPicking(null);
-    setPlacing({ kind, product_ref: item?.id ?? null, room_id: room?.id ?? null, label: item ? `${item.manufacturer} ${item.model}` : "Parametrinen laude" });
+    setPlacing({ kind, product_ref: item?.id ?? null, room_id: room?.id ?? null, label: item ? `${item.manufacturer} ${item.model}` : tr("fixt.parametric_bench") });
   };
   return (
     <div className="space-y-2" data-testid="fixtures-section">
-      <div className="text-xs text-slate-600">Kohdehuone: <b>{room?.name ?? "–"}</b>{room && selection?.kind !== "room" ? " (valitse toinen huone pohjakuvasta)" : ""}</div>
+      <div className="text-xs text-slate-600">{tr("fixt.kohdehuone")} <b>{room?.name ?? "–"}</b>{room && selection?.kind !== "room" ? tr("fixt.valitse_toinen_huone_pohjakuvasta") : ""}</div>
       <div className="flex flex-wrap gap-1">
         {(["sauna_heater", "chimney", "sauna_bench"] as const).map((k) => (
           <button key={k} disabled={busy || !canEdit || !room} onClick={() => setPicking(k)} data-testid={`add-${k}`}
@@ -57,20 +57,20 @@ export function FixturesSection() {
         {fixtures.map((f) => (
           <li key={f.fixture_id}>
             <button className={`hover:underline text-left ${selection?.kind === "fixture" && selection.id === f.fixture_id ? "font-semibold" : ""}`} onClick={() => select({ kind: "fixture", id: f.fixture_id })}>
-              {f.fixture_id} · {FIXTURE_LABEL[f.kind]}{f.product_ref ? ` · ${f.product_ref}` : " · parametrinen"}
+              {f.fixture_id} · {FIXTURE_LABEL[f.kind]}{f.product_ref ? ` · ${f.product_ref}` : tr("fixt.parametrinen")}
             </button>
           </li>
         ))}
-        {!fixtures.length && <li className="text-xs text-slate-500">Ei kalusteita.</li>}
+        {!fixtures.length && <li className="text-xs text-slate-500">{tr("fixt.ei_kalusteita")}</li>}
       </ul>
       {picking === "sauna_heater" && (
-        <ProductPicker title="Valitse kiuas" categories={["sauna_heaters"]} roomVolume={volume} onPick={(it) => start("sauna_heater", it)} onClose={() => setPicking(null)} pickLabel="Valitse kiuas"
-          footer={<span className="text-xs text-slate-600">{volume != null ? `Huoneen mitoitustilavuus ${volume.toLocaleString(numLocale())} m³ (${fromHeater ? "moottorin laskema" : "arvio: ala × korkeus × 1,5, ei lasipintoja"}).` : "Huoneen tilavuutta ei tiedetä: anna se käsin."}</span>} />
+        <ProductPicker title={tr("fixt.valitse_kiuas")} categories={["sauna_heaters"]} roomVolume={volume} onPick={(it) => start("sauna_heater", it)} onClose={() => setPicking(null)} pickLabel={tr("fixt.valitse_kiuas")}
+          footer={<span className="text-xs text-slate-600">{volume != null ? tr("fixt.room_volume_note", { volume: volume.toLocaleString(numLocale()), basis: fromHeater ? tr("fixt.basis_engine") : tr("fixt.arvio_ala_korkeus_1_5") }) : tr("fixt.huoneen_tilavuutta_ei_tiedeta_anna")}</span>} />
       )}
-      {picking === "chimney" && <ProductPicker title="Valitse savupiippu" categories={["chimneys"]} onPick={(it) => start("chimney", it)} onClose={() => setPicking(null)} />}
+      {picking === "chimney" && <ProductPicker title={tr("fixt.valitse_savupiippu")} categories={["chimneys"]} onPick={(it) => start("chimney", it)} onClose={() => setPicking(null)} />}
       {picking === "sauna_bench" && (
-        <ProductPicker title="Valitse lauteet" categories={["sauna_benches"]} onPick={(it) => start("sauna_bench", it)} onClose={() => setPicking(null)}
-          extraChoice={{ label: "Parametrinen laude (ei tuotetta): pituus, syvyys ja tasot säädettävissä", onChoose: () => start("sauna_bench", null) }} />
+        <ProductPicker title={tr("fixt.valitse_lauteet")} categories={["sauna_benches"]} onPick={(it) => start("sauna_bench", it)} onClose={() => setPicking(null)}
+          extraChoice={{ label: tr("fixt.parametrinen_laude_ei_tuotetta_pituus"), onChoose: () => start("sauna_bench", null) }} />
       )}
     </div>
   );
@@ -85,7 +85,7 @@ export function roomCenter(spec: NonNullable<ReturnType<typeof useStore.getState
   return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
 }
 
-const BENCH_PARAMS: [string, string][] = [["length_mm", "Pituus (mm)"], ["depth_mm", "Syvyys (mm)"], ["tiers", "Tasoja"]];
+const benchParams = (): [string, string][] => [["length_mm", tr("fixt.bench_length")], ["depth_mm", tr("fixt.bench_depth")], ["tiers", tr("fixt.bench_tiers")]];
 
 export function FixtureEditor({ id }: { id: string }) {
   const { spec, model, runTool, ask, select, busy, role, mock } = useStore();
@@ -93,7 +93,7 @@ export function FixtureEditor({ id }: { id: string }) {
   const res = model?.fixtures?.find((f) => f.fixture_id === id);
   const product = useProduct(fx?.product_ref);
   const [picking, setPicking] = useState(false);
-  if (!spec || !model || !fx) return <p className="text-sm">Kalustetta ei löydy.</p>;
+  if (!spec || !model || !fx) return <p className="text-sm">{tr("fixt.kalustetta_ei_loydy")}</p>;
   const canEdit = role !== "viewer" && !mock;
   const call = (c: ToolCall) => runTool(c.tool, c.args, { lockedEntity: fx });
   const size = res ? localSize(res.footprint, res.rotation_deg) : null;
@@ -102,30 +102,30 @@ export function FixtureEditor({ id }: { id: string }) {
   return (
     <div className="text-sm space-y-1" data-testid="fixture-detail">
       <div className="text-lg font-semibold">{FIXTURE_LABEL[fx.kind]} {fx.id} {fx.locked && "🔒"}</div>
-      {product ? <ProductSummary item={product} /> : <p className="text-xs text-slate-600">{fx.product_ref ?? "Parametrinen laude (ei tuotetta)"}</p>}
-      {size && res && <div className="text-xs text-slate-600">Pohja {fmtMm(size.w)} × {fmtMm(size.d)} · korkeus {fmtMm(res.height_mm)} · kierto {res.rotation_deg}°{res.room_id ? ` · huone ${res.room_id}` : ""}</div>}
+      {product ? <ProductSummary item={product} /> : <p className="text-xs text-slate-600">{fx.product_ref ?? tr("fixt.parametrinen_laude_ei_tuotetta")}</p>}
+      {size && res && <div className="text-xs text-slate-600">{tr("proj.template")} {fmtMm(size.w)} × {fmtMm(size.d)} {tr("common.korkeus")} {fmtMm(res.height_mm)} {tr("fixt.kierto")} {res.rotation_deg}°{res.room_id ? ` · ${tr("fixt.room_ref", { id: res.room_id })}` : ""}</div>}
       {res?.kind === "sauna_heater" && (
-        <div className="text-xs" data-testid="heater-volume">Löylyhuoneen mitoitustilavuus {res.effective_room_volume_m3 ?? "–"} m³ (huone {res.room_volume_m3 ?? "–"} m³){res.connects_to ? ` · piippu ${res.connects_to}` : ""}</div>
+        <div className="text-xs" data-testid="heater-volume">{tr("fixt.loylyhuoneen_mitoitustilavuus")} {tr("fixt.heater_volume_vals", { eff: res.effective_room_volume_m3 ?? "–", room: res.room_volume_m3 ?? "–" })}{res.connects_to ? ` · ${tr("fixt.chimney", { id: res.connects_to })}` : ""}</div>
       )}
       {product && <div className="text-[11px] text-slate-500">{keyDims(product)}</div>}
-      <NumField label="Keskipiste x (mm)" value={Math.round(fx.x_mm)} step={10} disabled={!canEdit || busy} testId="fx-x" onCommit={(v) => call(updateFixture(fx.id, { x_mm: v }))} />
-      <NumField label="Keskipiste y (mm)" value={Math.round(fx.y_mm)} step={10} disabled={!canEdit || busy} testId="fx-y" onCommit={(v) => call(updateFixture(fx.id, { y_mm: v }))} />
-      {fx.kind === "sauna_bench" && BENCH_PARAMS.map(([k, l]) => (
+      <NumField label={tr("fixt.keskipiste_x_mm")} value={Math.round(fx.x_mm)} step={10} disabled={!canEdit || busy} testId="fx-x" onCommit={(v) => call(updateFixture(fx.id, { x_mm: v }))} />
+      <NumField label={tr("fixt.keskipiste_y_mm")} value={Math.round(fx.y_mm)} step={10} disabled={!canEdit || busy} testId="fx-y" onCommit={(v) => call(updateFixture(fx.id, { y_mm: v }))} />
+      {fx.kind === "sauna_bench" && benchParams().map(([k, l]) => (
         <NumField key={k} label={l} value={Number(fx.params?.[k] ?? res?.params_used?.[k] ?? 0)} disabled={!canEdit || busy} onCommit={(v) => call(updateFixture(fx.id, { params: { [k]: v } }))} />
       ))}
       <div className="flex flex-wrap gap-1 pt-1">
-        <button disabled={!canEdit || busy} data-testid="fx-rotate" className="border rounded px-2 py-1 disabled:opacity-40" onClick={() => call(updateFixture(fx.id, { rotation_deg: rotate90(fx.rotation_deg) }))}>↻ Käännä 90°</button>
-        {fx.kind !== "sauna_bench" || fx.product_ref ? <button disabled={!canEdit || busy} className="border rounded px-2 py-1 disabled:opacity-40" onClick={() => setPicking(true)}>Vaihda tuote</button> : null}
+        <button disabled={!canEdit || busy} data-testid="fx-rotate" className="border rounded px-2 py-1 disabled:opacity-40" onClick={() => call(updateFixture(fx.id, { rotation_deg: rotate90(fx.rotation_deg) }))}>{tr("fixt.kaanna_90")}</button>
+        {fx.kind !== "sauna_bench" || fx.product_ref ? <button disabled={!canEdit || busy} className="border rounded px-2 py-1 disabled:opacity-40" onClick={() => setPicking(true)}>{tr("fixt.vaihda_tuote")}</button> : null}
         <button disabled={!canEdit || busy} data-testid="fx-remove" className="border border-red-300 text-red-700 rounded px-2 py-1 disabled:opacity-40 hover:bg-red-50"
-          onClick={() => ask({ title: `Poista ${FIXTURE_LABEL[fx.kind].toLowerCase()} ${fx.id}?`, message: "Kaluste poistetaan mallista. Muutos on kumottavissa (Kumoa).", confirmLabel: "Poista kaluste", danger: true,
-            onConfirm: () => { const c = removeFixture(fx.id); select(null); void runTool(c.tool, c.args, { lockedEntity: fx }); } })}>Poista</button>
+          onClick={() => ask({ title: tr("fixt.poista", { toLowerCase: FIXTURE_LABEL[fx.kind].toLowerCase(), id: fx.id }), message: tr("fixt.remove_msg"), confirmLabel: tr("fixt.poista_kaluste"), danger: true,
+            onConfirm: () => { const c = removeFixture(fx.id); select(null); void runTool(c.tool, c.args, { lockedEntity: fx }); } })}>{tr("common.poista")}</button>
       </div>
       {res?.notes?.map((n, i) => <p key={i} className="text-xs text-slate-500">{n}</p>)}
       {issues.map((i, k) => (
         <div key={k} className="border rounded px-2 py-1 text-xs bg-amber-50 border-amber-300 text-amber-900"><b>{issueTitle(i) ?? i.code}</b> {i.message}{issueHint(i) && <div className="opacity-80">{issueHint(i)}</div>}</div>
       ))}
       {picking && (
-        <ProductPicker title="Vaihda tuote" categories={[cat]} onClose={() => setPicking(false)}
+        <ProductPicker title={tr("fixt.vaihda_tuote")} categories={[cat]} onClose={() => setPicking(false)}
           onPick={(it) => { setPicking(false); void call(updateFixture(fx.id, { product_ref: it.id })); }} />
       )}
     </div>
@@ -144,15 +144,15 @@ function TrimRow({ o, side }: { o: Opening; side: "exterior" | "interior" }) {
   return (
     <div className="border rounded p-1.5 space-y-1" data-testid={`trim-${side}`}>
       <div className="flex items-center justify-between text-xs">
-        <b>{side === "exterior" ? "Ulkovuorilauta" : "Sisävuorilauta"}</b>
+        <b>{side === "exterior" ? tr("fixt.ulkovuorilauta") : tr("fixt.sisavuorilauta")}</b>
         <span className="flex gap-1">
-          <button disabled={busy || !canEdit} className="border rounded px-1.5 py-0.5 disabled:opacity-40" data-testid={`trim-pick-${side}`} onClick={() => setPicking(true)}>{ref ? "Vaihda" : "Valitse"}</button>
-          {ref && <button disabled={busy || !canEdit} className="border rounded px-1.5 py-0.5 disabled:opacity-40" onClick={() => set(null)}>Poista</button>}
+          <button disabled={busy || !canEdit} className="border rounded px-1.5 py-0.5 disabled:opacity-40" data-testid={`trim-pick-${side}`} onClick={() => setPicking(true)}>{ref ? tr("fixt.vaihda") : tr("fixt.valitse")}</button>
+          {ref && <button disabled={busy || !canEdit} className="border rounded px-1.5 py-0.5 disabled:opacity-40" onClick={() => set(null)}>{tr("common.poista")}</button>}
         </span>
       </div>
-      {ref ? (product ? <ProductSummary item={product} compact /> : <span className="text-xs">{ref}</span>) : <span className="text-xs text-slate-500">Ei vuorilautaa.</span>}
-      {detail && <div className="text-[11px] text-slate-500">Lautaa yhteensä {(detail.total_length_mm / 1000).toLocaleString(numLocale(), { maximumFractionDigits: 2 })} jm · leveys {detail.width_mm ?? "–"} mm</div>}
-      {picking && <ProductPicker title={side === "exterior" ? "Valitse ulkovuorilauta" : "Valitse sisävuorilauta"} categories={["trims"]} base={{ use: side }} onClose={() => setPicking(false)}
+      {ref ? (product ? <ProductSummary item={product} compact /> : <span className="text-xs">{ref}</span>) : <span className="text-xs text-slate-500">{tr("fixt.ei_vuorilautaa")}</span>}
+      {detail && <div className="text-[11px] text-slate-500">{tr("fixt.board_totals", { len: (detail.total_length_mm / 1000).toLocaleString(numLocale(), { maximumFractionDigits: 2 }), width: detail.width_mm ?? "–" })}</div>}
+      {picking && <ProductPicker title={side === "exterior" ? tr("fixt.valitse_ulkovuorilauta") : tr("fixt.valitse_sisavuorilauta")} categories={["trims"]} base={{ use: side }} onClose={() => setPicking(false)}
         onPick={(it) => { setPicking(false); set(it.id); }} />}
     </div>
   );
@@ -172,21 +172,21 @@ export function OpeningProducts({ o }: { o: Opening }) {
   return (
     <div className="border-t pt-2 mt-2 space-y-2" data-testid="opening-products">
       <div className="flex items-center justify-between">
-        <b className="text-sm">Tuote</b>
+        <b className="text-sm">{tr("fixt.tuote")}</b>
         <span className="flex gap-1 text-xs">
-          <button disabled={busy || !canEdit} data-testid="choose-product" className="border rounded px-2 py-0.5 disabled:opacity-40" onClick={() => setPicking(true)}>Valitse tuote</button>
-          {o.product_ref && <button disabled={busy || !canEdit} className="border rounded px-2 py-0.5 disabled:opacity-40" onClick={() => set(null, false)}>Poista</button>}
+          <button disabled={busy || !canEdit} data-testid="choose-product" className="border rounded px-2 py-0.5 disabled:opacity-40" onClick={() => setPicking(true)}>{tr("fixt.valitse_tuote")}</button>
+          {o.product_ref && <button disabled={busy || !canEdit} className="border rounded px-2 py-0.5 disabled:opacity-40" onClick={() => set(null, false)}>{tr("common.poista")}</button>}
         </span>
       </div>
-      {o.product_ref ? (product ? <ProductSummary item={product} /> : <p className="text-xs">{o.product_ref}</p>) : <p className="text-xs text-slate-500">Ei tuotetta: aukko on pelkkä mitta (oletuskustannus).</p>}
-      {detail && detail.frame_depth_mm != null && <div className="text-[11px] text-slate-500">Karmin syvyys {detail.frame_depth_mm} mm ({detail.frame_depth_status})</div>}
+      {o.product_ref ? (product ? <ProductSummary item={product} /> : <p className="text-xs">{o.product_ref}</p>) : <p className="text-xs text-slate-500">{tr("fixt.ei_tuotetta_aukko_on_pelkka")}</p>}
+      {detail && detail.frame_depth_mm != null && <div className="text-[11px] text-slate-500">{tr("fixt.frame_depth", { mm: detail.frame_depth_mm, status: detail.frame_depth_status })}</div>}
       {sizeIssue && <div className="text-xs border rounded px-2 py-1 bg-amber-50 border-amber-300 text-amber-900" data-testid="size-mismatch">{sizeIssue.message}</div>}
       <TrimRow o={o} side="exterior" />
       <TrimRow o={o} side="interior" />
       {picking && (
-        <ProductPicker title={o.kind === "door" ? "Valitse ovi" : "Valitse ikkuna"} categories={[cat]} onClose={() => setPicking(false)}
+        <ProductPicker title={o.kind === "door" ? tr("fixt.valitse_ovi") : tr("fixt.valitse_ikkuna")} categories={[cat]} onClose={() => setPicking(false)}
           onPick={(it) => { setPicking(false); set(it.id, resize); }}
-          footer={<label className="flex items-center gap-2"><input type="checkbox" checked={resize} onChange={(e) => setResize(e.target.checked)} data-testid="resize-opening" />Mitoita aukko tuotteen mukaan (muuten aukon koko säilyy)</label>} />
+          footer={<label className="flex items-center gap-2"><input type="checkbox" checked={resize} onChange={(e) => setResize(e.target.checked)} data-testid="resize-opening" />{tr("fixt.mitoita_aukko_tuotteen_mukaan_muuten")}</label>} />
       )}
     </div>
   );

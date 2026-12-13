@@ -5,6 +5,7 @@ import {
   CATEGORY_LABEL, ROOF_TYPE_LABEL, fieldsMissingText, STATUS_HINT, STATUS_LABEL, keyDims, priceLabel, statusKind,
   type ComponentCategory, type ComponentItem, type ComponentQuery,
 } from "@/lib/components";
+import { t as tr } from "@/i18n";
 
 const PAGE = 8;
 
@@ -22,10 +23,10 @@ export function ProductSummary({ item, compact }: { item: ComponentItem; compact
       <div className="text-xs text-slate-600 break-words">{keyDims(item)}</div>
       <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs">
         <StatusBadge status={item.status} />
-        {fieldsMissingText(item) && <span data-testid="fields-missing" className="text-[10px] rounded px-1 py-px bg-orange-100 text-orange-900 border border-orange-300" title="Status ei kata puuttuvia kenttiä">{fieldsMissingText(item)}</span>}
+        {fieldsMissingText(item) && <span data-testid="fields-missing" className="text-[10px] rounded px-1 py-px bg-orange-100 text-orange-900 border border-orange-300" title={tr("picker.status_ei_kata_puuttuvia_kenttia")}>{fieldsMissingText(item)}</span>}
         <span className={item.price_eur == null ? "text-amber-800" : "text-slate-700"} data-testid="price">{priceLabel(item)}</span>
-        {item.source ? <a href={item.source} target="_blank" rel="noopener noreferrer" className="underline text-sky-800">lähde</a> : <span className="text-slate-500">lähde puuttuu</span>}
-        {!compact && item.price_status && item.price_eur != null && <span className="text-[10px] text-slate-400" title={item.price_status}>(vähittäishinta, ei tarjous)</span>}
+        {item.source ? <a href={item.source} target="_blank" rel="noopener noreferrer" className="underline text-sky-800">{tr("picker.lahde")}</a> : <span className="text-slate-500">{tr("picker.lahde_puuttuu")}</span>}
+        {!compact && item.price_status && item.price_eur != null && <span className="text-[10px] text-slate-400" title={item.price_status}>{tr("picker.vahittaishinta_ei_tarjous")}</span>}
       </div>
     </div>
   );
@@ -47,7 +48,7 @@ export interface PickerProps {
 }
 
 /** Yleinen komponenttivalitsin: suodattimet (GET /api/components), sivutus (offset), tuoterivit. */
-export default function ProductPicker({ title, categories, base, roomVolume, onPick, onClose, footer, extraChoice, pickLabel = "Valitse" }: PickerProps) {
+export default function ProductPicker({ title, categories, base, roomVolume, onPick, onClose, footer, extraChoice, pickLabel }: PickerProps) {
   const [category, setCategory] = useState<ComponentCategory>(categories[0]);
   const [type, setType] = useState("");
   const [manufacturer, setManufacturer] = useState("");
@@ -73,83 +74,83 @@ export default function ProductPicker({ title, categories, base, roomVolume, onP
   const reset = <T,>(set: (x: T) => void) => (x: T) => { set(x); setOffset(0); };
 
   const typeOptions: [string, string][] =
-    category === "sauna_heaters" ? [["wood", "Puukiuas"], ["electric", "Sähkökiuas"]]
+    category === "sauna_heaters" ? [["wood", tr("picker.t_wood")], ["electric", tr("picker.sahkokiuas")]]
       : category === "roofing" ? Object.entries(ROOF_TYPE_LABEL).filter(([k]) => k !== "other")
-        : category === "windows" ? [["side_hung", "Sivusta avattava"], ["top_hung", "Päältä avattava"], ["tilt_turn", "Kallistettava"], ["fixed", "Kiinteä"]]
-          : category === "doors" ? [["exterior", "Ulko-ovi"], ["terrace", "Terassiovi"], ["sauna_glass", "Saunan lasiovi"], ["interior", "Väliovi"]]
-            : category === "chimneys" ? [["steel", "Teräs"], ["element", "Elementti"], ["masonry", "Muuraus"]] : [];
+        : category === "windows" ? [["side_hung", tr("picker.t_side")], ["top_hung", tr("picker.paalta_avattava")], ["tilt_turn", tr("picker.t_tilt")], ["fixed", tr("picker.kiintea")]]
+          : category === "doors" ? [["exterior", tr("picker.d_exterior")], ["terrace", tr("picker.d_terrace")], ["sauna_glass", tr("picker.d_sauna_glass")], ["interior", tr("picker.valiovi")]]
+            : category === "chimneys" ? [["steel", tr("picker.teras")], ["element", tr("picker.c_element")], ["masonry", tr("picker.c_masonry")]] : [];
 
   return (
     <div className="fixed inset-0 bg-black/40 grid place-items-center z-50 p-2" role="dialog" aria-modal="true" aria-label={title} data-testid="product-picker">
       <div className="bg-white rounded shadow-lg w-[44rem] max-w-full max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between border-b px-3 py-2">
           <h2 className="font-semibold">{title}</h2>
-          <button onClick={onClose} aria-label="Sulje valitsin" className="px-2" data-testid="picker-close">✕</button>
+          <button onClick={onClose} aria-label={tr("picker.sulje_valitsin")} className="px-2" data-testid="picker-close">✕</button>
         </div>
         <div className="px-3 py-2 border-b grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
           {categories.length > 1 && (
-            <label>Tuoteryhmä
-              <select aria-label="Tuoteryhmä" value={category} onChange={(e) => { setCategory(e.target.value as ComponentCategory); setType(""); setUse(""); setOffset(0); }} className="block w-full border rounded px-1 py-1">
+            <label>{tr("picker.tuoteryhma")}
+              <select aria-label={tr("picker.tuoteryhma")} value={category} onChange={(e) => { setCategory(e.target.value as ComponentCategory); setType(""); setUse(""); setOffset(0); }} className="block w-full border rounded px-1 py-1">
                 {categories.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c] ?? c}</option>)}
               </select>
             </label>
           )}
           {typeOptions.length > 0 && (
-            <label>Tyyppi
-              <select aria-label="Tyyppi" value={type} onChange={(e) => reset(setType)(e.target.value)} className="block w-full border rounded px-1 py-1">
-                <option value="">Kaikki</option>
+            <label>{tr("common.tyyppi")}
+              <select aria-label={tr("common.tyyppi")} value={type} onChange={(e) => reset(setType)(e.target.value)} className="block w-full border rounded px-1 py-1">
+                <option value="">{tr("market.all")}</option>
                 {typeOptions.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
             </label>
           )}
           {category === "trims" && (
-            <label>Käyttö
-              <select aria-label="Käyttö" value={use} onChange={(e) => reset(setUse)(e.target.value)} className="block w-full border rounded px-1 py-1">
-                <option value="">Kaikki</option><option value="exterior">Ulko</option><option value="interior">Sisä</option>
+            <label>{tr("picker.kaytto")}
+              <select aria-label={tr("picker.kaytto")} value={use} onChange={(e) => reset(setUse)(e.target.value)} className="block w-full border rounded px-1 py-1">
+                <option value="">{tr("market.all")}</option><option value="exterior">{tr("picker.ulko")}</option><option value="interior">{tr("picker.sisa")}</option>
               </select>
             </label>
           )}
           {category === "sauna_heaters" && (
-            <label>Huoneen tilavuus (m³)
-              <input aria-label="Huoneen tilavuus" inputMode="decimal" value={volume} onChange={(e) => setVolume(e.target.value)} placeholder="ei rajausta" className="block w-full border rounded px-1 py-1" />
+            <label>{tr("picker.huoneen_tilavuus_m")}
+              <input aria-label={tr("picker.huoneen_tilavuus")} inputMode="decimal" value={volume} onChange={(e) => setVolume(e.target.value)} placeholder={tr("picker.ei_rajausta")} className="block w-full border rounded px-1 py-1" />
             </label>
           )}
-          <label>Valmistaja
-            <input aria-label="Valmistaja" value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} placeholder="esim. Harvia" className="block w-full border rounded px-1 py-1" />
+          <label>{tr("kind.manufacturer")}
+            <input aria-label={tr("kind.manufacturer")} value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} placeholder={tr("picker.esim_harvia")} className="block w-full border rounded px-1 py-1" />
           </label>
-          <label>Status
-            <select aria-label="Status" value={status} onChange={(e) => reset(setStatus)(e.target.value)} className="block w-full border rounded px-1 py-1">
-              <option value="">Kaikki</option><option value="verified_from_source">Vahvistettu lähteestä</option><option value="guideline">Ohjearvo</option>
-              <option value="unverified">Vahvistamaton</option><option value="missing">Puuttuu</option>
+          <label>{tr("common.status")}
+            <select aria-label={tr("common.status")} value={status} onChange={(e) => reset(setStatus)(e.target.value)} className="block w-full border rounded px-1 py-1">
+              <option value="">{tr("market.all")}</option><option value="verified_from_source">{tr("picker.vahvistettu_lahteesta")}</option><option value="guideline">{tr("picker.ohjearvo")}</option>
+              <option value="unverified">{tr("check.unverified")}</option><option value="missing">{tr("picker.puuttuu")}</option>
             </select>
           </label>
         </div>
         {category === "sauna_heaters" && applied.volume && (
-          <p className="px-3 pt-1 text-[11px] text-slate-500">Näytetään kiukaat, joiden tilavuusalue sisältää {applied.volume} m³. Tuotteen, jolta alue puuttuu, ei näytetä.</p>
+          <p className="px-3 pt-1 text-[11px] text-slate-500">{tr("picker.volume_filter_note", { volume: applied.volume })}</p>
         )}
         <div className="flex-1 min-h-0 overflow-auto px-3 py-2 space-y-1" data-testid="product-list">
           {extraChoice && (
             <button onClick={extraChoice.onChoose} className="w-full text-left border border-dashed rounded px-2 py-1.5 text-sm hover:bg-slate-50" data-testid="picker-extra">{extraChoice.label}</button>
           )}
-          {loading && <p className="text-sm text-slate-500">Haetaan tuotteita…</p>}
+          {loading && <p className="text-sm text-slate-500">{tr("picker.haetaan_tuotteita")}</p>}
           {error && <p className="text-sm text-red-700" data-testid="picker-error">{error}</p>}
-          {!loading && !error && data?.items.length === 0 && <p className="text-sm text-slate-500">Ei hakua vastaavia tuotteita. Löysennä suodattimia.</p>}
+          {!loading && !error && data?.items.length === 0 && <p className="text-sm text-slate-500">{tr("picker.ei_hakua_vastaavia_tuotteita_loysenna")}</p>}
           {data?.items.map((it) => (
             <div key={it.id} className="border rounded px-2 py-1.5 flex items-start gap-2 hover:bg-slate-50" data-product={it.id}>
               <div className="flex-1 min-w-0"><ProductSummary item={it} /></div>
-              {onPick && <button onClick={() => onPick(it)} className="shrink-0 border rounded px-2 py-1 text-sm bg-emerald-700 text-white" data-testid="pick-product">{pickLabel}</button>}
+              {onPick && <button onClick={() => onPick(it)} className="shrink-0 border rounded px-2 py-1 text-sm bg-emerald-700 text-white" data-testid="pick-product">{pickLabel ?? tr("picker.pick")}</button>}
             </div>
           ))}
         </div>
         <div className="border-t px-3 py-2 flex items-center justify-between text-xs gap-2">
-          <span data-testid="picker-count">{total ? `${offset + 1}–${Math.min(offset + PAGE, total)} / ${total}` : "0 tuotetta"}</span>
+          <span data-testid="picker-count">{total ? `${offset + 1}–${Math.min(offset + PAGE, total)} / ${total}` : tr("picker.0_tuotetta")}</span>
           <span className="flex gap-1">
-            <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} className="border rounded px-2 py-1 disabled:opacity-40">Edellinen</button>
-            <button disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)} className="border rounded px-2 py-1 disabled:opacity-40" data-testid="picker-next">Seuraava</button>
+            <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} className="border rounded px-2 py-1 disabled:opacity-40">{tr("picker.edellinen")}</button>
+            <button disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)} className="border rounded px-2 py-1 disabled:opacity-40" data-testid="picker-next">{tr("picker.seuraava")}</button>
           </span>
         </div>
         {footer && <div className="border-t px-3 py-2 text-sm">{footer}</div>}
-        <p className="px-3 pb-2 text-[10px] text-slate-500">Tuotetiedot ovat julkista lähdetietoa; hinnat ovat vähittäishintoja eivätkä tarjouksia. Ihmisen tarkistus ennen tilausta.</p>
+        <p className="px-3 pb-2 text-[10px] text-slate-500">{tr("picker.tuotetiedot_ovat_julkista_lahdetietoa_hinnat")}</p>
       </div>
     </div>
   );

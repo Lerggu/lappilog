@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/i18n";
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { useProduct } from "@/lib/componentData";
@@ -9,7 +10,7 @@ import type { FixtureResult } from "@/types";
 const pts = (poly: { x: number; y: number }[]) => poly.map((p) => `${p.x},${-p.y}`).join(" ");
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-const SHORT: Record<string, string> = { sauna_heater: "Kiuas", chimney: "Piippu", sauna_bench: "Lauteet" };
+const shortLabel = (k: string): string | undefined => ({ sauna_heater: t("fx2d.heater"), chimney: t("fx2d.chimney"), sauna_bench: t("fx2d.bench") } as Record<string, string>)[k];
 
 /** Kalusteen ääriviiva pohjakuvassa, suojaetäisyysalue (katkoviiva) ja raahaus (hiiri/kosketus). Kaikki mitat mm. */
 export default function FixturePlan2D({ f, font, toWorld, canEdit, drawing }: {
@@ -73,7 +74,7 @@ export default function FixturePlan2D({ f, font, toWorld, canEdit, drawing }: {
         <text x={c.x} y={-c.y + font * 0.3} fontSize={font * 0.9} textAnchor="middle" fill="#fff" stroke="#111827" strokeWidth={font * 0.03} pointerEvents="none">{f.fixture_id}</text>
       </g>
       <text x={c.x} y={-c.y - (f.round ? r : Math.max(...f.footprint.map((p) => Math.abs(p.y - f.center.y)))) - font * 0.5} fontSize={font * 0.8} textAnchor="middle" fill="#1f2937" pointerEvents="none">
-        {SHORT[f.kind]}{f.rotation_deg ? ` ${f.rotation_deg}°` : ""}
+        {shortLabel(f.kind)}{f.rotation_deg ? ` ${f.rotation_deg}°` : ""}
       </text>
       {sel && drag && <text x={c.x} y={-c.y + font * 2.2} fontSize={font * 0.85} textAnchor="middle" fill="#92400e" pointerEvents="none">{Math.round(f.center.x + drag.dx)}, {Math.round(f.center.y + drag.dy)} mm</text>}
     </g>

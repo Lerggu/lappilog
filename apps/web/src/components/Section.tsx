@@ -1,5 +1,5 @@
 "use client";
-import { t } from "@/i18n";
+import { t, t as tr } from "@/i18n";
 import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import {
@@ -30,33 +30,33 @@ export default function Section() {
   const walls = allWalls(spec);
   const openings = allOpenings(spec);
   const width = (w: Wall) => profileWidth(library, w.profile_id);
-  const title = mode === "vertical" ? `Pystyleikkaus ${axis === "x" ? "y" : "x"} = ${Math.round(c)} mm` : `Vaakaleikkaus z = ${Math.round(zCut)} mm`;
+  const title = mode === "vertical" ? tr("sec.title_vertical", { axis: axis === "x" ? "y" : "x", v: Math.round(c) }) : tr("sec.title_horizontal", { v: Math.round(zCut) });
 
   return (
     <div className="h-full overflow-auto bg-white p-3 space-y-2" data-testid="section-view">
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <label>Leikkaus{" "}
-          <select aria-label="Leikkauslaji" value={mode} onChange={(e) => setMode(e.target.value as Mode)} className="border rounded px-1">
-            <option value="vertical">Pystyleikkaus</option><option value="horizontal">Vaakaleikkaus</option>
+        <label>{tr("tab.section")}{" "}
+          <select aria-label={tr("sec.leikkauslaji")} value={mode} onChange={(e) => setMode(e.target.value as Mode)} className="border rounded px-1">
+            <option value="vertical">{tr("sec.pystyleikkaus")}</option><option value="horizontal">{tr("sec.vaakaleikkaus")}</option>
           </select>
         </label>
         {mode === "vertical" ? (
           <>
-            <label>Suunta{" "}
-              <select aria-label="Leikkaussuunta" value={axis} onChange={(e) => { setAxis(e.target.value as Axis); setPosX(null); }} className="border rounded px-1">
+            <label>{tr("sec.suunta")}{" "}
+              <select aria-label={tr("sec.leikkaussuunta")} value={axis} onChange={(e) => { setAxis(e.target.value as Axis); setPosX(null); }} className="border rounded px-1">
                 <option value="x">{t("sec.ns")}</option>
                 <option value="y">{t("sec.ew")}</option>
               </select>
             </label>
-            <label className="flex items-center gap-1">Asema
-              <input type="range" aria-label="Leikkauksen asema" min={range[0]} max={range[1]} step={10} value={c} onChange={(e) => setPosX(Number(e.target.value))} />
-              <input type="number" aria-label="Leikkauksen asema (mm)" step={10} value={Math.round(c)} onChange={(e) => setPosX(Number(e.target.value))} className="w-24 border rounded px-1 text-right" /> mm
+            <label className="flex items-center gap-1">{tr("sec.asema")}
+              <input type="range" aria-label={tr("sec.leikkauksen_asema")} min={range[0]} max={range[1]} step={10} value={c} onChange={(e) => setPosX(Number(e.target.value))} />
+              <input type="number" aria-label={tr("sec.leikkauksen_asema_mm")} step={10} value={Math.round(c)} onChange={(e) => setPosX(Number(e.target.value))} className="w-24 border rounded px-1 text-right" /> mm
             </label>
           </>
         ) : (
-          <label className="flex items-center gap-1">Korkeus
-            <input type="range" aria-label="Leikkauksen korkeus" min={0} max={Math.round(maxZ)} step={10} value={zCut} onChange={(e) => setZCut(Number(e.target.value))} />
-            <input type="number" aria-label="Leikkauksen korkeus (mm)" step={10} value={zCut} onChange={(e) => setZCut(Number(e.target.value))} className="w-24 border rounded px-1 text-right" /> mm
+          <label className="flex items-center gap-1">{tr("sec.korkeus")}
+            <input type="range" aria-label={tr("sec.leikkauksen_korkeus")} min={0} max={Math.round(maxZ)} step={10} value={zCut} onChange={(e) => setZCut(Number(e.target.value))} />
+            <input type="number" aria-label={tr("sec.leikkauksen_korkeus_mm")} step={10} value={zCut} onChange={(e) => setZCut(Number(e.target.value))} className="w-24 border rounded px-1 text-right" /> mm
           </label>
         )}
       </div>
@@ -140,9 +140,9 @@ function VerticalSection({ spec, model, axis, c, walls, openings, byWall, width 
         {roofSegs.map((s, i) => (
           <line key={`r${i}`} x1={s[0][0]} y1={ty(s[0][1])} x2={s[1][0]} y2={ty(s[1][1])} stroke="#7f1d1d" strokeWidth={font * 0.35} strokeLinecap="round" data-roof-cut="1" />
         ))}
-        <DimH x1={h0} x2={h1} y={dimY} font={font} label={`Rakennus ${fmtMm(h1 - h0)}`} testId="section-width" />
+        <DimH x1={h0} x2={h1} y={dimY} font={font} label={tr("sec.building_w", { v: fmtMm(h1 - h0) })} testId="section-width" />
         <DimV x={roofMaxH + font * 2} y1={ty(0)} y2={ty(wallTop)} font={font} label={`${t("right.wall")} ${fmtMm(wallTop)}`} testId="section-wall-height" />
-        {ridgeAtCut > wallTop + 1 && <DimV x={roofMaxH + font * 4.5} y1={ty(0)} y2={ty(ridgeAtCut)} font={font} label={`Katto ${fmtMm(ridgeAtCut)}`} testId="section-roof-height" />}
+        {ridgeAtCut > wallTop + 1 && <DimV x={roofMaxH + font * 4.5} y1={ty(0)} y2={ty(ridgeAtCut)} font={font} label={tr("sec.katto", { ridgeAtCut: fmtMm(ridgeAtCut) })} testId="section-roof-height" />}
       </svg>
       <MiniPlan spec={spec} walls={walls} line={axis === "x" ? { x1: bb.minX - 600, y1: c, x2: bb.maxX + 600, y2: c } : { x1: c, y1: bb.minY - 600, x2: c, y2: bb.maxY + 600 }} width={width} />
       <span className="sr-only" data-testid="section-cut-count">{cutCount}</span>
@@ -155,7 +155,7 @@ function MiniPlan({ spec, walls, line, width }: { spec: SectionProps["spec"]; wa
   const pad = 900;
   const w = bb.maxX - bb.minX + 2 * pad, h = bb.maxY - bb.minY + 2 * pad;
   return (
-    <svg viewBox={`${bb.minX - pad} ${-(bb.maxY + pad)} ${w} ${h}`} className="w-40 h-auto border bg-white shrink-0" aria-label="Leikkauslinja pohjassa">
+    <svg viewBox={`${bb.minX - pad} ${-(bb.maxY + pad)} ${w} ${h}`} className="w-40 h-auto border bg-white shrink-0" aria-label={tr("sec.leikkauslinja_pohjassa")}>
       {walls.map((wl) => <polygon key={wl.id} points={POLY(wallPlanRect(wl, width(wl)).map(([x, y]) => [x, -y] as [number, number]))} fill="#c9a977" stroke="#5b4527" strokeWidth={w / 300} />)}
       <line x1={line.x1} y1={-line.y1} x2={line.x2} y2={-line.y2} stroke="#dc2626" strokeWidth={w / 120} strokeDasharray={`${w / 30} ${w / 60}`} />
     </svg>
@@ -181,7 +181,7 @@ function HorizontalSection({ spec, model, z, walls, openings, width }: SectionPr
         return <polygon key={o.id} points={POLY(openingPlanRect(w, o, width(w)).map(([x, y]) => [x, -y] as [number, number]))} fill="#f8fafc" stroke="#0f3a63" strokeWidth={font * 0.1} data-cut-opening={o.id} />;
       })}
       {lines.map((l) => <line key={l.id} x1={l.start.x} y1={-l.start.y} x2={l.end.x} y2={-l.end.y} stroke="#78350f" strokeWidth={font * 0.1} strokeDasharray={`${font} ${font * 0.5}`} />)}
-      <DimH x1={bb.minX} x2={bb.maxX} y={-bb.minY + font * 4} font={font} label={`Leveys ${fmtMm(bb.maxX - bb.minX)} (keskilinjat)`} testId="hsection-width" />
+      <DimH x1={bb.minX} x2={bb.maxX} y={-bb.minY + font * 4} font={font} label={tr("sec.width_centerlines", { v: fmtMm(bb.maxX - bb.minX) })} testId="hsection-width" />
       <text x={vx + font} y={vy + font * 2} fontSize={font * 1.2} fill="#334155">{t("sec.plane", { z: Math.round(z), n: cutWalls.length })}</text>
     </svg>
   );

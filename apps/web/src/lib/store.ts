@@ -87,7 +87,7 @@ export function toolIssueNotice(issues: { code: string; message: string; severit
 }
 
 function errText(e: unknown): string {
-  return e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Tuntematon virhe";
+  return e instanceof ApiError ? e.message : e instanceof Error ? e.message : t("err.unknown");
 }
 
 type Applicable = { spec: BuildingSpec; model: GeneratedModel; version: number; can_undo?: boolean; can_redo?: boolean; summary?: string };

@@ -65,7 +65,7 @@ export const mockBackend: Backend = {
     if (!m) throw new ApiError(404, "MOCK_NO_MATERIALS", t("mock.no_materials"));
     return m;
   },
-  async getVersions() { return [{ version: 1, summary: "Esittelyfixture", current: true }]; },
+  async getVersions() { return [{ version: 1, summary: t("mock.fixture_summary"), current: true }]; },
   async listQuotations() { return { items: [], total: 0 }; },
   quotationPdfUrl() { return "#"; },
   async createQuotation() { throw noServer(); },

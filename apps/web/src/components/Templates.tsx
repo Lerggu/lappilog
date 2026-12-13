@@ -52,21 +52,21 @@ function TemplateCard({ t }: { t: TemplateInfo }) {
       </div>
       <p className="text-xs text-slate-600 line-clamp-3">{t.description}</p>
       <dl className="text-xs grid grid-cols-[auto_1fr] gap-x-2">
-        <dt className="text-slate-500">Ala</dt><dd>{pv.area_m2.toLocaleString(numLocale())} m² <span className="text-slate-400">({pv.width_mm / 1000} × {pv.depth_mm / 1000} m{pv.shape !== "rectangle" ? `, ${pv.shape}-muoto` : ""}{pv.terrace_m2 ? `, terassi ${pv.terrace_m2} m²` : ""})</span></dd>
-        <dt className="text-slate-500">Huoneet</dt><dd>{pv.rooms.join(", ")}</dd>
-        <dt className="text-slate-500">Varusteet</dt><dd>{pv.features.length ? pv.features.join(", ") : "ei kalusteita"}</dd>
+        <dt className="text-slate-500">{tr("common.ala")}</dt><dd>{pv.area_m2.toLocaleString(numLocale())} m² <span className="text-slate-400">({pv.width_mm / 1000} × {pv.depth_mm / 1000} m{pv.shape !== "rectangle" ? `, ${tr("tpl.shape_suffix", { shape: pv.shape })}` : ""}{pv.terrace_m2 ? `, ${tr("tpl.terrace_area", { area: pv.terrace_m2 })}` : ""})</span></dd>
+        <dt className="text-slate-500">{tr("right.rooms")}</dt><dd>{pv.rooms.join(", ")}</dd>
+        <dt className="text-slate-500">{tr("tpl.varusteet")}</dt><dd>{pv.features.length ? pv.features.join(", ") : tr("tpl.ei_kalusteita")}</dd>
       </dl>
-      <button className="text-xs border rounded px-2 py-1 hover:bg-slate-50" data-testid={`template-open-${t.id}`} onClick={() => setOpen((o) => !o)}>{open ? "Sulje" : "Muokkaa ja luo projekti"}</button>
+      <button className="text-xs border rounded px-2 py-1 hover:bg-slate-50" data-testid={`template-open-${t.id}`} onClick={() => setOpen((o) => !o)}>{open ? tr("common.close") : tr("tpl.muokkaa_ja_luo_projekti")}</button>
       {open && (
         <form className="space-y-1.5 pt-1 border-t" onSubmit={(e) => { e.preventDefault(); if (!bad) void createFromTemplate(name.trim(), t.id, buildTemplateParams(t.params, values)); }} data-testid="template-form">
-          <label className="block text-xs">Projektin nimi
-            <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Projektin nimi" className="w-full border rounded px-1 py-1" />
+          <label className="block text-xs">{tr("tpl.projektin_nimi")}
+            <input value={name} onChange={(e) => setName(e.target.value)} aria-label={tr("tpl.projektin_nimi")} className="w-full border rounded px-1 py-1" />
           </label>
           {t.params.map((p) => (
             <ParamField key={p.name} p={p} value={values[p.name] ?? ""} error={errors[p.name]} onChange={(v) => setValues((x) => ({ ...x, [p.name]: v }))} />
           ))}
-          <button type="submit" disabled={bad || busy || !canCreate} data-testid="template-create" className="w-full bg-emerald-700 text-white rounded py-1 text-sm disabled:opacity-40">Luo projekti mallista</button>
-          {!canCreate && <p className="text-xs text-amber-800">{mock ? "Vaatii palvelimen." : "Katselijan oikeuksilla ei voi luoda projektia."}</p>}
+          <button type="submit" disabled={bad || busy || !canCreate} data-testid="template-create" className="w-full bg-emerald-700 text-white rounded py-1 text-sm disabled:opacity-40">{tr("tpl.luo_projekti_mallista")}</button>
+          {!canCreate && <p className="text-xs text-amber-800">{mock ? tr("tpl.vaatii_palvelimen") : tr("tpl.katselijan_oikeuksilla_ei_voi_luoda")}</p>}
           <p className="text-[10px] text-slate-500">{tr("tpl.note")}</p>
         </form>
       )}
@@ -87,13 +87,13 @@ export default function TemplatesTab() {
   return (
     <div className="p-2 text-sm space-y-2" data-testid="templates-tab">
       <div className="flex flex-wrap gap-1 items-center">
-        <select aria-label="Mallin kategoria" value={cat} onChange={(e) => setCat(e.target.value)} className="border rounded px-1 py-1 text-xs">
-          <option value="">Kaikki mallit</option>
+        <select aria-label={tr("tpl.mallin_kategoria")} value={cat} onChange={(e) => setCat(e.target.value)} className="border rounded px-1 py-1 text-xs">
+          <option value="">{tr("tpl.kaikki_mallit")}</option>
           {cats.map((c) => <option key={c} value={c}>{TEMPLATE_CATEGORY_LABEL[c] ?? c}</option>)}
         </select>
-        <button className="border rounded px-2 py-1 text-xs hover:bg-slate-50" data-testid="open-browser" onClick={() => setBrowse(true)}>Tuoteselain</button>
+        <button className="border rounded px-2 py-1 text-xs hover:bg-slate-50" data-testid="open-browser" onClick={() => setBrowse(true)}>{tr("tpl.tuoteselain")}</button>
       </div>
-      {loading && <p className="text-xs text-slate-500">Haetaan malleja…</p>}
+      {loading && <p className="text-xs text-slate-500">{tr("tpl.haetaan_malleja")}</p>}
       {error && <p className="text-xs text-red-700" data-testid="templates-error">{error}</p>}
       <div className="space-y-2" data-testid="template-list">
         {items.map((t) => <TemplateCard key={t.id} t={t} />)}
@@ -107,10 +107,10 @@ export default function TemplatesTab() {
       </div>
       <div className="border-t pt-2 space-y-1">
         <p className="text-xs text-slate-500">{tr("tpl.other")}</p>
-        <button disabled={!canCreate || busy} onClick={() => createProject("Testirakennus §17", "test_building")} className="block w-full text-left px-2 py-1 border rounded disabled:opacity-40 hover:bg-slate-50 text-xs">Testirakennus §17 (6 × 8 m)</button>
+        <button disabled={!canCreate || busy} onClick={() => createProject(tr("tpl.testirakennus_17_6_8_m_name"), "test_building")} className="block w-full text-left px-2 py-1 border rounded disabled:opacity-40 hover:bg-slate-50 text-xs">{tr("tpl.testirakennus_17_6_8_m")}</button>
         <button disabled={!canCreate || busy} onClick={() => createProject(tr("tpl.empty_project"), "empty")} className="block w-full text-left px-2 py-1 border rounded disabled:opacity-40 hover:bg-slate-50 text-xs">{tr("tpl.empty_project")}</button>
       </div>
-      {browse && <ProductPicker title="Tuoteselain" categories={["sauna_heaters", "chimneys", "sauna_benches", "windows", "doors", "trims", "roofing"]} onClose={() => setBrowse(false)} />}
+      {browse && <ProductPicker title={tr("tpl.tuoteselain")} categories={["sauna_heaters", "chimneys", "sauna_benches", "windows", "doors", "trims", "roofing"]} onClose={() => setBrowse(false)} />}
     </div>
   );
 }

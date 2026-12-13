@@ -1,5 +1,5 @@
 /** Puhtaat geometria-apufunktiot (ei React-riippuvuuksia). Mitat mm. Käyttöliittymä ei keksi geometriaa: kaikki johdetaan speksistä ja mallista. */
-import { fmtMoney, fmtNumber, tmap } from "@/i18n";
+import { fmtMoney, fmtNumber, t, tmap } from "@/i18n";
 import type { BuildingSpec, GeneratedModel, Library, Log, Opening, Wall } from "@/types";
 
 export const allWalls = (spec: BuildingSpec): Wall[] => spec.floors.flatMap((f) => f.walls);
@@ -313,8 +313,8 @@ export function exteriorBounds(spec: BuildingSpec): { minX: number; maxX: number
 /** Pohjamuodon kuvaus suomeksi. */
 export function footprintLabel(spec: BuildingSpec): string {
   const f = spec.footprint;
-  if (!f || f.shape === "rectangle") return "Suorakaide";
-  return `${f.shape}-muoto`;
+  if (!f || f.shape === "rectangle") return t("p2.suorakaide");
+  return t("tpl.shape_suffix", { shape: f.shape });
 }
 
 export const ROOF_TYPE_FI: Record<string, string> = tmap("rooftype");

@@ -77,8 +77,8 @@ export function createBuildingArgs(f: NewBuildingForm): Record<string, unknown> 
 
 /** Lomakkeen perustarkistus ennen API-kutsua (palvelin tarkistaa lopullisesti ja virheet näytetään bannerissa). */
 export function validateNewBuilding(f: NewBuildingForm): string | null {
-  if (f.width_mm < 2000 || f.width_mm > 30000) return "Kokonaisleveyden on oltava 2 000–30 000 mm.";
-  if (f.depth_mm < 2000 || f.depth_mm > 30000) return "Kokonaissyvyyden on oltava 2 000–30 000 mm.";
+  if (f.width_mm < 2000 || f.width_mm > 30000) return t("tools.v_width");
+  if (f.depth_mm < 2000 || f.depth_mm > 30000) return t("tools.v_depth");
   if (f.shape !== "rectangle") {
     if (!f.main_depth_mm || !f.wing_width_mm) return t("tools.v_main");
     if (f.main_depth_mm < 1500 || f.wing_width_mm < 1500) return t("tools.v_min");

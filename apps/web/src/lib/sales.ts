@@ -5,6 +5,7 @@ import type {
   PurchaseOrder, QuoteRequest, QuoteRequestBody, ResellerAgreement, ResellerSummary, SalesReport, Share, Shipment,
   Quotation, GeneratedModel, BuildingSpec, Project,
 } from "@/types";
+import { t } from "@/i18n";
 
 export const PAGE = 50;
 export interface Paged<T> { items: T[]; total: number | null }
@@ -91,8 +92,8 @@ export const salesReport = (from?: string, to?: string) => request<SalesReport>(
 export async function downloadPortalPdf(url: string, filename: string): Promise<void> {
   const tok = getToken();
   let res: Response;
-  try { res = await fetch(url, { headers: tok ? { Authorization: `Bearer ${tok}` } : {} }); } catch { throw new ApiError(0, "NETWORK", "Palvelimeen ei saatu yhteyttä"); }
-  if (!res.ok) throw new ApiError(res.status, `HTTP_${res.status}`, `PDF:n lataus epäonnistui (${res.status})`);
+  try { res = await fetch(url, { headers: tok ? { Authorization: `Bearer ${tok}` } : {} }); } catch { throw new ApiError(0, "NETWORK", t("err.network")); }
+  if (!res.ok) throw new ApiError(res.status, `HTTP_${res.status}`, t("salesapi.pdf_n_lataus_epaonnistui", { status: res.status }));
   const blob = await res.blob();
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);

@@ -1,6 +1,7 @@
 "use client";
 import type { ReleaseCheck, ReleaseReason } from "@/types";
 import { nestedBlockers, releaseReasonText } from "@/lib/productionLogic";
+import { t as tr } from "@/i18n";
 
 /** Vapautusportin syyt selkeästi suomeksi. Porttia ei voi ohittaa (ei ohituskenttää API:ssa). */
 export function ReasonList({ reasons, testId = "release-reasons" }: { reasons: ReleaseReason[]; testId?: string }) {
@@ -15,7 +16,7 @@ export function ReasonList({ reasons, testId = "release-reasons" }: { reasons: R
             {t.help && <div className="text-xs text-slate-700">{t.help}</div>}
             {t.message && <div className="text-xs text-slate-500">{t.message}</div>}
             {nested.length > 0 && (
-              <details className="text-xs mt-0.5"><summary className="cursor-pointer text-slate-600">Estosyyt ({nested.length})</summary>
+              <details className="text-xs mt-0.5"><summary className="cursor-pointer text-slate-600">{tr("relchk.reasons_h", { n: nested.length })}</summary>
                 <ul className="list-disc pl-5">{nested.map((n, k) => <li key={k}>{n.code && <code className="text-[10px]">{n.code} </code>}{n.message}</li>)}</ul></details>)}
           </li>
         );
@@ -25,11 +26,11 @@ export function ReasonList({ reasons, testId = "release-reasons" }: { reasons: R
 }
 
 export function ReleaseCheckPanel({ check }: { check: ReleaseCheck }) {
-  if (check.ready) return <p className="text-sm text-emerald-900 bg-emerald-50 border border-emerald-300 rounded px-2 py-1" data-testid="release-ready">Vapautusportti on auki: kaikki ehdot täyttyvät. Vapautuksen tekee omistaja.</p>;
+  if (check.ready) return <p className="text-sm text-emerald-900 bg-emerald-50 border border-emerald-300 rounded px-2 py-1" data-testid="release-ready">{tr("relchk.vapautusportti_on_auki_kaikki_ehdot")}</p>;
   return (
     <section className="space-y-1" data-testid="release-check" data-ready="false">
-      <h4 className="font-medium text-sm text-orange-900">Vapautusportti kiinni ({check.reasons.length} syytä)</h4>
-      <p className="text-xs text-slate-600">Työtä ei voi vapauttaa eikä valmistustiedostoja muodostaa, ennen kuin kaikki alla olevat ehdot täyttyvät. Porttia ei voi ohittaa.</p>
+      <h4 className="font-medium text-sm text-orange-900">{tr("relchk.gate_closed", { n: check.reasons.length })}</h4>
+      <p className="text-xs text-slate-600">{tr("relchk.tyota_ei_voi_vapauttaa_eika")}</p>
       <ReasonList reasons={check.reasons} />
     </section>
   );

@@ -1,5 +1,5 @@
 "use client";
-import { t as tr } from "@/i18n";
+import { t as tr, t as tl } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import {
@@ -86,7 +86,7 @@ export default function Plan2D() {
               <polygon points={pts(tr.polygon.map((p) => [p.x, p.y] as [number, number]))} fill="#d9c3a5" fillOpacity={0.7}
                 stroke={sel ? "#d97706" : "#8a6d4b"} strokeWidth={sel ? font * 0.25 : font * 0.1} className="cursor-pointer"
                 onPointerDown={(e) => { if (drawing) return; e.stopPropagation(); select({ kind: "terrace", id: tr.id }); }} />
-              <text x={c.x} y={-c.y} fontSize={font} textAnchor="middle" fill="#5b4527" pointerEvents="none">Terassi {tr.id}{area != null ? ` · ${fmtM2(area)}` : ""}</text>
+              <text x={c.x} y={-c.y} fontSize={font} textAnchor="middle" fill="#5b4527" pointerEvents="none">{tl("cat.terrace")} {tr.id}{area != null ? ` · ${fmtM2(area)}` : ""}</text>
             </g>
           );
         })}
@@ -205,9 +205,9 @@ export default function Plan2D() {
       </div>
       {placing && (
         <div className="absolute left-1/2 -translate-x-1/2 top-2 text-xs bg-emerald-50 border border-emerald-400 rounded px-2 py-1 flex items-center gap-2" data-testid="place-hint">
-          <span>Napsauta pohjakuvassa paikka: {placing.label}</span>
-          <button className="border rounded px-1.5 py-0.5 bg-white" data-testid="place-center" onClick={() => void place(roomCenter(spec, placing.room_id))}>Aseta huoneen keskelle</button>
-          <button className="border rounded px-1.5 py-0.5 bg-white" onClick={() => setPlacing(null)}>Peruuta</button>
+          <span>{tl("plan.napsauta_pohjakuvassa_paikka")} {placing.label}</span>
+          <button className="border rounded px-1.5 py-0.5 bg-white" data-testid="place-center" onClick={() => void place(roomCenter(spec, placing.room_id))}>{tl("plan.aseta_huoneen_keskelle")}</button>
+          <button className="border rounded px-1.5 py-0.5 bg-white" onClick={() => setPlacing(null)}>{tl("common.cancel")}</button>
         </div>
       )}
       {drawing && (

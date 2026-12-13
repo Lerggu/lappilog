@@ -1,14 +1,11 @@
 /** Komponenttikirjaston (docs/COMPONENTS.md, FINISHES_ROOFING.md) apufunktiot: puhtaita ja testattuja. Arvoja ei keksitä: puuttuva tieto näytetään puuttuvana. */
-import { fmtNumber } from "@/i18n";
+import { fmtNumber, t as tr, tmap } from "@/i18n";
 
 export type ComponentCategory =
   | "windows" | "doors" | "trims" | "chimneys" | "sauna_heaters" | "sauna_benches" | "finishes" | "roofing"
   | "wall_stain" | "interior_stain";
 
-export const CATEGORY_LABEL: Record<string, string> = {
-  windows: "Ikkunat", doors: "Ovet", trims: "Vuorilaudat", chimneys: "Savupiiput", sauna_heaters: "Kiukaat",
-  sauna_benches: "Lauteet", finishes: "Kuullotteet", wall_stain: "Ulkokuullotteet", interior_stain: "Sisäkuullotteet", roofing: "Katteet",
-};
+export const CATEGORY_LABEL: Record<string, string> = tmap("compcat");
 
 /** Kirjaston rivi sellaisenaan (kentät vaihtelevat kategorioittain; puuttuva = null/undefined). */
 export interface ComponentItem {
@@ -54,22 +51,15 @@ export function statusKind(status: string | null | undefined): StatusKind {
   if (status === "unverified") return "unverified";
   return "missing";
 }
-export const STATUS_LABEL: Record<StatusKind, string> = {
-  verified: "vahvistettu", guideline: "ohjearvo", unverified: "vahvistamaton", missing: "puuttuu",
-};
-export const STATUS_HINT: Record<StatusKind, string> = {
-  verified: "Arvo esiintyy julkisessa lähteessä; ihmisen tarkistus ennen tuotanto- tai tarjouskäyttöä.",
-  guideline: "Yleinen mitoitusohje, ei tuotekohtainen valmistajatieto.",
-  unverified: "Päätelty tuotenimestä tai osoitteesta; tuotesivua ei ole luettu.",
-  missing: "Lähdettä ei löytynyt: mitat tulevat käyttäjältä.",
-};
+export const STATUS_LABEL: Record<StatusKind, string> = tmap("compstatus");
+export const STATUS_HINT: Record<StatusKind, string> = tmap("compstatushint");
 
 const nf = (n: number, d = 2) => fmtNumber(n, { maximumFractionDigits: d });
 
 /** Julkinen vähittäishinta tai "hinta puuttuu". price_unit on lähteen yksikkö (l, m2, kpl, jm). */
 export function priceLabel(it: Pick<ComponentItem, "price_eur" | "price_unit">): string {
-  if (it.price_eur == null || !Number.isFinite(it.price_eur)) return "hinta puuttuu";
-  const u = it.price_unit ? it.price_unit.replace("m2", "m²") : "kpl";
+  if (it.price_eur == null || !Number.isFinite(it.price_eur)) return tr("common.hinta_puuttuu");
+  const u = it.price_unit ? it.price_unit.replace("m2", "m²") : tr("comp.unit_pcs");
   return `${nf(it.price_eur)} €/${u}`;
 }
 
@@ -88,38 +78,38 @@ export function keyDims(it: ComponentItem): string {
   switch (c) {
     case "windows": case "window": case "doors": case "door": {
       const sr = it.size_range as { min_w?: number; max_w?: number; min_h?: number; max_h?: number } | null | undefined;
-      if (num(it.width_mm) === null && sr) return `mittasarja ${nf(sr.min_w ?? 0, 0)}–${nf(sr.max_w ?? 0, 0)} × ${nf(sr.min_h ?? 0, 0)}–${nf(sr.max_h ?? 0, 0)} mm`;
+      if (num(it.width_mm) === null && sr) return tr("comp.size_range", { w: `${nf(sr.min_w ?? 0, 0)}–${nf(sr.max_w ?? 0, 0)}`, h: `${nf(sr.min_h ?? 0, 0)}–${nf(sr.max_h ?? 0, 0)}` });
       const u = num(it.u_value);
       return `${dims(it.width_mm, it.height_mm)}${u !== null ? ` · U ${nf(u)}` : ""}`;
     }
-    case "trims": case "trim": return `${num(it.width_mm) !== null ? nf(it.width_mm as number, 0) : NO_VALUE} × ${num(it.thickness_mm) !== null ? nf(it.thickness_mm as number, 0) : NO_VALUE} mm${it.use ? ` · ${it.use === "exterior" ? "ulko" : it.use === "interior" ? "sisä" : "ulko/sisä"}` : ""}`;
+    case "trims": case "trim": return `${num(it.width_mm) !== null ? nf(it.width_mm as number, 0) : NO_VALUE} × ${num(it.thickness_mm) !== null ? nf(it.thickness_mm as number, 0) : NO_VALUE} mm${it.use ? ` · ${it.use === "exterior" ? tr("comp.ulko") : it.use === "interior" ? tr("comp.sisa") : tr("comp.ulko_sisa")}` : ""}`;
     case "chimneys": case "chimney": {
       const dia = num(it.flue_diameter_mm), cl = num(it.clearance_combustible_mm);
-      return `${dia !== null ? `Ø${nf(dia, 0)} mm hormi` : "hormi –"} · suojaetäisyys ${cl !== null ? `${nf(cl, 0)} mm` : NO_VALUE}`;
+      return [dia !== null ? tr("comp.flue_dia", { dia: nf(dia, 0) }) : tr("comp.flue_none"), tr("comp.clearance", { v: cl !== null ? `${nf(cl, 0)} mm` : NO_VALUE })].join(" · ");
     }
     case "sauna_heaters": case "sauna_heater": {
       const kw = num(it.power_kw), lo = num(it.room_min_m3), hi = num(it.room_max_m3);
-      const vol = lo !== null && hi !== null ? `${nf(lo, 0)}–${nf(hi, 0)} m³` : "tilavuus –";
-      return `${it.type === "wood" ? "puu" : it.type === "electric" ? "sähkö" : "–"} · ${kw !== null ? `${nf(kw)} kW` : "kW –"} · ${vol} · ${dims(it.width_mm, it.depth_mm, it.height_mm)}`;
+      const vol = lo !== null && hi !== null ? `${nf(lo, 0)}–${nf(hi, 0)} m³` : tr("comp.volume_missing");
+      return `${it.type === "wood" ? tr("comp.heater_wood") : it.type === "electric" ? tr("comp.sahko") : "–"} · ${kw !== null ? `${nf(kw)} kW` : "kW –"} · ${vol} · ${dims(it.width_mm, it.depth_mm, it.height_mm)}`;
     }
     case "sauna_benches": case "sauna_bench": {
       const t = num(it.tiers);
-      return `${it.parametric ? "parametrinen" : "elementti"} · ${t !== null ? `${t} tasoa` : "tasot –"} · syvyys ${num(it.depth_mm) !== null ? `${nf(it.depth_mm as number, 0)} mm` : NO_VALUE}`;
+      return `${it.parametric ? tr("comp.parametric") : tr("comp.element")} · ${t !== null ? tr("comp.tiers", { n: t }) : tr("comp.tiers_missing")} · ${tr("comp.depth", { v: num(it.depth_mm) !== null ? `${nf(it.depth_mm as number, 0)} mm` : NO_VALUE })}`;
     }
     case "finishes": case "wall_stain": case "interior_stain": {
       const cov = range(it.coverage_range_m2_per_l, "m²/l") ?? (num(it.coverage_m2_per_l) !== null ? `${nf(it.coverage_m2_per_l as number)} m²/l` : null);
-      return `${it.color_code ?? NO_VALUE} ${it.color_name ?? ""}`.trim() + ` · riittoisuus ${cov ?? NO_VALUE}`;
+      return `${it.color_code ?? NO_VALUE} ${it.color_name ?? ""}`.trim() + ` · ${tr("comp.coverage", { v: cov ?? NO_VALUE })}`;
     }
     case "roofing": {
       const lo = num(it.min_pitch_deg), hi = num(it.max_pitch_deg);
-      const pitch = lo === null ? "kaltevuus –" : `kaltevuus ${nf(lo, 1)}°${hi !== null ? `–${nf(hi, 1)}°` : "–"}`;
+      const pitch = lo === null ? tr("comp.pitch_missing") : tr("comp.pitch", { v: `${nf(lo, 1)}°${hi !== null ? `–${nf(hi, 1)}°` : "–"}` });
       return `${ROOF_TYPE_LABEL[String(it.type)] ?? "–"} · ${pitch}${num(it.weight_kg_m2) !== null ? ` · ${nf(it.weight_kg_m2 as number)} kg/m²` : ""}`;
     }
     default: return NO_VALUE;
   }
 }
 
-export const ROOF_TYPE_LABEL: Record<string, string> = { felt: "huopa", metal: "pelti", tile: "tiili", shingle: "bitumilaatta", other: "muu" };
+export const ROOF_TYPE_LABEL: Record<string, string> = tmap("comproof");
 
 // ---- Värit ----
 
@@ -140,13 +130,13 @@ export interface DisplayColor {
 export function displayColor(c: { hex?: string | null; hex_status?: string | null; color_family?: string | null }): DisplayColor {
   if (c.hex && HEX_RE.test(c.hex)) {
     const approx = c.hex_status === "approximate";
-    return { color: c.hex.toUpperCase(), source: "hex", approximate: approx, label: approx ? "likimääräinen väri (RR→RAL-muunnos)" : "valmistajan väriarvo" };
+    return { color: c.hex.toUpperCase(), source: "hex", approximate: approx, label: approx ? tr("comp.likimaarainen_vari_rr_ral_muunnos") : tr("comp.valmistajan_variarvo") };
   }
   const fam = c.color_family ? FAMILY_PALETTE[c.color_family] : undefined;
-  if (fam) return { color: fam, source: "family", approximate: true, label: `suuntaa-antava väri (${FAMILY_LABEL[c.color_family as string] ?? c.color_family}); valmistaja ei ilmoita väriarvoa` };
-  return { color: null, source: "none", approximate: false, label: "väriarvoa ei ole" };
+  if (fam) return { color: fam, source: "family", approximate: true, label: tr("comp.suuntaa_antava_vari_valmistaja_ei", { color_family: FAMILY_LABEL[c.color_family as string] ?? c.color_family }) };
+  return { color: null, source: "none", approximate: false, label: tr("comp.variarvoa_ei_ole") };
 }
-export const FAMILY_LABEL: Record<string, string> = { black: "musta", grey: "harmaa", red: "punainen", brown: "ruskea", green: "vihreä", white: "valkoinen", copper: "kupari", silver: "hopea" };
+export const FAMILY_LABEL: Record<string, string> = tmap("compfamily");
 
 const hexToRgb = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
 const rgbToHex = (r: number[]) => "#" + r.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
@@ -165,7 +155,7 @@ export function stainBlend(baseHex: string, stainHex: string | null | undefined,
 
 // ---- Pakkaukset ----
 export function packsLabel(packs: { [k: string]: number }[] | undefined): string {
-  if (!packs?.length) return "ei pakkausehdotusta";
+  if (!packs?.length) return tr("comp.ei_pakkausehdotusta");
   return packs.map((p) => `${nf(p.count ?? 0, 0)} × ${nf(p.size_l ?? 0, 3)} l`).join(" + ");
 }
 
@@ -204,21 +194,17 @@ export interface TemplateInfo {
 }
 export interface TemplatesResponse { total: number; items: TemplateInfo[]; unsupported: { id: string; name: string; reason: string }[] }
 
-export const CHOICE_LABEL: Record<string, string> = {
-  gable: "Harjakatto", shed: "Pulpettikatto", flat: "Tasakatto", wood: "Puukiuas", electric: "Sähkökiuas",
-};
-export const TEMPLATE_CATEGORY_LABEL: Record<string, string> = {
-  sauna: "Sauna", outbuilding: "Piharakennus", cottage: "Mökki", garage: "Autotalli", storage: "Varasto", office: "Toimisto",
-};
+export const CHOICE_LABEL: Record<string, string> = tmap("compchoice");
+export const TEMPLATE_CATEGORY_LABEL: Record<string, string> = tmap("comptplcat");
 
 /** Yhden parametrin tarkistus ennen lähetystä (palvelin tarkistaa lopullisesti). Palauttaa virheviestin tai null. */
 export function validateTemplateParam(p: TemplateParam, raw: string | number | undefined): string | null {
   if (p.kind !== "number") return null;
-  if (raw === undefined || raw === "") return `${p.label}: anna arvo.`;
+  if (raw === undefined || raw === "") return tr("comp.enter_value", { label: p.label });
   const v = typeof raw === "number" ? raw : Number(String(raw).replace(",", "."));
-  if (!Number.isFinite(v)) return `${p.label}: arvon on oltava luku.`;
-  if (p.min !== undefined && v < p.min) return `${p.label}: vähintään ${nf(p.min, 1)} ${p.unit ?? ""}`.trim() + ".";
-  if (p.max !== undefined && v > p.max) return `${p.label}: enintään ${nf(p.max, 1)} ${p.unit ?? ""}`.trim() + ".";
+  if (!Number.isFinite(v)) return tr("comp.must_be_number", { label: p.label });
+  if (p.min !== undefined && v < p.min) return tr("comp.vahintaan", { label: p.label, n2: nf(p.min, 1), unit: p.unit ?? "" }).trim() + ".";
+  if (p.max !== undefined && v > p.max) return tr("comp.enintaan", { label: p.label, n2: nf(p.max, 1), unit: p.unit ?? "" }).trim() + ".";
   return null;
 }
 export function validateTemplateForm(params: TemplateParam[], values: Record<string, string | number>): Record<string, string> {
@@ -244,5 +230,5 @@ export function defaultTemplateValues(t: TemplateInfo): Record<string, string | 
 /** Puuttuvien kenttien teksti (BUG-031): status ei kata näitä. Tyhjä lista → null. */
 export function fieldsMissingText(item: Pick<ComponentItem, "fields_missing">): string | null {
   const f = item.fields_missing;
-  return Array.isArray(f) && f.length ? `Puuttuu: ${f.join(", ")}` : null;
+  return Array.isArray(f) && f.length ? tr("comp.puuttuu", { join: f.join(", ") }) : null;
 }

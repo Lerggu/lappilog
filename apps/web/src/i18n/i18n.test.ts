@@ -50,7 +50,7 @@ describe("sanastojen kattavuus (docs/PHASE5.md: fi ja en 100 %)", () => {
     const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(f) && !/\.test\./.test(f)) files.push(p); } };
     walk(root);
     const used = new Set<string>();
-    for (const f of files) for (const m of readFileSync(f, "utf8").matchAll(/\b(?:t|tr|tt)\(\s*"([a-zA-Z0-9_.-]+)"/g)) used.add(m[1]);
+    for (const f of files) for (const m of readFileSync(f, "utf8").matchAll(/\b(?:t|tr|tt|tl|tx)\(\s*"([a-zA-Z0-9_.-]+)"/g)) used.add(m[1]);
     expect(used.size).toBeGreaterThan(100);
     expect([...used].filter((k) => !(k in DICTS.fi.messages))).toEqual([]);
   });

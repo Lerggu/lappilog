@@ -46,14 +46,14 @@ export default function LogDiagrams() {
       })}
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <h3 className="font-medium">Hirsiluettelo ({sorted.length} kpl)</h3>
+          <h3 className="font-medium">{t("loglist.heading", { n: sorted.length })}</h3>
           {!backend.mock && (
             <button className="text-sm px-2 py-1 border rounded hover:bg-slate-100"
               onClick={() => downloadExport(csvUrl, "hirsilista.csv").catch((e) => setErr(e.message))}>
-              Lataa CSV (/export/logs.csv)
+              {t("loglist.lataa_csv_export_logs_csv")}
             </button>
           )}
-          {backend.mock && <span className="text-xs text-slate-500">CSV-lataus vaatii palvelimen</span>}
+          {backend.mock && <span className="text-xs text-slate-500">{t("loglist.csv_lataus_vaatii_palvelimen")}</span>}
           {err && <span className="text-xs text-red-600">{err}</span>}
         </div>
         <table className="text-sm w-full border-collapse">
