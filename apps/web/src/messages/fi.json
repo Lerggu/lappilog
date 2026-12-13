@@ -1819,6 +1819,11 @@
   "cfg.link_copy_failed": "Linkin kopiointi ei onnistunut.",
   "login.auto": "Kirjaudutaan…",
   "cfg.toggle_roof_aside": "Katto sivuun",
-  "cfg.toggle_cut": "Leikkaus: näe sisälle"
+  "cfg.toggle_cut": "Leikkaus: näe sisälle",
+  "right.log_type": "Hirsityyppi",
+  "right.log_type_ext": "Ulkoseinät",
+  "right.log_type_int": "Väliseinät",
+  "right.log_type_mixed": "Useita – valitse yksi kaikille",
+  "right.log_type_hint": "Vaihto koskee kaikkia ulko- tai väliseiniä; ulkomitat säilyvät ja hirret lasketaan uudelleen. Yksittäisen seinän hirren voi vaihtaa valitsemalla seinän."
  }
 }

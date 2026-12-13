@@ -1819,6 +1819,11 @@
   "cfg.link_copy_failed": "Det gick inte att kopiera länken.",
   "login.auto": "Loggar in…",
   "cfg.toggle_roof_aside": "Lyft taket åt sidan",
-  "cfg.toggle_cut": "Genomskärning: se in"
+  "cfg.toggle_cut": "Genomskärning: se in",
+  "right.log_type": "Stocktyp",
+  "right.log_type_ext": "Ytterväggar",
+  "right.log_type_int": "Innerväggar",
+  "right.log_type_mixed": "Flera – välj en för alla",
+  "right.log_type_hint": "Gäller alla ytter- eller innerväggar; yttermåtten behålls och stockarna räknas om. Välj en vägg för att ändra endast den."
  }
 }

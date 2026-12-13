@@ -1819,6 +1819,11 @@
   "cfg.link_copy_failed": "Could not copy the link.",
   "login.auto": "Signing in…",
   "cfg.toggle_roof_aside": "Lift roof aside",
-  "cfg.toggle_cut": "Cutaway: see inside"
+  "cfg.toggle_cut": "Cutaway: see inside",
+  "right.log_type": "Log type",
+  "right.log_type_ext": "Exterior walls",
+  "right.log_type_int": "Interior walls",
+  "right.log_type_mixed": "Mixed – choose one for all",
+  "right.log_type_hint": "Applies to all exterior or interior walls; outer dimensions are kept and logs are regenerated. To change a single wall, select the wall."
  }
 }

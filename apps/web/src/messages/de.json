@@ -1819,6 +1819,11 @@
   "cfg.link_copy_failed": "Der Link konnte nicht kopiert werden.",
   "login.auto": "Anmeldung…",
   "cfg.toggle_roof_aside": "Dach zur Seite",
-  "cfg.toggle_cut": "Schnitt: Innenansicht"
+  "cfg.toggle_cut": "Schnitt: Innenansicht",
+  "right.log_type": "Balkentyp",
+  "right.log_type_ext": "Außenwände",
+  "right.log_type_int": "Innenwände",
+  "right.log_type_mixed": "Gemischt – einen für alle wählen",
+  "right.log_type_hint": "Gilt für alle Außen- bzw. Innenwände; Außenmaße bleiben, Balken werden neu berechnet. Für eine einzelne Wand die Wand auswählen."
  }
 }

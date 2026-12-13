@@ -235,6 +235,23 @@ export default function RightPanel() {
         <p className="text-xs text-slate-500 mt-1">{t("right.wall_height_result")}: {model.walls.map((w) => `${w.wall_id} ${fmtMm(w.top_z_mm)}`).join(", ")}</p>
         {mock && <p className="text-xs text-amber-700 mt-1">{t("mock.edit_short")}</p>}
       </Section>
+      <Section title={t("right.log_type")}>
+        {(["exterior", "interior"] as const).map((kind) => {
+          const ws = allWalls(spec).filter((w) => w.kind === kind);
+          if (!ws.length) return null;
+          const ids = Array.from(new Set(ws.map((w) => w.profile_id)));
+          return (
+            <label key={kind} className="block text-sm py-0.5">{t(kind === "exterior" ? "right.log_type_ext" : "right.log_type_int")}
+              <select data-testid={`log-type-${kind}`} className="block w-full border rounded px-1 py-1 mt-0.5" value={ids.length === 1 ? ids[0] : ""}
+                onChange={(e) => e.target.value && run(setLogProfile(kind === "exterior" ? "all_exterior" : "all_interior", e.target.value))}>
+                {ids.length > 1 && <option value="">{t("right.log_type_mixed")}</option>}
+                {library?.profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+          );
+        })}
+        <p className="text-xs text-slate-500 mt-1">{t("right.log_type_hint")}</p>
+      </Section>
       <Section title={`${t("tab.roof")} (${model.roof ? t("right.planes", { n: model.roof.planes.length }) : "–"})`}><RoofSection /></Section>
       <Section title={t("right.roofing")}><RoofMaterialSection /></Section>
       <Section title={`${t("right.rooms")} (${model.rooms.length})`}><RoomsSection /></Section>
