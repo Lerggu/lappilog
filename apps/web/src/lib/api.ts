@@ -79,7 +79,7 @@ export async function request<T>(method: string, path: string, body?: unknown, o
   return (await requestFull<T>(method, path, body, opts)).data;
 }
 
-export type ExportKind = "logs.csv" | "cutting.csv" | "report.pdf" | "model.json" | "purchase-order-draft.pdf" | "site-plan.svg" | "site-plan.pdf";
+export type ExportKind = "logs.csv" | "cutting.csv" | "report.pdf" | "model.json" | "purchase-order-draft.pdf" | "site-plan.svg" | "site-plan.pdf" | "model.ifc" | "permit-drawings.pdf";
 
 /** Yhteinen rajapinta, jonka sekä oikea API että mock toteuttavat. */
 export interface Backend {

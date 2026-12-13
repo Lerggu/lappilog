@@ -2093,6 +2093,12 @@
   "cfg.tpl.pihasauna-pukuhuone": "Gårdsbastu med omklädningsrum",
   "cfg.tpl.aitta-makuuhuone": "Härbre med sovrum",
   "fixt.bench_shape": "Form",
-  "fixt.bench_wing_flip": "Byt vingens sida"
+  "fixt.bench_wing_flip": "Byt vingens sida",
+  "header.ifc": "IFC",
+  "header.ifc_file": "model.ifc",
+  "header.ifc_title": "IFC4-modell för BIM-visare (utkast, ingen tillverkningsfil)",
+  "header.permit_pdf": "Bygglovsritningar PDF",
+  "header.permit_file": "bygglovsritningar.pdf",
+  "header.permit_title": "Preliminär ritningsuppsättning (A3, inte en bygglovshandling)"
  }
 }

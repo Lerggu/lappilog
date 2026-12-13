@@ -141,7 +141,8 @@ def site_plan_svg(*, project_name: str, version: int, spec: BuildingSpec, model:
 # ------------------------------------------------------------------ PDF (reportlab)
 
 def site_plan_drawing(spec: BuildingSpec, model: GeneratedModel, lang: str = "fi", max_w_mm: float = 180,
-                      max_h_mm: float = 170) -> tuple[Drawing, int]:
+                      max_h_mm: float = 170, scales: Optional[list[int]] = None,
+                      scale_key: str = "plan.scale") -> tuple[Drawing, int]:
     L = pdf_text(lang)
     bb = _bbox(spec, model)
     if bb is None:
@@ -150,8 +151,9 @@ def site_plan_drawing(spec: BuildingSpec, model: GeneratedModel, lang: str = "fi
         return d, 100
     bx0, by0, bx1, by1 = bb
     margin = 14.0
-    N = next((n for n in SITE_SCALES if (bx1 - bx0) / n + 2 * margin <= max_w_mm
-              and (by1 - by0) / n + 2 * margin <= max_h_mm), SITE_SCALES[-1])
+    sc = scales or SITE_SCALES
+    N = next((n for n in sc if (bx1 - bx0) / n + 2 * margin <= max_w_mm
+              and (by1 - by0) / n + 2 * margin <= max_h_mm), sc[-1])
     Wp, Hp = (bx1 - bx0) / N + 2 * margin, (by1 - by0) / N + 2 * margin
     d = Drawing(Wp * mm, Hp * mm)
 
@@ -200,7 +202,7 @@ def site_plan_drawing(spec: BuildingSpec, model: GeneratedModel, lang: str = "fi
     bar_m = _scale_bar_m(bx1 - bx0)
     L0 = bar_m * 1000 / N * mm
     d.add(Line(4 * mm, 4 * mm, 4 * mm + L0, 4 * mm, strokeColor=colors.black, strokeWidth=1.2))
-    d.add(String(4 * mm + L0 + 2, 3 * mm, T(f"{bar_m} m · " + L("plan.scale", n=N)), fontName=FONT, fontSize=6))
+    d.add(String(4 * mm + L0 + 2, 3 * mm, T(f"{bar_m} m · " + L(scale_key, n=N)), fontName=FONT, fontSize=6))
     return d, N
 
 

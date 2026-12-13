@@ -311,6 +311,19 @@ kerran per käyttäjä + versio + muoto + sisältö (toistuvat lataukset eivät 
 Luottamusraja (SEC-038, D-011): `report.pdf` näyttää sisäisen kustannuksen, kustannusrivit, katteen ja säästön euroina vain valmistajan
 owner/designer-roolille; muille (viewer, production) vain asiakashinnan (alv 0 % ja sis. alv). `model.json` jättää pois `cost_eur`.
 
+### Suunnitteluviennit: `model.ifc` ja `permit-drawings.pdf` (CLAUDE.md §10, docs/DOCUMENTS.md)
+Samat reitti- ja oikeussäännöt kuin muilla viennillä (`GET /api/projects/{id}/export/{kind}`, JWT-kirjautuminen, projektin
+organisaation jäsen, muu organisaatio 404, kirjaus `documents`/audit kerran, `Cache-Control: no-store`). Upotus- ja
+konfiguraattorisessiot eivät ole JWT-kirjautumisia eivätkä pääse reiteille (401); julkisia vientireittejä ei ole.
+Nämä ovat **suunnitteluvientejä, eivät §9-valmistustiedostoja**: ne eivät vaadi tuotantovapautusta, eivät sisällä hintoja tai
+sisäisiä kustannuksia (sama sisältö kaikille rooleille) ja on leimattu luonnokseksi.
+| kind | Content-Type | Sisältö |
+|---|---|---|
+| `model.ifc` | `application/x-step` | IFC4 (SPF, mm): IfcProject → IfcSite (jos tontti) → IfcBuilding → IfcBuildingStorey; IfcWall (+ IfcOpeningElement, IfcWindow/IfcDoor), IfcSpace (huoneet, NetFloorArea), IfcRoof + IfcSlab ROOF, IfcColumn/IfcBeam/IfcMember (kantavat rakenteet), IfcSlab (terassit), kiintokalusteiden osat (IfcBuildingElementProxy), muut tontin rakennukset massamalleina. Pset_Lappilog*: hirsiprofiili/tuotetunnus/status/lähde, `SpecHash`, `Version`, `DesignStatus`, `ProductionBlocked`. Otsikossa ja IfcProjectin kuvauksessa huomautus "LUONNOS – ei valmistustiedosto, ei rakennesuunnitelma". Query `detail=walls` (oletus; seinä = yksi kappale, päätykolmio hirsikerroksittain) tai `detail=logs` (yksittäiset hirret IfcMember-osina) |
+| `permit-drawings.pdf` | `application/pdf` | Monisivuinen A3-vaaka-PDF: kansilehti + tunnusluvut, asemapiirros (vain kun tontti), pohjapiirros kerroksittain, julkisivut (4), leikkaus A–A; nimiö ja leima "ALUSTAVA – EI RAKENNUSLUPA-ASIAKIRJA" jokaisella sivulla. `lang` fi/en/sv/de |
+Tiedostonimi `<projekti>_v<versio>_model.ifc` / `_permit-drawings.pdf`. IFC on deterministinen samalle päivälle (GlobalId:t johdetaan
+`spec_hash`ista); ilman `ifcopenshell`-kirjastoa `model.ifc` palauttaa 501.
+
 ## Kirjasto ja muut
 `GET /api/library/{manufacturer}` (kirjautunut) → `{manufacturer, version, profiles, raw_materials, _meta}` (profiileissa
 `_meta`/`_sources`-lähdetiedot). `GET /healthz` → `{status, version, db}` (503 jos kanta ei vastaa).

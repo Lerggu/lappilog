@@ -2093,6 +2093,12 @@
   "cfg.tpl.pihasauna-pukuhuone": "Gartensauna mit Umkleide",
   "cfg.tpl.aitta-makuuhuone": "Speicherhaus mit Schlafzimmer",
   "fixt.bench_shape": "Form",
-  "fixt.bench_wing_flip": "Flügelseite wechseln"
+  "fixt.bench_wing_flip": "Flügelseite wechseln",
+  "header.ifc": "IFC",
+  "header.ifc_file": "model.ifc",
+  "header.ifc_title": "IFC4-Modell für BIM-Viewer (Entwurf, keine Fertigungsdatei)",
+  "header.permit_pdf": "Genehmigungspläne PDF",
+  "header.permit_file": "genehmigungsplaene.pdf",
+  "header.permit_title": "Vorläufiger Genehmigungsplansatz (A3, kein Baugenehmigungsdokument)"
  }
 }

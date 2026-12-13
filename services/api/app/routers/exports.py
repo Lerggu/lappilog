@@ -1,4 +1,5 @@
-"""Viennit: logs.csv, cutting.csv, model.json, report.pdf, purchase-order-draft.pdf, site-plan.svg, site-plan.pdf.
+"""Viennit: logs.csv, cutting.csv, model.json, report.pdf, purchase-order-draft.pdf, site-plan.svg, site-plan.pdf,
+model.ifc (IFC4, suunnitteluvienti) ja permit-drawings.pdf (alustava lupapiirustussarja, A3).
 Sisältö muodostetaan aina nykyisestä versiosta; metatiedot tallennetaan documents-tauluun."""
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ from datetime import datetime, timezone
 
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -20,6 +21,8 @@ from ..db.models import Document, PurchaseOrder
 from ..errors import not_found
 from ..ratelimit import heavy_compute
 from ..exports.csv_export import cutting_csv, logs_csv
+from ..exports import ifc as ifc_export
+from ..exports.permit_drawings import permit_drawings_pdf
 from ..exports.pdf import purchase_order_pdf, report_pdf
 from ..exports.site_plan import site_plan_pdf, site_plan_svg
 from ..services import engine as eng
@@ -33,7 +36,10 @@ KINDS = {"logs.csv": "text/csv; charset=utf-8", "cutting.csv": "text/csv; charse
          "model.json": "application/json", "report.pdf": "application/pdf",
          "purchase-order-draft.pdf": "application/pdf",
          # schema 1.5: asemapiirros (vain kun projektilla on tontti; muuten 404)
-         "site-plan.svg": "image/svg+xml; charset=utf-8", "site-plan.pdf": "application/pdf"}
+         "site-plan.svg": "image/svg+xml; charset=utf-8", "site-plan.pdf": "application/pdf",
+         # §10: suunnitteluvientejä (EI §9-valmistustiedostoja; ei vaadi tuotantovapautusta, ei hintoja). JWT-kirjautuminen
+         # vaaditaan (get_ctx): upotus-/konfiguraattorisessiot eivät pääse näihin reitteihin.
+         "model.ifc": "application/x-step", "permit-drawings.pdf": "application/pdf"}
 
 
 def _safe(name: str) -> str:
@@ -43,6 +49,7 @@ def _safe(name: str) -> str:
 @router.get("/{kind}")
 def export(project_id: str, kind: str,
            lang: Optional[Literal["fi", "sv", "en", "de"]] = Query(None, description="Dokumentin kieli (oletus: käyttäjän kieli, vaihe 5)"),
+           detail: Literal["walls", "logs"] = Query("walls", description="model.ifc: seinät (oletus) tai yksittäiset hirret"),
            ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
     if kind not in KINDS:
         raise not_found("Vientimuotoa")
@@ -61,6 +68,16 @@ def export(project_id: str, kind: str,
     elif kind == "site-plan.pdf":
         with heavy_compute():
             body = site_plan_pdf(project_name=p.name, version=pv.version, spec=spec, model=model, lang=ctx.lang)
+    elif kind == "model.ifc":
+        if not ifc_export.available():            # pragma: no cover - riippuvuus asennettu pyproject.tomlissa
+            raise HTTPException(501, {"code": "NOT_IMPLEMENTED", "message": "IFC-vienti ei ole käytettävissä (ifcopenshell puuttuu)"})
+        with heavy_compute():
+            body = ifc_export.model_ifc(project_name=p.name, version=pv.version, spec=spec, model=model, lib=lib,
+                                        date=datetime.now(timezone.utc).strftime("%Y-%m-%d"), detail=detail)
+    elif kind == "permit-drawings.pdf":
+        with heavy_compute():
+            body = permit_drawings_pdf(project_name=p.name, version=pv.version, spec=spec, model=model, lib=lib,
+                                       lang=ctx.lang, date=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
     elif kind == "model.json":
         dump = model.model_dump(mode="json")
         if not ctx.can_see_internal:      # SEC-038: ei sisäisiä kustannuksia (cost_eur) muille kuin owner/designer

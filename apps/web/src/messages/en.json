@@ -2093,6 +2093,12 @@
   "cfg.tpl.pihasauna-pukuhuone": "Yard sauna with dressing room",
   "cfg.tpl.aitta-makuuhuone": "Storehouse with bedroom",
   "fixt.bench_shape": "Shape",
-  "fixt.bench_wing_flip": "Flip wing side"
+  "fixt.bench_wing_flip": "Flip wing side",
+  "header.ifc": "IFC",
+  "header.ifc_file": "model.ifc",
+  "header.ifc_title": "IFC4 model for BIM viewers (draft, not a manufacturing file)",
+  "header.permit_pdf": "Permit drawings PDF",
+  "header.permit_file": "permit-drawings.pdf",
+  "header.permit_title": "Preliminary permit drawing set (A3, not a building permit document)"
  }
 }

@@ -2093,6 +2093,12 @@
   "cfg.tpl.pihasauna-pukuhuone": "Pihasauna pukuhuoneella",
   "cfg.tpl.aitta-makuuhuone": "Aitta makuuhuoneella",
   "fixt.bench_shape": "Muoto",
-  "fixt.bench_wing_flip": "Vaihda siiven puoli"
+  "fixt.bench_wing_flip": "Vaihda siiven puoli",
+  "header.ifc": "IFC",
+  "header.ifc_file": "model.ifc",
+  "header.ifc_title": "IFC4-malli BIM-katselimeen (luonnos, ei valmistustiedosto)",
+  "header.permit_pdf": "Lupapiirustukset PDF",
+  "header.permit_file": "lupapiirustukset.pdf",
+  "header.permit_title": "Alustava lupapiirustussarja (A3, ei rakennuslupa-asiakirja)"
  }
 }

@@ -139,14 +139,15 @@ Viiteavaimen ketjutetut toiminnot (CASCADE/SET NULL, esim. työn poisto) sallita
 ## Mikä estää tuotannon nyt
 - Nousukorkeudet ja hirsisäännöt R-01…R-13 ovat simuloituja → malli `production_blocked` (docs/LOG_RULES.md).
 - Toleranssit (OQ-V-006), tiheys/paino (OQ-V-004), todelliset profiilit (DXF/STEP) ja työstösäännöt (OQ-V-003, OQ-V-007) puuttuvat.
-- Koneiden rajapintoja ei ole varmistettu → ei adaptereita, ei BTLx/DXF/STEP/IFC-vientiä.
+- Koneiden rajapintoja ei ole varmistettu → ei adaptereita, ei BTLx/DXF/STEP-valmistusvientiä. (Huom. `model.ifc` ja `permit-drawings.pdf` ovat
+  *suunnitteluvientejä* eivätkä valmistustiedostoja: luonnosleimalla, ilman hintoja, ei konekäyttöön; docs/DOCUMENTS.md.)
 - Rakennesuunnittelijan hyväksyntä on käsin kirjattava; AI ei korvaa pätevää suunnittelijaa.
 
 ## Adapterirajapinta (jatkotyö, ei toteutettu)
 `logengine.production.MachineAdapter` (abstrakti): `describe()`, `check_machine(profile)`, `export_job(job, fmt) -> bytes`. Adapteri
 rekisteröidään (`_REGISTRY`) vasta, kun (1) koneen/ohjelmiston rajapinta on varmistettu valmistajalta, (2) koneprofiili on `verified`
 lähteineen ja (3) vapautusportti on auki. Adapteri palauttaa tiedoston; sen lähettäminen koneelle on erillinen, ihmisen hyväksymä toimi.
-Muodot (BTL/BTLx, DXF, STEP, IFC) ovat jatkotyötä; luonnos-CSV/JSON on saatavilla jo nyt leimattuna.
+Valmistusmuodot (BTL/BTLx, DXF, STEP, tuotantokäyttöinen IFC) ovat jatkotyötä; suunnittelu-IFC (`model.ifc`) on jo saatavilla luonnoksena; luonnos-CSV/JSON on saatavilla jo nyt leimattuna.
 
 ## Avoimet / jatkotyö
 - Toleranssien, tiheyden, nousukorkeuksien ja työstösääntöjen vahvistus Vaaralta (OPEN_QUESTIONS.md).

@@ -68,4 +68,4 @@ Staging julkaistaan automaattisesti `main`-haarasta, tuotanto käsin ajettavalla
 [ARCHITECTURE](docs/ARCHITECTURE.md) · [API](docs/API.md) · [DATABASE](docs/DATABASE.md) · [GEOMETRY_ENGINE](docs/GEOMETRY_ENGINE.md) ·
 [LOG_RULES](docs/LOG_RULES.md) · [VAARA_MATERIALS](docs/VAARA_MATERIALS.md) · [MATERIAL_OPTIMIZATION](docs/MATERIAL_OPTIMIZATION.md) ·
 [PRODUCTION](docs/PRODUCTION.md) · [AI_AGENTS](docs/AI_AGENTS.md) · [TESTING](docs/TESTING.md) · [SECURITY](docs/SECURITY.md) ·
-[SECURITY_REVIEW](docs/SECURITY_REVIEW.md) · [DEPLOY_AZURE](docs/DEPLOY_AZURE.md) · [ROADMAP](docs/ROADMAP.md)
+[SECURITY_REVIEW](docs/SECURITY_REVIEW.md) · [DEPLOY_AZURE](docs/DEPLOY_AZURE.md) · [ROADMAP](docs/ROADMAP.md) · [DOCUMENTS](docs/DOCUMENTS.md)
