@@ -7,6 +7,7 @@ IP-kohtainen sessiorajoitus, organisaatiokohtainen päiväkiintiö, sessio vanhe
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import hmac
 import secrets
@@ -30,8 +31,10 @@ from .audit import audit
 TOKEN_PREFIX = "es_"
 # Sallitut työkalut: suunnittelu + luku/validointi. EI: create_project, set_lock, laskenta (materiaalit/kustannukset/
 # katkaisu), tarjous, hankinta, tuotanto, vienti.
-EMBED_TOOLS = (policy.DESIGN_TOOLS - {"create_project"}) | {"validate_design", "regenerate_geometry",
-                                                           "list_components", "list_templates"}
+# Kantavista rakenteista vain kattorakenteen järjestelmän valinta (set_roof_structure, argumentti system); ei vapaita
+# pilareita/palkkeja (policy.STRUCTURE_MEMBER_TOOLS).
+EMBED_TOOLS = (policy.DESIGN_TOOLS - {"create_project"} - policy.STRUCTURE_MEMBER_TOOLS) | {
+    "validate_design", "regenerate_geometry", "list_components", "list_templates"}
 
 
 def _now() -> datetime:
@@ -62,9 +65,19 @@ def embed_ctx(org: Organization, lang: str) -> Ctx:
     return Ctx(user=User(id=None, email="", password_hash=""), org=org, role="customer", lang=lang)
 
 
+def _embed_schema(name: str, schema: dict[str, Any]) -> dict[str, Any]:
+    allow = policy.EMBED_ARG_ALLOWLIST.get(name)
+    if allow is None:
+        return schema
+    s = copy.deepcopy(schema)
+    s["properties"] = {k: v for k, v in (s.get("properties") or {}).items() if k in allow}
+    s["required"] = [r for r in s.get("required") or [] if r in allow]
+    return s
+
+
 def allowed_tools() -> list[dict[str, Any]]:
-    return [{"name": t.name, "description": t.description, "input_schema": t.input_schema, "kind": t.kind}
-            for t in TOOLS.values() if t.name in EMBED_TOOLS]
+    return [{"name": t.name, "description": t.description, "input_schema": _embed_schema(t.name, t.input_schema),
+             "kind": t.kind} for t in TOOLS.values() if t.name in EMBED_TOOLS]
 
 
 def _limits(sess: EmbedSession) -> dict[str, Any]:
@@ -158,6 +171,9 @@ def run_tool(db: Session, org: Organization, sess: EmbedSession, name: str, args
     # BUG-046: hyväksyntäargumentit (confirm_replace, confirm_locked) ovat kirjautuneen käyttäjän toimia, ei anonyymin
     if isinstance(args, dict):
         bad = sorted(set(args) & set(policy.APPROVAL_ARGS))
+        allow = policy.EMBED_ARG_ALLOWLIST.get(name)
+        if allow is not None:
+            bad = sorted(set(bad) | (set(args) - allow))
         if bad:
             raise ApiError(403, "ARG_NOT_ALLOWED", f"Kenttiä {', '.join(bad)} ei voi asettaa upotetussa suunnittelijassa.")
     cap = get_settings().EMBED_TOOL_CALLS_PER_SESSION

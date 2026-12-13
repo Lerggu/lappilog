@@ -49,6 +49,9 @@ HELP = (
     "- laske materiaalit / optimoi katkaisu / paljonko maksaa / tee tarjous / pinta-alat / tarkista suunnitelma"
 )
 
+ROOF_STRUCTURE_RE = re.compile(r"kattoristik|ristikko|kattopar|kattorakenn|kattotuol|harjapalk|hirsiors|orsikat|"
+                               r"\borret\b|\borsi\b|\borsia\b|\bpilari(?!perust)|\bpalkki|\bpalkit\b|kannatinrakent")
+
 STRUCTURAL_REPLY = (
     "AI ei korvaa pätevää rakennesuunnittelijaa. Kantavuus, lumi- ja tuulikuormat, jäykistys, palo- ja "
     "energiavaatimukset (Eurokoodit) vaativat erillisen rakennelaskennan ja rakennesuunnittelijan hyväksynnän. "
@@ -341,6 +344,8 @@ class Simulator:
                 return tp
         if _is_create(t, shape):
             return self.plan_create(t, shape)
+        if ROOF_STRUCTURE_RE.search(t):
+            return self.plan_roof_structure(t)
         ck = sim_components.handles(t)
         if ck:
             return sim_components.plan(self, t, ck)
@@ -887,6 +892,36 @@ class Simulator:
             return Plan(reply="Kerro katon kaltevuus asteina, esim. \"muuta katon kaltevuudeksi 25 astetta\", "
                               "tai kattotyyppi (harjakatto, pulpettikatto, tasakatto).")
         return Plan(steps=steps, notes=notes, ok_notes=ok_notes)
+
+    def plan_roof_structure(self, t: str) -> Plan:
+        """Kattorakenteen valinta (set_roof_structure). Pilarit ja palkit vaativat sijainnin: ohjataan käyttöliittymään."""
+        if re.search(r"\bpilar|\bpalk(?!kikenk)", t) and not re.search(r"harjapalk", t):
+            return Plan(reply="Pilarit ja palkit lisätään suunnittelunäkymässä (työkalut add_column ja add_beam: sijainti, "
+                              "poikkileikkaus rakennekirjastosta ja tuet). Ne ovat luonnoksia ja vaativat "
+                              "rakennesuunnittelijan mitoituksen.")
+        system = None
+        if re.search(r"ristik", t):
+            system = "trusses"
+        elif re.search(r"kattopar|parru|parre|parsi|harjapalk", t):
+            system = "rafters"
+        elif re.search(r"\borsi|\borr(et|ia|ien)\b|orsikat|hirsiors", t):
+            system = "purlins"
+        elif re.search(r"ilman kattorakenn|ei kattorakenn", t):
+            system = "none"
+        if system is None:
+            return Plan(reply="Valitse kattorakenne: kattoristikot (NR, ristikkovalmistaja mitoittaa), kattoparret ja "
+                              "harjapalkki tai orret päätykolmioiden varassa. Esim. \"käytä kattoristikoita k900\".")
+        if not self.has("set_roof_structure"):
+            return Plan(reply="Tätä en osaa vielä tehdä: työkalu set_roof_structure ei ole käytettävissä.")
+        args: dict[str, Any] = {"system": system}
+        m = re.search(r"\bk\s?-?\s?(\d{3,4})\b|jako\D{0,12}(\d{3,4})\s?mm", t)
+        if m and system != "none":
+            args["spacing_mm"] = float(m.group(1) or m.group(2))
+        names = {"trusses": "kattoristikot", "rafters": "kattoparret ja harjapalkki", "purlins": "orret",
+                 "none": "ei kattorakennetta"}
+        return Plan(steps=[Step("set_roof_structure", args, f"kattorakenne: {names[system]}")],
+                    notes=["Kattorakenne on luonnos: määrät ja hinta-arvio ovat alustavia. Mitoitus vaatii "
+                           "rakennesuunnittelijan (ristikot mitoittaa ristikkovalmistaja)."])
 
     # ------------------------------------------------------------ yhteenveto ja tarjous
     def plan_summary(self) -> Plan:

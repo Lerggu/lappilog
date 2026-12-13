@@ -21,6 +21,7 @@ from .geometry.polygons import exterior_loop
 from .geometry.roof import GableRegion, RoofComputation, compute_roof
 from .fittings import FittingsResult, compute_fittings
 from .finishes import FinishOutput, compute_finish
+from .structure import StructureOutput, compute_structure
 from .logs.corners import CORNER_RULES
 from .logs.params import DEFAULT_PARAMS, LogRuleParams
 from .model import (BuildingSpec, DataStatus, Floor, Issue, Library, Opening, Severity)
@@ -54,6 +55,7 @@ class Prepared:
     roof: Optional[RoofComputation] = None
     fittings: Optional["FittingsResult"] = None   # schema 1.2: aukkotuotteet, vuorilaudat ja kalusteet
     finish: Optional["FinishOutput"] = None       # schema 1.3: pintakäsittely ja kate
+    structure: Optional["StructureOutput"] = None  # schema 1.4: kantavat rakenteet
 
 
 def _issue(issues: list[Issue], code: str, sev: Severity, msg: str, entity: str | None = None) -> None:
@@ -260,7 +262,10 @@ def prepare(spec: BuildingSpec, lib: Library, params: LogRuleParams = DEFAULT_PA
     # Pintakäsittely ja kate (schema 1.3): vain jos speksi käyttää finish-kenttää.
     fin = compute_finish(spec, lib, floors, roof_comp.result if roof_comp is not None else None)
     issues += fin.issues
-    return Prepared(floors, issues, roof_comp, fit, fin)
+    # Kantavat rakenteet (schema 1.4): vain jos speksi käyttää roof.structure-, columns- tai beams-kenttiä.
+    stc = compute_structure(spec, lib, floors, roof_comp)
+    issues += stc.issues
+    return Prepared(floors, issues, roof_comp, fit, fin, stc)
 
 
 def validate_spec(spec: BuildingSpec, library: Library) -> list[Issue]:

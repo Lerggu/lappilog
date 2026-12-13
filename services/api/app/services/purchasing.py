@@ -55,7 +55,7 @@ def purchase_order_data(spec: BuildingSpec, model: GeneratedModel, plan: dict, l
         x["volume_m3"] = round(x["volume_m3"], 6)
     pl = [dict(v, total_length_m=round(v["total_length_m"], 3), nominal_volume_m3=round(v["nominal_volume_m3"], 6))
           for _, v in sorted(prof_lines.items())]
-    return {
+    out = {
         "supplier": supplier(spec.manufacturer),
         "manufacturer": spec.manufacturer,
         "library_version": lib.version,
@@ -70,3 +70,18 @@ def purchase_order_data(spec: BuildingSpec, model: GeneratedModel, plan: dict, l
         "production_blocked": model.production_blocked,
         "status_note": "LUONNOS – ei lähetetty. Lähettäminen vaatii erillisen hyväksynnän (CLAUDE.md §7).",
     }
+    st = model.structure
+    if st is not None and (st.materials or st.trusses):
+        # schema 1.4: kantavat rakenteet EIVÄT kuulu Vaaran hirsitoimitukseen → erillinen toimittaja / ristikkovalmistaja.
+        out["structural_lines"] = [
+            {"key": m.key, "group": m.group, "category": m.category, "ref": m.ref, "description": m.description,
+             "quantity": m.quantity, "unit": m.unit, "count": m.count, "volume_m3": m.volume_m3, "pieces": m.pieces,
+             "status": m.status.value} for m in st.materials if m.category != "truss"]
+        out["truss_order"] = [
+            {"wing_id": t.wing_id, "truss_type": t.truss_type, "count": t.count, "span_mm": t.span_mm,
+             "pitch_deg": t.pitch_deg, "spacing_mm": t.spacing_mm, "overhang_mm": t.overhang_mm,
+             "top_chord_length_mm": t.top_chord_length_mm, "status": t.status.value} for t in st.trusses]
+        out["structural_note"] = ("Kantavat rakenteet (sahatavara, liimapuu, kiinnikkeet, aluslaudoitus, aluskate) ja "
+                                  "kattoristikot tilataan erikseen, ei Vaaran hirsitoimituksena. Ristikkovalmistaja "
+                                  "mitoittaa ristikot; muut osat vaativat rakennesuunnittelijan mitoituksen. LUONNOS.")
+    return out

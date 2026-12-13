@@ -181,7 +181,7 @@ def test_session_state_price_shape_vat_and_groups(client, sess):
     assert t["net_cents"] > 0 and t["vat_cents"] == round(t["net_cents"] * 0.255) or abs(t["vat_cents"] - t["net_cents"] * 0.255) <= 1
     assert t["gross_cents"] == t["net_cents"] + t["vat_cents"]
     ids = [g["id"] for g in p["groups"]]
-    assert ids == ["log_frame", "windows_doors", "roof", "surface_treatment", "fixtures", "delivery"]
+    assert ids == ["log_frame", "windows_doors", "roof", "roof_structure", "surface_treatment", "fixtures", "delivery"]
     priced = [g for g in p["groups"] if g["net_cents"] is not None]
     assert sum(g["net_cents"] for g in priced) == t["net_cents"]           # ryhmät täsmäävät summaan
     assert sum(g["gross_cents"] for g in priced) == t["gross_cents"]

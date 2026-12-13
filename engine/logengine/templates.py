@@ -1,7 +1,7 @@
 """Pohjamallit (muokattavat lähtöpohjat): saunat, piharakennukset, mökit, autotalli, varasto ja työhuonemaja.
 
 Malli rakennetaan AINOASTAAN olemassa olevilla validoiduilla työkaluilla (create_building, set_roof_type,
-add_interior_wall, create_room, add_door, add_window, add_terrace, add_fixture) deterministisesti: sama malli, samat
+set_roof_structure, add_interior_wall, create_room, add_door, add_window, add_terrace, add_fixture) deterministisesti: sama malli, samat
 parametrit ja sama kirjasto → sama speksi. Tulos on tavallinen luonnosspeksi, jota muokataan normaalein työkaluin.
 
 Kalusteet: kiuas, savupiippu ja laude valitaan VAIN ladatusta komponenttikirjastosta (manufacturers/components/)
@@ -67,6 +67,9 @@ class Template:
     build: Callable[[dict, "Builder"], None] = field(repr=False, compare=False)
     shape: Literal["rectangle", "L"] = "rectangle"
     features: tuple[str, ...] = ()
+    # schema 1.4: kattorakenteen LUONNOSoletus (set_roof_structure). Orret vain harja-/pulpettikatolle; tasakatolla
+    # orsioletus vaihtuu parsiin (vasat). Oletus ei ole mitoitus (vaatii rakennesuunnittelijan mitoituksen).
+    roof_structure: Literal["trusses", "rafters", "purlins"] = "rafters"
 
     def defaults(self) -> dict[str, Any]:
         return {p.name: p.default for p in self.params}
@@ -338,6 +341,11 @@ def _create(b: Builder, p: dict, *, ridge: str, shape: Optional[dict] = None) ->
         if rt == "shed":
             ra.update(ridge_axis="x", shed_high_side="min")   # korkea räystäs etelään (etusivu)
         b.tool("set_roof_type", ra)
+    system = p.get("_roof_structure")
+    if system:
+        if system == "purlins" and rt == "flat":
+            system = "rafters"
+        b.tool("set_roof_structure", {"system": system})
 
 
 def _front_terrace(b: Builder, p: dict) -> None:
@@ -522,7 +530,7 @@ TEMPLATES: dict[str, Template] = {t.id: t for t in [
         (_num("width_mm", "Leveys (ulkomitta)", 4400, 4200, 6500), _num("depth_mm", "Syvyys (ulkomitta)", 3000, 2600, 4500),
          _num("sauna_width_mm", "Löylyhuoneen sisäleveys", 2100, 1800, 2400), P_TERRACE(1800),
          P_HEIGHT(2600), P_PITCH(30), P_ROOF("gable"), P_PROFILE, P_HEATER),
-        ("Pukuhuone", "Löylyhuone"), _two_room_sauna, features=("kiuas", "savupiippu", "laude", "terassi")),
+        ("Pukuhuone", "Löylyhuone"), _two_room_sauna, features=("kiuas", "savupiippu", "laude", "terassi"), roof_structure="purlins"),
     Template(
         "saunamokki", "Saunamökki",
         "Saunamökki: tupa, pesuhuone ja löylyhuone, puukiuas savupiippuineen, laude ja terassi etusivulla.",
@@ -531,7 +539,7 @@ TEMPLATES: dict[str, Template] = {t.id: t for t in [
          _num("wet_width_mm", "Märkätilojen (pesuhuone + löylyhuone) sisäleveys", 2200, 1800, 3200),
          _num("sauna_depth_mm", "Löylyhuoneen sisäsyvyys", 2100, 1800, 3000), P_TERRACE(2000),
          P_HEIGHT(2600, 2400), P_PITCH(30), P_ROOF("gable"), P_PROFILE, P_HEATER),
-        ("Tupa", "Pesuhuone", "Löylyhuone"), _sauna_cottage, features=("kiuas", "savupiippu", "laude", "terassi")),
+        ("Tupa", "Pesuhuone", "Löylyhuone"), _sauna_cottage, features=("kiuas", "savupiippu", "laude", "terassi"), roof_structure="rafters"),
     Template(
         "saunarakennus-l", "L-muotoinen saunarakennus",
         "L-muotoinen saunarakennus: oleskelu-/pukuhuone siivessä, pesuhuone ja löylyhuone päärungossa, terassi "
@@ -544,7 +552,7 @@ TEMPLATES: dict[str, Template] = {t.id: t for t in [
          _num("wash_width_mm", "Pesuhuoneen sisäleveys", 1800, 1400, 2600),
          P_HEIGHT(2600, 2400), P_PITCH(30), P_ROOF("gable", ("gable", "flat")), P_PROFILE, P_HEATER),
         ("Oleskelu ja pukuhuone", "Pesuhuone", "Löylyhuone"), _sauna_l, shape="L",
-        features=("kiuas", "savupiippu", "laude", "terassi")),
+        features=("kiuas", "savupiippu", "laude", "terassi"), roof_structure="rafters"),
     Template(
         "pihasauna-pulpetti", "Pihasauna pulpettikatolla",
         "Pieni pihasauna pulpettikatolla: pukuhuone ja löylyhuone, kiuas (oletus puu) ja laude. Korkea räystäs "
@@ -552,28 +560,28 @@ TEMPLATES: dict[str, Template] = {t.id: t for t in [
         (_num("width_mm", "Leveys (ulkomitta)", 4200, 4000, 6000), _num("depth_mm", "Syvyys (ulkomitta)", 2600, 2400, 4000),
          _num("sauna_width_mm", "Löylyhuoneen sisäleveys", 1900, 1700, 2200), P_TERRACE(0, hi=2500),
          P_HEIGHT(2400, 2200, 3000), P_PITCH(12, 5, 30), P_ROOF("shed"), P_PROFILE, P_HEATER),
-        ("Pukuhuone", "Löylyhuone"), _two_room_sauna, features=("kiuas", "savupiippu (puukiuas)", "laude")),
+        ("Pukuhuone", "Löylyhuone"), _two_room_sauna, features=("kiuas", "savupiippu (puukiuas)", "laude"), roof_structure="rafters"),
     Template(
         "aitta", "Aitta",
         "Perinteinen aitta: yksi umpinainen huone, pieni ikkuna ja kapea ovi. Kevyempi hirsiprofiili oletuksena.",
         "outbuilding",
         (_num("width_mm", "Leveys (ulkomitta)", 3000, 2400, 5000), _num("depth_mm", "Syvyys (ulkomitta)", 3000, 2400, 5000),
          P_HEIGHT(2300, 2000, 3000), P_PITCH(30), P_ROOF("gable"), P_PROFILE_SMALL),
-        ("Aitta",), _aitta),
+        ("Aitta",), _aitta, roof_structure="purlins"),
     Template(
         "vierasmaja", "Vierasmaja",
         "Vierasmaja: oleskelutila ja makuuhuone, terassi etusivulla.", "cottage",
         (_num("width_mm", "Leveys (ulkomitta)", 5000, 4700, 8000), _num("depth_mm", "Syvyys (ulkomitta)", 4000, 3400, 6000),
          _num("bedroom_width_mm", "Makuuhuoneen sisäleveys", 2300, 2000, 2600), P_TERRACE(1500),
          P_HEIGHT(2600, 2400), P_PITCH(30), P_ROOF("gable"), P_PROFILE),
-        ("Oleskelu", "Makuuhuone"), _guest_cabin, features=("terassi",)),
+        ("Oleskelu", "Makuuhuone"), _guest_cabin, features=("terassi",), roof_structure="rafters"),
     Template(
         "puuvaja", "Varasto / puuvaja",
         "Varasto tai puuvaja: yksi tila ja leveä pariovi etusivulla. Kevyempi hirsiprofiili oletuksena.", "storage",
         (_num("width_mm", "Leveys (ulkomitta)", 4000, 2700, 7000), _num("depth_mm", "Syvyys (ulkomitta)", 2500, 2000, 4500),
          _num("door_width_mm", "Oven (pariovi) leveys", 1800, 1000, 3000),
          P_HEIGHT(2400, 2200, 3000), P_PITCH(25), P_ROOF("gable"), P_PROFILE_SMALL),
-        ("Varasto",), _woodshed),
+        ("Varasto",), _woodshed, roof_structure="rafters"),
     Template(
         "autotalli", "Autotalli (1 auto)",
         "Yhden auton autotalli: nosto- tai pariovi leveänä aukkona päätyseinässä, sivuovi ja ikkuna. Ovituotetta ei "
@@ -581,13 +589,13 @@ TEMPLATES: dict[str, Template] = {t.id: t for t in [
         (_num("width_mm", "Leveys (ulkomitta)", 4200, 3600, 6000), _num("depth_mm", "Syvyys (ulkomitta)", 6500, 5500, 8000),
          _num("door_width_mm", "Autotallin oven leveys", 2500, 2200, 3000),
          P_HEIGHT(2700, 2500, 3200), P_PITCH(27), P_ROOF("gable"), P_PROFILE),
-        ("Autotalli",), _garage),
+        ("Autotalli",), _garage, roof_structure="trusses"),
     Template(
         "tyohuonemaja", "Toimisto- / työhuonemaja",
         "Pihan työhuonemaja: yksi valoisa huone, kolme ikkunaa ja terassi etusivulla.", "office",
         (_num("width_mm", "Leveys (ulkomitta)", 4000, 3000, 6000), _num("depth_mm", "Syvyys (ulkomitta)", 3500, 3000, 5000),
          P_TERRACE(1500), P_HEIGHT(2600), P_PITCH(25), P_ROOF("gable"), P_PROFILE),
-        ("Työhuone",), _office, features=("terassi",)),
+        ("Työhuone",), _office, features=("terassi",), roof_structure="rafters"),
 ]}
 
 UNSUPPORTED_TEMPLATES = [
@@ -652,6 +660,7 @@ def instantiate(template_id: str, given: dict[str, Any], base: BuildingSpec, lib
         raise TemplateError(f"Tuntematon pohjamalli: {template_id}.", "template_id")
     p = resolve_params(t, given, lib)
     p["_name"] = name or t.name
+    p["_roof_structure"] = t.roof_structure
     b = Builder(base, lib, run)
     b.heater_explicit = given.get("heater_type") is not None
     t.build(p, b)

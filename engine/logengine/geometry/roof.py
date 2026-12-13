@@ -61,6 +61,11 @@ class RoofComputation:
     result: Optional[RoofResult]
     regions: dict[str, list[GableRegion]] = field(default_factory=dict)
     issues: list[Issue] = field(default_factory=list)
+    # schema 1.4 (kantavat rakenteet): käytetyt katon suorakaiteet (päärunko ensin, siivet; ohitetut siivet pois),
+    # kattolinjan taso T ja räystään ulottuma. Täytetään vain, kun katto muodostettiin.
+    rects: list["_Rect"] = field(default_factory=list)
+    base_z: float = 0.0
+    overhang: float = 0.0
 
 
 def _r3(x: float) -> float:
@@ -543,6 +548,10 @@ def compute_roof(spec: BuildingSpec, geoms: list[WallGeom], topo: Topology, layo
         area_m2=_r3(B.raw_area), plan_area_m2=_r3(B.raw_plan),
         rafters=rafters, gable_wall_ids=[g.id for g in geoms if g.id in comp.regions], status=DataStatus.simulated)
     comp.result = result
+    used_wings = {p.wing_id for p in planes}
+    comp.rects = [r for r in rects if r.id in used_wings]
+    comp.base_z = T
+    comp.overhang = o
     _issue(issues, "ROOF_GEOMETRY_SIMULATED", Severity.info,
            "Katon geometria, pinta-alat ja kattotuolien jako ovat luonnosarvoja (kattolinja seinän ulkopinnasta, "
            "rakennepaksuutta ei mallinneta, ei rakennelaskentaa).", spec.id)

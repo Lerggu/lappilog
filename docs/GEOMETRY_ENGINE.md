@@ -486,10 +486,158 @@ kokonaishinta).
 Kun kaikki finish-kentät poistetaan, `finish = null` ja hash palaa ennalleen. Lukitus: `locked_fields`-polut
 `finish`, `finish.roof_material_ref` jne.
 
+## Kantavat rakenteet (schema 1.4: kattoristikot, kattoparret, orret, pilarit, palkit)
+
+Moduuli `logengine/structure.py` (kutsutaan `validate.prepare`-funktion lopussa pintakäsittelyn jälkeen), kirjasto
+`manufacturers/structural/structural.json`, kustannukset `costs/calc.py` (`structure_cost_lines`), työkalut `ops.py`,
+testit `engine/tests/test_geometry_structure.py`.
+
+**EI RAKENNELASKENTAA (CLAUDE.md §14).** Malli tuottaa osien geometrian, määrät, liitosdetaljien luonnosmäärät ja
+kustannusarvion. Sallittu jänneväli haetaan VAIN kirjaston julkisesta, nimetystä jännevälitaulukosta
+(`span_tables`, tällä hetkellä tyhjä → OQ-ST-001); muuten `allowed_span_mm = null`, `result = "not_checked"` ja
+`STRUCTURE_SIZING_REQUIRED` (blocks_production: luonnostelu sallittu, tuotanto estetty). Kattoristikot mitoittaa
+ristikkovalmistaja: malli antaa vain määrän, jännevälin, kaltevuuden, k-välin ja räystään tilausluonnokseen
+(`STRUCTURE_TRUSS_DESIGN_BY_MANUFACTURER`, blocks_production). Lumikuorma vain rakennesuunnittelijan/viranomaisen
+antamana (`snow_load_kn_m2` + `snow_load_source`); maaprofiilissa arvo on null → `SNOW_LOAD_UNKNOWN` (warning).
+Kattorakenteen muutos on tavallinen speksimuutos: `apply_tool` palauttaa tilan `draft`-tilaan ja muuttunut `spec_hash`
+mitätöi spec_hash-kohtaiset hyväksynnät (D-014).
+
+### Kirjasto `manufacturers/structural/structural.json` → `Library.structural: StructuralLibrary`
+
+| Kenttä | Sisältö |
+|---|---|
+| `sections[]` | `{id, name, kind: sawn\|glulam, material: C24\|GL30c, width_mm, height_mm, status, source, uses[]}`; `uses` ∈ rafter, joist, verge_rafter, beam, ridge_beam, purlin, column (työkalujen validointi). Nimellismitat = yleiset kaupalliset mittasarjat, `status: preliminary`; lujuus/tiheys `null` (ei käytetä) |
+| `connectors[]` | kiinnikkeet ja luonnosmääräsääntö (`rule`): `rafter_tie` 2/ristikko tai parsi, `ridge_hanger` 1/parsi harjapalkkiin, `purlin_bracket` 2/orsi, `beam_bracket` 2/palkki tai harjapalkki, `column_base` + `column_cap` 1/pilari, `settlement_adjuster` 1/rungon sisäpuolinen pilari |
+| `sheathing[]`, `underlays[]` | aluslaudoitus (m², hukka 10 %), ruoteet (jm, jako 350 mm), tuuletusrimat (jm = kantavien osien lappeenpituus), aluskate (m², limitys 10 %); kaikki `simulated` |
+| `system_defaults` | järjestelmäkohtaiset LUONNOSoletukset (`simulated`): trusses k900 (päätyräystään parret c24-48x148), rafters k900 c24-48x198 + harjapalkki gl30c-90x270, purlins orsiväli 1 200 mm lappeen suunnassa gl30c-115x270 (myös harjaorsi), joists (tasakatto) k600 c24-48x223, `truss_render` (ristikon piirtopaksuus 48 × 148, vain 3D) |
+| `span_tables[]` | `{id, name, source, status (verified\|preliminary), member_kind, rows[{section_id, spacing_mm, snow_load_kn_m2, max_span_mm}]}`. Haku: sama poikkileikkaus, taulukon jako ≥ todellinen ja lumikuorma ≥ annettu (pienin tällainen rivi). Lähteettömiä/simuloituja taulukoita ei käytetä. **Tyhjä** |
+
+Puuttuva tiedosto → tyhjä kirjasto (`STRUCTURE_DEFAULTS_MISSING`, osia ei muodosteta). Kirjaston `version#digest` kuuluu
+`spec_hash`iin vain rakenteita käyttävillä spekseillä.
+
+### Speksi (schema 1.4, taaksepäin yhteensopiva)
+
+- `Roof.structure: RoofStructure | null` = `{system, spacing_mm?, member_section?, ridge_section?, purlin_section?,
+  sheathing: boards|battens|none = boards, underlay: membrane|none = membrane, snow_load_kn_m2?, snow_load_source?}`.
+  `system`: `trusses` (NR-ristikot), `rafters` (kattoparret + harjapalkki; pulpetissa parret ilman harjapalkkia;
+  tasakatossa vasat), `purlins` (orret hirsipäätyjen varassa; ei tasakatolle), `none` (ei kantavaa rakennetta, vain
+  luonnos). `null`-kentät = kirjaston oletus.
+- `BuildingSpec.columns: Column[]` = `{id, x_mm, y_mm, base_z_mm=0, height_mm?, section_id, purpose?, locked}`;
+  `height_mm = null` → tuettavan palkin alapinta (palkin `support_ids` sisältää pilarin), muuten kattolinja pisteessä,
+  muuten ulkoseinien yläpinta.
+- `BuildingSpec.beams: Beam[]` = `{id, start{x,y}, end{x,y}, top_z_mm?, section_id, support_ids[], purpose?, locked}`;
+  `top_z_mm = null` → ulkoseinien yläpinta. `purpose` ∈ terrace_canopy | open_space | ridge_support | other.
+- `uses_structure` = `roof.structure` ei null tai pilareita/palkkeja. Muuten kanoninen JSON jättää `roof.structure`,
+  `columns` ja `beams` pois ja `schema_version` normalisoidaan (1.4 → käytettyjen ominaisuuksien taso). §17-golden ja
+  vanhojen speksien hash ovat ennallaan (testi `test_spec_without_structure_unchanged_hash_and_golden`).
+  `GeneratedModel.structure` jätetään serialisoinnista pois, kun se on null.
+
+### Geometria
+
+Viite (D-009): kattolinja kulkee ulkoseinän yläpinnan tasossa T seinän ulkopinnalla. **Kantavien osien yläpinta
+asetetaan kattolinjaan** ja osa piirretään sen alapuolelle (rakennepaksuutta ei lisätä katon korkoon; ylimmän hirsikerran
+kohdalla osa leikkaa hirttä – todellinen liitos on lovi/kiinnike painumavaralla). Info `STRUCTURE_GEOMETRY_SIMULATED`.
+Jako on **tasajako**: `positions(a, b, s)` = n = ⌈(b − a)/s⌉ + 1 kohtaa, todellinen jako ≤ nimellinen.
+
+| Katto | trusses | rafters | purlins |
+|---|---|---|---|
+| harja, suorakaide | ristikko/kohta harjan suunnassa välillä [päädyn sisäpinta + b/2, …] (hirsipääty) tai [ulkopinta + b/2, …]; jänneväli = räystässeinien ulkopintojen väli; päätyräystään parret (2 × 2) kun räystäs > 0 | parsipari/kohta (S1 = pienemmän v:n lape, S2 = suuremman), räystään päästä harjalle; harjapalkki päätyjen ulkopinnasta toiseen, yläpinta = parsien alapinta harjalla (z_r − h/cos p); päätyräystään parret | harjaorsi harjalla (räystäästä räystääseen, päätyräystäät mukaan); väliorret lappeittain räystässeinän keskilinjan ja harjan välillä, n = ⌈lappeen pituus / orsiväli⌉ − 1 / lape |
+| harja, L/T/U | päärunko kuten yllä; siipi omassa kehyksessään kaukopäädystä päärungon ulkopintaan (liittymäpää ilman päätyä); laaksot yksinkertaistettu (`STRUCTURE_VALLEY_SIMPLIFIED`) | + laaksoparret laaksolinjoille (`valley_rafter`) | siiven orret päättyvät liittymään (`STRUCTURE_WING_PURLIN_SUPPORT`) |
+| pulpetti | pulpettiristikot (`truss_type: mono`, ääriviiva 2 pistettä) | parret räystäältä räystäälle, päätyräystään parret | väliorret matalan ja korkean seinän välissä (päätyjen varassa) |
+| tasakatto | tasakattoristikot (`flat`, alapaarre puuttuu: korkeus valmistajalta) | vasat lyhyemmän sivun suuntaan (oletus k600 c24-48x223) | ei tueta → `STRUCTURE_SYSTEM_UNSUPPORTED` (työkalu hylkää) |
+
+Pilarit pystyakselina (x, y, base_z) → (x, y, top); palkit vaakasuorina, keskiöakseli z = top_z − h/2.
+Hirsirungon sisällä oleva pilari → kiinnike `settlement_adjuster` + info `STRUCTURE_SETTLEMENT_ALLOWANCE`.
+
+### Tulos `GeneratedModel.structure: StructureResult` (3D-piirron sopimus)
+
+```json
+{"system": "rafters", "spacing_mm": 900, "sheathing": "boards", "underlay": "membrane",
+ "members": [
+  {"id": "RS-A-R01-S1", "kind": "rafter", "source": "roof", "wing_id": "A", "section_id": "c24-48x198", "material": "C24",
+   "width_mm": 48, "height_mm": 198, "render_width_mm": 48, "render_height_mm": 198,
+   "start": {"x": -450.5, "y": 226, "z": 2125.6}, "end": {"x": 3049.5, "y": 226, "z": 4146.3},
+   "up": {"x": -0.5, "y": 0, "z": 0.866025}, "length_mm": 4041.5, "volume_m3": 0.03841,
+   "outline": [], "bottom_chord": [], "span_mm": 2899, "pitch_deg": 30,
+   "depends_on": ["RF-A-S1", "RS-A-RB", "W4"], "status": "simulated"},
+  {"id": "RS-A-T01", "kind": "truss", "section_id": null, "width_mm": null, "height_mm": null,
+   "render_width_mm": 48, "render_height_mm": 148, "start": {"x": 0, "y": 226, "z": 2500}, "end": {"x": 6000, "y": 226, "z": 2500},
+   "up": {"x": 0, "y": 0, "z": 1}, "outline": [{"x": -500, "y": 226, "z": 2211.3}, {"x": 3000, "y": 226, "z": 4232.1}, {"x": 6500, "y": 226, "z": 2211.3}],
+   "bottom_chord": [{"x": 0, "y": 226, "z": 2500}, {"x": 6000, "y": 226, "z": 2500}], "span_mm": 6000, "volume_m3": null, "…": "…"}
+ ],
+ "trusses": [{"wing_id": "A", "truss_type": "gable", "count": 10, "span_mm": 6000, "pitch_deg": 30, "spacing_mm": 900,
+              "actual_spacing_mm": 838.7, "overhang_mm": 500, "top_chord_length_mm": 4041.5, "status": "simulated", "note": "…"}],
+ "materials": [{"key": "roof:sawn:c24-48x198", "group": "roof", "category": "sawn", "ref": "c24-48x198",
+                "description": "Sahatavara C24 48 × 198 (kattoparsi)", "quantity": 80.83, "unit": "jm", "count": 20,
+                "volume_m3": 0.7682, "pieces": [{"length_mm": 4041.5, "count": 20}], "span_mm": null, "status": "simulated", "note": "…"}],
+ "sizing": [{"target": "A:rafter", "member_kind": "rafter", "section_id": "c24-48x198", "span_mm": 2899, "spacing_mm": 900,
+             "snow_load_kn_m2": null, "allowed_span_mm": null, "table_id": null, "result": "not_checked",
+             "note": "Vaatii rakennesuunnittelijan mitoituksen …"}],
+ "snow_load_kn_m2": null, "snow_load_status": "missing", "snow_load_source": null,
+ "library_version": "structural-0.1-draft", "status": "simulated", "notes": ["…"]}
+```
+
+Piirto-ohje (frontend):
+- **Laatikko-osat** (kaikki paitsi `truss`): akseli `start → end` on poikkileikkauksen keskiöakseli. Korkeus
+  `render_height_mm` vektorin `up` suuntaan, leveys `render_width_mm` suuntaan `normalize(cross(end − start, up))`.
+  Parret ja päätyräystään parret ovat lappeen suuntaisia (`up` = lappeen normaali), harjapalkit, orret, vasat ja
+  palkit vaakasuoria (`up` = +z), pilarit pystysuoria (`up` = +y; neliöpoikkileikkauksella merkityksetön).
+  `width_mm/height_mm = null` → poikkileikkaus tuntematon (piirrä render-mitoilla).
+- **Ristikot** (`kind = truss`): piirrä yläpaarre polylinjana `outline` (harjassa 3 pistettä: räystään pää → harja →
+  räystään pää; pulpetissa ja tasakatossa 2 pistettä), yläpinta ko. viivalla ja paksuus alaspäin; alapaarre `bottom_chord`
+  (alapinta tukiseinien yläpinnalla, paksuus ylöspäin; tasakattoristikoilla tyhjä). Paksuudet `render_*`.
+- Tunnisteet: katon osat `RS-<siipi>-<koodi>`: `T01…` ristikko, `R01-S1/S2` parsi lappeittain, `RB` harjapalkki,
+  `G<n>-S1/S2` päätyräystään parsi (pulpetissa `G1`, `G2`), `V<n>` laaksoparsi, `RP` harjaorsi, `P01-S1…` orsi
+  (pulpetissa `P01…`), `J01…` vasa. Käyttäjän pilarit `C<n>` ja palkit `B<n>` (`source = user`). Sama syöte → samat id:t.
+- `depends_on`: seinät (räystäs- ja päätyseinät), katon lappeet (`RF-…`), laaksolinjat (`RL-…`), harjapalkki, pilarit.
+- Kaikki osat `status = simulated`. Näytä varoitukset (`issues`) ja `sizing[].result = not_checked` muodossa "vaatii
+  rakennesuunnittelijan mitoituksen".
+
+### Issuet (schema 1.4)
+
+| Koodi | Taso | Ehto |
+|---|---|---|
+| `STRUCTURE_SIZING_REQUIRED` | blocks_production | jokin osa ilman taulukkoarvoa tai ristikoita mallissa |
+| `STRUCTURE_TRUSS_DESIGN_BY_MANUFACTURER` | blocks_production | `system = trusses` |
+| `STRUCTURE_SPAN_EXCEEDS_TABLE` | warning | jänneväli ylittää taulukon arvon |
+| `SNOW_LOAD_UNKNOWN` | warning | kattorakenne valittu, lumikuorma puuttuu |
+| `ROOF_STRUCTURE_NOT_DESIGNED` | warning | `system = none` |
+| `STRUCTURE_NO_ROOF`, `STRUCTURE_SYSTEM_UNSUPPORTED` | warning | kattoa ei muodostettu / orret tasakatolla |
+| `STRUCTURE_RIDGE_SUPPORT`, `STRUCTURE_PURLINS_NEED_GABLE`, `STRUCTURE_WING_PURLIN_SUPPORT` | warning | tuenta puuttuu (ei hirsipäätyä / siiven liittymä) |
+| `STRUCTURE_SUPPORT_UNKNOWN`, `STRUCTURE_SUPPORT_MISSING`, `STRUCTURE_COLUMN_HEIGHT_INVALID`, `STRUCTURE_HEIGHT_UNKNOWN`, `STRUCTURE_SECTION_UNKNOWN`, `STRUCTURE_DEFAULTS_MISSING` | warning | pilari-/palkkitiedot tai kirjasto puutteellisia |
+| `STRUCTURE_GEOMETRY_SIMULATED`, `STRUCTURE_SETTLEMENT_NOTE`, `STRUCTURE_SETTLEMENT_ALLOWANCE`, `STRUCTURE_VALLEY_SIMPLIFIED`, `STRUCTURAL_LIBRARY_ISSUE` | info | luonnoshuomautukset |
+| `STRUCTURE_PRICE_MISSING` | warning (kustannuksissa) | hinta puuttuu (esim. ristikko > 10 m) → rivi 0 €, konfiguraattorissa "tarjouksella" |
+
+### Määrät ja kustannukset
+
+`StructureResult.materials` = materiaaliluettelo ja hankinnan syöte (`create_purchase_order_draft`: `structural_lines`,
+`truss_order`, huomautus "ei Vaaran toimitukseen"). Ryhmät `roof` (CostLine.category `roof_structure`) ja
+`columns_beams` (`structural_members`). Hinnat `pricing.json` → `structure` (ESIMERKKIHINNAT, `is_example: true`):
+`sawn_jm[poikkileikkaus]` €/jm, `glulam_m3[materiaali]` €/m³, `trusses[gable|mono|flat]` €/kpl jännevälikaistoittain
+(`max_span_mm`; viimeinen kaista `price: null` = tarjouksella), `connectors` €/kpl, `sheathing` €/m² tai €/jm, `underlay`
+€/m². Organisaation hinnasto ilman `structure`-osiota → tiedoston esimerkkiosio, rivit merkitään "ESIMERKKI-oletushinta".
+**Ei tuplalaskentaa:** kun katon kantava rakenne hinnoitellaan omina riveinään (system ≠ none ja osia on), katon
+€/m²-rivi käyttää hintaa `items.roof_excl_structure` (esimerkki 57 €/m² = 95 − 38; puuttuessa koodin esimerkkioletus,
+merkitty). `system = none` tai ei rakennetta → `items.roof` kuten ennen.
+
+### Työkalut
+
+| Työkalu | Argumentit | Huom. |
+|---|---|---|
+| `set_roof_structure` | `system`, `spacing_mm?` (300–2400), `member_section?`, `ridge_section?`, `purlin_section?`, `sheathing?`, `underlay?`, `snow_load_kn_m2?` + `snow_load_source?` (yhdessä) | järjestelmän vaihto palauttaa järjestelmäkohtaiset kentät oletuksiin (laudoitus, aluskate ja lumikuorma säilyvät); ristikoille ei poikkileikkauksia; orret eivät tasakatolle; poikkileikkauksen `uses` tarkistetaan |
+| `add_column` | `x_mm, y_mm, section_id` (uses column), `base_z_mm?`=0, `height_mm?`, `purpose?`, `id?` | id `C<n>` |
+| `add_beam` | `start, end, section_id` (uses beam), `top_z_mm?`, `support_ids?` (pilarit/seinät, ≤ 10), `purpose?`, `id?` | pituus 100–30 000 mm; id `B<n>` |
+| `update_structural_member` | `member_id` + pilarin (`x_mm, y_mm, base_z_mm, height_mm, section_id, purpose`) tai palkin (`start, end, top_z_mm, section_id, support_ids, purpose`) kentät | muu kenttä → VALIDATION_ERROR; generoituja `RS-…`-osia ei muuteta (NOT_FOUND) |
+| `remove_structural_member` | `member_id` | pilari poistetaan myös palkkien tuista |
+
+Rajat: 60 pilaria, 60 palkkia (`LIMITS`). Lukitus: `Column.locked`/`Beam.locked`, `locked_fields`-polut
+`columns[C1]`, `beams[B1]`, `roof.structure`; `Roof.locked` lukitsee myös kattorakenteen. `create_building` poistaa
+pilarit ja palkit (sijainnit vanhaan runkoon), kattorakenteen järjestelmä säilyy.
+
 ## Pohjamallit (`logengine/templates.py`)
 
 Muokattavat lähtöpohjat, jotka rakennetaan VAIN olemassa olevilla validoiduilla työkaluilla (`create_building`,
-`set_roof_type`, `add_interior_wall`, `create_room`, `add_door`, `add_window`, `add_terrace`, `add_fixture`,
+`set_roof_type`, `set_roof_structure`, `add_interior_wall`, `create_room`, `add_door`, `add_window`, `add_terrace`, `add_fixture`,
 `ops.apply_tool` peräkkäin) → deterministinen tavallinen luonnosspeksi. Tunnisteet ovat kiinteät (W5…, R1…, D1…, O1…,
 T1, FX1 kiuas, FX2 savupiippu, FX3 laude).
 

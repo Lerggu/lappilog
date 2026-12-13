@@ -147,7 +147,7 @@ def test_library_issue_info_when_used(tmp_path):
 # ------------------------------------------------------------------ yhteensopivuus ja determinismi
 
 def test_schema_version_and_golden_unchanged_with_components_library():
-    assert SCHEMA_VERSION == "1.3" and LEGACY_SCHEMA_VERSION == "1.1"   # 1.3: finish (test_geometry_finishes.py)
+    assert SCHEMA_VERSION == "1.4" and LEGACY_SCHEMA_VERSION == "1.1"   # 1.4: kantavat rakenteet; 1.3: finish
     m = generate_model(fx.test_building(), LIB)
     cur = json.dumps(m.model_dump(mode="json"), ensure_ascii=False, indent=1, sort_keys=False) + "\n"
     assert cur == GOLDEN.read_text(encoding="utf-8")       # komponenttikirjasto ei vaikuta, kun sitä ei käytetä

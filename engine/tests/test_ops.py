@@ -46,7 +46,10 @@ def test_registry_kinds_and_schemas():
                        # schema 1.2: komponentit
                        "set_opening_product", "set_opening_trim", "add_fixture", "update_fixture", "remove_fixture",
                        # schema 1.3: pintakäsittely, kate ja pohjamallit
-                       "set_wall_finish", "set_roof_material", "create_from_template"}
+                       "set_wall_finish", "set_roof_material", "create_from_template",
+                       # schema 1.4: kantavat rakenteet
+                       "set_roof_structure", "add_column", "add_beam", "update_structural_member",
+                       "remove_structural_member"}
     expected_compute = {"regenerate_geometry", "generate_logs", "validate_design", "calculate_materials",
                         "optimize_raw_material", "calculate_costs", "generate_quotation", "generate_drawings",
                         "create_purchase_order_draft", "list_components", "list_templates"}

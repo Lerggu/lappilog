@@ -17,13 +17,16 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
-SCHEMA_VERSION = "1.3"  # 1.3: pintakäsittely ja katemateriaali (BuildingSpec.finish, GeneratedModel.finish)
+SCHEMA_VERSION = "1.4"  # 1.4: kantavat rakenteet (Roof.structure, BuildingSpec.columns/beams, GeneratedModel.structure)
+FINISH_SCHEMA_VERSION = "1.3"  # 1.3: pintakäsittely ja katemateriaali (BuildingSpec.finish, GeneratedModel.finish)
 # 1.2: komponentit (Opening.trim_*_ref, Floor.fixtures, GeneratedModel.fixtures/opening_details)
 COMPONENTS_SCHEMA_VERSION = "1.2"
 # 1.1 (vaihe 2): footprint, roof.wings/shed_high_side, GeneratedModel.roof/rooms/terraces.
 # Speksi, joka ei käytä 1.2-ominaisuuksia, tuottaa saman spec_hashin ja mallin kuin 1.1 (GeneratedModel.schema_version
 # = LEGACY_SCHEMA_VERSION), ks. docs/GEOMETRY_ENGINE.md "Komponentit". Vastaavasti speksi, joka ei käytä 1.3:n
 # finish-kenttää, tuottaa saman hashin ja mallin kuin 1.2 (tai 1.1). Ks. "Pintakäsittely ja katemateriaali".
+# Samoin 1.4: speksi ilman roof.structure-, columns- ja beams-kenttiä tuottaa saman hashin ja mallin kuin aiempi versio
+# (ks. docs/GEOMETRY_ENGINE.md "Kantavat rakenteet").
 LEGACY_SCHEMA_VERSION = "1.1"
 
 
@@ -151,6 +154,7 @@ class Roof(_M):
         "max", description="Pulpettikatto: korkea räystäs harjaa vastaan kohtisuoran akselin pienemmällä (min) vai "
                            "suuremmalla (max) koordinaatilla")
     wings: list[RoofWing] = []              # vaihe 2: L/T/U-muotojen siivet (create_building shape)
+    structure: Optional["RoofStructure"] = None   # schema 1.4: kantava kattorakenne (None = ei valittu)
     locked: bool = False
 
 
@@ -238,6 +242,64 @@ class Finish(_M):
     roof_color_code: Optional[str] = None      # katteen värikoodi (roofing.colors[].code)
 
 
+# ---------------------------------------------------------------- kantavat rakenteet (schema 1.4)
+
+class RoofStructureSystem(str, Enum):
+    """Kattorakenteen järjestelmä (docs/GEOMETRY_ENGINE.md "Kantavat rakenteet"). Arvot ovat pysyviä tunnisteita."""
+    trusses = "trusses"     # NR-kattoristikot: ristikkovalmistaja mitoittaa; malli antaa määrän, jännevälin, kaltevuuden, k-välin
+    rafters = "rafters"     # kattoparret + harjapalkki (harjakatto); pulpetissa parret, tasakatossa vasat
+    purlins = "purlins"     # hirsiorret / liimapuuorret päätykolmioiden varassa (perinteinen hirsirakenne)
+    none = "none"           # ei kantavaa rakennetta mallissa (vain luonnos)
+
+
+class RoofStructure(_M):
+    """Kattorakenteen valinta. Puuttuva arvo (None) = kirjaston järjestelmäkohtainen LUONNOSoletus
+    (manufacturers/structural/structural.json system_defaults). EI mitoitusta: ks. STRUCTURE_SIZING_REQUIRED."""
+    system: RoofStructureSystem
+    spacing_mm: Optional[float] = Field(None, ge=300, le=2400, description=(
+        "k-jako mm: ristikot/parret/vasat harjan suunnassa; orsilla orsien enimmäisväli lappeen suunnassa"))
+    member_section: Optional[str] = None     # parret / vasat (rafters); ei ristikoille (valmistaja mitoittaa)
+    ridge_section: Optional[str] = None      # harjapalkki (rafters) / harjaorsi (purlins)
+    purlin_section: Optional[str] = None     # orret (purlins)
+    sheathing: Literal["boards", "battens", "none"] = "boards"   # aluslaudoitus / ruoteet / ei
+    underlay: Literal["membrane", "none"] = "membrane"           # aluskate
+    snow_load_kn_m2: Optional[float] = Field(None, gt=0, le=10, description=(
+        "Maanpinnan lumikuorma s_k kN/m² VAIN rakennesuunnittelijan/viranomaisen antamana; None = ei tiedossa"))
+    snow_load_source: Optional[str] = Field(None, max_length=200)
+
+
+Roof.model_rebuild()
+
+StructurePurpose = Literal["terrace_canopy", "open_space", "ridge_support", "other"]
+
+
+class Column(_M):
+    """Pilari (schema 1.4). (x_mm, y_mm) = poikkileikkauksen keskipiste; base_z_mm = alapään korko.
+    height_mm None = automaattinen: tuettavan palkin alapinta (Beam.support_ids), muuten kattolinja pisteessä,
+    muuten ulkoseinien yläpinta."""
+    id: str
+    x_mm: float
+    y_mm: float
+    base_z_mm: float = 0
+    height_mm: Optional[float] = Field(None, gt=0, le=10000)
+    section_id: str                          # manufacturers/structural sections[].id
+    purpose: Optional[StructurePurpose] = None
+    locked: bool = False
+
+
+class Beam(_M):
+    """Palkki (schema 1.4): vaakasuora, akseli pohjassa start → end. top_z_mm = yläpinnan korko
+    (None = ulkoseinien yläpinta). support_ids: tukevat pilarit / seinät (riippuvuudet)."""
+    id: str
+    start: Point2
+    end: Point2
+    top_z_mm: Optional[float] = Field(None, ge=-5000, le=20000)
+    section_id: str
+    support_ids: list[str] = []
+    purpose: Optional[StructurePurpose] = None
+    locked: bool = False
+
+
 class BuildingSpec(_M):
     """Suunnitelman tarkoitus. Tämä on se, mitä AI-työkalut muuttavat."""
     schema_version: str = SCHEMA_VERSION
@@ -254,6 +316,8 @@ class BuildingSpec(_M):
     terraces: list[Terrace] = []
     footprint: Optional[Footprint] = None   # vaihe 2: L/T/U-pohja (None = vapaa / suorakaide MVP-tapaan)
     finish: Optional[Finish] = None         # schema 1.3: pintakäsittely ja katemateriaali
+    columns: list[Column] = []              # schema 1.4: pilarit
+    beams: list[Beam] = []                  # schema 1.4: palkit
     locked_fields: list[str] = Field([], description="Rakennustason lukitut ominaisuudet JSON-polkuina")
 
 
@@ -446,12 +510,69 @@ class ComponentLibrary(_CM):
     load_issues: list[str] = []              # ohitetut virheelliset rivit / tiedostot (ei kaada latausta)
 
 
+# ---------------------------------------------------------------- rakennekirjasto (manufacturers/structural/, schema 1.4)
+
+class StructuralSection(_CM):
+    id: str
+    name: Optional[str] = None
+    kind: Literal["sawn", "glulam"]
+    material: Optional[str] = None           # "C24", "GL30c"
+    width_mm: float
+    height_mm: float
+    status: Optional[str] = None
+    source: Optional[str] = None
+    uses: list[str] = []
+
+
+class StructuralItem(_CM):
+    """Liitosdetalji, aluslaudoitus tai aluskate (määräsääntö luonnos)."""
+    id: str
+    name: Optional[str] = None
+    kind: Optional[str] = None
+    unit: Optional[str] = None
+    waste_pct: Optional[float] = None
+    spacing_mm: Optional[float] = None
+    status: Optional[str] = None
+    rule: Optional[str] = None
+    note: Optional[str] = None
+
+
+class SpanTableRow(_CM):
+    section_id: str
+    spacing_mm: float
+    snow_load_kn_m2: float
+    max_span_mm: float
+
+
+class SpanTable(_CM):
+    id: str
+    name: Optional[str] = None
+    source: Optional[str] = None
+    status: Optional[str] = None
+    member_kind: str
+    rows: list[SpanTableRow] = []
+
+
+class StructuralLibrary(_CM):
+    version: str = "none"
+    digest: str = ""
+    sections: list[StructuralSection] = []
+    connectors: list[StructuralItem] = []
+    sheathing: list[StructuralItem] = []
+    underlays: list[StructuralItem] = []
+    system_defaults: dict[str, dict[str, object]] = {}
+    spacing_choices_mm: list[float] = []
+    span_tables: list[SpanTable] = []
+    load_issues: list[str] = []
+
+
 class Library(_M):
     manufacturer: str
     version: str
     profiles: list[LogProfile]
     raw_materials: list[RawMaterialProfile]
     components: Optional[ComponentLibrary] = None   # schema 1.2; None = tyhjä komponenttikirjasto
+    structural: Optional[StructuralLibrary] = None  # schema 1.4; None = tyhjä rakennekirjasto
 
 
 # ---------------------------------------------------------------- generoitu malli
@@ -724,7 +845,105 @@ class FinishResult(_M):
     roofing: Optional[RoofingResult] = None
 
 
-_V12_OUTPUT_KEYS = ("fixtures", "opening_details", "component_catalog", "finish")
+# ---------------------------------------------------------------- kantavat rakenteet: tulos (schema 1.4)
+
+class StructuralMember(_M):
+    """Kantava osa 3D-piirtoon ja luetteloihin (docs/GEOMETRY_ENGINE.md "Kantavat rakenteet").
+
+    Laatikko-osat (kaikki paitsi ristikot): start/end = poikkileikkauksen keskiöakseli, `up` = poikkileikkauksen
+    korkeuden (height_mm) suunta (yksikkövektori), leveys (width_mm) = akselin ja up-vektorin ristitulon suuntaan.
+    Ristikot (kind = truss): `outline` = yläpaarteen yläpinta (räystään pää → harja → räystään pää; pulpetissa ja
+    tasakatossa kaksi pistettä) ja `bottom_chord` = alapaarteen alapinta tukiseinien ulkopintojen välillä; start/end =
+    bottom_chord. Ristikoiden width/height ovat None (valmistaja mitoittaa); piirtopaksuus `render_*`."""
+    id: str
+    kind: Literal["truss", "rafter", "verge_rafter", "valley_rafter", "ridge_beam", "purlin", "ridge_purlin", "joist",
+                  "column", "beam"]
+    source: Literal["roof", "user"] = "roof"
+    wing_id: Optional[str] = None
+    section_id: Optional[str] = None
+    material: Optional[str] = None
+    width_mm: Optional[float] = None
+    height_mm: Optional[float] = None
+    render_width_mm: float
+    render_height_mm: float
+    start: Point3
+    end: Point3
+    up: Point3
+    length_mm: float
+    volume_m3: Optional[float] = None
+    outline: list[Point3] = []
+    bottom_chord: list[Point3] = []
+    span_mm: Optional[float] = None          # vapaa jänneväli (vaakaprojektio) tai ristikon jänneväli (tukien ulkopinnat)
+    pitch_deg: Optional[float] = None
+    depends_on: list[str] = []               # seinät, katon siivet/lappeet, pilarit, harjapalkki
+    status: DataStatus = DataStatus.simulated
+
+
+class TrussScheduleRow(_M):
+    """Ristikkovalmistajan tilausluonnokseen: EI mitoitusta (valmistaja mitoittaa)."""
+    wing_id: str
+    truss_type: Literal["gable", "mono", "flat"]
+    count: int
+    span_mm: float                   # tukiseinien ulkopintojen väli
+    pitch_deg: float
+    spacing_mm: float                # nimellinen k-jako
+    actual_spacing_mm: float         # tasajaon todellinen jako (≤ nimellinen)
+    overhang_mm: float
+    top_chord_length_mm: float       # yhden lappeen yläpaarre räystäineen
+    status: DataStatus = DataStatus.simulated
+    note: str = ""
+
+
+class StructureMaterial(_M):
+    """Määrärivi materiaaliluetteloon ja hankintaan. ref = poikkileikkaus-, kiinnike-, laudoitus- tai ristikkotyyppi."""
+    key: str                         # yksilöivä, esim. "roof:sawn:c24-48x198", "roof:truss:gable:A"
+    group: Literal["roof", "columns_beams"]
+    category: Literal["sawn", "glulam", "truss", "connector", "sheathing", "underlay"]
+    ref: str
+    description: str
+    quantity: float
+    unit: Literal["kpl", "jm", "m3", "m2"]
+    count: Optional[int] = None      # kappalemäärä (puutavara, ristikot, kiinnikkeet)
+    volume_m3: Optional[float] = None
+    pieces: list[dict[str, float]] = []   # puutavara: [{"length_mm": .., "count": ..}] pituusjärjestyksessä
+    span_mm: Optional[float] = None  # ristikot
+    status: DataStatus = DataStatus.simulated
+    note: str = ""
+
+
+class SizingCheck(_M):
+    """Alustava sääntöpohjainen tarkistus. allowed_span_mm vain julkisesta nimetystä taulukosta; muuten None ja
+    result = not_checked (vaatii rakennesuunnittelijan mitoituksen). EI rakennelaskentaa eikä hyväksyntää."""
+    target: str                      # osa tai ryhmä, esim. "A:rafter" tai "B1"
+    member_kind: str
+    section_id: Optional[str] = None
+    span_mm: Optional[float] = None
+    spacing_mm: Optional[float] = None
+    snow_load_kn_m2: Optional[float] = None
+    allowed_span_mm: Optional[float] = None
+    table_id: Optional[str] = None
+    result: Literal["within_table", "exceeds_table", "not_checked"] = "not_checked"
+    note: str = ""
+
+
+class StructureResult(_M):
+    system: Optional[RoofStructureSystem] = None   # None = ei kattorakennetta (vain pilarit/palkit)
+    spacing_mm: Optional[float] = None
+    sheathing: Optional[str] = None
+    underlay: Optional[str] = None
+    members: list[StructuralMember] = []
+    trusses: list[TrussScheduleRow] = []
+    materials: list[StructureMaterial] = []
+    sizing: list[SizingCheck] = []
+    snow_load_kn_m2: Optional[float] = None
+    snow_load_status: DataStatus = DataStatus.missing
+    snow_load_source: Optional[str] = None
+    library_version: Optional[str] = None
+    status: DataStatus = DataStatus.simulated
+    notes: list[str] = []
+
+
+_V12_OUTPUT_KEYS = ("fixtures", "opening_details", "component_catalog", "finish", "structure")
 
 
 def _v12_optional_in_schema(schema: dict) -> None:
@@ -755,6 +974,7 @@ class GeneratedModel(_M):
     opening_details: list[OpeningDetailResult] = []
     component_catalog: Optional[str] = None      # käytetyn komponenttikirjaston versio, jos komponentteja käytetään
     finish: Optional[FinishResult] = None        # schema 1.3: pintakäsittely ja kate; jätetään pois, kun None
+    structure: Optional[StructureResult] = None  # schema 1.4: kantavat rakenteet; jätetään pois, kun None
 
     @model_serializer(mode="wrap")
     def _omit_empty_v12(self, handler):

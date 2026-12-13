@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from ..library import DEFAULT_DIR, load_library
 from ..validate import prepare
@@ -142,6 +142,87 @@ def component_cost_lines(model: GeneratedModel, lib: Library) -> tuple[list[Cost
         unit = units.get((cat, pid)) or ("jm" if cat == "trims" and pid not in kpl_trims else "kpl")
         lines.append(_component_line(cat, item, qty, unit, labels[cat], issues))
     return lines, issues, priced
+
+
+# ------------------------------------------------------------------ kantavat rakenteet (schema 1.4)
+
+STRUCTURE_COST_CATEGORY = {"roof": "roof_structure", "columns_beams": "structural_members"}
+# Katon €/m²-rivi, kun kantava rakenne hinnoitellaan omina riveinään (ei tuplalaskentaa). ESIMERKKI-oletus vain, jos
+# hinnastossa ei ole riviä items.roof_excl_structure (rivi merkitään aina is_example_price).
+EXAMPLE_ROOF_EXCL_STRUCTURE = {"price": 57.0, "unit": "m2", "is_example": True}
+
+
+def _structure_prices(pricing: dict, manufacturer: str) -> tuple[dict, bool]:
+    """Hinnaston structure-osio; puuttuessa tiedostohinnaston esimerkkiosio (palauttaa (osio, käytettiinkö oletusta))."""
+    st = pricing.get("structure")
+    if isinstance(st, dict) and st:
+        return st, False
+    try:
+        return load_pricing(manufacturer).get("structure") or {}, True
+    except (OSError, ValueError):     # pragma: no cover - tiedosto puuttuu
+        return {}, True
+
+
+def _truss_entry(bands: Any, span: Optional[float]) -> Optional[dict]:
+    if not isinstance(bands, list) or span is None:
+        return None
+    for b in bands:
+        if isinstance(b, dict) and (b.get("max_span_mm") is None or span <= float(b["max_span_mm"]) + 1e-6):
+            return b
+    return None
+
+
+def structure_cost_lines(model: GeneratedModel, pricing: dict, lib: Library) -> tuple[list[CostLine], list[Issue]]:
+    """Kantavien rakenteiden rivit (StructureResult.materials). Puuttuva hinta → summa 0 + STRUCTURE_PRICE_MISSING
+    (entity_id = materiaalin key; konfiguraattori näyttää osan "tarjouksella"). Hinnat: pricing.structure
+    (sawn_jm[poikkileikkaus], glulam_m3[materiaali], trusses[tyyppi][jännevälikaista], connectors, sheathing, underlay)."""
+    st = model.structure
+    if st is None or not st.materials:
+        return [], []
+    prices, fallback = _structure_prices(pricing, pricing.get("manufacturer", lib.manufacturer))
+    from ..structure import find_section
+    lines: list[CostLine] = []
+    issues: list[Issue] = []
+    for m in st.materials:
+        e: Optional[dict] = None
+        qty = m.quantity
+        if m.category == "sawn":
+            e = (prices.get("sawn_jm") or {}).get(m.ref)
+        elif m.category == "glulam":
+            sec = find_section(lib, m.ref)
+            e = (prices.get("glulam_m3") or {}).get(sec.material if sec else "")
+        elif m.category == "truss":
+            e = _truss_entry((prices.get("trusses") or {}).get(m.ref), m.span_mm)
+        elif m.category == "connector":
+            e = (prices.get("connectors") or {}).get(m.ref)
+        elif m.category == "sheathing":
+            e = (prices.get("sheathing") or {}).get(m.ref)
+        elif m.category == "underlay":
+            e = (prices.get("underlay") or {}).get(m.ref)
+        cat = STRUCTURE_COST_CATEGORY[m.group]
+        desc = f"{'Kattorakenne' if m.group == 'roof' else 'Pilarit ja palkit'}: {m.description}"
+        if not isinstance(e, dict) or e.get("price") is None or e.get("unit") != m.unit:
+            why = "hinta puuttuu (tarjouksella)" if not isinstance(e, dict) or e.get("price") is None else \
+                f"hinnan yksikkö {e.get('unit')} ei vastaa määrän yksikköä {m.unit}"
+            issues.append(Issue(code="STRUCTURE_PRICE_MISSING", severity=Severity.warning, entity_id=m.key,
+                                message=f"{desc}: {why}; rivin summa 0 € (hinta pyydettävä toimittajalta)."))
+            lines.append(CostLine(category=cat, description=f"{desc} – hinta puuttuu", quantity=qty, unit=m.unit,
+                                  unit_price_eur=0.0, total_eur=0.0, is_example_price=False))
+            continue
+        if fallback:
+            desc += " (ESIMERKKI-oletushinta, hinnastossa ei riviä)"
+        price = float(e["price"])
+        lines.append(CostLine(category=cat, description=desc, quantity=qty, unit=m.unit, unit_price_eur=price,
+                              total_eur=qty * price,
+                              is_example_price=bool(e.get("is_example", pricing.get("is_example", True)) or fallback)))
+    return lines, issues
+
+
+def roof_structure_priced(model: Optional[GeneratedModel]) -> bool:
+    """Hinnoitellaanko katon kantava rakenne omina riveinään (→ katon €/m²-rivi ilman rakennetta)."""
+    st = model.structure if model is not None else None
+    return st is not None and st.system is not None and st.system.value != "none" and \
+        any(m.source == "roof" for m in st.members)
 
 
 class MissingPriceError(ValueError):
@@ -284,6 +365,10 @@ def calculate_costs(
             raise MissingPriceError(f"Aukkotuotteen hinta puuttuu: {k}.")
         lines.append(_line("windows_doors", f"Aukko {k}", float(n), e, pricing))
     lines += comp_lines
+    # schema 1.4: kantavat rakenteet (kattorakenne, pilarit ja palkit)
+    str_lines, str_issues = structure_cost_lines(model, pricing, lib) if model is not None else ([], [])
+    lines += str_lines
+    comp_issues = comp_issues + str_issues
 
     # muut: extras-parametrin määrät; katto ja terassi myös mallista (vaihe 2)
     ex = extras or {}
@@ -300,6 +385,14 @@ def calculate_costs(
             continue
         e = pricing.get("items", {}).get(k)
         label = ITEM_LABEL[k] if from_extras else auto[k][1]
+        if k == "roof" and not from_extras and roof_structure_priced(model):
+            # kantava rakenne, aluslaudoitus ja aluskate ovat omina riveinään → katon muut osat (ei tuplalaskentaa)
+            e = pricing.get("items", {}).get("roof_excl_structure")
+            label = (f"Katto ilman kantavaa rakennetta (kate, eristys, tarvikkeet), lappeiden pinta-ala "
+                     f"({model.roof.type.value}, mallista)")
+            if not e:
+                e = EXAMPLE_ROOF_EXCL_STRUCTURE
+                label += " (ESIMERKKI-oletushinta, hinnastossa ei riviä)"
         if not e and k in EXAMPLE_ITEM_DEFAULTS:
             e = EXAMPLE_ITEM_DEFAULTS[k]
             label += " (ESIMERKKI-oletushinta, hinnastossa ei riviä)"

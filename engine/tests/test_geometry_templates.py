@@ -250,7 +250,7 @@ def test_template_with_real_finish_and_roofing():
     s = apply_tool(s, "set_roof_material", {"roof_material_ref": roof.id, "color_code": roof.colors[0].code},
                    library=LIB).spec
     m = generate_model(s, LIB)
-    assert m.schema_version == "1.3" and layout_problems(m) == []
+    assert m.schema_version == "1.4" and layout_problems(m) == []
     assert m.finish.render_colors["exterior_walls"] == ext.hex
     assert m.finish.render_colors["roof"] == roof.colors[0].hex
     e = m.finish.surfaces[0]

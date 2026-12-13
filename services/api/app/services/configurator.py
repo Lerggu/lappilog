@@ -48,7 +48,19 @@ CANON_ID, CANON_NAME = "configurator", "Konfiguraattori"
 HISTORY_MAX = 20
 SHARE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"       # ei sekoitettavia merkkejä (i, l, o, 0, 1)
 SHARE_LEN = 12                                            # 31^12 ≈ 2^59
-CONFIGURATOR_TOOLS = frozenset({"create_from_template", "set_roof_material", "set_wall_finish", "set_opening_product"})
+CONFIGURATOR_TOOLS = frozenset({"create_from_template", "set_roof_material", "set_wall_finish", "set_opening_product",
+                                "set_roof_structure"})
+# Työkalukohtaiset sallitut argumentit (puolustava): kattorakenteesta vain järjestelmä (ei vapaita parametreja, ei
+# lumikuormaa); pilarit/palkit eivät kuulu konfiguraattoriin.
+CONFIGURATOR_ARG_ALLOWLIST = {"set_roof_structure": frozenset({"system"})}
+ROOF_STRUCTURES = ("trusses", "rafters", "purlins")
+STRUCTURE_LABELS = {"trusses": "Kattoristikot (NR)", "rafters": "Kattoparret ja harjapalkki", "purlins": "Orsikatto"}
+STRUCTURE_DESCRIPTIONS = {
+    "trusses": "Tehdasvalmisteiset NR-kattoristikot; ristikkovalmistaja mitoittaa. Avoin ullakko ei ole mahdollinen.",
+    "rafters": "Kattoparret harjapalkin varassa; mahdollistaa avoimen, korkean sisäkaton. Tasakatossa vasat.",
+    "purlins": "Perinteinen hirsirakennuksen orsikatto: orret (luonnoksessa liimapuuta) päätykolmioiden varassa "
+                "(harja- ja pulpettikatto).",
+}
 assert CONFIGURATOR_TOOLS <= policy.DESIGN_TOOLS          # vain suunnittelutyökaluja; ei laskenta-, tarjous- eikä tuotantotyökaluja
 
 DELIVERY_LEVELS = ("log_package", "shell", "turnkey")
@@ -62,6 +74,7 @@ LEVEL_INFO = {
                 "includes": ["Hirsipaketti", "Perustus, lattia, eristys, asennus ja viimeistely"], "price_supported": False},
 }
 GROUPS = (("log_frame", "Hirsirunko"), ("windows_doors", "Ikkunat ja ovet"), ("roof", "Katto"),
+          ("roof_structure", "Kattorakenne"),
           ("surface_treatment", "Pintakäsittely"), ("fixtures", "Varusteet ja terassi"), ("delivery", "Toimitus"))
 GROUP_LABEL = dict(GROUPS)
 SOURCE_GROUP = {
@@ -69,6 +82,7 @@ SOURCE_GROUP = {
     "floor": "log_frame", "foundation": "log_frame", "insulation": "log_frame",
     "windows_doors": "windows_doors", "windows": "windows_doors", "doors": "windows_doors", "openings": "windows_doors",
     "trims": "windows_doors", "roof": "roof", "roofing": "roof", "finishes": "surface_treatment",
+    "roof_structure": "roof_structure", "structural_members": "roof_structure",
     "terrace": "fixtures", "chimney": "fixtures", "sauna": "fixtures", "accessories": "fixtures",
     "hvac_electrical": "fixtures", "transport": "delivery", "packaging": "delivery", "labour": "delivery",
 }
@@ -156,7 +170,7 @@ def cfg_error(code: str, message: str, status: int = 422, **extra: Any) -> ApiEr
 def default_config(template_id: str = DEFAULT_TEMPLATE) -> dict[str, Any]:
     t = _template(template_id)
     return {"template_id": t.id, "params": _resolve_params(t, {}), "windows": {"product_ref": None},
-            "doors": {"product_ref": None}, "roof": {"material_ref": None, "color_code": None},
+            "doors": {"product_ref": None}, "roof": {"material_ref": None, "color_code": None, "structure": None},
             "finish": {"exterior_ref": None, "interior_ref": None}, "delivery_level": "log_package"}
 
 
@@ -232,6 +246,7 @@ def apply_change(cfg: dict[str, Any], ch: dict[str, Any]) -> dict[str, Any]:
         new["doors"] = {"product_ref": ref}
     if "roof" in ch:
         r = dict(new["roof"])
+        r.setdefault("structure", None)
         r.update(ch["roof"])
         if r["material_ref"] is None:
             if ch["roof"].get("color_code") is not None:
@@ -244,7 +259,16 @@ def apply_change(cfg: dict[str, Any], ch: dict[str, Any]) -> dict[str, Any]:
                     raise cfg_error("CONFIG_OPTION_UNAVAILABLE", f"Katteella {item.id} ei ole väriä {r['color_code']}.",
                                     loc="roof.color_code")
                 r["color_code"] = None      # vaihdettaessa katetta vanha väri putoaa, jos se ei kuulu uudelle (kuten moottorissa)
-        new["roof"] = {"material_ref": r["material_ref"], "color_code": r["color_code"]}
+        if r.get("structure") is not None and r["structure"] not in ROOF_STRUCTURES:
+            raise cfg_error("CONFIG_OPTION_UNAVAILABLE", f"Kattorakenne {r['structure']} ei ole tarjolla.",
+                            loc="roof.structure")
+        new["roof"] = {"material_ref": r["material_ref"], "color_code": r["color_code"], "structure": r.get("structure")}
+    new["roof"].setdefault("structure", None)
+    if new["roof"]["structure"] == "purlins" and new["params"].get("roof_type") == "flat":
+        # orret vaativat harja-/pulpettikaton: suora valinta hylätään, kattotyypin vaihto palauttaa mallin oletukseen
+        if "structure" in (ch.get("roof") or {}):
+            raise cfg_error("CONFIG_INVALID", "Orsirakenne vaatii harja- tai pulpettikaton.", loc="roof.structure")
+        new["roof"]["structure"] = None
     if "finish" in ch:
         f = dict(new["finish"])
         f.update(ch["finish"])
@@ -295,8 +319,9 @@ def components_digest() -> str:
 
 
 def _run(spec: BuildingSpec, calls: list, name: str, args: dict) -> BuildingSpec:
-    if name not in CONFIGURATOR_TOOLS or set(args) & set(policy.APPROVAL_ARGS):     # puolustava: ei hyväksyntäargumentteja
-        raise ToolError("FORBIDDEN", f"Työkalu {name} ei ole sallittu konfiguraattorissa.")
+    allow = CONFIGURATOR_ARG_ALLOWLIST.get(name)
+    if name not in CONFIGURATOR_TOOLS or set(args) & set(policy.APPROVAL_ARGS) or (allow is not None and set(args) - allow):
+        raise ToolError("FORBIDDEN", f"Työkalu {name} ei ole sallittu konfiguraattorissa.")   # puolustava
     out = ops.apply_tool(spec, name, args, library=lib())
     calls.append({"tool": name, "args": args})
     return out.spec
@@ -313,6 +338,9 @@ def build_canon_spec(cfg: dict[str, Any]) -> tuple[BuildingSpec, list[dict[str, 
         spec = BuildingSpec(id=CANON_ID, name=CANON_NAME, floors=[Floor(id="F0")])
         args = {k: v for k, v in sorted(cfg["params"].items())}
         spec = _run(spec, calls, "create_from_template", {"template_id": cfg["template_id"], "name": CANON_NAME, **args})
+        rs = (cfg.get("roof") or {}).get("structure")
+        if rs is not None and (spec.roof.structure is None or spec.roof.structure.system.value != rs):
+            spec = _run(spec, calls, "set_roof_structure", {"system": rs})
         if cfg["roof"]["material_ref"] is not None:
             spec = _run(spec, calls, "set_roof_material", {"roof_material_ref": cfg["roof"]["material_ref"],
                                                             "color_code": cfg["roof"]["color_code"]})
@@ -361,7 +389,17 @@ def _allocate(total: int, weights: list[int]) -> list[int]:
 
 def _quote_only_items(spec: BuildingSpec, costs: dict) -> list[dict[str, str]]:
     seen: dict[str, dict[str, str]] = {}
+    smat: Optional[dict[str, Any]] = None
     for i in costs.get("issues") or []:
+        if i.get("code") == "STRUCTURE_PRICE_MISSING" and i.get("entity_id"):
+            if smat is None:
+                st = eng.model_for(spec).structure
+                smat = {m.key: m for m in (st.materials if st is not None else [])}
+            m = smat.get(i["entity_id"])
+            if m is not None and m.key not in seen:
+                seen[m.key] = {"id": m.key, "group": "roof_structure",
+                               "label": f"{'Kattorakenne' if m.group == 'roof' else 'Pilarit ja palkit'}: {m.description}"}
+            continue
         if i.get("code") != "COMPONENT_PRICE_MISSING" or not i.get("entity_id"):
             continue
         cat, item = find_component(lib(), i["entity_id"])
@@ -483,6 +521,7 @@ def _candidates(step: str, cfg: dict[str, Any]) -> list[tuple[str, Optional[str]
     elif step == "roof":
         if "roof_type" in P:
             out += [(f"roof_type:{c}", None, {"params": {"roof_type": c}}, None) for c in P["roof_type"].choices]
+        out += [(f"roof_structure:{x}", None, {"roof": {"structure": x}}, None) for x in ROOF_STRUCTURES]
         out.append(("roof_material:none", None, {"roof": {"material_ref": None}}, None))
         out += [(f"roof_material:{r.id}", r.id, {"roof": {"material_ref": r.id}}, r) for r in comps.roofing
                 if is_verified(r)]
@@ -642,6 +681,7 @@ def options_json(db: Session, org: Organization, settings: OrgConfiguratorSettin
         templates.append({"id": t.id, "name": t.name, "description": t.description, "category": t.category,
                           "shape": t.shape, "rooms": list(t.rooms), "features": list(t.features),
                           "preview": t.preview(), "params": [_param_json(p) for p in t.params],
+                          "roof_structure_default": t.roof_structure,
                           "price_from": prices.get(t.id) if show else None})
     profiles = [{"id": p.id, "name": p.name, "width_mm": p.width_mm, "height_mm": p.height_mm,
                  "species": list(p.species), "status": p.status.value} for p in L.profiles]
@@ -669,7 +709,10 @@ def options_json(db: Session, org: Organization, settings: OrgConfiguratorSettin
             "roof": {"types": [{"id": k, "label": CHOICE_LABELS[k]} for k in ("gable", "shed", "flat")],
                      "pitch": {"min": 10, "max": 45, "step": 1, "unit": "deg",
                                "note": "Mallikohtaiset rajat: templates[].params"},
-                     "materials": roofing},
+                     "materials": roofing,
+                     "structures": [{"id": x, "label": STRUCTURE_LABELS[x], "description": STRUCTURE_DESCRIPTIONS[x],
+                                     "roof_types": ["gable", "shed"] if x == "purlins" else ["gable", "shed", "flat"]}
+                                    for x in ROOF_STRUCTURES]},
             "windows": windows, "doors": doors,
             "finishes": {"exterior": stains("wall_stain"), "interior": stains("interior_stain")},
             "delivery_levels": levels,

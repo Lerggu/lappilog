@@ -18,7 +18,8 @@ from .logs.params import DEFAULT_PARAMS, LogRuleParams
 from .components import components_of
 from .fittings import uses_components
 from .finishes import uses_finish
-from .model import (COMPONENTS_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION, SCHEMA_VERSION, BuildingSpec, CuttingParams, GeneratedModel, Issue, Joint,
+from .structure import structural_tag, uses_structure
+from .model import (COMPONENTS_SCHEMA_VERSION, FINISH_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION, SCHEMA_VERSION, BuildingSpec, CuttingParams, GeneratedModel, Issue, Joint,
                     Library, Severity, WallResult)
 from .validate import SpecValidationError, has_blocking, prepare
 
@@ -26,26 +27,36 @@ __all__ = ["generate_model", "spec_hash", "canonical_spec_json", "SpecValidation
 
 
 def effective_schema_version(spec: BuildingSpec) -> str:
-    """Speksin käyttämien ominaisuuksien mukainen versio: 1.3 (finish), 1.2 (komponentit) tai 1.1."""
-    if uses_finish(spec):
+    """Speksin käyttämien ominaisuuksien mukainen versio: 1.4 (kantavat rakenteet), 1.3 (finish), 1.2 (komponentit)
+    tai 1.1."""
+    if uses_structure(spec):
         return SCHEMA_VERSION
+    if uses_finish(spec):
+        return FINISH_SCHEMA_VERSION
     if uses_components(spec):
         return COMPONENTS_SCHEMA_VERSION
     return LEGACY_SCHEMA_VERSION
 
 
-_NORMALIZED_VERSIONS = (SCHEMA_VERSION, COMPONENTS_SCHEMA_VERSION)
+_NORMALIZED_VERSIONS = (SCHEMA_VERSION, FINISH_SCHEMA_VERSION, COMPONENTS_SCHEMA_VERSION)
 
 
 def _canonical_dict(spec: BuildingSpec) -> dict:
-    """Speksi JSON-sanakirjana. Käyttämättömät uudet kentät poistetaan ja schema_version (1.2/1.3) normalisoidaan
+    """Speksi JSON-sanakirjana. Käyttämättömät uudet kentät poistetaan ja schema_version (1.2/1.3/1.4) normalisoidaan
     käytettyjen ominaisuuksien tasolle, jolloin hash on sama kuin ennen uutta versiota:
+    - ei 1.4:n kantavia rakenteita → `roof.structure` (None), tyhjät `columns` ja `beams` pois,
     - ei 1.3:n finish-kenttää → `finish` pois (1.2- tai 1.1-hash ennallaan),
     - ei 1.2:n komponentteja → tyhjä `fixtures` ja tyhjät `trim_*_ref` pois, versio 1.1."""
     d = spec.model_dump(mode="json")
     eff = effective_schema_version(spec)
     if d.get("schema_version") in _NORMALIZED_VERSIONS:
         d["schema_version"] = eff
+    if not uses_structure(spec):
+        if isinstance(d.get("roof"), dict) and d["roof"].get("structure") is None:
+            d["roof"].pop("structure", None)
+        for k in ("columns", "beams"):
+            if not d.get(k):
+                d.pop(k, None)
     if not uses_finish(spec):
         d.pop("finish", None)
     if uses_components(spec):
@@ -73,10 +84,13 @@ def component_catalog_tag(library: Library) -> str:
 
 def spec_hash(spec: BuildingSpec, library: Library) -> str:
     """sha256( kanoninen spec-JSON + "|" + kirjaston versio [+ "|components:" + komponenttikirjaston tunniste] ).
-    Komponenttikirjasto otetaan mukaan vain, jos speksi käyttää komponentteja (1.2) tai pintakäsittelyä (1.3)."""
+    Komponenttikirjasto otetaan mukaan vain, jos speksi käyttää komponentteja (1.2) tai pintakäsittelyä (1.3);
+    rakennekirjasto ("|structural:" + versio#tiiviste) vain, jos speksi käyttää kantavia rakenteita (1.4)."""
     payload = canonical_spec_json(spec) + "|" + library.version
     if uses_components(spec) or uses_finish(spec):
         payload += "|components:" + component_catalog_tag(library)
+    if uses_structure(spec):
+        payload += "|structural:" + structural_tag(library)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
@@ -148,4 +162,5 @@ def generate_model(spec: BuildingSpec, library: Library, *, strict: bool = False
         opening_details=fit.opening_details if fit is not None else [],
         component_catalog=component_catalog_tag(library) if v12 else None,
         finish=fin.result if fin is not None else None,
+        structure=prep.structure.result if prep.structure is not None else None,
     )

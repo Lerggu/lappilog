@@ -70,7 +70,7 @@ Nopeusrajat: sivulatausreitit (`options`, `sessions`, `shares`, oletus) IP:n `PU
             "profile_id": "vaara-stabil-202x260", "heater_type": "wood"},
  "windows": {"product_ref": null},
  "doors": {"product_ref": null},
- "roof": {"material_ref": null, "color_code": null},
+ "roof": {"material_ref": null, "color_code": null, "structure": null},
  "finish": {"exterior_ref": null, "interior_ref": null},
  "delivery_level": "log_package"
 }
@@ -79,6 +79,7 @@ Nopeusrajat: sivulatausreitit (`options`, `sessions`, `shares`, oletus) IP:n `PU
 - `windows.product_ref`: ikkunatuote **kaikille** ikkunoille (aukon koko säilyy, rajataan tuotteen mittasarjaan); `null` = vakioikkuna (esimerkkihinta €/kpl).
 - `doors.product_ref`: ulko-ovituote **ulkoseinien ovet** (sisäovet eivät muutu); `null` = vakio-ovi.
 - `roof`: katemateriaali ja väri (`colors[].code`); `null` = ei valittua katetta (kattorakenne hinnoitellaan silti).
+- `roof.structure`: kantava kattorakenne `trusses` (NR-ristikot) | `rafters` (kattoparret + harjapalkki; tasakatossa vasat) | `purlins` (orret päätykolmioiden varassa) | `null` = pohjamallin oletus (`options.templates[].roof_structure_default`). Asiakas valitsee vain järjestelmän; k-jako, poikkileikkaukset ja laudoitus tulevat rakennekirjaston luonnosoletuksista (`manufacturers/structural/structural.json`). Pilareita/palkkeja ei voi lisätä konfiguraattorissa. Malli ei mitoita rakenteita (ks. docs/GEOMETRY_ENGINE.md "Kantavat rakenteet").
 - `finish.exterior_ref` / `interior_ref`: Tikkurila-kuullote (ulko-/sisäpinta); `null` = ei pintakäsittelyä hinnassa.
 - `delivery_level`: `log_package` | `shell` | `turnkey`.
 
@@ -90,9 +91,13 @@ Osittainen muutos; vain annetut kentät muuttuvat, `null` tyhjentää tuotevalin
 ```json
 {"template_id": "autotalli"}
 ```
+```json
+{"roof": {"structure": "trusses"}}
+```
 - `template_id` vaihtaa pohjamallin: mitat (`width_mm`, `depth_mm`) palaavat uuden mallin oletuksiin, muut yhteensopivat parametrit (profiili, kattotyyppi,
   kaltevuus, seinäkorkeus, kiuastyyppi) ja tuotevalinnat säilyvät.
 - `roof.material_ref` vaihdettaessa vanha väri putoaa, jos se ei kuulu uudelle katteelle. Väriä ei voi asettaa ilman katetta.
+- `roof.structure`: tuntematon arvo → 422 `CONFIG_OPTION_UNAVAILABLE` (`loc: roof.structure`). `purlins` + tasakatto suoraan valittuna → 422 `CONFIG_INVALID`; jos taas kattotyyppi vaihdetaan tasakatoksi orsivalinnan ollessa voimassa, valinta palautuu `null`iin (pohjamallin oletus). Pohjamallin vaihto säilyttää valinnan, jos se sopii uuden mallin kattoon.
 - Kattokaltevuus katteen sallitun alueen ulkopuolella ei estä muutosta; moottori tuottaa varoituksen (`issues[]`, `ROOF_PITCH_MATERIAL`) – näytä se.
 - Sama muutos kahdesti ei luo uutta versiota (`version` ei kasva).
 - Jokainen onnistunut muutos kuluttaa session muutoskattoa (`limits.tool_calls_max`, oletus 300) ja minuuttirajaa (60/min).
@@ -131,7 +136,7 @@ alkaa oletusmallilla (`options.default_template_id`). Jaetun linkin tuote, jota 
  "steps": [{"id":"template","label":"Pohjamalli"}, {"id":"size","label":"Mitat"}, {"id":"layout","label":"Tilat"}, {"id":"profile","label":"Hirsiprofiili"},
            {"id":"roof","label":"Katto"}, {"id":"windows_doors","label":"Ikkunat ja ovet"}, {"id":"surface_treatment","label":"Pintakäsittely"},
            {"id":"extras","label":"Lisävarusteet"}, {"id":"delivery","label":"Toimitussisältö"}],
- "price_groups": [{"id":"log_frame","label":"Hirsirunko"}, … "delivery"],
+ "price_groups": [{"id":"log_frame","label":"Hirsirunko"}, …, {"id":"roof_structure","label":"Kattorakenne"}, … "delivery"],
  "templates": [ {
     "id": "saunamokki", "name": "Saunamökki", "description": "…", "category": "cottage", "shape": "rectangle",
     "rooms": ["Tupa","Pesuhuone","Löylyhuone"], "features": ["kiuas","savupiippu","laude","terassi"],
@@ -141,13 +146,17 @@ alkaa oletusmallilla (`options.default_template_id`). Jaetun linkin tuote, jota 
       {"name":"roof_type","kind":"choice","default":"gable","choices":[{"id":"gable","label":"Harjakatto"}, …],"step_id":"roof","label":"…"},
       {"name":"profile_id","kind":"profile","default":"vaara-stabil-202x260","choices":"library_profiles","step_id":"profile","label":"…"}
     ],
+    "roof_structure_default": "rafters",                // pohjamallin oletusjärjestelmä (luonnos)
     "price_from": {"net_cents": 3246000, "gross_cents": 4073000, "partial": true}   // oletusmitoilla; null kun show_prices=false
  }, … 9 kpl ],
  "profiles": [{"id":"vaara-stabil-202x260","name":"VAARA Stabil 202 × 260","width_mm":202.0,"height_mm":260.0,"species":["mänty","kuusi"],"status":"preliminary"}, … 7 kpl],
  "roof": {"types":[{"id":"gable","label":"Harjakatto"},{"id":"shed","label":"Pulpettikatto"},{"id":"flat","label":"Tasakatto"}],
           "pitch": {"min":10,"max":45,"step":1,"unit":"deg","note":"Mallikohtaiset rajat: templates[].params"},
           "materials": [{"id":"ruukki-classic","label":"Ruukki …","type":"metal","min_pitch_deg":6.35,"max_pitch_deg":null,"price_known":false,
-                         "colors":[{"code":"RR11","name":"Havunvihreä","hex":"#354733","hex_status":"approximate"}, …]}, …]},
+                         "colors":[{"code":"RR11","name":"Havunvihreä","hex":"#354733","hex_status":"approximate"}, …]}, …],
+          "structures": [{"id":"trusses","label":"Kattoristikot (NR)","description":"…","roof_types":["gable","shed","flat"]},
+                         {"id":"rafters","label":"Kattoparret ja harjapalkki","description":"…","roof_types":["gable","shed","flat"]},
+                         {"id":"purlins","label":"Orsikatto","description":"…","roof_types":["gable","shed"]}]},
  "windows": [{"id":"pihla-varma-avattava","label":"Pihla Varma avattava …","type":"side_hung","u_value":1.0,"price_known":false,"size_range":{"min_w":290,"max_w":3050,"min_h":290,"max_h":3050}}, …],
  "doors":   [ … samoin, vain ulko-/terassiovet … ],
  "finishes": {"exterior": [{"id":"tikkurila-valtti-color-5050","label":"Valtti Color 5050 Mesi","color_code":"5050","color_name":"Mesi","hex":"#E19846","hex_status":"from_source","price_known":true}, …],
@@ -174,6 +183,7 @@ alkaa oletusmallilla (`options.default_template_id`). Jaetun linkin tuote, jota 
   {"id":"log_frame","label":"Hirsirunko","net_cents":1713209,"gross_cents":2150077,"price_status":"priced"},
   {"id":"windows_doors","label":"Ikkunat ja ovet","net_cents":607889,"gross_cents":762901,"price_status":"priced"},
   {"id":"roof","label":"Katto","net_cents":776936,"gross_cents":975055,"price_status":"priced"},
+  {"id":"roof_structure","label":"Kattorakenne","net_cents":…,"gross_cents":…,"price_status":"priced"},
   {"id":"surface_treatment","label":"Pintakäsittely","net_cents":0,"gross_cents":0,"price_status":"none"},
   {"id":"fixtures","label":"Varusteet ja terassi","net_cents":256919,"gross_cents":322433,"price_status":"partial"},
   {"id":"delivery","label":"Toimitus","net_cents":null,"gross_cents":null,"price_status":"quote"}
@@ -190,6 +200,7 @@ alkaa oletusmallilla (`options.default_template_id`). Jaetun linkin tuote, jota 
 - `groups[]`: ryhmäsummat asiakastasolla (yleiskulut ja kate on jaettu ryhmiin, joten summa täsmää: `Σ net_cents = totals.net_cents`, `Σ gross_cents = totals.gross_cents` hinnoitelluilla ryhmillä).
   `price_status`: `priced` | `partial` (ryhmässä on tarjouksella hinnoiteltavia osia, ks. `quote_only_items`) | `quote` (ei hintaa → `null`, näytä "tarjouksella") | `none` (ei valintaa, 0 €; voi piilottaa).
   `delivery` (kuljetus) on aina `quote`, koska hinta riippuu rakennuspaikasta.
+  `roof_structure` ("Kattorakenne"): kattoparret/vasat, orret, harjapalkki, ristikot, kiinnikkeet, aluslaudoitus/ruoteet ja aluskate (moottorin kustannuskategoriat `roof_structure` ja `structural_members`). Kun rakenne on mallissa, `roof`-ryhmä sisältää enää katteen ja kattopinnan muut osat (esimerkkihinta `items.roof_excl_structure`), jottei rakennetta lasketa kahdesti. Ristikko, jonka jänneväli ylittää hinnaston kaistat, on "tarjouksella": se tulee `quote_only_items[]`iin (`group: "roof_structure"`, `id` = materiaaliavain, esim. `roof:truss:gable:A`) ja ryhmä on `partial`. Rakennehinnat ovat esimerkkejä (`is_example`, OQ-ST-004).
 - `quote_only_items[]`: osat, joiden hinta puuttuu; ne **eivät** sisälly summiin → näytä "Hintaan eivät sisälly: …" (`partial: true`).
 - `delivery_level.price_status = "quote"` (runkovalmis, avaimet käteen): summa on silti hirsipaketin hinta; `level_quote_only: true`, `partial: true`, vastuuvapaus `QUOTE_ONLY_ITEMS`.
   Lisäksi hinta-arvio ei sisällä asennusta, perustusta eikä viimeistelyä.
@@ -205,13 +216,14 @@ alkaa oletusmallilla (`options.default_template_id`). Jaetun linkin tuote, jota 
  "show_prices": true, "step": "roof", "currency": "EUR", "is_example": true, "base_gross_cents": 4210466, "base_net_cents": 3354953,
  "items": [
   {"option_id": "roof_type:flat", "delta_net_cents": -284876, "delta_gross_cents": -357519, "total_gross_cents": 3852947, "status": "priced"},
+  {"option_id": "roof_structure:trusses", "delta_net_cents": …, "delta_gross_cents": …, "total_gross_cents": …, "status": "priced"},
   {"option_id": "roof_material:ruukki-classic", "delta_net_cents": null, "delta_gross_cents": null, "total_gross_cents": null, "status": "quote"}
  ]
 }
 ```
 - Delta = (hinta valinnan jälkeen) − (nykyinen hinta), asiakashintana (`delta_gross_cents` = ALV 25,5 % sis.; `delta_net_cents` = alv 0 %). Nykyisen valinnan delta on 0. Näytä esim. "+1 240 €" / "−3 575 €".
 - `status`: `priced` (delta numeerinen) | `quote` ("tarjouksella": hinta puuttuu tai valinta tekisi osan hinnasta tarjouksella; delta `null`) | `unavailable` (valinta ei ole tällä konfiguraatiolla mahdollinen; piilota tai harmaa).
-- `option_id`-muodot: `step=template`: pohjamallin id; `profile`: profiilin id; `roof`: `roof_type:<gable|shed|flat>`, `roof_material:<id|none>`; `windows_doors`: `windows:<id|none>`, `doors:<id|none>`;
+- `option_id`-muodot: `step=template`: pohjamallin id; `profile`: profiilin id; `roof`: `roof_type:<gable|shed|flat>`, `roof_material:<id|none>`, `roof_structure:<trusses|rafters|purlins>` (orret tasakatolla → `unavailable`); `windows_doors`: `windows:<id|none>`, `doors:<id|none>`;
   `surface_treatment`: `finish_exterior:<id|none>`, `finish_interior:<id|none>`; `extras`: `<param>:<arvo>` (esim. `terrace_depth_mm:0`, `terrace_depth_mm:3500`, `heater_type:electric`; arvoina rajat ja oletus);
   `delivery`: `delivery:<level>`. Jatkuville mitoille (leveys, syvyys…) deltoja ei lasketa; hinta päivittyy PATCH-vastauksessa.
 - Pohjamallin vaihto: delta lasketaan vaihdon jälkeisestä tilasta (mitat palaavat uuden mallin oletuksiin).
@@ -284,6 +296,7 @@ Hinta-arvio muutosvastauksessa tavoite < 500 ms tavalliselle mallille: mitattu 0
 - Hinnoittelu on esimerkkihinnasto; komponenttihinnat (kiuas, piippu, laude, useimmat ikkunat/ovet/katteet) puuttuvat kirjastosta → "tarjouksella". Hirsipaketin sisältö (hirret + aukkotuotteet + katto + terassi + valitut varusteet) on luonnos – omistaja vahvistaa (OQ-I-010).
 - Toimitus (kuljetus) on aina tarjouksella (ei etäisyys-/osoitepohjaista hintaa). Runkovalmis ja avaimet käteen ovat tarjouksella: hinnastossa ei ole työ-, perustus-, lattia- eikä eristysmääriä, joista ne voisi johtaa.
 - Katteen hinta lisätään kattorakenteen esimerkkihinnan päälle (kuten tarjouslaskennassa); mahdollinen päällekkäisyys tarkistetaan hinnaston vahvistuksessa.
+- Kattorakenne (schema 1.4): asiakas valitsee vain järjestelmän; poikkileikkaukset ja k-jako ovat kirjaston luonnosoletuksia, eikä mitään mitoiteta. Ristikot mitoittaa ristikkovalmistaja, muut osat rakennesuunnittelija; lumikuormaa ei kysytä (`SNOW_LOAD_UNKNOWN`). Oletusjärjestelmät pohjamalleittain ovat luonnoksia (rantasauna ja aitta orret, autotalli ristikot, muut parret). Palvelin kutsuu konfiguraattorissa vain työkalua `set_roof_structure` ja vain argumentilla `system` (`CONFIGURATOR_ARG_ALLOWLIST`, puolustava tarkistus; asiakas lähettää vain `config`-kentät). Upotetussa suunnittelijassa vastaava raja palauttaa muille argumenteille 403 `ARG_NOT_ALLOWED`. Rakennehinnat ovat esimerkkejä (OQ-ST-004).
 - Ikkuna-/ovivalinta tarjoaa vain mittasarjatuotteet (`size_range`); kiinteämittaiset tuotteet (esim. Lammin MSEA) vaativat aukkokohtaisen valinnan (jatkotyö).
 - Kiukaan, piipun ja lauteen tuotevalinta tehdään pohjamallin säännöllä (kirjaston järjestys); asiakas valitsee vain kiuastyypin (`heater_type`).
 - Ei CAPTCHAa (OQ-I-008); IP-rajat ovat prosessikohtaisia; NAT-verkon takana rajoja voi nostaa ympäristömuuttujilla.

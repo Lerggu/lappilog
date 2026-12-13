@@ -65,7 +65,7 @@ def expected_gable_plan(args: dict, o: float = 500.0) -> float:
 # ---------------------------------------------------------------- muodot ja seinät
 
 def test_schema_version_bumped_and_old_spec_loads():
-    assert SCHEMA_VERSION == "1.3"   # 1.3: pintakäsittely ja kate; 1.2: komponentit (test_geometry_components.py); 1.0/1.1-speksit latautuvat
+    assert SCHEMA_VERSION == "1.4"   # 1.4: kantavat rakenteet (test_geometry_structure.py); 1.3: pintakäsittely ja kate; 1.2: komponentit (test_geometry_components.py); 1.0/1.1-speksit latautuvat
     old = fx.test_building().model_dump(mode="json")
     old["schema_version"] = "1.0"
     for k in ("footprint",):

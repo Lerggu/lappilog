@@ -24,10 +24,12 @@ def _strip_meta(d: dict, model: type | None = None) -> dict:
 
 
 def load_library(manufacturer: str = "vaara", base_dir: Path | None = None,
-                 components_dir: Path | None = None) -> Library:
-    """Valmistajan hirsikirjasto + komponenttikirjasto (schema 1.2). `components_dir` oletus
-    `<base_dir>/components` (manufacturers/components/); puuttuva hakemisto → tyhjä komponenttikirjasto."""
+                 components_dir: Path | None = None, structural_dir: Path | None = None) -> Library:
+    """Valmistajan hirsikirjasto + komponenttikirjasto (schema 1.2) + rakennekirjasto (schema 1.4).
+    `components_dir` oletus `<base_dir>/components` (manufacturers/components/), `structural_dir` oletus
+    `<base_dir>/structural`; puuttuva hakemisto → tyhjä kirjasto."""
     from .components import load_components   # kiertävän importin välttämiseksi
+    from .structure import load_structural
     root = (base_dir or DEFAULT_DIR) / manufacturer
     prof = json.loads((root / "profiles.json").read_text(encoding="utf-8"))
     raw = json.loads((root / "raw_materials.json").read_text(encoding="utf-8"))
@@ -37,6 +39,7 @@ def load_library(manufacturer: str = "vaara", base_dir: Path | None = None,
         profiles=[LogProfile(**_strip_meta(p, LogProfile)) for p in prof["profiles"]],
         raw_materials=[RawMaterialProfile(**_strip_meta(r, RawMaterialProfile)) for r in raw["raw_materials"]],
         components=load_components(components_dir or (base_dir or DEFAULT_DIR) / "components"),
+        structural=load_structural(structural_dir or (base_dir or DEFAULT_DIR) / "structural"),
     )
 
 

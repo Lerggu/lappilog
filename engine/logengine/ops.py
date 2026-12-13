@@ -33,9 +33,11 @@ from .components import (FIXTURE_CATEGORY, OPENING_CATEGORY, find_component, fin
                          list_components as _list_components)
 from .fittings import FIXTURE_PARAMS
 from .library import load_library
-from .model import (BuildingSpec, CornerType, DesignStatus, DoorProduct, Finish, Fixture, FixtureKind, Floor,
-                    Footprint, FootprintShape, Issue, Library, Opening, OpeningKind, Point2, Roof, RoofingProduct,
-                    RoofType, RoofWing, Room, Severity, Terrace, Wall, WallKind, WindowProduct)
+from .model import (Beam, BuildingSpec, Column, CornerType, DesignStatus, DoorProduct, Finish, Fixture, FixtureKind,
+                    Floor, Footprint, FootprintShape, Issue, Library, Opening, OpeningKind, Point2, Roof,
+                    RoofingProduct, RoofStructure, RoofStructureSystem, RoofType, RoofWing, Room, Severity, Terrace,
+                    Wall, WallKind, WindowProduct)
+from .structure import SYSTEM_NAMES_FI, structural_of
 from .templates import TEMPLATE_IDS, TemplateError, instantiate as _instantiate_template, \
     list_templates as _list_templates
 from .logs.corners import CORNER_NAMES_FI
@@ -57,6 +59,8 @@ LIMITS: dict[str, float] = {
     "rooms": 40,                 # huoneita per speksi
     "terraces": 10,              # terasseja per speksi
     "fixtures": 50,              # kalusteita (savupiiput, kiukaat, lauteet) per speksi (schema 1.2)
+    "columns": 60,               # pilareita per speksi (schema 1.4)
+    "beams": 60,                 # palkkeja per speksi (schema 1.4)
     "wall_length_mm": 30_000,    # yksittäisen seinän keskilinjan enimmäispituus
     "extent_mm": 40_000,         # seinien ja terassien ulottuma (x- ja y-suunnassa)
     "min_terrace_area_mm2": 10_000,   # 0,01 m²: tätä pienempi terassi on surkastunut (BUG-012)
@@ -486,6 +490,70 @@ class SetRoofMaterialArgs(_A):
                                                   "jos sama koodi löytyy uudelta tuotteelta")
 
 
+# ------------------------------------------------------------------ argumenttimallit: kantavat rakenteet (1.4)
+
+_SectionRef = Annotated[str, Field(min_length=1, max_length=60)]
+_Purpose = Optional[Literal["terrace_canopy", "open_space", "ridge_support", "other"]]
+
+
+class SetRoofStructureArgs(_A):
+    system: RoofStructureSystem = Field(description=(
+        "trusses = NR-kattoristikot (ristikkovalmistaja mitoittaa), rafters = kattoparret + harjapalkki (tasakatossa "
+        "vasat), purlins = orret hirsipäätyjen varassa (harja- ja pulpettikatto), none = ei kantavaa rakennetta"))
+    spacing_mm: Optional[float] = Field(None, ge=300, le=2400, description=(
+        "k-jako mm (esim. 600/900/1200); orsilla orsien enimmäisväli lappeen suunnassa. null = kirjaston luonnosoletus"))
+    member_section: Optional[_SectionRef] = Field(None, description="Kattoparret/vasat (rakennekirjaston id, esim. "
+                                                                    "c24-48x198); ei ristikoille")
+    ridge_section: Optional[_SectionRef] = Field(None, description="Harjapalkki (rafters) tai harjaorsi (purlins)")
+    purlin_section: Optional[_SectionRef] = Field(None, description="Orret (purlins), esim. gl30c-115x270")
+    sheathing: Optional[Literal["boards", "battens", "none"]] = Field(
+        None, description="Aluslaudoitus (boards), ruoteet (battens) tai ei (none); puuttuva = ennallaan/oletus boards")
+    underlay: Optional[Literal["membrane", "none"]] = Field(None, description="Aluskate (membrane) tai ei (none)")
+    snow_load_kn_m2: Optional[float] = Field(None, gt=0, le=10, description=(
+        "Maanpinnan lumikuorma kN/m² VAIN rakennesuunnittelijan/viranomaisen antamana (vaatii snow_load_source)"))
+    snow_load_source: Optional[str] = Field(None, min_length=1, max_length=200)
+
+
+class AddColumnArgs(_A):
+    id: Optional[str] = _id_field()
+    x_mm: Coord
+    y_mm: Coord
+    base_z_mm: float = Field(0, ge=-5000, le=20000, description="Alapään korko z=0:sta (perustuksen yläpinta), mm")
+    height_mm: Optional[float] = Field(None, gt=0, le=10000, description=(
+        "Pilarin korkeus; null = automaattinen (tuettavan palkin alapinta / kattolinja / seinän yläpinta)"))
+    section_id: _SectionRef = Field(description="Rakennekirjaston pilaripoikkileikkaus (uses: column), esim. gl30c-140x140")
+    purpose: _Purpose = None
+
+
+class AddBeamArgs(_A):
+    id: Optional[str] = _id_field()
+    start: P2
+    end: P2
+    top_z_mm: Optional[float] = Field(None, ge=-5000, le=20000, description="Yläpinnan korko; null = ulkoseinien yläpinta")
+    section_id: _SectionRef = Field(description="Rakennekirjaston palkkipoikkileikkaus (uses: beam), esim. gl30c-90x270")
+    support_ids: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field([], max_length=10, description=(
+        "Tukevat pilarit tai seinät (id:t)"))
+    purpose: _Purpose = None
+
+
+class UpdateStructuralMemberArgs(_A):
+    member_id: str = Field(min_length=1, max_length=40, description="Pilarin tai palkin id (columns/beams)")
+    x_mm: Optional[Coord] = None
+    y_mm: Optional[Coord] = None
+    base_z_mm: Optional[float] = Field(None, ge=-5000, le=20000)
+    height_mm: Optional[float] = Field(None, gt=0, le=10000)
+    start: Optional[P2] = None
+    end: Optional[P2] = None
+    top_z_mm: Optional[float] = Field(None, ge=-5000, le=20000)
+    section_id: Optional[_SectionRef] = None
+    support_ids: Optional[list[Annotated[str, Field(min_length=1, max_length=40)]]] = Field(None, max_length=10)
+    purpose: _Purpose = None
+
+
+class RemoveStructuralMemberArgs(_A):
+    member_id: str = Field(min_length=1, max_length=40)
+
+
 # ------------------------------------------------------------------ argumenttimallit: pohjamallit
 
 class ListTemplatesArgs(_A):
@@ -667,6 +735,7 @@ def _all_ids(spec: BuildingSpec) -> set[str]:
         ids |= {w.id for w in f.walls} | {o.id for o in f.openings} | {r.id for r in f.rooms}
         ids |= {x.id for x in f.fixtures}
     ids |= {t.id for t in spec.terraces}
+    ids |= {c.id for c in spec.columns} | {b.id for b in spec.beams}
     return ids
 
 
@@ -956,6 +1025,8 @@ def _locked_hits(old: BuildingSpec, new: BuildingSpec, paths: list[str]) -> list
     locked_wall_ids = {w.id for f in old.floors for w in f.walls if w.locked}
     locked_openings = {f"floors[{f.id}].openings[{o.id}]" for f in old.floors for o in f.openings if o.locked}
     locked_fixtures = {f"floors[{f.id}].fixtures[{x.id}]" for f in old.floors for x in f.fixtures if x.locked}
+    locked_members = {f"columns[{c.id}]" for c in old.columns if c.locked} | \
+        {f"beams[{b.id}]" for b in old.beams if b.locked}
     opening_wall = {}
     for s in (old, new):
         for f in s.floors:
@@ -976,6 +1047,10 @@ def _locked_hits(old: BuildingSpec, new: BuildingSpec, paths: list[str]) -> list
             for lx in locked_fixtures:
                 if p == lx or p.startswith(lx + "."):
                     why = f"kaluste {lx.split('[')[-1][:-1]} on lukittu"
+        if why is None:
+            for lm in locked_members:
+                if p == lm or p.startswith(lm + "."):
+                    why = f"rakenneosa {lm.split('[')[-1][:-1]} on lukittu"
         if why is None and ".openings[" in p:
             key = p.split("]", 2)
             okey = key[0] + "]" + key[1] + "]"
@@ -1028,6 +1103,9 @@ def _t_create_building(s: BuildingSpec, a: CreateBuildingArgs, lib: Library, ctx
         walls.append(Wall(id=f"W{i}", start=Point2(x=_r(x0), y=_r(y0)), end=Point2(x=_r(x1), y=_r(y1)), profile_id=pid))
     s.floors = [Floor(id="F0", level=0, walls=walls)]
     s.terraces = []
+    if s.columns or s.beams:
+        notes.append(f"pilarit ja palkit ({len(s.columns) + len(s.beams)} kpl) poistettiin")
+        s.columns, s.beams = [], []
     s.target_wall_height_mm = a.target_wall_height_mm
     s.corner_type = a.corner_type
     if a.shape == "rectangle":
@@ -1425,6 +1503,11 @@ def _t_set_roof_type(s: BuildingSpec, a: SetRoofTypeArgs, lib: Library, ctx: dic
     s.roof = s.roof.model_copy(update=upd)
     names = {RoofType.gable: "harjakatto", RoofType.shed: "pulpettikatto", RoofType.flat: "tasakatto"}
     msg = f"Kattotyypiksi asetettiin {names[a.type]}."
+    if a.type == RoofType.flat and s.roof.structure is not None and s.roof.structure.system == RoofStructureSystem.purlins:
+        ctx["issues"].append(Issue(code="STRUCTURE_SYSTEM_UNSUPPORTED", severity=Severity.warning, entity_id=s.id,
+                                   message="Orsirakenne ei sovellu tasakattoon; valitse uusi kattorakenne "
+                                           "(set_roof_structure: rafters tai trusses)."))
+        msg += " Huom: orsirakenne ei sovellu tasakattoon; valitse uusi kattorakenne."
     if a.type == RoofType.shed:
         msg += (f" Korkea räystäs: {s.roof.shed_high_side}-puoli. Huom: pulpettikaton hirsipäädyt ja korkean seinän "
                 "lisäkerrat ovat simuloitu luonnos.")
@@ -1709,6 +1792,188 @@ def _t_set_roof_material(s: BuildingSpec, a: SetRoofMaterialArgs, lib: Library, 
         + f"){cdesc}." + note
 
 
+# ------------------------------------------------------------------ kantavat rakenteet (schema 1.4)
+
+_SECTION_FIELDS = {"member_section": ("rafter", "joist"), "ridge_section": ("ridge_beam", "purlin"),
+                   "purlin_section": ("purlin",)}
+_SECTION_ALLOWED = {RoofStructureSystem.trusses: (), RoofStructureSystem.rafters: ("member_section", "ridge_section"),
+                    RoofStructureSystem.purlins: ("ridge_section", "purlin_section"), RoofStructureSystem.none: ()}
+_FIELD_FI = {"member_section": "parsien/vasojen poikkileikkaus", "ridge_section": "harjapalkin/-orren poikkileikkaus",
+             "purlin_section": "orsien poikkileikkaus"}
+
+
+def _check_section(lib: Library, sid: str, uses: tuple[str, ...], what: str, loc: str):
+    sl = structural_of(lib)
+    sec = next((x for x in sl.sections if x.id == sid), None)
+    ok = [x.id for x in sl.sections if any(u in x.uses for u in uses)]
+    if sec is None or not any(u in sec.uses for u in uses):
+        why = "ei löydy rakennekirjastosta" if sec is None else "ei sovellu tähän käyttöön"
+        raise ToolError("VALIDATION_ERROR", f"{what}: poikkileikkaus '{sid}' {why} ({sl.version}). Vaihtoehdot: "
+                                            + (", ".join(ok) or "ei yhtään (rakennekirjasto puuttuu)") + ".",
+                        details=[{"loc": [loc], "type": "structural_section"}])
+    return sec
+
+
+def _t_set_roof_structure(s: BuildingSpec, a: SetRoofStructureArgs, lib: Library, ctx: dict) -> str:
+    given = a.model_fields_set - {"system"}
+    cur = s.roof.structure
+    if cur is not None and cur.system == a.system:
+        base = cur.model_copy()
+    else:   # järjestelmä vaihtuu: järjestelmäkohtaiset valinnat palaavat oletuksiin, yleiset säilyvät
+        keep = {k: getattr(cur, k) for k in ("sheathing", "underlay", "snow_load_kn_m2", "snow_load_source")} \
+            if cur is not None else {}
+        base = RoofStructure(system=a.system, **keep)
+    upd: dict[str, Any] = {}
+    for k in sorted(given):
+        v = getattr(a, k)
+        if k in ("sheathing", "underlay") and v is None:
+            v = RoofStructure.model_fields[k].default
+        upd[k] = v
+    new = base.model_copy(update=upd)
+    for k in _SECTION_FIELDS:
+        v = getattr(new, k)
+        if v is None:
+            continue
+        if k not in _SECTION_ALLOWED[a.system]:
+            why = ("kattoristikot mitoittaa ja valmistaa ristikkovalmistaja; poikkileikkausta ei valita mallissa"
+                   if a.system == RoofStructureSystem.trusses else
+                   f"kenttä ei koske järjestelmää {a.system.value}")
+            raise ToolError("VALIDATION_ERROR", f"{_FIELD_FI[k]}: {why}.", details=[{"loc": [k], "type": "not_allowed"}])
+        _check_section(lib, v, _SECTION_FIELDS[k], _FIELD_FI[k], k)
+    if a.system == RoofStructureSystem.none and new.spacing_mm is not None:
+        raise ToolError("VALIDATION_ERROR", "k-jakoa ei voi antaa, kun kattorakennetta ei ole (system = none).")
+    if a.system == RoofStructureSystem.purlins and s.roof.type == RoofType.flat:
+        raise ToolError("VALIDATION_ERROR", "Orsirakenne vaatii harja- tai pulpettikaton (orret päätyjen varassa); "
+                                            "tasakatolle valitse rafters (vasat) tai trusses.")
+    if (new.snow_load_kn_m2 is None) != (new.snow_load_source is None):
+        raise ToolError("VALIDATION_ERROR", "Lumikuorma (snow_load_kn_m2) ja sen lähde (snow_load_source, esim. "
+                                            "rakennesuunnittelija tai rakennusvalvonta) annetaan yhdessä.")
+    s.roof = s.roof.model_copy(update={"structure": new})
+    sp = f" k{_fmt(new.spacing_mm)}" if new.spacing_mm is not None else " (k-jako kirjaston luonnosoletus)"
+    msg = f"Kattorakenteeksi asetettiin {SYSTEM_NAMES_FI[a.system.value]}"
+    if a.system == RoofStructureSystem.none:
+        return msg + " (vain luonnos: kantavia osia ei mallinneta)."
+    msg += sp + "."
+    if a.system == RoofStructureSystem.trusses:
+        msg += " Ristikot mitoittaa ristikkovalmistaja; malli antaa määrän, jännevälin, kaltevuuden ja k-välin."
+    return msg + " Ei rakennelaskentaa: vaatii rakennesuunnittelijan mitoituksen."
+
+
+def _find_member(s: BuildingSpec, mid: str) -> tuple[str, Column | Beam]:
+    for c in s.columns:
+        if c.id == mid:
+            return "column", c
+    for b in s.beams:
+        if b.id == mid:
+            return "beam", b
+    raise ToolError("NOT_FOUND", f"Pilaria tai palkkia {mid} ei löydy (kattorakenteen generoituja osia muutetaan "
+                                 "työkalulla set_roof_structure).")
+
+
+def _check_supports(s: BuildingSpec, ids: list[str], self_id: Optional[str] = None) -> list[str]:
+    valid = {c.id for c in s.columns} | {w.id for f in s.floors for w in f.walls}
+    out: list[str] = []
+    for i in ids:
+        if i == self_id or i not in valid:
+            raise ToolError("VALIDATION_ERROR", f"Tukea {i} ei löydy pilareista eikä seinistä.",
+                            details=[{"loc": ["support_ids"], "type": "unknown_support"}])
+        if i not in out:
+            out.append(i)
+    return out
+
+
+def _beam_geom_ok(start: Point2 | P2, end: Point2 | P2) -> None:
+    L = ((end.x - start.x) ** 2 + (end.y - start.y) ** 2) ** 0.5
+    if L < 100:
+        raise ToolError("VALIDATION_ERROR", "Palkin pituuden on oltava vähintään 100 mm.")
+    if L > LIMITS["wall_length_mm"] + TOL:
+        raise ToolError("VALIDATION_ERROR", f"Palkin enimmäispituus on {_fmt(LIMITS['wall_length_mm'])} mm.")
+
+
+_PURPOSE_FI = {"terrace_canopy": "terassin katos", "open_space": "avotila", "ridge_support": "harjapalkin tuki",
+               "other": "muu"}
+
+
+def _t_add_column(s: BuildingSpec, a: AddColumnArgs, lib: Library, ctx: dict) -> str:
+    sec = _check_section(lib, a.section_id, ("column",), "Pilari", "section_id")
+    cid = _next_id(s, "C", a.id)
+    s.columns = s.columns + [Column(id=cid, x_mm=_r(a.x_mm), y_mm=_r(a.y_mm), base_z_mm=_r(a.base_z_mm),
+                                    height_mm=_r(a.height_mm) if a.height_mm is not None else None, section_id=sec.id,
+                                    purpose=a.purpose)]
+    h = f"korkeus {_fmt(a.height_mm)} mm" if a.height_mm is not None else "korkeus automaattinen"
+    return (f"Lisättiin pilari {cid} ({sec.name or sec.id}) kohtaan ({_fmt(a.x_mm)}, {_fmt(a.y_mm)}) mm, {h}"
+            + (f", käyttö: {_PURPOSE_FI[a.purpose]}" if a.purpose else "") + ". Vaatii rakennesuunnittelijan mitoituksen.")
+
+
+def _t_add_beam(s: BuildingSpec, a: AddBeamArgs, lib: Library, ctx: dict) -> str:
+    sec = _check_section(lib, a.section_id, ("beam",), "Palkki", "section_id")
+    _beam_geom_ok(a.start, a.end)
+    sup = _check_supports(s, list(a.support_ids))
+    bid = _next_id(s, "B", a.id)
+    s.beams = s.beams + [Beam(id=bid, start=Point2(x=_r(a.start.x), y=_r(a.start.y)),
+                              end=Point2(x=_r(a.end.x), y=_r(a.end.y)),
+                              top_z_mm=_r(a.top_z_mm) if a.top_z_mm is not None else None, section_id=sec.id,
+                              support_ids=sup, purpose=a.purpose)]
+    return (f"Lisättiin palkki {bid} ({sec.name or sec.id}) ({_fmt(a.start.x)}, {_fmt(a.start.y)}) → "
+            f"({_fmt(a.end.x)}, {_fmt(a.end.y)}) mm" + (f", tuet {', '.join(sup)}" if sup else ", ei tukia")
+            + ". Vaatii rakennesuunnittelijan mitoituksen.")
+
+
+_COLUMN_FIELDS = {"x_mm", "y_mm", "base_z_mm", "height_mm", "section_id", "purpose"}
+_BEAM_FIELDS = {"start", "end", "top_z_mm", "section_id", "support_ids", "purpose"}
+_NULLABLE = {"height_mm", "top_z_mm", "purpose"}
+
+
+def _t_update_structural_member(s: BuildingSpec, a: UpdateStructuralMemberArgs, lib: Library, ctx: dict) -> str:
+    kind, m = _find_member(s, a.member_id)
+    given = a.model_fields_set - {"member_id"}
+    if not given:
+        raise ToolError("VALIDATION_ERROR", "Ei muutettavia kenttiä.")
+    allowed = _COLUMN_FIELDS if kind == "column" else _BEAM_FIELDS
+    bad = sorted(given - allowed)
+    if bad:
+        raise ToolError("VALIDATION_ERROR", f"Kenttä(t) {', '.join(bad)} eivät koske {'pilaria' if kind == 'column' else 'palkkia'} "
+                                            f"(sallitut: {', '.join(sorted(allowed))}).",
+                        details=[{"loc": [b], "type": "field_not_allowed"} for b in bad])
+    upd: dict[str, Any] = {}
+    for k in sorted(given):
+        v = getattr(a, k)
+        if v is None and k not in _NULLABLE:
+            raise ToolError("VALIDATION_ERROR", f"{k} ei voi olla null.")
+        if k == "section_id":
+            v = _check_section(lib, v, ("column",) if kind == "column" else ("beam",),
+                               "Pilari" if kind == "column" else "Palkki", "section_id").id
+        elif k in ("start", "end"):
+            v = Point2(x=_r(v.x), y=_r(v.y))
+        elif k == "support_ids":
+            v = _check_supports(s, list(v), m.id)
+        elif isinstance(v, float):
+            v = _r(v)
+        upd[k] = v
+    n = m.model_copy(update=upd)
+    if kind == "beam":
+        _beam_geom_ok(n.start, n.end)
+        s.beams = [n if x.id == m.id else x for x in s.beams]
+    else:
+        s.columns = [n if x.id == m.id else x for x in s.columns]
+    return f"Päivitettiin {'pilari' if kind == 'column' else 'palkki'} {m.id}: " + ", ".join(sorted(upd)) + "."
+
+
+def _t_remove_structural_member(s: BuildingSpec, a: RemoveStructuralMemberArgs, lib: Library, ctx: dict) -> str:
+    kind, m = _find_member(s, a.member_id)
+    if kind == "beam":
+        s.beams = [x for x in s.beams if x.id != m.id]
+        return f"Poistettiin palkki {m.id}."
+    s.columns = [x for x in s.columns if x.id != m.id]
+    touched = sorted(b.id for b in s.beams if m.id in b.support_ids)
+    s.beams = [b.model_copy(update={"support_ids": [i for i in b.support_ids if i != m.id]}) if b.id in touched else b
+               for b in s.beams]
+    msg = f"Poistettiin pilari {m.id}."
+    if touched:
+        msg += f" Pilari poistettiin palkkien {', '.join(touched)} tuista: tarkista palkkien tuenta."
+    return msg
+
+
 # ------------------------------------------------------------------ pohjamallit
 
 def _t_create_from_template(s: BuildingSpec, a: CreateFromTemplateArgs, lib: Library, ctx: dict) -> str:
@@ -1907,6 +2172,23 @@ _REGISTRY: list[tuple[str, ToolKind, type[BaseModel], str, Optional[Callable]]] 
      "Asettaa katemateriaalin (roofing: huopa, pelti, tiili …) ja valinnaisesti värin (color_code). null poistaa. "
      "Kaltevuus tarkistetaan tuotteen min/max-kaltevuutta vasten (varoitus ROOF_PITCH_MATERIAL).",
      _t_set_roof_material),
+    ("set_roof_structure", "mutate", SetRoofStructureArgs,
+     "Valitsee kantavan kattorakenteen: trusses (NR-kattoristikot, ristikkovalmistaja mitoittaa), rafters "
+     "(kattoparret + harjapalkki; tasakatossa vasat), purlins (orret hirsipäätyjen varassa) tai none. Parametrit: "
+     "k-jako (spacing_mm), poikkileikkaukset rakennekirjastosta, aluslaudoitus/ruoteet ja aluskate. Malli generoi osat, "
+     "määrät ja kustannukset luonnoksena; EI rakennelaskentaa (vaatii rakennesuunnittelijan mitoituksen).",
+     _t_set_roof_structure),
+    ("add_column", "mutate", AddColumnArgs,
+     "Lisää pilarin (x_mm, y_mm = keskipiste; section_id rakennekirjastosta, esim. terassin katos tai harjapalkin tuki). "
+     "Korkeus automaattinen, jos height_mm puuttuu. Vaatii rakennesuunnittelijan mitoituksen.", _t_add_column),
+    ("add_beam", "mutate", AddBeamArgs,
+     "Lisää vaakapalkin pohjan pisteestä start pisteeseen end (top_z_mm = yläpinnan korko, support_ids = tukevat "
+     "pilarit/seinät). Vaatii rakennesuunnittelijan mitoituksen.", _t_add_beam),
+    ("update_structural_member", "mutate", UpdateStructuralMemberArgs,
+     "Muuttaa pilarin (x_mm, y_mm, base_z_mm, height_mm, section_id, purpose) tai palkin (start, end, top_z_mm, "
+     "section_id, support_ids, purpose) tietoja.", _t_update_structural_member),
+    ("remove_structural_member", "mutate", RemoveStructuralMemberArgs,
+     "Poistaa pilarin tai palkin (pilari poistetaan myös palkkien tuista).", _t_remove_structural_member),
     ("create_from_template", "mutate", CreateFromTemplateArgs,
      "Luo (korvaa) rakennuksen pohjamallista (list_templates): esim. rantasauna, saunamokki, saunarakennus-l, "
      "pihasauna-pulpetti, aitta, vierasmaja, puuvaja, autotalli, tyohuonemaja. Valinnaiset parametrit (width_mm, "
@@ -2063,13 +2345,15 @@ def _check_openings(old: BuildingSpec, new: BuildingSpec, lib: Library, summary:
 def _counts(spec: BuildingSpec) -> dict[str, int]:
     return {"walls": sum(len(f.walls) for f in spec.floors), "openings": sum(len(f.openings) for f in spec.floors),
             "rooms": sum(len(f.rooms) for f in spec.floors), "terraces": len(spec.terraces),
-            "fixtures": sum(len(f.fixtures) for f in spec.floors)}
+            "fixtures": sum(len(f.fixtures) for f in spec.floors), "columns": len(spec.columns),
+            "beams": len(spec.beams)}
 
 
 def _extent(spec: BuildingSpec) -> tuple[float, float, float]:
     """(suurin seinäpituus, x-ulottuma, y-ulottuma), mm."""
     pts = [p for f in spec.floors for w in f.walls for p in (w.start, w.end)]
     pts += [p for t in spec.terraces for p in t.polygon]
+    pts += [Point2(x=c.x_mm, y=c.y_mm) for c in spec.columns] + [p for b in spec.beams for p in (b.start, b.end)]
     longest = max((_wall_len(w) for f in spec.floors for w in f.walls), default=0.0)
     if not pts:
         return longest, 0.0, 0.0
@@ -2081,7 +2365,7 @@ def _check_limits(old: BuildingSpec, new: BuildingSpec) -> None:
     """Kovat kokorajat (SEC-001). Vain kasvattava muutos hylätään, joten rajan ylittävää vanhaa speksiä voi pienentää."""
     a, b = _counts(old), _counts(new)
     names = {"walls": "seiniä", "openings": "aukkoja", "rooms": "huoneita", "terraces": "terasseja",
-             "fixtures": "kalusteita"}
+             "fixtures": "kalusteita", "columns": "pilareita", "beams": "palkkeja"}
     for k, label in names.items():
         if b[k] > LIMITS[k] and b[k] > a[k]:
             raise ToolError("VALIDATION_ERROR", f"Suunnitelmassa saa olla enintään {LIMITS[k]:.0f} {label} "

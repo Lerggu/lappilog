@@ -44,6 +44,8 @@ class _ProductIn(In):
 class _RoofIn(In):
     material_ref: Optional[str] = Field(None, min_length=1, max_length=100)
     color_code: Optional[str] = Field(None, min_length=1, max_length=60)
+    # kattorakenteen järjestelmä (schema 1.4); null = pohjamallin oletus. Vain järjestelmän valinta (ei parametreja).
+    structure: Optional[Literal["trusses", "rafters", "purlins"]] = None
 
 
 class _FinishIn(In):

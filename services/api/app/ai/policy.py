@@ -20,7 +20,13 @@ DESIGN_TOOLS = frozenset({
     "set_wall_finish", "set_roof_material",
     # Pohjamalli korvaa koko suunnitelman: AI saa kutsua sitä vain tyhjään suunnitelmaan (ks. APPROVAL_ARGS).
     "create_from_template",
+    # Kantavat rakenteet (schema 1.4, docs/GEOMETRY_ENGINE.md "Kantavat rakenteet"): luonnos, ei rakennelaskentaa.
+    "set_roof_structure", "add_column", "add_beam", "update_structural_member", "remove_structural_member",
 })
+# Vapaat rakenneosat (pilarit, palkit): eivät upotettuun suunnittelijaan eivätkä konfiguraattoriin (D-017). Upotus saa
+# vain kattorakenteen järjestelmän valinnan (EMBED_ARG_ALLOWLIST).
+STRUCTURE_MEMBER_TOOLS = frozenset({"add_column", "add_beam", "update_structural_member", "remove_structural_member"})
+EMBED_ARG_ALLOWLIST: dict[str, frozenset[str]] = {"set_roof_structure": frozenset({"system"})}
 # set_lock ei ole AI:n käytössä: lukitseminen ja avaaminen ovat käyttäjän omia toimia käyttöliittymässä.
 CALC_TOOLS = frozenset({
     "regenerate_geometry", "generate_logs", "calculate_materials", "optimize_raw_material",
@@ -62,6 +68,8 @@ AI_DENIED_ARGS: dict[str, frozenset[str]] = {
     "generate_quotation": frozenset({"manual_lines", "line_margins", "supersedes_id"}),
     # Ulkoseinän poisto muuttaa rakennuksen muodon: vain käyttäjän vahvistuksella käyttöliittymässä.
     "remove_wall": frozenset({"allow_exterior"}),
+    # Lumikuorma on rakennesuunnittelijan/viranomaisen antama tieto (CLAUDE.md §14, §18): AI ei keksi eikä aseta sitä.
+    "set_roof_structure": frozenset({"snow_load_kn_m2", "snow_load_source"}),
 }
 # Lisäksi asiakkaan kanavassa: kate, ALV ja sisäiset huomautukset ovat myyjän päätöksiä (sisäinen vs. asiakashinta).
 CHANNEL_DENIED_ARGS: dict[str, dict[str, frozenset[str]]] = {
@@ -127,5 +135,6 @@ def check_call(name: str, args: dict, channel: str) -> dict | None:
         if bad:
             return {"code": "ARG_NOT_ALLOWED",
                     "message": f"AI ei voi asettaa kenttiä {', '.join(bad)} tässä kanavassa; ne asetetaan "
-                               "käyttöliittymässä (kate ja ALV myyjän päätöksiä, hinnat vain hinnastosta)."}
+                               "käyttöliittymässä (kate ja ALV myyjän päätöksiä, hinnat vain hinnastosta, lumikuorma "
+                               "vain rakennesuunnittelijalta)."}
     return None

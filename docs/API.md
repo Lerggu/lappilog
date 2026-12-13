@@ -235,6 +235,11 @@ Muutos → 409 `LOCKED_FIELD`, ellei bodyssa ole `"confirm_locked": true` (vain 
 | remove_fixture | mutate | `fixture_id` |
 | set_wall_finish | mutate | `exterior_stain_ref?, interior_stain_ref?` (finishes; null poistaa) |
 | set_roof_material | mutate | `roof_material_ref` (roofing; null poistaa), `color_code?` |
+| set_roof_structure | mutate | `system` trusses\|rafters\|purlins\|none (schema 1.4; docs/GEOMETRY_ENGINE.md "Kantavat rakenteet"), `spacing_mm?` 300–2400 (k-jako; null = kirjaston luonnosoletus), `member_section?, ridge_section?, purlin_section?` (rakennekirjaston id, `uses`-tarkistus → 422), `sheathing?` boards\|battens\|none, `underlay?` membrane\|none, `snow_load_kn_m2?` (0–10, vaatii `snow_load_source`; **AI:n kutsu hylätään** `ARG_NOT_ALLOWED` (skeemasta piilotettu)). Orret vain harja-/pulpettikatolla (tasakatto → 422). Upotuksessa ja konfiguraattorissa vain `system` |
+| add_column | mutate | `x_mm, y_mm, section_id` (uses: column), `base_z_mm?`=0, `height_mm?` (null = automaattinen: tuettavan palkin alapinta / kattolinja / seinän yläpinta), `purpose?` terrace_canopy\|open_space\|ridge_support\|other, `id?` – ei upotuksessa/konfiguraattorissa |
+| add_beam | mutate | `start{x,y}, end{x,y}, section_id` (uses: beam), `top_z_mm?` (null = ulkoseinien yläpinta), `support_ids?` (pilarit/seinät, ≤ 10; tuntematon id → 422), `purpose?, id?` – ei upotuksessa/konfiguraattorissa |
+| update_structural_member | mutate | `member_id` (C…/B…) + pilarille `x_mm?, y_mm?, base_z_mm?, height_mm?` tai palkille `start?, end?, top_z_mm?, support_ids?`; `section_id?, purpose?`; lukitus `columns[C1]`/`beams[B1]` → 409 |
+| remove_structural_member | mutate | `member_id`; poistettu pilari poistetaan myös palkkien `support_ids`-listoista |
 | create_from_template | mutate | `template_id`, `name?`, mitat ja mallikohtaiset parametrit (ks. `GET /api/templates`); vaatii tyhjän suunnitelman tai `confirm_replace: true` |
 | list_components | compute | `category` (windows\|doors\|trims\|chimneys\|sauna_heaters\|sauna_benches\|finishes\|roofing\|wall_stain\|interior_stain) + suodattimet kuten `GET /api/components`, `limit?`=50 (≤ 200) → `result: {category, catalog, total, items, truncated}` |
 | list_templates | compute | `category?` → `result` kuten `GET /api/templates` |
@@ -247,7 +252,8 @@ Muutos → 409 `LOCKED_FIELD`, ellei bodyssa ole `"confirm_locked": true` (vain 
 | generate_production_plan | blocked | – |
 | export_manufacturing_data | blocked | `format?` json\|csv\|btlx\|dxf\|step\|ifc |
 
-Automaattiset tunnisteet: seinä `W<n>`, ikkuna `O<n>`, ovi `D<n>`, huone `R<n>`, terassi `T<n>` (seuraava vapaa).
+Automaattiset tunnisteet: seinä `W<n>`, ikkuna `O<n>`, ovi `D<n>`, huone `R<n>`, terassi `T<n>`, pilari `C<n>`, palkki `B<n>` (seuraava vapaa).
+Kantavat rakenteet (schema 1.4): pilareita ja palkkeja enintään 60 kpl kumpaakin (`LIMIT_EXCEEDED`); `create_building` tyhjentää ne. Moottori ei mitoita: sallittu jänneväli vain julkisesta, nimetystä taulukosta, muuten `null` + `STRUCTURE_SIZING_REQUIRED` (estää tuotannon); lumikuorma `null` → `SNOW_LOAD_UNKNOWN`; ristikot mitoittaa ristikkovalmistaja. Tulokset `model.structure` (muoto: docs/GEOMETRY_ENGINE.md). Tilausluonnoksen `data` sisältää rakenteiden ollessa mallissa lisäksi `structural_lines[]` (`key, group, category, ref, description, quantity, unit, count, volume_m3, pieces, status`), `truss_order[]` (`wing_id, truss_type, count, span_mm, pitch_deg, spacing_mm, overhang_mm, top_chord_length_mm, status`) ja `structural_note` – ne tilataan erikseen, ei Vaaran hirsitoimituksena.
 `create_project` (§12) on `POST /api/projects`.
 
 ## Chat
@@ -530,7 +536,7 @@ Julkiset (ei kirjautumista; CORS: org:n `allowed_origins` + `CORS_ORIGINS`, GET/
 | `GET /api/public/configurator/{slug}/options` | vaiheet, 9 pohjamallia (`params` min/max/step, `price_from`), profiilit, kate-/ikkuna-/ovi-/kuullotevalinnat, toimitustasot, vastuuvapaudet |
 | `POST …/{slug}/sessions` | body `{language?, share_code?, config?}` → `201 {session_token, header, language, config, config_hash, version, spec, model, issues, can_undo, can_redo, locked, price, limits}`; Origin vaaditaan |
 | `GET …/{slug}/session` | sama tila ilman tokenia/kieltä |
-| `PATCH …/{slug}/session/config` | osittainen muutos `{template_id?, params?, windows?, doors?, roof?, finish?, delivery_level?}` → koko tila |
+| `PATCH …/{slug}/session/config` | osittainen muutos `{template_id?, params?, windows?, doors?, roof?` (myös `roof.structure` trusses\|rafters\|purlins\|null)`, finish?, delivery_level?}` → koko tila |
 | `POST …/{slug}/session/undo`, `…/redo` | koko tila |
 | `GET …/{slug}/session/price` | `{price, config_hash}` |
 | `GET …/{slug}/session/deltas?step=template\|profile\|roof\|windows_doors\|surface_treatment\|extras\|delivery` | `{step, base_gross_cents, base_net_cents, is_example, items:[{option_id, delta_net_cents, delta_gross_cents, total_gross_cents, status: priced\|quote\|unavailable}]}` |
@@ -538,6 +544,7 @@ Julkiset (ei kirjautumista; CORS: org:n `allowed_origins` + `CORS_ORIGINS`, GET/
 | `GET …/{slug}/shares/{code}` | `{config, price, created_at, expires_at}` |
 | `POST …/{slug}/session/quote-request` | `{name,email,phone?,message?,country?,language?,consent:true,desired_delivery_month?:"YYYY-MM",site_municipality?}` → `201 {status,reference,created_at}`; sessio lukitaan |
 
+`price`-ryhmissä on rakenteen ollessa mallissa `roof_structure` ("Kattorakenne"); roof-vaiheen deltat sisältävät `roof_structure:<id>`.
 `price`: `{show_prices, available, currency, is_example, totals{net_cents(alv 0 %), vat_cents, gross_cents, vat_pct, vat_source, vat_status}, groups[{id,label,net_cents,gross_cents,price_status}], quote_only_items[], partial, delivery_level, disclaimers[]}`; puuttuva hinta `null` + `quote`; ei sisäisiä kustannuksia (D-011).
 
 Omistaja/suunnittelija (autentikoitu): `GET /api/org/configurator` (owner/designer), `PATCH /api/org/configurator` (owner) `{enabled?, configurator_show_prices?, allowed_origins?}` → `{slug, enabled, configurator_show_prices, allowed_origins}`.

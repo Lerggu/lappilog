@@ -39,6 +39,7 @@
   "items": {
     "roof": {"price": 95.0, "unit": "m2", "is_example": true},
     "terrace": {"price": 120.0, "unit": "m2", "is_example": true, "note": "ESIMERKKI: terassi kokonaisuutena (kansi + runko + perustus), ks. terrace_*_example-erittely"},
+    "roof_excl_structure": {"price": 57.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - katon muut osat (kate, eristys, tarvikkeet) kun kantava rakenne, aluslaudoitus/ruoteet ja aluskate hinnoitellaan kattorakenteen riveinä (= roof 95 − roof_truss_example 38). EI Vaaran hinta"},
     "roof_truss_example": {"price": 38.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - kattoristikko/kannatinrakenne, EI Vaaran hinta"},
     "roof_cladding_example": {"price": 42.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - kate ja aluskate, EI Vaaran hinta"},
     "roof_insulation_example": {"price": 28.0, "unit": "m2", "is_example": true, "_note": "ESIMERKKI - kattoeriste, EI Vaaran hinta"},
@@ -52,5 +53,45 @@
     "labour": {"price": 52.0, "unit": "h", "is_example": true},
     "packaging": {"price": 1.0, "unit": "erä", "is_example": true},
     "transport": {"price": 2.2, "unit": "km", "is_example": true}
+  },
+  "structure": {
+    "_warning": "ESIMERKKIHINNAT – kantavat rakenteet (sahatavara, liimapuu, kattoristikot, kiinnikkeet, aluslaudoitus, aluskate). EI minkään toimittajan hinnasto; tarkistettava ennen tarjouskäyttöä (OPEN_QUESTIONS.md OQ-ST-004).",
+    "source": "esimerkki (testihinta, ei lähdettä)",
+    "status": "example",
+    "sawn_jm": {
+      "c24-48x98": {"price": 2.2, "unit": "jm", "is_example": true},
+      "c24-48x148": {"price": 3.2, "unit": "jm", "is_example": true},
+      "c24-48x173": {"price": 3.8, "unit": "jm", "is_example": true},
+      "c24-48x198": {"price": 4.3, "unit": "jm", "is_example": true},
+      "c24-48x223": {"price": 4.9, "unit": "jm", "is_example": true},
+      "c24-66x198": {"price": 6.2, "unit": "jm", "is_example": true},
+      "c24-75x225": {"price": 8.1, "unit": "jm", "is_example": true}
+    },
+    "glulam_m3": {
+      "GL30c": {"price": 950.0, "unit": "m3", "is_example": true}
+    },
+    "trusses": {
+      "_note": "€/kpl jännevälin (tukiseinien ulkopintojen väli) mukaan; price null = tarjouksella (ristikkovalmistaja mitoittaa ja hinnoittelee).",
+      "gable": [{"max_span_mm": 6000, "price": 95.0, "unit": "kpl", "is_example": true}, {"max_span_mm": 8000, "price": 125.0, "unit": "kpl", "is_example": true}, {"max_span_mm": 10000, "price": 160.0, "unit": "kpl", "is_example": true}, {"max_span_mm": null, "price": null, "unit": "kpl", "is_example": true}],
+      "mono": [{"max_span_mm": 5000, "price": 85.0, "unit": "kpl", "is_example": true}, {"max_span_mm": 7000, "price": 115.0, "unit": "kpl", "is_example": true}, {"max_span_mm": null, "price": null, "unit": "kpl", "is_example": true}],
+      "flat": [{"max_span_mm": 6000, "price": 90.0, "unit": "kpl", "is_example": true}, {"max_span_mm": null, "price": null, "unit": "kpl", "is_example": true}]
+    },
+    "connectors": {
+      "rafter_tie": {"price": 2.8, "unit": "kpl", "is_example": true},
+      "ridge_hanger": {"price": 4.5, "unit": "kpl", "is_example": true},
+      "purlin_bracket": {"price": 9.0, "unit": "kpl", "is_example": true},
+      "beam_bracket": {"price": 12.0, "unit": "kpl", "is_example": true},
+      "column_base": {"price": 38.0, "unit": "kpl", "is_example": true},
+      "column_cap": {"price": 24.0, "unit": "kpl", "is_example": true},
+      "settlement_adjuster": {"price": 45.0, "unit": "kpl", "is_example": true}
+    },
+    "sheathing": {
+      "boards-23x100": {"price": 14.0, "unit": "m2", "is_example": true},
+      "battens-32x100": {"price": 1.1, "unit": "jm", "is_example": true},
+      "counter-battens-22x50": {"price": 0.7, "unit": "jm", "is_example": true}
+    },
+    "underlay": {
+      "underlay-membrane": {"price": 4.5, "unit": "m2", "is_example": true}
+    }
   }
 }
