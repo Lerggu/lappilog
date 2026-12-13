@@ -17,8 +17,12 @@ describe("roolireititys (GET /api/org)", () => {
     expect(surfaceFor({ kind: "manufacturer", role: "customer" })).toBe("portal");
     expect(surfaceFor({ kind: "reseller", role: "customer" })).toBe("portal");
   });
+  it("tuotantorooli → tuotantonäkymä, ei suunnittelua", () => {
+    expect(surfaceFor({ kind: "manufacturer", role: "production" })).toBe("production");
+    expect(SECTIONS.production.map(([k]) => k)).toEqual(["production"]);
+  });
   it("valikot rooleittain", () => {
-    expect(SECTIONS.staff.map(([k]) => k)).toEqual(["design", "requests", "orders", "resellers", "customers"]);
+    expect(SECTIONS.staff.map(([k]) => k)).toEqual(["design", "requests", "orders", "production", "claims", "resellers", "customers"]);
     expect(SECTIONS.reseller.map(([k]) => k)).toContain("summary");
     expect(SECTIONS.portal.map(([k]) => k)).not.toContain("design");
     expect(SECTIONS.portal.map(([k]) => k)).not.toContain("resellers");
@@ -92,7 +96,9 @@ describe("vaiheen 3 virhekoodit suomeksi", () => {
     [410, "INVITATION_EXPIRED", /vanhentunut/],
     [410, "INVITATION_USED", /jo käytetty/],
     [410, "INVITATION_REVOKED", /peruttu/],
-    [409, "EMAIL_IN_USE", /jo tili/],
+    [409, "ACCOUNT_IN_ORGANIZATION", /kuuluu jo organisaatioon/],
+    [409, "INVITATION_CANNOT_ACCEPT", /ei voi hyväksyä/],
+    [409, "ACCEPT_CONFLICT", /samaan aikaan/],
     [429, "INVITE_LOCKED", /lukittu/],
     [403, "NO_AGREEMENT", /sopimusta/],
     [409, "NOT_SUPPORTED", /ei tueta/i],

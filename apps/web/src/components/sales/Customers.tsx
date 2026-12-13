@@ -3,14 +3,14 @@ import { useEffect, useState } from "react";
 import { createCustomer, createInvitation, listCustomers, listInvitations, listProjectsAll, revokeInvitation } from "@/lib/sales";
 import { INVITE_STATUS_FI, NO_EMAIL_NOTICE, fmtDateTime, type Surface } from "@/lib/salesLogic";
 import type { Customer, Invitation, OrgInfo } from "@/types";
-import { Badge, ErrorLine, Field, Pager, btn, btnPrimary, errMsg, inp, usePaged } from "./common";
+import { Badge, UnverifiedMark, ErrorLine, Field, Pager, btn, btnPrimary, errMsg, inp, usePaged } from "./common";
 
 function InviteForm({ org, surface, onCreated }: { org: OrgInfo; surface: Surface; onCreated: () => void }) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [kind, setKind] = useState<"individual" | "organization">("individual");
   const [orgName, setOrgName] = useState("");
-  const [purpose, setPurpose] = useState<"customer" | "reseller">("customer");
+  const [purpose, setPurpose] = useState<"customer" | "reseller" | "production">("customer");
   const [commission, setCommission] = useState("");
   const [days, setDays] = useState("7");
   const [projectId, setProjectId] = useState("");
@@ -25,7 +25,7 @@ function InviteForm({ org, surface, onCreated }: { org: OrgInfo; surface: Surfac
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setErr("Anna kelvollinen sähköpostiosoite.");
     const d = Number(days);
     if (!Number.isInteger(d) || d < 1 || d > 30) return setErr("Voimassaolon on oltava 1–30 päivää.");
-    const body: Parameters<typeof createInvitation>[0] = { email: email.trim(), purpose, kind: purpose === "reseller" ? "organization" : kind, expires_days: d };
+    const body: Parameters<typeof createInvitation>[0] = { email: email.trim(), purpose, kind: purpose === "customer" ? kind : purpose === "reseller" ? "organization" : "individual", expires_days: d };
     if (name.trim()) body.name = name.trim();
     if ((kind === "organization" || purpose === "reseller") && orgName.trim()) body.organization_name = orgName.trim();
     if (purpose === "reseller") {
@@ -38,13 +38,14 @@ function InviteForm({ org, surface, onCreated }: { org: OrgInfo; surface: Surfac
   };
   return (
     <div className="border rounded p-3 space-y-2 bg-slate-50" data-testid="invite-form">
-      <h3 className="font-medium text-sm">Kutsu {purpose === "reseller" ? "jälleenmyyjä" : "asiakas"}</h3>
+      <h3 className="font-medium text-sm">Kutsu {purpose === "reseller" ? "jälleenmyyjä" : purpose === "production" ? "tuotantokäyttäjä" : "asiakas"}</h3>
       <p className="text-xs text-slate-600">{NO_EMAIL_NOTICE}</p>
       <div className="grid grid-cols-2 gap-2">
-        {canReseller && surface === "staff" && <Field label="Kutsun tarkoitus"><select aria-label="Kutsun tarkoitus" className={inp} value={purpose} onChange={(e) => setPurpose(e.target.value as "customer" | "reseller")}>
-          <option value="customer">Asiakas</option><option value="reseller">Jälleenmyyjä</option></select></Field>}
+        {canReseller && surface === "staff" && <Field label="Kutsun tarkoitus"><select aria-label="Kutsun tarkoitus" className={inp} value={purpose} onChange={(e) => setPurpose(e.target.value as "customer" | "reseller" | "production")}>
+          <option value="customer">Asiakas</option><option value="reseller">Jälleenmyyjä</option><option value="production">Tuotantokäyttäjä (skannaus, tarkastus, vastaanotto)</option></select></Field>}
         <Field label="Sähköposti"><input aria-label="Kutsuttavan sähköposti" className={inp} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Nimi"><input aria-label="Kutsuttavan nimi" className={inp} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        {purpose === "production" && <p className="col-span-2 text-xs text-slate-600">Tuotantokäyttäjä liittyy omaan organisaatioosi. Kutsuun ei liity projektia eikä provisiota. Rooli ei voi muokata mitään.</p>}
         {purpose === "customer" && <Field label="Asiakastyyppi"><select aria-label="Asiakastyyppi" className={inp} value={kind} onChange={(e) => setKind(e.target.value as "individual" | "organization")}>
           <option value="individual">Yksityishenkilö</option><option value="organization">Organisaatio</option></select></Field>}
         {(kind === "organization" || purpose === "reseller") && <Field label="Organisaation nimi"><input aria-label="Organisaation nimi" className={inp} value={orgName} onChange={(e) => setOrgName(e.target.value)} /></Field>}
@@ -93,8 +94,8 @@ export default function Customers({ org, surface }: { org: OrgInfo; surface: Sur
           <thead><tr className="text-left text-xs text-slate-500 border-b"><th>Sähköposti</th><th>Laji</th><th>Tila</th><th>Voimassa</th><th /></tr></thead>
           <tbody>{inv.items.map((i) => (
             <tr key={i.id} className="border-b" data-testid="invite-row" data-status={i.status}>
-              <td className="pr-2">{i.email}<div className="text-xs text-slate-500">{i.name ?? ""}{i.organization_name ? ` · ${i.organization_name}` : ""}</div></td>
-              <td className="pr-2 text-xs">{i.purpose === "reseller" ? `Jälleenmyyjä (${Number(i.commission_pct ?? 0)} %)` : "Asiakas"}</td>
+              <td className="pr-2">{i.email}{i.email_unverified_notice && <UnverifiedMark text={i.email_unverified_notice} />}<div className="text-xs text-slate-500">{i.name ?? ""}{i.organization_name ? ` · ${i.organization_name}` : ""}</div></td>
+              <td className="pr-2 text-xs">{i.purpose === "reseller" ? `Jälleenmyyjä (${Number(i.commission_pct ?? 0)} %)` : i.purpose === "production" ? "Tuotanto" : "Asiakas"}</td>
               <td className="pr-2"><Badge status={i.status} label={INVITE_STATUS_FI[i.status]} testId="invite-status" /></td>
               <td className="pr-2 text-xs whitespace-nowrap">{fmtDateTime(i.expires_at)}</td>
               <td>{canInvite && i.status === "pending" && <button className={`${btn} text-red-700 border-red-400`} data-testid="invite-revoke" onClick={() => revokeInvitation(i.id).then(() => inv.reload()).catch((e) => setErr(errMsg(e)))}>Peruuta</button>}</td>

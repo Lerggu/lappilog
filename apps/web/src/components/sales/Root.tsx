@@ -12,6 +12,8 @@ import Orders from "./Orders";
 import Resellers, { ResellerSummaryView } from "./Resellers";
 import Customers from "./Customers";
 import Portal from "./Portal";
+import ProductionApp from "../production/ProductionApp";
+import Claims from "../production/Claims";
 
 type Phase = { k: "loading" } | { k: "login" } | { k: "legacy" } | { k: "error"; msg: string } | { k: "ready"; org: OrgInfo };
 
@@ -94,6 +96,8 @@ export default function Root() {
         {cur === "customers" && <Customers org={org} surface={surface} onOpenProject={openProject} />}
         {cur === "summary" && <ResellerSummaryView />}
         {cur === "portal" && <Portal org={org} />}
+        {cur === "production" && <ProductionApp org={org} />}
+        {cur === "claims" && <Claims org={org} />}
       </div>
     </div>
   );

@@ -1,25 +1,26 @@
 /** Vaiheen 3 puhtaat apufunktiot (testattu): roolireititys, tilanapit, virhesyyt. */
 import type { Blocker, MemberRole, OrderStatus, OrgInfo, OrgKind, QuoteRequestStatus, ShipmentStatus } from "@/types";
 
-export type Surface = "staff" | "reseller" | "portal";
-export type SectionKey = "design" | "requests" | "orders" | "resellers" | "customers" | "projects" | "summary" | "portal";
+export type Surface = "staff" | "reseller" | "portal" | "production";
+export type SectionKey = "design" | "requests" | "orders" | "resellers" | "customers" | "projects" | "summary" | "portal" | "production" | "approvals" | "claims";
 
 /** Mihin näkymään organisaatiolaji ohjaa. Tuntematon laji → portaali (suppein oikeus). */
 export function surfaceFor(org: Pick<OrgInfo, "kind" | "role"> | null): Surface | null {
   if (!org) return null;
-  if (org.kind === "manufacturer") return org.role === "customer" ? "portal" : "staff";
+  if (org.kind === "manufacturer") return org.role === "customer" ? "portal" : org.role === "production" ? "production" : "staff";
   if (org.kind === "reseller") return org.role === "customer" ? "portal" : "reseller";
   return "portal";
 }
 
 export const SECTIONS: Record<Surface, [SectionKey, string][]> = {
-  staff: [["design", "Suunnittelu"], ["requests", "Tarjouspyynnöt"], ["orders", "Tilaukset"], ["resellers", "Jälleenmyyjät"], ["customers", "Asiakkaat ja kutsut"]],
+  staff: [["design", "Suunnittelu"], ["requests", "Tarjouspyynnöt"], ["orders", "Tilaukset"], ["production", "Tuotanto"], ["claims", "Reklamaatiot"], ["resellers", "Jälleenmyyjät"], ["customers", "Asiakkaat ja kutsut"]],
   reseller: [["customers", "Asiakkaat"], ["design", "Projektit"], ["requests", "Tarjouspyynnöt"], ["orders", "Tilaukset"], ["summary", "Provisiot"]],
-  portal: [["portal", "Projektini"], ["requests", "Tarjouspyyntöni"], ["orders", "Tilaukset"]],
+  portal: [["portal", "Projektini"], ["requests", "Tarjouspyyntöni"], ["orders", "Tilaukset"], ["claims", "Reklamaatiot"]],
+  production: [["production", "Tuotanto"]],
 };
 
 export const KIND_FI: Record<OrgKind, string> = { manufacturer: "Valmistaja", reseller: "Jälleenmyyjä", customer: "Asiakas" };
-export const ROLE_FI: Record<MemberRole, string> = { owner: "Omistaja", designer: "Suunnittelija", viewer: "Katselija", customer: "Asiakas" };
+export const ROLE_FI: Record<MemberRole, string> = { owner: "Omistaja", designer: "Suunnittelija", viewer: "Katselija", customer: "Asiakas", production: "Tuotanto" };
 
 export const QR_STATUS_FI: Record<QuoteRequestStatus, string> = { new: "Uusi", in_progress: "Käsittelyssä", quoted: "Tarjottu", closed: "Suljettu" };
 export const QR_CLOSED_FI: Record<string, string> = { accepted: "Tarjous hyväksytty", rejected: "Tarjous hylätty", declined: "Valmistaja hylkäsi pyynnön", withdrawn: "Pyytäjä peruutti", other: "Muu syy" };
@@ -105,3 +106,11 @@ export function hasMore(loaded: number, total: number | null, pageSize: number):
 /** Luo kutsun voimassaolo → viesti, joka kertoo ettei sähköpostia lähetetä. */
 export const NO_EMAIL_NOTICE = "Sähköpostia ei lähetetä. Kopioi linkki ja toimita se vastaanottajalle itse. Linkki näytetään vain nyt; sitä ei voi hakea myöhemmin.";
 export const SENT_MARK_NOTICE = "Merkintä ei lähetä mitään: tilausluonnosta ei toimiteta Vaaralle tai muille ulkoisille osapuolille. Se on pelkkä tilamerkintä.";
+
+/** CUSTOMER_REQUIRED: `detail.details.customer_org_ids` (usea jako → vastaanottaja on valittava). */
+export function customerOrgIds(detail: unknown): string[] {
+  const d = detail && typeof detail === "object" ? (detail as { details?: { customer_org_ids?: unknown } }).details : undefined;
+  const ids = d?.customer_org_ids;
+  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
+}
+export const UNVERIFIED_FI = "Sähköpostia ei vahvistettu";

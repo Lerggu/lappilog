@@ -6,7 +6,9 @@ import {
   ACTION_FI, AI_TEXT_WARNING, CATEGORY_OPTIONS, SCOPE_OPTIONS, STATUS_FI, allowedActions, canEditDraft, checkTotals, daysLeft, exampleNotice, fmtCents,
   fmtEurAny, fmtPct, fmtQty, isAiAuthored, needsRevision, scopeFromForm,
 } from "@/lib/quotations";
-import { createOrder } from "@/lib/sales";
+import { createOrder, listShares } from "@/lib/sales";
+import { customerOrgIds } from "@/lib/salesLogic";
+import type { Share } from "@/types";
 import { Modal, Notice } from "./sales/common";
 import type { ManualLineInput, Quotation, QuotationAction, QuotationCreateBody, QuotationVariant } from "@/types";
 
@@ -29,8 +31,9 @@ function AiWarn({ show }: { show: boolean }) {
 
 const emptyLine = (): ManualLineInput => ({ category: "other", description: "", quantity: 1, unit: "kpl", unit_cost_eur: 0 });
 
-function CreateForm({ onCreate, onCancel, busy }: { onCreate: (b: QuotationCreateBody) => void; onCancel: () => void; busy: boolean }) {
+function CreateForm({ onCreate, onCancel, busy, shares }: { onCreate: (b: QuotationCreateBody) => void; onCancel: () => void; busy: boolean; shares: Share[] }) {
   const [customer, setCustomer] = useState("");
+  const [recipient, setRecipient] = useState("");
   const [notes, setNotes] = useState("");
   const [terms, setTerms] = useState("");
   const [validDays, setValidDays] = useState("30");
@@ -51,6 +54,7 @@ function CreateForm({ onCreate, onCancel, busy }: { onCreate: (b: QuotationCreat
     setErr(null);
     const body: QuotationCreateBody = { valid_days: vd };
     if (customer.trim()) body.customer_name = customer.trim();
+    if (recipient) body.customer_org_id = recipient;
     if (notes.trim()) body.notes = notes.trim();
     if (terms.trim()) body.terms = terms.trim();
     if (margin !== "") body.margin_pct = margin.replace(",", ".");
@@ -67,6 +71,12 @@ function CreateForm({ onCreate, onCancel, busy }: { onCreate: (b: QuotationCreat
       <h3 className="font-medium">Uusi tarjous nykyisestä versiosta</h3>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-xs">Asiakas<input aria-label="Asiakkaan nimi" className={inp} value={customer} onChange={(e) => setCustomer(e.target.value)} /></label>
+        {shares.length > 0 && (
+          <label className="text-xs col-span-2">Vastaanottaja (asiakasorganisaatio){shares.length > 1 ? " – projekti on jaettu usealle, valinta vaaditaan viimeistään lähetyksessä" : ""}
+            <select aria-label="Tarjouksen vastaanottaja" data-testid="quotation-recipient" className={inp} value={recipient} onChange={(e) => setRecipient(e.target.value)}>
+              <option value="">{shares.length > 1 ? "(valitaan lähetyksessä)" : "(projektin ainoa jako)"}</option>
+              {shares.map((sh) => <option key={sh.id} value={sh.customer_org_id}>{sh.customer_organization ?? sh.customer_org_id}{sh.customer_email_unverified_notice ? ` – ${sh.customer_email_unverified_notice}` : ""}</option>)}
+            </select></label>)}
         <label className="text-xs">Voimassaolo (päivää)<input aria-label="Voimassaolo päivinä" className={inp} value={validDays} onChange={(e) => setValidDays(e.target.value)} /></label>
         <label className="text-xs">Yleinen kate (%, tyhjä = hinnaston oletus)<input aria-label="Kate prosenttia" className={inp} value={margin} onChange={(e) => setMargin(e.target.value)} /></label>
         <label className="text-xs">ALV (%, tyhjä = hinnaston oletus)<input aria-label="ALV prosenttia" className={inp} value={vat} onChange={(e) => setVat(e.target.value)} /></label>
@@ -110,6 +120,7 @@ function OrderDialog({ q, projectId, onClose, onCreated }: { q: Quotation; proje
   const [addr, setAddr] = useState("");
   const [cust, setCust] = useState(q.data.customer_name ?? "");
   const [notes, setNotes] = useState("");
+  const [internalNotes, setInternalNotes] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const inp = "border rounded px-1 py-0.5 text-sm w-full";
   return (
@@ -117,10 +128,11 @@ function OrderDialog({ q, projectId, onClose, onCreated }: { q: Quotation; proje
       <p className="text-sm">Tilausluonnos luodaan hyväksytystä tarjouksesta asiakashinnoin. Luonnostilaus on sallittu myös silloin, kun tuotanto on estetty; vahvistus tehdään Tilaukset-näkymässä.</p>
       <label className="block text-xs">Asiakas<input aria-label="Tilauksen asiakas" className={inp} value={cust} onChange={(e) => setCust(e.target.value)} /></label>
       <label className="block text-xs">Toimitusosoite<input aria-label="Tilauksen toimitusosoite" className={inp} value={addr} onChange={(e) => setAddr(e.target.value)} /></label>
-      <label className="block text-xs">Huomiot<textarea aria-label="Tilauksen huomiot" className={inp} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+      <label className="block text-xs">Huomiot asiakkaalle (näkyy asiakkaalle)<textarea aria-label="Tilauksen huomiot" className={inp} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+      <label className="block text-xs">Sisäiset huomiot (vain valmistaja)<textarea aria-label="Tilauksen sisäiset huomiot" className={inp} rows={2} value={internalNotes} onChange={(e) => setInternalNotes(e.target.value)} /></label>
       {err && <p role="alert" className="text-sm text-red-800">{err}</p>}
       <button data-testid="order-create-confirm" className="bg-emerald-700 text-white rounded px-3 py-1 text-sm" onClick={() => {
-        createOrder(projectId, q.id, { ...(addr.trim() ? { delivery_address: { osoite: addr.trim() } } : {}), ...(cust.trim() ? { customer_name: cust.trim() } : {}), ...(notes.trim() ? { notes: notes.trim() } : {}) })
+        createOrder(projectId, q.id, { ...(addr.trim() ? { delivery_address: { osoite: addr.trim() } } : {}), ...(cust.trim() ? { customer_name: cust.trim() } : {}), ...(notes.trim() ? { customer_notes: notes.trim() } : {}), ...(internalNotes.trim() ? { internal_notes: internalNotes.trim() } : {}) })
           .then((o) => onCreated(o.number)).catch((e) => setErr(e instanceof ApiError ? e.message : "Tilauksen luonti epäonnistui"));
       }}>Luo tilaus</button>
     </Modal>
@@ -138,9 +150,15 @@ export default function Quotations() {
   const [orderFor, setOrderFor] = useState<Quotation | null>(null);
   const [orderNote, setOrderNote] = useState<string | null>(null);
   const [pageLimit, setPageLimit] = useState(PAGE_SIZE);
+  const [shares, setShares] = useState<Share[]>([]);
+  const [recipientFor, setRecipientFor] = useState<{ q: Quotation; ids: string[] } | null>(null);
+  const [recipientPick, setRecipientPick] = useState("");
   const [total, setTotal] = useState<number | null>(null);
   const effVariant: QuotationVariant = role === "viewer" ? "customer" : variant;
   const canCreate = role !== "viewer" && !mock;
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- jaot haetaan projektin vaihtuessa (vastaanottajan valinta)
+  useEffect(() => { if (projectId && !mock && role !== "viewer") listShares(projectId).then(setShares).catch(() => setShares([])); else setShares([]); }, [projectId, mock, role]);
 
   const load = useCallback(async (keep?: string) => {
     if (!projectId) return;
@@ -164,10 +182,11 @@ export default function Quotations() {
   };
   const pick = (id: string) => guard(async () => { const q = await backend.getQuotation(projectId!, id, effVariant); setSelId(q.id); setSel(q); });
   const create = (b: QuotationCreateBody) => guard(async () => { const q = await backend.createQuotation(projectId!, b); setCreating(false); return q; });
-  const act = (q: Quotation, a: QuotationAction, ack = false) => guard(async () => {
+  const act = (q: Quotation, a: QuotationAction, ack = false, customerOrgId?: string) => guard(async () => {
     try {
-      return await backend.quotationAction(projectId!, q.id, a, a === "accept" && ack ? { acknowledgeExamplePrices: true } : undefined);
+      return await backend.quotationAction(projectId!, q.id, a, { ...(a === "accept" && ack ? { acknowledgeExamplePrices: true } : {}), ...(customerOrgId ? { customerOrgId } : {}) });
     } catch (e) {
+      if (a === "send" && e instanceof ApiError && e.code === "CUSTOMER_REQUIRED") { setRecipientPick(""); setRecipientFor({ q, ids: customerOrgIds(e.detail) }); return; }
       if (a === "accept" && !ack && e instanceof ApiError && e.code === "EXAMPLE_PRICES") { askExample(q); return; }
       throw e;
     }
@@ -235,8 +254,18 @@ export default function Quotations() {
       </div>
       <div className="p-3 space-y-3 min-w-0">
         {orderNote && <Notice testId="order-created">{orderNote}</Notice>}
+        {recipientFor && (
+          <Modal title="Valitse tarjouksen vastaanottaja" onClose={() => setRecipientFor(null)} testId="recipient-dialog">
+            <p className="text-sm">Projekti on jaettu usealle asiakasorganisaatiolle. Valitse, kenelle tarjous osoitetaan (422 CUSTOMER_REQUIRED). Vain valittu asiakas näkee tarjouksen portaalissa.</p>
+            <select aria-label="Vastaanottaja" data-testid="recipient-select" className="border rounded px-1 py-0.5 text-sm w-full" value={recipientPick} onChange={(e) => setRecipientPick(e.target.value)}>
+              <option value="">(valitse)</option>
+              {recipientFor.ids.map((id) => { const sh = shares.find((x) => x.customer_org_id === id); return <option key={id} value={id}>{sh?.customer_organization ?? id}{sh?.customer_email_unverified_notice ? ` – ${sh.customer_email_unverified_notice}` : ""}</option>; })}
+            </select>
+            <button data-testid="recipient-confirm" disabled={!recipientPick} className="bg-emerald-700 text-white rounded px-3 py-1 text-sm disabled:opacity-40"
+              onClick={() => { const r = recipientFor; setRecipientFor(null); void act(r.q, "send", false, recipientPick); }}>Lähetä valitulle</button>
+          </Modal>)}
         {orderFor && <OrderDialog q={orderFor} projectId={projectId} onClose={() => setOrderFor(null)} onCreated={(n) => { setOrderFor(null); setOrderNote(`Tilausluonnos ${n} luotu. Vahvista se Tilaukset-näkymässä.`); }} />}
-        {creating && <CreateForm busy={busy} onCreate={(b) => void create(b)} onCancel={() => setCreating(false)} />}
+        {creating && <CreateForm shares={shares} busy={busy} onCreate={(b) => void create(b)} onCancel={() => setCreating(false)} />}
         {!creating && !sel && <p className="text-sm text-slate-500">Valitse tarjous listasta{canCreate ? " tai luo uusi" : ""}.</p>}
         {sel && (() => {
           const d = sel.data;

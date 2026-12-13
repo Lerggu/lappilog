@@ -66,6 +66,10 @@ const TONES: Record<string, string> = {
 export const Badge = ({ status, label, testId }: { status: string; label: string; testId?: string }) =>
   <span data-testid={testId} data-status={status} className={`text-xs rounded px-1.5 py-0.5 ${TONES[status] ?? "bg-slate-200"}`}>{label}</span>;
 
+/** SEC-035: kutsulla luodun tilin sähköpostia ei ole varmennettu. */
+export const UnverifiedMark = ({ text = "Sähköpostia ei vahvistettu" }: { text?: string }) =>
+  <span data-testid="email-unverified" className="ml-1 text-[10px] rounded px-1 py-px bg-orange-100 text-orange-900 border border-orange-300 whitespace-nowrap">{text}</span>;
+
 export const inp = "border rounded px-1.5 py-0.5 text-sm w-full";
 export const btn = "border rounded px-2 py-0.5 text-sm disabled:opacity-40";
 export const btnPrimary = "bg-emerald-700 text-white rounded px-3 py-1 text-sm disabled:opacity-40";

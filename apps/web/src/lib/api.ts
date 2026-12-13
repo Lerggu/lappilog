@@ -95,7 +95,7 @@ export interface Backend {
   createQuotation(id: string, body: QuotationCreateBody): Promise<Quotation>;
   getQuotation(id: string, qid: string, variant?: QuotationVariant): Promise<Quotation>;
   patchQuotation(id: string, qid: string, body: QuotationPatchBody): Promise<Quotation>;
-  quotationAction(id: string, qid: string, action: QuotationAction, opts?: { note?: string; acknowledgeExamplePrices?: boolean }): Promise<Quotation>;
+  quotationAction(id: string, qid: string, action: QuotationAction, opts?: { note?: string; acknowledgeExamplePrices?: boolean; customerOrgId?: string }): Promise<Quotation>;
   quotationPdfUrl(id: string, qid: string, variant: QuotationVariant): string;
   exportUrl(id: string, kind: ExportKind): string;
 }
@@ -144,7 +144,8 @@ export const realBackend: Backend = {
     const body: Record<string, unknown> = {};
     if (opts?.note) body.note = opts.note;
     if (action === "accept" && opts?.acknowledgeExamplePrices) body.acknowledge_example_prices = true;
-    return request("POST", `${P(id)}/quotations/${encodeURIComponent(qid)}/${action}`, action === "accept" || action === "reject" || opts?.note ? body : undefined);
+    if (action === "send" && opts?.customerOrgId) body.customer_org_id = opts.customerOrgId;
+    return request("POST", `${P(id)}/quotations/${encodeURIComponent(qid)}/${action}`, action === "accept" || action === "reject" || opts?.note || Object.keys(body).length ? body : undefined);
   },
   quotationPdfUrl: (id, qid, variant) => `${API_URL}${P(id)}/quotations/${encodeURIComponent(qid)}/pdf?variant=${variant}`,
   exportUrl: (id, kind) => `${API_URL}${P(id)}/export/${kind}`,

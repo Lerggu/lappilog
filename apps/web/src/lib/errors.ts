@@ -12,6 +12,8 @@ export function validationLines(detail: unknown, max = 4): string[] {
   });
 }
 
+const isClear = (m: string) => !!m && !m.startsWith("Palvelinvirhe");
+
 export function formatApiError(status: number, code: string, message: string, detail?: unknown): string {
   switch (code) {
     case "STALE":
@@ -19,17 +21,18 @@ export function formatApiError(status: number, code: string, message: string, de
     case "BUSY":
       return "Palvelin on kiireinen (raskas laskenta käynnissä). Yritä hetken kuluttua uudelleen.";
     case "INVALID_STATE":
-      return `Toiminto ei ole sallittu tarjouksen nykyisessä tilassa.${message && !message.startsWith("Palvelinvirhe") ? " " + message : ""}`;
+      return `Toiminto ei ole sallittu kohteen nykyisessä tilassa.${message && !message.startsWith("Palvelinvirhe") ? " " + message : ""}`;
     case "EXAMPLE_PRICES":
       return "Tarjous sisältää esimerkkihintoja – ei sitova. Hyväksyntä vaatii erillisen vahvistuksen.";
     case "LIMIT":
+      if (isClear(message) && message.length > 10) return `Raja saavutettu: ${message}`;
       return "Raja saavutettu: projektissa voi olla enintään 200 tarjousta. Poista tai korvaa vanhoja tarjouksia ennen uuden luontia.";
     case "EXPIRED":
       return "Tarjous on vanhentunut (voimassaolo päättynyt). Luo uusi tarjous tai uusi revisio.";
     case "PAYLOAD_TOO_LARGE":
       return "Lähetetty aineisto on liian suuri (413). Pienennä pyyntöä.";
     case "RATE_LIMITED":
-      return `Liian monta pyyntöä lyhyessä ajassa (429). Odota hetki ja yritä uudelleen.`;
+      return `Liian monta pyyntöä lyhyessä ajassa (429). Odota hetki ja yritä uudelleen.${isClear(message) && message.length > 10 ? " " + message : ""}`;
     case "AI_QUOTA_EXCEEDED":
       return "AI-kiintiö on käytetty (429). Yritä myöhemmin uudelleen.";
     case "INVITATION_NOT_FOUND":
@@ -40,8 +43,22 @@ export function formatApiError(status: number, code: string, message: string, de
       return "Kutsu on jo käytetty. Kirjaudu sisään tunnuksillasi.";
     case "INVITATION_REVOKED":
       return "Kutsu on peruttu. Pyydä kutsujaa luomaan uusi kutsu.";
-    case "EMAIL_IN_USE":
-      return "Tällä sähköpostiosoitteella on jo tili, joten kutsua ei voi hyväksyä. Kirjaudu olemassa olevalla tilillä tai ota yhteys kutsujaan.";
+    case "INVITATION_CANNOT_ACCEPT":
+      return "Kutsua ei voi hyväksyä näillä tiedoilla. Jos osoitteella on jo tili, anna sen nykyinen salasana; muuten pyydä kutsujaa luomaan uusi kutsu.";
+    case "ACCOUNT_IN_ORGANIZATION":
+      return "Tämä tili kuuluu jo organisaatioon, joten kutsua ei voi liittää siihen. Käytä toista sähköpostiosoitetta tai pyydä kutsujaa korjaamaan kutsu.";
+    case "ACCEPT_CONFLICT":
+      return "Kutsun hyväksyntä osui samaan aikaan toisen hyväksynnän kanssa. Yritä hetken kuluttua uudelleen.";
+    case "CUSTOMER_REQUIRED":
+      return "Projekti on jaettu usealle asiakasorganisaatiolle. Valitse vastaanottaja.";
+    case "NOT_IMPLEMENTED":
+      return "Konekohtaista vientiä ei ole vielä toteutettu: koneen rajapintaa ei ole varmistettu, eikä adapteria ole.";
+    case "RELEASE_BLOCKED":
+      return "Vapautusportti on kiinni. Katso syyt luettelosta; porttia ei voi ohittaa.";
+    case "INSUFFICIENT_STOCK":
+      return "Varastossa ei ole riittävästi vapaata saldoa.";
+    case "NOT_DELIVERED":
+      return "Reklamaation voi tehdä vasta, kun tilaus tai jokin sen toimitus on lähetetty tai toimitettu.";
     case "INVITE_LOCKED":
       return "Liian monta virheellistä yritystä. Kutsun hyväksyntä on lukittu hetkeksi (noin 15 min); yritä myöhemmin uudelleen.";
     case "NO_AGREEMENT":

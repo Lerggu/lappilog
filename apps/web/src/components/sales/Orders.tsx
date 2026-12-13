@@ -10,7 +10,8 @@ import {
 } from "@/lib/salesLogic";
 import { fmtCents } from "@/lib/quotations";
 import type { Order, OrderStatus, OrgInfo, PurchaseOrder, Shipment } from "@/types";
-import { Badge, ErrorLine, Field, Modal, Notice, Pager, btn, btnPrimary, errMsg, inp, usePaged } from "./common";
+import { PortalClaimForm } from "../production/Claims";
+import { Badge, UnverifiedMark, ErrorLine, Field, Modal, Notice, Pager, btn, btnPrimary, errMsg, inp, usePaged } from "./common";
 
 const FILTERS: [string, string][] = [["", "Kaikki"], ["draft", "Luonnokset"], ["confirmed", "Vahvistetut"], ["in_production", "Tuotannossa"], ["delivered", "Toimitetut"], ["completed", "Valmiit"], ["cancelled", "Perutut"]];
 
@@ -140,14 +141,15 @@ function OrderDetail({ id, org, onChanged }: { id: string; org: OrgInfo; onChang
       </div>
       {o.contains_example_prices && <div className="border-2 border-red-600 text-red-700 font-bold rounded px-2 py-1 text-sm uppercase" data-testid="order-example-stamp">{o.example_price_notice ?? "ESIMERKKIHINTA – EI SITOVA"}</div>}
       <dl className="grid grid-cols-[9rem_1fr] text-sm gap-y-0.5">
-        <dt className="text-slate-500">Asiakas</dt><dd>{o.customer_name ?? "–"}</dd>
+        <dt className="text-slate-500">Asiakas</dt><dd>{o.customer_name ?? "–"}{o.customer_email_unverified_notice && <UnverifiedMark text={o.customer_email_unverified_notice} />}</dd>
         <dt className="text-slate-500">Toimitusosoite</dt><dd>{addressText(o.delivery_address)}</dd>
         <dt className="text-slate-500">Veroton</dt><dd data-testid="order-net">{fmtCents(o.net_cents)}</dd>
         <dt className="text-slate-500">ALV</dt><dd>{fmtCents(o.vat_cents)}</dd>
         <dt className="text-slate-500">Yhteensä sis. ALV</dt><dd><b data-testid="order-gross">{fmtCents(o.gross_cents)}</b></dd>
         {o.commission_cents != null && <><dt className="text-slate-500">Provisio</dt><dd data-testid="order-commission">{fmtCents(o.commission_cents)} ({Number(o.commission_pct ?? 0)} %)</dd></>}
         {o.reseller && <><dt className="text-slate-500">Jälleenmyyjä</dt><dd>{o.reseller.name}</dd></>}
-        {o.notes && <><dt className="text-slate-500">Huomiot</dt><dd className="whitespace-pre-line">{o.notes}</dd></>}
+        {(o.customer_notes ?? o.notes) && <><dt className="text-slate-500">Huomiot asiakkaalle</dt><dd className="whitespace-pre-line" data-testid="order-customer-notes">{o.customer_notes ?? o.notes}</dd></>}
+        {staff && o.internal_notes && <><dt className="text-slate-500">Sisäiset huomiot</dt><dd className="whitespace-pre-line bg-amber-50 border border-amber-200 rounded px-1" data-testid="order-internal-notes">{o.internal_notes} <span className="text-[10px] text-amber-800">(vain valmistaja)</span></dd></>}
         {o.cancel_reason && <><dt className="text-slate-500">Peruutuksen syy</dt><dd>{o.cancel_reason}</dd></>}
         <dt className="text-slate-500">Luotu / vahvistettu</dt><dd>{fmtDateTime(o.created_at)} / {fmtDateTime(o.confirmed_at)}</dd>
       </dl>
@@ -159,6 +161,7 @@ function OrderDetail({ id, org, onChanged }: { id: string; org: OrgInfo; onChang
         <button key={a} data-testid={`order-${a}`} className={a === "cancel" ? `${btn} border-red-400 text-red-700` : btnPrimary} onClick={() => setAct(a)}>{ORDER_ACTION_FI[a]}</button>))}</div>}
       {staff && !owner && <p className="text-xs text-slate-500">Tilasiirrot vaativat omistajan roolin.</p>}
       <ShipmentsPanel order={o} canEdit={designer} reload={reload} />
+      {org.kind === "customer" && (o.status === "delivered" || o.status === "completed" || (o.shipments ?? []).some((s) => s.status === "dispatched" || s.status === "delivered")) && <PortalClaimForm order={o} />}
       {staff && <PurchasePanel order={o} owner={owner} designer={designer} reload={reload} />}
       <section className="space-y-1">
         <h4 className="font-medium text-sm">Tapahtumahistoria</h4>

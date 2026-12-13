@@ -1,29 +1,31 @@
 /** Vaiheen 3 tyypit (docs/API.md "Vaihe 3"). Raha kokonaislukusentteinä (*_cents). */
 export type OrgKind = "manufacturer" | "customer" | "reseller";
-export type MemberRole = "owner" | "designer" | "viewer" | "customer";
+export type MemberRole = "owner" | "designer" | "viewer" | "customer" | "production";
 
 export interface OrgInfo { id: string; name: string; kind: OrgKind; accepts_quote_requests: boolean; role: MemberRole }
 
 export type InviteStatus = "pending" | "accepted" | "expired" | "revoked";
 export interface Invitation {
-  id: string; purpose: "customer" | "reseller"; kind: "individual" | "organization"; email: string; name: string | null;
+  id: string; purpose: "customer" | "reseller" | "production"; kind: "individual" | "organization"; email: string; name: string | null;
   organization_name: string | null; project_id: string | null; customer_id: string | null; target_org_id: string | null;
   commission_pct: string | number | null; status: InviteStatus; expires_at: string; created_at: string;
   accepted_at: string | null; created_org_id: string | null;
+  account_email_verified?: boolean | null; email_unverified_notice?: string | null;
   /** vain luontivastauksessa */
   token?: string; link?: string;
 }
 export interface InviteCreateBody {
-  email: string; name?: string; purpose?: "customer" | "reseller"; kind?: "individual" | "organization"; organization_name?: string;
+  email: string; name?: string; purpose?: "customer" | "reseller" | "production"; kind?: "individual" | "organization"; organization_name?: string;
   project_id?: string; customer_id?: string; target_org_id?: string; commission_pct?: number; expires_days?: number;
 }
 export interface InvitePreview {
-  purpose: "customer" | "reseller"; kind: "individual" | "organization"; email: string; name: string | null;
+  purpose: "customer" | "reseller" | "production"; kind: "individual" | "organization"; email: string; name: string | null;
   organization_name: string | null; invited_by_organization: string | null; expires_at: string;
 }
 
-export interface Share { id: string; project_id: string; customer_org_id: string; customer_organization: string | null; role: string; created_at: string; revoked_at: string | null }
-export interface Comment { id: string; project_id: string; author_kind: "staff" | "customer"; author_name: string; author_organization: string | null; body: string; created_at: string }
+export interface Share { id: string; project_id: string; customer_org_id: string; customer_organization: string | null; role: string; created_at: string; revoked_at: string | null;
+  customer_email_verified?: boolean | null; customer_email_unverified_notice?: string | null }
+export interface Comment { id: string; project_id: string; author_kind: "staff" | "customer"; author_name: string; author_organization: string | null; body: string; created_at: string; customer_org_id?: string | null }
 
 export interface PortalProject {
   id: string; name: string; status: string; current_version: number; owner_organization: string | null;
@@ -37,6 +39,7 @@ export interface QuoteRequest {
   created_at: string; updated_at: string | null; closed_at: string | null; spec_hash?: string; quotation_id: string | null;
   requester_organization?: string | { id?: string; name?: string } | null; reseller?: { id: string; name: string } | null; assigned_to?: string | null;
   manufacturer?: { id: string; name: string } | null;
+  requester_email_verified?: boolean | null; requester_email_unverified_notice?: string | null;
   quotation?: { id: string; number: string | number; status: string; total_excl_vat_eur?: number | string; total_incl_vat_eur?: number | string; contains_example_prices?: boolean; valid_until?: string | null } | null;
 }
 export interface QuoteRequestBody { project_id: string; manufacturer_org_id?: string; message?: string; customer_id?: string }
@@ -53,7 +56,8 @@ export interface Blocker { code?: string; severity?: string; message?: string; e
 export interface Order {
   id: string; number: string; status: OrderStatus; status_label: string; project_id: string; quotation_id: string; quotation_number: string | null;
   version: number; currency: string; net_cents: number; vat_cents: number; gross_cents: number; contains_example_prices: boolean;
-  example_price_notice: string | null; customer_name: string | null; delivery_address: Record<string, unknown> | null; notes: string | null;
+  example_price_notice: string | null; customer_name: string | null; delivery_address: Record<string, unknown> | null; notes: string | null; customer_notes?: string | null; internal_notes?: string | null;
+  customer_email_verified?: boolean | null; customer_email_unverified_notice?: string | null; customer_org_id?: string | null;
   created_at: string; updated_at: string | null; confirmed_at: string | null; cancel_reason: string | null;
   shipments?: Shipment[]; events?: OrderEvent[];
   commission_pct?: string | number | null; commission_cents?: number | null;

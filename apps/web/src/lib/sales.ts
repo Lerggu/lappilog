@@ -9,17 +9,17 @@ import type {
 export const PAGE = 50;
 export interface Paged<T> { items: T[]; total: number | null }
 
-function qs(o: Record<string, string | number | undefined | null>): string {
+export function qs(o: Record<string, string | number | undefined | null>): string {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
   const s = p.toString();
   return s ? `?${s}` : "";
 }
-async function list<T>(path: string, params: Record<string, string | number | undefined | null> = {}, offset = 0, limit = PAGE): Promise<Paged<T>> {
+export async function list<T>(path: string, params: Record<string, string | number | undefined | null> = {}, offset = 0, limit = PAGE): Promise<Paged<T>> {
   const { data, total } = await requestFull<T[]>("GET", `${path}${qs({ ...params, limit, offset })}`);
   return { items: data, total };
 }
-const enc = encodeURIComponent;
+export const enc = encodeURIComponent;
 
 export const getOrg = () => request<OrgInfo>("GET", "/api/org");
 export const patchOrgSettings = (accepts_quote_requests: boolean) => request<OrgInfo>("PATCH", "/api/org/settings", { accepts_quote_requests });
@@ -40,8 +40,11 @@ export const acceptInvite = (token: string, password: string, display_name?: str
 export const listShares = (pid: string) => request<Share[]>("GET", `/api/projects/${enc(pid)}/shares`);
 export const createShare = (pid: string, customer_org_id: string) => request<Share>("POST", `/api/projects/${enc(pid)}/shares`, { customer_org_id });
 export const revokeShare = (pid: string, sid: string) => request<void>("DELETE", `/api/projects/${enc(pid)}/shares/${enc(sid)}`);
-export const listComments = (pid: string, portal: boolean, offset = 0) => list<Comment>(`/api/${portal ? "portal/" : ""}projects/${enc(pid)}/comments`, {}, offset);
-export const addComment = (pid: string, portal: boolean, body: string) => request<Comment>("POST", `/api/${portal ? "portal/" : ""}projects/${enc(pid)}/comments`, { body });
+export const listComments = (pid: string, portal: boolean, offset = 0, customerOrgId?: string) =>
+  list<Comment>(`/api/${portal ? "portal/" : ""}projects/${enc(pid)}/comments`, portal ? {} : { customer_org_id: customerOrgId }, offset);
+/** Henkilökunta: customer_org_id = ketju (pakollinen, kun projekti on jaettu usealle; muuten 422 CUSTOMER_REQUIRED). */
+export const addComment = (pid: string, portal: boolean, body: string, customerOrgId?: string) =>
+  request<Comment>("POST", `/api/${portal ? "portal/" : ""}projects/${enc(pid)}/comments`, { body, ...(!portal && customerOrgId ? { customer_org_id: customerOrgId } : {}) });
 
 // portaali
 export const listPortalProjects = (offset = 0) => list<PortalProject>("/api/portal/projects", {}, offset);

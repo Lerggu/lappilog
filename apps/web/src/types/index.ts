@@ -170,9 +170,12 @@ export interface QuotationCreateBody {
   customer_name?: string; notes?: string; internal_notes?: string; valid_days?: number; terms?: string;
   delivery_scope?: DeliveryScope; vat_pct?: number | string; margin_pct?: number | string;
   manual_lines?: ManualLineInput[]; supersedes_id?: string;
+  /** Vastaanottaja (projektin aktiivinen jako); usean jaon projektilla pakollinen viimeistään lähetyksessä. */
+  customer_org_id?: string;
 }
 export interface QuotationPatchBody extends Omit<QuotationCreateBody, "valid_days" | "supersedes_id"> {
   valid_days?: number; line_margins?: Record<string, number | string | null>;
 }
 
 export * from "./sales";
+export * from "./production";

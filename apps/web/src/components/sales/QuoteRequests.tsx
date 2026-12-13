@@ -7,7 +7,7 @@ import {
 import { QR_CLOSED_FI, QR_STATUS_FI, fmtDateTime, requestActions, type Surface } from "@/lib/salesLogic";
 import { fmtEurAny } from "@/lib/quotations";
 import type { Customer, ManufacturerRef, OrgInfo, QuoteRequest, QuoteRequestStatus } from "@/types";
-import { Badge, ErrorLine, Field, Modal, Notice, Pager, btn, btnPrimary, errMsg, inp, usePaged } from "./common";
+import { Badge, UnverifiedMark, ErrorLine, Field, Modal, Notice, Pager, btn, btnPrimary, errMsg, inp, usePaged } from "./common";
 import { PortalProject } from "./Portal";
 
 const FILTERS: [string, string][] = [["", "Kaikki"], ["new", "Uudet"], ["in_progress", "Käsittelyssä"], ["quoted", "Tarjottu"], ["closed", "Suljetut"]];
@@ -116,7 +116,7 @@ export default function QuoteRequests({ org, surface, onOpenProject }: { org: Or
               <tr className="border-b align-top" data-testid="qr-row" data-status={r.status}>
                 <td className="pr-2 font-medium">{r.number}</td>
                 <td className="pr-2">{r.project_name ?? "–"}{r.version != null && <span className="text-xs text-slate-500"> v{r.version}</span>}{r.message && <div className="text-xs text-slate-600 whitespace-pre-line">{r.message}</div>}</td>
-                <td className="pr-2">{staff ? <>{requesterName(r.requester_organization)}{r.reseller && <div className="text-xs text-slate-500">jälleenmyyjä {r.reseller.name}</div>}</> : r.manufacturer?.name ?? "–"}</td>
+                <td className="pr-2">{staff ? <>{requesterName(r.requester_organization)}{r.requester_email_unverified_notice && <UnverifiedMark text={r.requester_email_unverified_notice} />}{r.reseller && <div className="text-xs text-slate-500">jälleenmyyjä {r.reseller.name}</div>}</> : r.manufacturer?.name ?? "–"}</td>
                 <td className="pr-2">{r.customer_name ?? "–"}</td>
                 <td className="pr-2"><Badge status={r.status} label={QR_STATUS_FI[r.status as QuoteRequestStatus] ?? r.status_label} testId="qr-status" />
                   {r.closed_reason && <div className="text-xs text-slate-500">{QR_CLOSED_FI[r.closed_reason] ?? r.closed_reason}</div>}

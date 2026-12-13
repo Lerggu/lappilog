@@ -10,6 +10,8 @@ export default defineConfig({
     baseURL: process.env.E2E_WEB_URL ?? "http://localhost:3000",
     viewport: { width: 1600, height: 950 },
     acceptDownloads: true,
+    actionTimeout: 20_000,
+    navigationTimeout: 30_000,
     launchOptions: {
       executablePath: process.env.E2E_CHROME_PATH ?? "/usr/bin/google-chrome",
       args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],

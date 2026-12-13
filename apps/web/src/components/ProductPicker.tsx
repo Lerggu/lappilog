@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useComponents } from "@/lib/componentData";
 import {
-  CATEGORY_LABEL, ROOF_TYPE_LABEL, STATUS_HINT, STATUS_LABEL, keyDims, priceLabel, statusKind,
+  CATEGORY_LABEL, ROOF_TYPE_LABEL, fieldsMissingText, STATUS_HINT, STATUS_LABEL, keyDims, priceLabel, statusKind,
   type ComponentCategory, type ComponentItem, type ComponentQuery,
 } from "@/lib/components";
 
@@ -22,6 +22,7 @@ export function ProductSummary({ item, compact }: { item: ComponentItem; compact
       <div className="text-xs text-slate-600 break-words">{keyDims(item)}</div>
       <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs">
         <StatusBadge status={item.status} />
+        {fieldsMissingText(item) && <span data-testid="fields-missing" className="text-[10px] rounded px-1 py-px bg-orange-100 text-orange-900 border border-orange-300" title="Status ei kata puuttuvia kenttiä">{fieldsMissingText(item)}</span>}
         <span className={item.price_eur == null ? "text-amber-800" : "text-slate-700"} data-testid="price">{priceLabel(item)}</span>
         {item.source ? <a href={item.source} target="_blank" rel="noopener noreferrer" className="underline text-sky-800">lähde</a> : <span className="text-slate-500">lähde puuttuu</span>}
         {!compact && item.price_status && item.price_eur != null && <span className="text-[10px] text-slate-400" title={item.price_status}>(vähittäishinta, ei tarjous)</span>}

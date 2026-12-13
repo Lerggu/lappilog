@@ -28,7 +28,7 @@ export default function InvitePage() {
     setErr(null); setBusy(true);
     acceptInvite(token, pw, name.trim() || undefined)
       .then((r) => { setToken(r.token); router.push("/"); })
-      .catch((e) => { setErr(errMsg(e)); if (e instanceof ApiError && ["INVITATION_USED", "INVITATION_EXPIRED", "INVITATION_REVOKED", "INVITATION_NOT_FOUND"].includes(e.code)) setFatal(e.message); })
+      .catch((e) => { setErr(errMsg(e)); if (e instanceof ApiError && ["INVITATION_USED", "INVITATION_EXPIRED", "INVITATION_REVOKED", "INVITATION_NOT_FOUND", "INVITATION_CANNOT_ACCEPT", "ACCOUNT_IN_ORGANIZATION"].includes(e.code)) setFatal(e.message); })
       .finally(() => setBusy(false));
   };
   return (
@@ -40,13 +40,16 @@ export default function InvitePage() {
         {!fatal && pv && (
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
             <p className="text-sm" data-testid="invite-preview">
-              {pv.invited_by_organization ?? "Valmistaja"} kutsuu sinut {pv.purpose === "reseller" ? "jälleenmyyjäksi" : "asiakasportaaliin"}
+              {pv.invited_by_organization ?? "Valmistaja"} kutsuu sinut {pv.purpose === "reseller" ? "jälleenmyyjäksi" : pv.purpose === "production" ? "tuotantokäyttäjäksi" : "asiakasportaaliin"}
               {pv.organization_name ? ` (${pv.organization_name})` : ""}.<br />
               Sähköposti: <b>{pv.email}</b><br /><span className="text-xs text-slate-500">Kutsu voimassa {fmtDateTime(pv.expires_at)} asti.</span>
             </p>
             <label className="block text-xs">Nimi<input aria-label="Nimi" className={inp} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>
+            <p className="text-xs text-slate-600 bg-slate-50 border rounded px-2 py-1" data-testid="invite-existing-hint">
+              Jos tällä sähköpostiosoitteella on jo tili, anna <b>tilin nykyinen salasana</b>. Silloin uutta tiliä ei luoda, vaan kutsu liitetään tiliisi (vain jos tili ei vielä kuulu mihinkään organisaatioon). Muuten valitse uusi salasana.
+            </p>
             <label className="block text-xs">Salasana (vähintään {MIN_PASSWORD} merkkiä)<input aria-label="Salasana" type="password" className={inp} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></label>
-            <label className="block text-xs">Salasana uudelleen<input aria-label="Salasana uudelleen" type="password" className={inp} value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></label>
+            <label className="block text-xs">Salasana uudelleen (uusi tili) / sama salasana (olemassa oleva tili)<input aria-label="Salasana uudelleen" type="password" className={inp} value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></label>
             <ErrorLine msg={err} />
             <button data-testid="invite-accept" disabled={busy} className="w-full bg-emerald-700 text-white rounded py-1.5 disabled:opacity-50">Hyväksy kutsu ja kirjaudu</button>
           </form>)}

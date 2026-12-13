@@ -52,6 +52,7 @@ test("vaihe 3: kutsu → asiakas → tarjouspyyntö → tarjous → hyväksyntä
   const path = new URL(link).pathname;
   await page.goto(path);
   await expect(page.getByTestId("invite-preview")).toContainText(email);
+  await expect(page.getByTestId("invite-existing-hint")).toContainText("nykyinen salasana");
   await shot(page, "03-kutsusivu.png");
   await page.getByLabel("Salasana", { exact: true }).fill("lyhyt");
   await page.getByLabel("Salasana uudelleen").fill("lyhyt");
@@ -94,6 +95,7 @@ test("vaihe 3: kutsu → asiakas → tarjouspyyntö → tarjous → hyväksyntä
   await page.getByTestId("qr-filter-new").click();
   const row = page.getByTestId("qr-row").filter({ hasText: "Haluaisin tarjouksen" }).first();
   await expect(row).toBeVisible();
+  await expect(row.getByTestId("email-unverified")).toContainText("Sähköpostia ei vahvistettu");
   await shot(page, "08-tarjouspyyntojono.png");
   await row.getByTestId("qr-start").click();
   await page.getByTestId("qr-filter-in_progress").click();
@@ -102,6 +104,9 @@ test("vaihe 3: kutsu → asiakas → tarjouspyyntö → tarjous → hyväksyntä
   await row2.getByTestId("qr-open-project").click();
   await expect(page.getByTestId("quotations-view")).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("quotation-new").click();
+  // BUG-023: vastaanottajan valinta näkyy, kun projekti on jaettu (yksi jako → oletus)
+  await expect(page.getByTestId("quotation-recipient")).toBeVisible();
+  await expect(page.getByTestId("quotation-recipient").locator("option").first()).toContainText("projektin ainoa jako");
   await page.getByLabel("Asiakkaan nimi").fill("Matti Mökkeilijä");
   await page.getByTestId("quotation-create").click();
   await expect(page.getByTestId("quotation-status")).toContainText("Luonnos", { timeout: 30_000 });
@@ -138,6 +143,11 @@ test("vaihe 3: kutsu → asiakas → tarjouspyyntö → tarjous → hyväksyntä
 
   // 7. Valmistaja luo tilauksen, vahvistus → PRODUCTION_BLOCKED
   await login(page, "demo@lappilog.local", "demo");
+  // SEC-035: kutsulla luotu tili on vahvistamaton → merkintä kutsulistassa
+  await nav(page, "customers");
+  await page.getByTestId("inv-filter-accepted").click();
+  await expect(page.getByTestId("invite-row").filter({ hasText: email }).getByTestId("email-unverified")).toContainText("Sähköpostia ei vahvistettu");
+  await shot(page, "12b-kutsulista-vahvistamaton.png");
   await nav(page, "requests");
   await page.getByTestId("qr-filter-closed").click();
   await expect(page.getByTestId("qr-row").filter({ hasText: "Haluaisin tarjouksen" }).first().getByTestId("qr-status")).toHaveText("Suljettu");
@@ -148,11 +158,15 @@ test("vaihe 3: kutsu → asiakas → tarjouspyyntö → tarjous → hyväksyntä
   await accepted.click();
   await page.getByTestId("order-create").click();
   await page.getByLabel("Tilauksen toimitusosoite").fill("Mökkitie 1, 96100 Rovaniemi");
+  await page.getByLabel("Tilauksen huomiot").fill("Toimitus ennen juhannusta.");
+  await page.getByLabel("Tilauksen sisäiset huomiot").fill("Asiakas hintatietoinen.");
   await page.getByTestId("order-create-confirm").click();
   await expect(page.getByTestId("order-created")).toContainText("TLK-");
   await nav(page, "orders");
   await expect(page.getByTestId("order-detail")).toHaveAttribute("data-status", "draft", { timeout: 15_000 });
   await expect(page.getByTestId("production-blocked")).toBeVisible();
+  await expect(page.getByTestId("order-customer-notes")).toContainText("juhannusta");
+  await expect(page.getByTestId("order-internal-notes")).toContainText("hintatietoinen");
   await shot(page, "13-tilaus-luonnos.png");
   await page.getByTestId("order-confirm").click();
   const ackO = page.getByTestId("order-ack");
@@ -180,6 +194,7 @@ test("vaihe 3: kutsu → asiakas → tarjouspyyntö → tarjous → hyväksyntä
   await nav(page, "requests");
   await expect(page.getByTestId("qr-row").first()).toBeVisible();
   await shot(page, "16-portaali-pyynnot.png");
+  await expect(page.getByTestId("email-unverified")).toHaveCount(0); // asiakas ei näe omaa merkintäänsä
   expect(errors).toEqual([]);
 });
 

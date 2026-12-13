@@ -15,6 +15,8 @@ export interface ComponentItem {
   source?: string | null; status?: string | null; price_eur?: number | null; price_status?: string | null; price_unit?: string | null;
   type?: string | null; use?: string | null; checked?: string | null;
   colors?: RoofColor[];
+  /** BUG-031: status ei kata näitä puuttuvia kenttiä. */
+  fields_missing?: string[];
   [k: string]: unknown;
 }
 export interface RoofColor { code: string; name?: string | null; hex?: string | null; hex_status?: string | null; color_family?: string | null }
@@ -236,4 +238,10 @@ export function buildTemplateParams(params: TemplateParam[], values: Record<stri
 }
 export function defaultTemplateValues(t: TemplateInfo): Record<string, string | number> {
   return Object.fromEntries(t.params.map((p) => [p.name, p.default]));
+}
+
+/** Puuttuvien kenttien teksti (BUG-031): status ei kata näitä. Tyhjä lista → null. */
+export function fieldsMissingText(item: Pick<ComponentItem, "fields_missing">): string | null {
+  const f = item.fields_missing;
+  return Array.isArray(f) && f.length ? `Puuttuu: ${f.join(", ")}` : null;
 }
