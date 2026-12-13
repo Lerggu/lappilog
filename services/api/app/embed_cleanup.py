@@ -1,4 +1,4 @@
-"""Siivoaa vanhentuneet upotussessiot ja niiden luonnosprojektit sekä anonymisoi säilytysajan ylittäneet liidit:
+"""Siivoaa vanhentuneet upotus- ja konfiguraattorisessiot ja niiden luonnosprojektit, vanhentuneet jaetut linkit sekä anonymisoi säilytysajan ylittäneet liidit:
 `python -m app.embed_cleanup` (ajastettu Container Apps Job, infra/apps.bicep; BUG-051, SEC-049).
 
 Ajaa erissä kunnes ei ole enää poistettavaa (tai erämääräkatto täyttyy), joten kertymä ei jää jälkeen.
@@ -6,6 +6,7 @@ Ajaa erissä kunnes ei ole enää poistettavaa (tai erämääräkatto täyttyy),
 from __future__ import annotations
 
 from .db import SessionLocal
+from .services.configurator import purge_expired_shares
 from .services.embed import purge_expired, purge_leads
 
 MAX_BATCHES = 200       # turvaraja: enintään 200 x 500 riviä / ajo
@@ -30,7 +31,14 @@ def main() -> int:
     db = SessionLocal()
     try:
         sessions, leads = run(db)
-        print(f"Poistettu {sessions} vanhentunutta upotussessiota; anonymisoitu {leads} liidiä (säilytysaika).")
+        shares = 0
+        for _ in range(MAX_BATCHES):
+            n = purge_expired_shares(db)
+            shares += n
+            if n == 0:
+                break
+        print(f"Poistettu {sessions} vanhentunutta upotus-/konfiguraattorisessiota; anonymisoitu {leads} liidiä (säilytysaika); "
+              f"poistettu {shares} vanhentunutta jaettua linkkiä.")
         return 0
     finally:
         db.close()

@@ -214,6 +214,7 @@ embed_lead_window = SlidingWindow()
 embed_api_window = SlidingWindow()
 embed_org_ip_window = SlidingWindow()
 embed_lead_day_window = SlidingWindow()
+configurator_share_window = SlidingWindow()
 
 
 def _check(window: SlidingWindow, key: str, lim: int, secs: int, message: str, code: str = "RATE_LIMITED") -> None:
@@ -264,6 +265,12 @@ def check_embed_lead_day_rate(org_id: str, ip: str) -> None:
            code="EMBED_LIMIT")
 
 
+def check_configurator_share_rate(ip: str) -> None:
+    lim = get_settings().CONFIGURATOR_SHARES_PER_HOUR_PER_IP
+    _check(configurator_share_window, "cs:" + ip, lim, 3600, f"Jaettavia linkkejä voi luoda enintään {lim} tunnissa.",
+           code="EMBED_LIMIT")
+
+
 def reset_all() -> None:
     """Testeille: tyhjentää rajoittimien tilan."""
     login_limiter.reset()
@@ -279,3 +286,4 @@ def reset_all() -> None:
     embed_api_window.clear()
     embed_org_ip_window.clear()
     embed_lead_day_window.clear()
+    configurator_share_window.clear()

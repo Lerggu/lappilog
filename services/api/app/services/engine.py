@@ -155,11 +155,14 @@ def cutting_params(overrides: Optional[dict] = None) -> CuttingParams:
 
 
 def materials_for(spec: BuildingSpec, model: GeneratedModel, price: dict, *, params: Optional[CuttingParams] = None,
-                  extras: Optional[dict] = None) -> dict[str, Any]:
-    """Katkaisusuunnitelma + kustannukset + materiaalitase. Palauttaa JSON-valmiin dictin."""
+                  extras: Optional[dict] = None, time_limit_s: Optional[float] = None) -> dict[str, Any]:
+    """Katkaisusuunnitelma + kustannukset + materiaalitase. Palauttaa JSON-valmiin dictin.
+    `time_limit_s`: CP-SAT:n deterministinen aikaraja (oletus MATERIALS_TIME_LIMIT_S); konfiguraattorin hinta-arvio käyttää
+    lyhyempää rajaa nopeuden vuoksi (sama syöte → sama tulos; avaimessa mukana)."""
     params = params or CuttingParams()
     lib = library(spec.manufacturer)
-    key = (model.spec_hash, params.model_dump_json(), _hash(price), _hash(extras or {}))
+    tl = get_settings().MATERIALS_TIME_LIMIT_S if time_limit_s is None else time_limit_s
+    key = (model.spec_hash, params.model_dump_json(), _hash(price), _hash(extras or {}), tl)
     hit = _materials.get(key)
     if hit is not None:
         return hit
@@ -172,7 +175,7 @@ def materials_for(spec: BuildingSpec, model: GeneratedModel, price: dict, *, par
         if hit is not None:
             return hit
         plan = optimize_cutting(model.logs, lib, params, bar_price_eur=bp,
-                                time_limit_s=get_settings().MATERIALS_TIME_LIMIT_S)
+                                time_limit_s=tl)
     balance = material_balance(plan, model.logs, lib)
     cost_error = None
     try:

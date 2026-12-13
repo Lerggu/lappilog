@@ -1,0 +1,930 @@
+"""Kuluttajakonfiguraattori (docs/CONFIGURATOR.md): valinnat → determinististen validoitujen työkalukutsujen jono →
+sama tietomalli ja moottori kuin muualla → asiakashinta-arvio.
+
+Periaatteet:
+- Konfiguraatio (`config`) on pieni JSON: pohjamalli + sen parametrit + tuotevalinnat. Spesifikaatio rakennetaan AINA
+  samoilla neljällä työkalulla (CONFIGURATOR_TOOLS) `logengine.ops.apply_tool`-kutsuina; moottori ei saa uutta geometriaa
+  ohi. Sama konfiguraatio → sama speksi → sama hinta. Mitään `confirm_*`-argumenttia ei koskaan anneta (lukittuja
+  ominaisuuksia ei voi muuttaa; konfiguraattori ei käytä set_lock-työkalua).
+- Laskenta: `logengine`-kustannuslaskenta (`calculate_costs`) + `quotation_calc` (kate, ALV, pyöristys) = sama kuin
+  tarjouksessa. Vastaus on asiakastasoinen: ryhmäsummat, ei rivejä, aihiohintoja, katetta, yleiskuluja eikä sisäisiä
+  huomautuksia (D-011). Puuttuva hinta = `null` + `quote_only` ("tarjouksella"), ei nolla.
+- Välimuistit ovat prosessikohtaisia ja avaimena on sisältötiiviste (konfiguraatio / spec_hash + hinnaston tiiviste).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+import threading
+from collections import OrderedDict
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from typing import Any, Optional
+
+from logengine import ops, templates as tpl
+from logengine.components import components_of, find_component, is_verified
+from logengine.model import BuildingSpec, Floor, GeneratedModel, OpeningKind, WallKind
+from logengine.ops import ToolError
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ..ai import policy
+from ..config import get_settings
+from ..db.models import ConfiguratorShare, EmbedSession, OrgConfiguratorSettings, Organization, Project
+from ..errors import ApiError
+from ..ratelimit import too_many
+from . import embed as esvc
+from . import engine as eng
+from . import projects as svc
+from . import quotation_calc as qc
+from .audit import audit
+
+SESSION_PREFIX = "cs_"
+SESSION_HEADER = "X-Configurator-Session"
+MANUFACTURER = "vaara"
+DEFAULT_TEMPLATE = "vierasmaja"
+CANON_ID, CANON_NAME = "configurator", "Konfiguraattori"
+HISTORY_MAX = 20
+SHARE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"       # ei sekoitettavia merkkejä (i, l, o, 0, 1)
+SHARE_LEN = 12                                            # 31^12 ≈ 2^59
+CONFIGURATOR_TOOLS = frozenset({"create_from_template", "set_roof_material", "set_wall_finish", "set_opening_product"})
+assert CONFIGURATOR_TOOLS <= policy.DESIGN_TOOLS          # vain suunnittelutyökaluja; ei laskenta-, tarjous- eikä tuotantotyökaluja
+
+DELIVERY_LEVELS = ("log_package", "shell", "turnkey")
+LEVEL_INFO = {
+    "log_package": {"label": "Hirsipaketti",
+                    "includes": ["Hirsirunko (hirret, höyläys, katkaisu, työstöt)", "Ikkunat ja ovet", "Katto", "Valitut varusteet ja terassi"],
+                    "price_supported": True},
+    "shell": {"label": "Runkovalmis",
+              "includes": ["Hirsipaketti", "Asennus ja runkovaiheen työt"], "price_supported": False},
+    "turnkey": {"label": "Avaimet käteen",
+                "includes": ["Hirsipaketti", "Perustus, lattia, eristys, asennus ja viimeistely"], "price_supported": False},
+}
+GROUPS = (("log_frame", "Hirsirunko"), ("windows_doors", "Ikkunat ja ovet"), ("roof", "Katto"),
+          ("surface_treatment", "Pintakäsittely"), ("fixtures", "Varusteet ja terassi"), ("delivery", "Toimitus"))
+GROUP_LABEL = dict(GROUPS)
+SOURCE_GROUP = {
+    "raw_material": "log_frame", "planing": "log_frame", "cross_cutting": "log_frame", "cnc": "log_frame",
+    "floor": "log_frame", "foundation": "log_frame", "insulation": "log_frame",
+    "windows_doors": "windows_doors", "windows": "windows_doors", "doors": "windows_doors", "openings": "windows_doors",
+    "trims": "windows_doors", "roof": "roof", "roofing": "roof", "finishes": "surface_treatment",
+    "terrace": "fixtures", "chimney": "fixtures", "sauna": "fixtures", "accessories": "fixtures",
+    "hvac_electrical": "fixtures", "transport": "delivery", "packaging": "delivery", "labour": "delivery",
+}
+COMPONENT_GROUP = {"windows": "windows_doors", "doors": "windows_doors", "trims": "windows_doors", "roofing": "roof",
+                   "finishes": "surface_treatment", "chimneys": "fixtures", "sauna_heaters": "fixtures",
+                   "sauna_benches": "fixtures"}
+COMPONENT_LABEL = {"windows": "Ikkuna", "doors": "Ovi", "trims": "Vuorilauta", "roofing": "Kate",
+                   "finishes": "Kuullote", "chimneys": "Savupiippu", "sauna_heaters": "Kiuas", "sauna_benches": "Laude"}
+PARAM_STEP = {  # parametri → vaihe (UI-ryhmittely)
+    "width_mm": "size", "depth_mm": "size", "target_wall_height_mm": "size", "profile_id": "profile",
+    "roof_type": "roof", "roof_pitch_deg": "roof", "terrace_depth_mm": "extras", "heater_type": "extras"}
+CHOICE_LABELS = {"gable": "Harjakatto", "shed": "Pulpettikatto", "flat": "Tasakatto", "wood": "Puukiuas",
+                 "electric": "Sähkökiuas"}
+STEPS = [("template", "Pohjamalli"), ("size", "Mitat"), ("layout", "Tilat"), ("profile", "Hirsiprofiili"),
+         ("roof", "Katto"), ("windows_doors", "Ikkunat ja ovet"), ("surface_treatment", "Pintakäsittely"),
+         ("extras", "Lisävarusteet"), ("delivery", "Toimitussisältö")]
+
+DISCLAIMER_TEXT = {
+    "ESTIMATE_NOT_BINDING": {"fi": "Hinta on suuntaa-antava arvio eikä sitova tarjous. Lopullinen hinta ja toimitussisältö vahvistetaan tarjouksessa.",
+                             "en": "The price is an indicative estimate, not a binding offer. The final price and scope are confirmed in the quotation."},
+    "NOT_STRUCTURAL_APPROVAL": {"fi": "Konfiguraatio ei ole rakennesuunnittelijan hyväksymä eikä väitä määräystenmukaisuutta.",
+                                "en": "The configuration is not approved by a structural engineer and makes no claim of regulatory compliance."},
+    "EXAMPLE_PRICES": {"fi": "Hinnasto on esimerkkihinnasto, ei valmistajan vahvistettu hinnasto.",
+                       "en": "The price list is an example list, not a manufacturer-confirmed price list."},
+    "QUOTE_ONLY_ITEMS": {"fi": "Hintaan eivät sisälly tarjouksella hinnoiteltavat osat.",
+                         "en": "The price excludes items that are priced by quotation."},
+    "VAT_PROVISIONAL": {"fi": "ALV-kanta on alustava (ei vahvistettu viranomaislähteestä).",
+                        "en": "The VAT rate is provisional (not confirmed from an official source)."},
+}
+
+
+# ------------------------------------------------------------------ yleistä
+
+class _LRU:
+    def __init__(self, size: int):
+        self.size, self.d, self.lock = size, OrderedDict(), threading.Lock()
+
+    def get(self, k):
+        with self.lock:
+            if k in self.d:
+                self.d.move_to_end(k)
+                return self.d[k]
+        return None
+
+    def put(self, k, v):
+        with self.lock:
+            self.d[k] = v
+            self.d.move_to_end(k)
+            while len(self.d) > self.size:
+                self.d.popitem(last=False)
+
+    def clear(self):
+        with self.lock:
+            self.d.clear()
+
+
+_spec_cache = _LRU(256)       # config_hash → (kanoninen speksi, työkalukutsut)
+_price_cache = _LRU(1024)     # (spec_hash, hinnaston tiiviste, maa) → asiakashinta (ilman show_prices-käsittelyä)
+_delta_cache = _LRU(512)
+
+
+def clear_caches() -> None:
+    for c in (_spec_cache, _price_cache, _delta_cache):
+        c.clear()
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _hash(obj: Any) -> str:
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+
+
+def lib():
+    return eng.library(MANUFACTURER)
+
+
+def cfg_error(code: str, message: str, status: int = 422, **extra: Any) -> ApiError:
+    return ApiError(status, code, message, **extra)
+
+
+# ------------------------------------------------------------------ konfiguraatio
+
+def default_config(template_id: str = DEFAULT_TEMPLATE) -> dict[str, Any]:
+    t = _template(template_id)
+    return {"template_id": t.id, "params": _resolve_params(t, {}), "windows": {"product_ref": None},
+            "doors": {"product_ref": None}, "roof": {"material_ref": None, "color_code": None},
+            "finish": {"exterior_ref": None, "interior_ref": None}, "delivery_level": "log_package"}
+
+
+def _template(template_id: Any) -> tpl.Template:
+    t = tpl.TEMPLATES.get(template_id) if isinstance(template_id, str) else None
+    if t is None:
+        raise cfg_error("CONFIG_INVALID", f"Tuntematon pohjamalli: {template_id}.", loc="template_id")
+    return t
+
+
+def _ok_param(p: tpl.TemplateParam, v: Any) -> bool:
+    if p.kind == "number":
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and (p.min is None or v >= p.min) \
+            and (p.max is None or v <= p.max)
+    if p.kind == "choice":
+        return v in p.choices
+    return isinstance(v, str)
+
+
+def _resolve_params(t: tpl.Template, given: dict[str, Any]) -> dict[str, Any]:
+    try:
+        out = tpl.resolve_params(t, given, lib())
+    except tpl.TemplateError as e:
+        raise cfg_error("CONFIG_INVALID", str(e), loc=e.loc or "params") from None
+    kinds = {p.name: p.kind for p in t.params}
+    return {k: (float(v) if kinds.get(k) == "number" else v) for k, v in out.items()}   # kanoninen muoto (hash)
+
+
+def _offered(cat: str, ref: Optional[str], *, sub: Optional[str] = None):
+    """Tuote kirjastosta, jos se on tarjolla konfiguraattorissa (vahvistettu, oikea laji); muuten CONFIG_OPTION_UNAVAILABLE."""
+    c, item = find_component(lib(), ref)
+    ok = item is not None and c == cat and is_verified(item)
+    if ok and cat == "windows":
+        ok = _window_offered(item)
+    elif ok and cat == "doors":
+        ok = _door_offered(item)
+    elif ok and cat == "finishes":
+        ok = item.category == sub
+    if not ok:
+        raise cfg_error("CONFIG_OPTION_UNAVAILABLE", f"Valinta {ref} ei ole tarjolla.", loc=cat)
+    return item
+
+
+def _window_offered(w) -> bool:
+    return w.size_range is not None and w.type in ("side_hung", "fixed", "other", None)
+
+
+def _door_offered(d) -> bool:
+    return d.size_range is not None and d.type in ("exterior", "terrace")
+
+
+def apply_change(cfg: dict[str, Any], ch: dict[str, Any]) -> dict[str, Any]:
+    """Uusi konfiguraatio = nykyinen + muutos (`ch` = pyynnön asetetut kentät). Validoi kaiken; ei sivuvaikutuksia."""
+    new = json.loads(json.dumps(cfg))
+    given = dict(ch.get("params") or {})
+    if "template_id" in ch and ch["template_id"] != cfg["template_id"]:
+        t = _template(ch["template_id"])
+        carry = {k: v for k, v in cfg["params"].items()
+                 if any(p.name == k and _ok_param(p, v) and k not in ("width_mm", "depth_mm") for p in t.params)}
+        new["template_id"], new["params"] = t.id, _resolve_params(t, {**carry, **given})
+    else:
+        t = _template(cfg["template_id"])
+        new["params"] = _resolve_params(t, {**cfg["params"], **given})
+    if "windows" in ch:
+        ref = ch["windows"].get("product_ref")
+        if ref is not None:
+            _offered("windows", ref)
+        new["windows"] = {"product_ref": ref}
+    if "doors" in ch:
+        ref = ch["doors"].get("product_ref")
+        if ref is not None:
+            _offered("doors", ref)
+        new["doors"] = {"product_ref": ref}
+    if "roof" in ch:
+        r = dict(new["roof"])
+        r.update(ch["roof"])
+        if r["material_ref"] is None:
+            if ch["roof"].get("color_code") is not None:
+                raise cfg_error("CONFIG_INVALID", "Katteen väri vaatii katemateriaalin.", loc="roof.color_code")
+            r["color_code"] = None
+        else:
+            item = _offered("roofing", r["material_ref"])
+            if r["color_code"] is not None and r["color_code"] not in {c.code for c in item.colors}:
+                if "color_code" in ch["roof"]:
+                    raise cfg_error("CONFIG_OPTION_UNAVAILABLE", f"Katteella {item.id} ei ole väriä {r['color_code']}.",
+                                    loc="roof.color_code")
+                r["color_code"] = None      # vaihdettaessa katetta vanha väri putoaa, jos se ei kuulu uudelle (kuten moottorissa)
+        new["roof"] = {"material_ref": r["material_ref"], "color_code": r["color_code"]}
+    if "finish" in ch:
+        f = dict(new["finish"])
+        f.update(ch["finish"])
+        for k, sub in (("exterior_ref", "wall_stain"), ("interior_ref", "interior_stain")):
+            if f[k] is not None:
+                _offered("finishes", f[k], sub=sub)
+        new["finish"] = {"exterior_ref": f["exterior_ref"], "interior_ref": f["interior_ref"]}
+    if "delivery_level" in ch:
+        if ch["delivery_level"] not in DELIVERY_LEVELS:
+            raise cfg_error("CONFIG_INVALID", "Tuntematon toimitussisältötaso.", loc="delivery_level")
+        new["delivery_level"] = ch["delivery_level"]
+    return new
+
+
+def validate_stored_config(cfg: Any) -> dict[str, Any]:
+    """Jaetun linkin / luottamattoman lähteen konfiguraatio → kanoninen konfiguraatio (virhe → CONFIG_INVALID)."""
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("template_id"), str):
+        raise cfg_error("CONFIG_INVALID", "Virheellinen konfiguraatio.", loc="config")
+    base = default_config(cfg["template_id"])
+    params = cfg.get("params")
+    ch: dict[str, Any] = {"params": params if isinstance(params, dict) else {}}
+    for k in ("windows", "doors", "roof", "finish"):
+        if isinstance(cfg.get(k), dict):
+            ch[k] = {kk: vv for kk, vv in cfg[k].items() if kk in base[k]}
+    if "delivery_level" in cfg:
+        ch["delivery_level"] = cfg["delivery_level"]
+    for _ in range(6):         # tuote, jota ei enää tarjota (katalogi muuttunut), pudotetaan pois; muu virhe nostetaan
+        try:
+            return apply_change(base, ch)
+        except ApiError as e:
+            loc = (e.detail or {}).get("loc") if isinstance(e.detail, dict) else None
+            key = {"windows": "windows", "doors": "doors", "roofing": "roof", "roof.color_code": "roof",
+                   "finishes": "finish"}.get(loc)
+            if (e.detail or {}).get("code") != "CONFIG_OPTION_UNAVAILABLE" or key is None or key not in ch:
+                raise
+            ch.pop(key)
+    raise cfg_error("CONFIG_INVALID", "Virheellinen konfiguraatio.", loc="config")
+
+
+# ------------------------------------------------------------------ spesifikaation rakennus (työkalukutsut)
+
+def config_hash(cfg: dict[str, Any]) -> str:
+    return _hash([cfg, lib().version, components_digest()])[:32]
+
+
+def components_digest() -> str:
+    return components_of(lib()).digest[:16]
+
+
+def _run(spec: BuildingSpec, calls: list, name: str, args: dict) -> BuildingSpec:
+    if name not in CONFIGURATOR_TOOLS or set(args) & set(policy.APPROVAL_ARGS):     # puolustava: ei hyväksyntäargumentteja
+        raise ToolError("FORBIDDEN", f"Työkalu {name} ei ole sallittu konfiguraattorissa.")
+    out = ops.apply_tool(spec, name, args, library=lib())
+    calls.append({"tool": name, "args": args})
+    return out.spec
+
+
+def build_canon_spec(cfg: dict[str, Any]) -> tuple[BuildingSpec, list[dict[str, Any]]]:
+    """Konfiguraatiosta kanoninen speksi (kiinteä id/nimi → jaetut välimuistit) ja käytetyt työkalukutsut."""
+    key = config_hash(cfg)
+    hit = _spec_cache.get(key)
+    if hit is not None:
+        return hit[0].model_copy(deep=True), [dict(c) for c in hit[1]]
+    calls: list[dict[str, Any]] = []
+    try:
+        spec = BuildingSpec(id=CANON_ID, name=CANON_NAME, floors=[Floor(id="F0")])
+        args = {k: v for k, v in sorted(cfg["params"].items())}
+        spec = _run(spec, calls, "create_from_template", {"template_id": cfg["template_id"], "name": CANON_NAME, **args})
+        if cfg["roof"]["material_ref"] is not None:
+            spec = _run(spec, calls, "set_roof_material", {"roof_material_ref": cfg["roof"]["material_ref"],
+                                                            "color_code": cfg["roof"]["color_code"]})
+        f = cfg["finish"]
+        if f["exterior_ref"] is not None or f["interior_ref"] is not None:
+            spec = _run(spec, calls, "set_wall_finish", {k: v for k, v in (
+                ("exterior_stain_ref", f["exterior_ref"]), ("interior_stain_ref", f["interior_ref"])) if v is not None})
+        walls = {w.id: w for fl in spec.floors for w in fl.walls}
+        for o in sorted((o for fl in spec.floors for o in fl.openings), key=lambda o: o.id):
+            if o.kind == OpeningKind.window and cfg["windows"]["product_ref"]:
+                ref = cfg["windows"]["product_ref"]
+            elif o.kind == OpeningKind.door and cfg["doors"]["product_ref"] \
+                    and walls[o.wall_id].kind == WallKind.exterior:
+                ref = cfg["doors"]["product_ref"]
+            else:
+                continue
+            spec = _run(spec, calls, "set_opening_product", {"opening_id": o.id, "product_ref": ref, "resize": True})
+    except ToolError as e:
+        raise cfg_error("CONFIG_INVALID", e.message, tool_code=e.code, details=e.details) from None
+    except tpl.TemplateError as e:                                   # pragma: no cover - ops muuntaa ToolErroriksi
+        raise cfg_error("CONFIG_INVALID", str(e), loc=e.loc) from None
+    _spec_cache.put(key, (spec.model_copy(deep=True), [dict(c) for c in calls]))
+    return spec, calls
+
+
+def model_of(spec: BuildingSpec) -> GeneratedModel:
+    return eng.model_for(spec)
+
+
+# ------------------------------------------------------------------ hinta (asiakastaso)
+
+def _allocate(total: int, weights: list[int]) -> list[int]:
+    """Jakaa kokonaisluvun painojen suhteessa suurimman jäännöksen menetelmällä (summa täsmää, deterministinen)."""
+    s = sum(weights)
+    if not weights:
+        return []
+    if s <= 0:
+        return [total] + [0] * (len(weights) - 1)
+    base = [total * w // s for w in weights]
+    rest = total - sum(base)
+    order = sorted(range(len(weights)), key=lambda i: (-(total * weights[i] % s), i))
+    for i in order[:rest]:
+        base[i] += 1
+    return base
+
+
+def _quote_only_items(spec: BuildingSpec, costs: dict) -> list[dict[str, str]]:
+    seen: dict[str, dict[str, str]] = {}
+    for i in costs.get("issues") or []:
+        if i.get("code") != "COMPONENT_PRICE_MISSING" or not i.get("entity_id"):
+            continue
+        cat, item = find_component(lib(), i["entity_id"])
+        if item is None or item.id in seen:
+            continue
+        name = f"{item.manufacturer or ''} {item.model or ''}".strip() or item.id
+        seen[item.id] = {"id": item.id, "group": COMPONENT_GROUP.get(cat, "fixtures"),
+                         "label": f"{COMPONENT_LABEL.get(cat, 'Tuote')}: {name}"}
+    return [seen[k] for k in sorted(seen)]
+
+
+def _compute_price(db: Session, org: Organization, spec: BuildingSpec) -> dict[str, Any]:
+    """Asiakashinta kanoniselle speksille (ei show_prices-käsittelyä, ei toimitustasoa). Välimuistissa."""
+    price = eng.pricing(db, org.id, MANUFACTURER, org.country)
+    key = (eng.hash_of(spec), _hash(price)[:24], org.country, get_settings().CONFIGURATOR_CUTTING_TIME_LIMIT_S)
+    hit = _price_cache.get(key)
+    if hit is not None:
+        return hit
+    model = eng.model_for(spec)
+    m = eng.materials_for(spec, model, price, time_limit_s=get_settings().CONFIGURATOR_CUTTING_TIME_LIMIT_S)
+    costs = m["costs"]
+    if costs is None:
+        out = {"available": False, "reason": "PRICE_UNAVAILABLE"}
+        _price_cache.put(key, out)
+        return out
+    vat, vat_source, vat_status = _vat(org.country, costs["vat_pct"])
+    lines = qc.engine_lines(costs)
+    priced, tot = qc.recompute(lines, qc.D(costs["margin_pct"]), vat)
+    quote_items = _quote_only_items(spec, costs)
+    # ryhmäsummat (kate sisältyy jo riveihin); yleiskulurivi jaetaan ryhmille suhteessa, jotta sitä ei paljasteta
+    sums = {g: 0 for g, _ in GROUPS}
+    present: set[str] = set()
+    overhead = 0
+    for l in priced:
+        if l.get("source_category") == "overhead" or l["category"] == "overhead":
+            overhead += l["price_cents"]
+        else:
+            g = SOURCE_GROUP.get(l.get("source_category") or l["category"], "fixtures")
+            sums[g] += l["price_cents"]
+            present.add(g)
+    ids = [g for g, _ in GROUPS if g != "delivery"]
+    alloc = _allocate(overhead, [sums[g] for g in ids])
+    for g, a in zip(ids, alloc):
+        sums[g] += a
+    net_total = tot["net_cents"]
+    gross_total = tot["gross_cents"]
+    gross_alloc = dict(zip(ids, _allocate(gross_total, [sums[g] for g in ids])))
+    quote_groups = {q["group"] for q in quote_items}
+    groups = []
+    for gid, label in GROUPS:
+        if gid == "delivery":      # kuljetus riippuu osoitteesta; hinnastossa ei etäisyyttä → aina tarjouksella
+            groups.append({"id": gid, "label": label, "net_cents": None, "gross_cents": None, "price_status": "quote"})
+            continue
+        status = "partial" if gid in quote_groups else ("priced" if gid in present else "none")   # none = ei valintaa
+        groups.append({"id": gid, "label": label, "net_cents": sums[gid], "gross_cents": gross_alloc[gid],
+                       "price_status": status})
+    is_example = bool(price.get("is_example", True)) or bool(costs.get("contains_example_prices"))
+    out = {"available": True, "currency": "EUR", "is_example": is_example,
+           "totals": {"net_cents": net_total, "vat_cents": tot["vat_cents"], "gross_cents": gross_total,
+                      "vat_pct": qc.pct_str(vat), "vat_source": vat_source, "vat_status": vat_status},
+           "groups": groups, "quote_only_items": quote_items, "partial": bool(quote_items)}
+    _price_cache.put(key, out)
+    return out
+
+
+def _vat(country: Optional[str], price_list_vat: Any) -> tuple[Decimal, str, Optional[str]]:
+    from .quotations import resolve_vat
+    return resolve_vat(country, None, price_list_vat)
+
+
+def disclaimers(p: dict[str, Any], lang: str) -> list[dict[str, str]]:
+    codes = ["ESTIMATE_NOT_BINDING", "NOT_STRUCTURAL_APPROVAL"]
+    if p.get("is_example"):
+        codes.append("EXAMPLE_PRICES")
+    if p.get("partial") or p.get("level_quote_only"):
+        codes.append("QUOTE_ONLY_ITEMS")
+    if (p.get("totals") or {}).get("vat_status") not in (None, "verified"):
+        codes.append("VAT_PROVISIONAL")
+    k = "fi" if lang == "fi" else "en"
+    return [{"code": c, "text": DISCLAIMER_TEXT[c][k]} for c in codes]
+
+
+def price_json(db: Session, org: Organization, cfg: dict[str, Any], spec: BuildingSpec, *, show_prices: bool,
+               lang: str = "fi") -> dict[str, Any]:
+    """Vastauksen `price`-kenttä. show_prices=false → ei summia lainkaan."""
+    if not show_prices:
+        return {"show_prices": False, "available": False, "reason": "PRICES_HIDDEN"}
+    base = _compute_price(db, org, spec)
+    if not base["available"]:
+        return {"show_prices": True, **base}
+    level = cfg["delivery_level"]
+    info = LEVEL_INFO[level]
+    out = {"show_prices": True, **json.loads(json.dumps(base))}
+    out["delivery_level"] = {"id": level, "label": info["label"],
+                             "price_status": "priced" if info["price_supported"] else "quote"}
+    out["level_quote_only"] = not info["price_supported"]
+    out["partial"] = bool(base["partial"]) or not info["price_supported"]
+    out["disclaimers"] = disclaimers(out, lang)
+    return out
+
+
+def gross_of(p: dict[str, Any]) -> Optional[int]:
+    return p["totals"]["gross_cents"] if p.get("available") else None
+
+
+# ------------------------------------------------------------------ hintavaikutus (delta)
+
+def _candidates(step: str, cfg: dict[str, Any]) -> list[tuple[str, Optional[str], dict[str, Any], Optional[Any]]]:
+    """(valinnan id, tuote-id, muutos, tuote) – tuote annetaan vain komponenttivalinnoille (hinnan tunnistus)."""
+    L = lib()
+    comps = components_of(L)
+    out: list[tuple[str, Optional[str], dict[str, Any], Optional[Any]]] = []
+    t = _template(cfg["template_id"])
+    P = {p.name: p for p in t.params}
+    if step == "template":
+        out = [(tid, None, {"template_id": tid}, None) for tid in tpl.TEMPLATES]
+    elif step == "profile" and "profile_id" in P:
+        out = [(p.id, None, {"params": {"profile_id": p.id}}, None) for p in L.profiles]
+    elif step == "roof":
+        if "roof_type" in P:
+            out += [(f"roof_type:{c}", None, {"params": {"roof_type": c}}, None) for c in P["roof_type"].choices]
+        out.append(("roof_material:none", None, {"roof": {"material_ref": None}}, None))
+        out += [(f"roof_material:{r.id}", r.id, {"roof": {"material_ref": r.id}}, r) for r in comps.roofing
+                if is_verified(r)]
+    elif step == "windows_doors":
+        out.append(("windows:none", None, {"windows": {"product_ref": None}}, None))
+        out += [(f"windows:{w.id}", w.id, {"windows": {"product_ref": w.id}}, w) for w in comps.windows
+                if is_verified(w) and _window_offered(w)]
+        out.append(("doors:none", None, {"doors": {"product_ref": None}}, None))
+        out += [(f"doors:{d.id}", d.id, {"doors": {"product_ref": d.id}}, d) for d in comps.doors
+                if is_verified(d) and _door_offered(d)]
+    elif step == "surface_treatment":
+        out.append(("finish_exterior:none", None, {"finish": {"exterior_ref": None}}, None))
+        out += [(f"finish_exterior:{f.id}", f.id, {"finish": {"exterior_ref": f.id}}, f) for f in comps.finishes
+                if is_verified(f) and f.category == "wall_stain"]
+        out.append(("finish_interior:none", None, {"finish": {"interior_ref": None}}, None))
+        out += [(f"finish_interior:{f.id}", f.id, {"finish": {"interior_ref": f.id}}, f) for f in comps.finishes
+                if is_verified(f) and f.category == "interior_stain"]
+    elif step == "extras":
+        for name in ("terrace_depth_mm", "heater_type"):
+            p = P.get(name)
+            if p is None:
+                continue
+            if p.kind == "choice":
+                vals = list(p.choices)
+            else:
+                vals = sorted({float(p.min), float(p.default), float(p.max)})
+            out += [(f"{name}:{v:g}" if isinstance(v, float) else f"{name}:{v}", None, {"params": {name: v}}, None)
+                    for v in vals]
+    elif step == "delivery":
+        out = [(f"delivery:{lv}", None, {"delivery_level": lv}, None) for lv in DELIVERY_LEVELS]
+    else:
+        raise cfg_error("CONFIG_INVALID", f"Tuntematon vaihe: {step}.", loc="step")
+    return out
+
+
+DELTA_STEPS = ("template", "profile", "roof", "windows_doors", "surface_treatment", "extras", "delivery")
+
+
+def _finish_key(f) -> tuple:
+    return (f.price_eur, f.price_unit, tuple(f.pack_sizes_l or ()), f.coverage_m2_per_l, f.category)
+
+
+def deltas_for(db: Session, org: Organization, cfg: dict[str, Any], step: str, lang: str = "fi") -> dict[str, Any]:
+    """Jokaisen vaihtoehdon hintavaikutus nykyiseen valintaan nähden (asiakashinta, sentit): `delta_net_cents`,
+    `delta_gross_cents`, `total_gross_cents`. Vaihtoehto, jonka hinta puuttuu tai joka tekee osan hinnasta "tarjouksella",
+    palauttaa delta = null ja `status` = "quote". Kelvoton vaihtoehto: `status` = "unavailable" (delta null)."""
+    if step not in DELTA_STEPS:
+        raise cfg_error("CONFIG_INVALID", f"Tuntematon vaihe: {step}.", loc="step")
+    cands = _candidates(step, cfg)
+    if len(cands) > get_settings().CONFIGURATOR_DELTA_MAX_CANDIDATES + 40:   # puolustava: katalogi kasvanut yli rajan
+        cands = cands[: get_settings().CONFIGURATOR_DELTA_MAX_CANDIDATES + 40]
+    cur_spec, _ = build_canon_spec(cfg)
+    cur = _compute_price(db, org, cur_spec)
+    base_hash = eng.hash_of(cur_spec)
+    price_h = _hash(eng.pricing(db, org.id, MANUFACTURER, org.country))[:24]
+    ckey = (base_hash, price_h, org.country, config_hash(cfg), step)
+    hit = _delta_cache.get(ckey)
+    if hit is not None:
+        return json.loads(json.dumps(hit))
+    items: list[dict[str, Any]] = []
+    memo: dict[Any, dict[str, Any]] = {}
+    cur_total = cur["totals"] if cur.get("available") else None
+    cur_quote = {q["id"] for q in cur.get("quote_only_items", [])} if cur.get("available") else set()
+    for opt_id, prod_id, change, prod in cands:
+        item: dict[str, Any] = {"option_id": opt_id, "delta_net_cents": None, "delta_gross_cents": None,
+                                "total_gross_cents": None, "status": "priced"}
+        items.append(item)
+        if prod is not None and prod.price_eur is None:          # hinta puuttuu kirjastosta: ei keksitä, ei lasketa
+            item["status"] = "quote"
+            continue
+        try:
+            new_cfg = apply_change(cfg, change)
+        except ApiError:
+            item["status"] = "unavailable"
+            continue
+        if new_cfg == cfg:
+            item.update(delta_net_cents=0, delta_gross_cents=0, total_gross_cents=cur_total["gross_cents"] if cur_total else None)
+            continue
+        if step == "delivery":
+            if not LEVEL_INFO[new_cfg["delivery_level"]]["price_supported"]:
+                item["status"] = "quote"
+            else:
+                item.update(delta_net_cents=0, delta_gross_cents=0,
+                            total_gross_cents=cur_total["gross_cents"] if cur_total else None)
+            continue
+        mk = (_finish_key(prod) if step == "surface_treatment" and prod is not None else None)
+        if mk is not None and mk in memo:
+            item.update({k: memo[mk][k] for k in ("delta_net_cents", "delta_gross_cents", "total_gross_cents", "status")})
+            continue
+        try:
+            spec, _ = build_canon_spec(new_cfg)
+        except ApiError:
+            item["status"] = "unavailable"
+            continue
+        p = _compute_price(db, org, spec)
+        if not p.get("available") or cur_total is None:
+            item["status"] = "quote"
+        else:
+            new_quote = {q["id"] for q in p["quote_only_items"]}
+            if new_quote - cur_quote:
+                item["status"] = "quote"
+            else:
+                item.update(delta_net_cents=p["totals"]["net_cents"] - cur_total["net_cents"],
+                            delta_gross_cents=p["totals"]["gross_cents"] - cur_total["gross_cents"],
+                            total_gross_cents=p["totals"]["gross_cents"])
+        if mk is not None:
+            memo[mk] = item
+    out = {"step": step, "currency": "EUR", "base_gross_cents": cur_total["gross_cents"] if cur_total else None,
+           "base_net_cents": cur_total["net_cents"] if cur_total else None,
+           "is_example": bool(cur.get("is_example", True)), "items": items}
+    _delta_cache.put(ckey, out)
+    return json.loads(json.dumps(out))
+
+
+# ------------------------------------------------------------------ vaihtoehtokatalogi
+
+def _label(item) -> str:
+    return f"{item.manufacturer or ''} {item.model or ''}".strip() or item.id
+
+
+def _price_known(item) -> bool:
+    return item.price_eur is not None
+
+
+def _param_json(p: tpl.TemplateParam) -> dict[str, Any]:
+    d = p.describe()
+    d["step_id"] = PARAM_STEP.get(p.name, "layout")
+    if p.kind == "number":
+        d["step"] = 1 if p.unit == "deg" else 100
+    elif p.kind == "choice":
+        d["choices"] = [{"id": c, "label": CHOICE_LABELS.get(c, c)} for c in p.choices]
+    return d
+
+
+def template_prices(db: Session, org: Organization) -> dict[str, Optional[dict[str, Any]]]:
+    """Pohjamallien lähtöhinta oletusparametreilla (välimuistissa; ensimmäinen laskenta kuumentaa välimuistin)."""
+    out: dict[str, Optional[dict[str, Any]]] = {}
+    for tid in tpl.TEMPLATES:
+        try:
+            spec, _ = build_canon_spec(default_config(tid))
+            p = _compute_price(db, org, spec)
+        except ApiError:                                            # pragma: no cover
+            out[tid] = None
+            continue
+        out[tid] = ({"net_cents": p["totals"]["net_cents"], "gross_cents": p["totals"]["gross_cents"],
+                     "partial": p["partial"]} if p.get("available") else None)
+    return out
+
+
+def options_json(db: Session, org: Organization, settings: OrgConfiguratorSettings) -> dict[str, Any]:
+    L = lib()
+    comps = components_of(L)
+    show = settings.configurator_show_prices
+    prices = template_prices(db, org) if show else {}
+    templates = []
+    for t in tpl.TEMPLATES.values():
+        templates.append({"id": t.id, "name": t.name, "description": t.description, "category": t.category,
+                          "shape": t.shape, "rooms": list(t.rooms), "features": list(t.features),
+                          "preview": t.preview(), "params": [_param_json(p) for p in t.params],
+                          "price_from": prices.get(t.id) if show else None})
+    profiles = [{"id": p.id, "name": p.name, "width_mm": p.width_mm, "height_mm": p.height_mm,
+                 "species": list(p.species), "status": p.status.value} for p in L.profiles]
+    roofing = [{"id": r.id, "label": _label(r), "type": r.type, "min_pitch_deg": r.min_pitch_deg,
+                "max_pitch_deg": r.max_pitch_deg, "price_known": _price_known(r),
+                "colors": [{"code": c.code, "name": c.name, "hex": c.hex, "hex_status": c.hex_status} for c in r.colors]}
+               for r in comps.roofing if is_verified(r)]
+    stains = lambda cat: [{"id": f.id, "label": f"{f.model} {f.color_code} {f.color_name or ''}".strip(),
+                           "color_code": f.color_code, "color_name": f.color_name, "hex": f.hex,
+                           "hex_status": f.hex_status, "price_known": _price_known(f)}
+                          for f in comps.finishes if is_verified(f) and f.category == cat]
+    windows = [{"id": w.id, "label": _label(w), "type": w.type, "u_value": w.u_value, "price_known": _price_known(w),
+                "size_range": w.size_range.model_dump() if w.size_range else None}
+               for w in comps.windows if is_verified(w) and _window_offered(w)]
+    doors = [{"id": d.id, "label": _label(d), "type": d.type, "u_value": d.u_value, "price_known": _price_known(d),
+              "size_range": d.size_range.model_dump() if d.size_range else None}
+             for d in comps.doors if is_verified(d) and _door_offered(d)]
+    levels = [{"id": lv, "label": LEVEL_INFO[lv]["label"], "includes": LEVEL_INFO[lv]["includes"],
+               "price_status": "priced" if LEVEL_INFO[lv]["price_supported"] else "quote"} for lv in DELIVERY_LEVELS]
+    return {"manufacturer": MANUFACTURER, "currency": "EUR", "show_prices": show,
+            "default_template_id": DEFAULT_TEMPLATE,
+            "steps": [{"id": i, "label": l} for i, l in STEPS],
+            "price_groups": [{"id": g, "label": l} for g, l in GROUPS],
+            "templates": templates, "profiles": profiles,
+            "roof": {"types": [{"id": k, "label": CHOICE_LABELS[k]} for k in ("gable", "shed", "flat")],
+                     "pitch": {"min": 10, "max": 45, "step": 1, "unit": "deg",
+                               "note": "Mallikohtaiset rajat: templates[].params"},
+                     "materials": roofing},
+            "windows": windows, "doors": doors,
+            "finishes": {"exterior": stains("wall_stain"), "interior": stains("interior_stain")},
+            "delivery_levels": levels,
+            "delta_steps": list(DELTA_STEPS),
+            "disclaimers": [{"code": c, "text": DISCLAIMER_TEXT[c]["fi"]}
+                            for c in ("ESTIMATE_NOT_BINDING", "NOT_STRUCTURAL_APPROVAL")]}
+
+
+# ------------------------------------------------------------------ asetukset
+
+def get_settings_row(db: Session, org_id) -> Optional[OrgConfiguratorSettings]:
+    return db.get(OrgConfiguratorSettings, org_id)
+
+
+def settings_json(org: Organization, s: Optional[OrgConfiguratorSettings]) -> dict[str, Any]:
+    return {"slug": org.slug, "enabled": bool(s and s.enabled and org.kind == "manufacturer"),
+            "configurator_show_prices": True if s is None else s.configurator_show_prices,
+            "allowed_origins": list(s.allowed_origins) if s else []}
+
+
+def origins_for_slug(db: Session, slug: str) -> list[str]:
+    """CORS-/session-allowlist: org:n lisäoriginit + globaali CORS_ORIGINS (vain jos konfiguraattori on käytössä)."""
+    row = db.execute(select(OrgConfiguratorSettings.enabled, OrgConfiguratorSettings.allowed_origins, Organization.kind)
+                     .join(Organization, Organization.id == OrgConfiguratorSettings.organization_id)
+                     .where(Organization.slug == slug.lower())).first()
+    if row is None or not row[0] or row[2] != "manufacturer":
+        return []
+    return list(dict.fromkeys(list(row[1] or []) + get_settings().cors_origins))
+
+
+def default_slug(db: Session) -> Optional[str]:
+    """Pääsivun valmistaja: CONFIGURATOR_DEFAULT_SLUG tai (ei-tuotannossa) bootstrap-organisaation tunnus. Vain jos käytössä."""
+    from ..bootstrap import ORG_SLUG
+    s = get_settings()
+    slug = s.CONFIGURATOR_DEFAULT_SLUG or (ORG_SLUG if s.APP_ENV != "production" else "")
+    if not slug:
+        return None
+    row = db.execute(select(OrgConfiguratorSettings.enabled, Organization.kind).join(
+        Organization, Organization.id == OrgConfiguratorSettings.organization_id).where(Organization.slug == slug)).first()
+    return slug if row is not None and row[0] and row[1] == "manufacturer" else None
+
+
+# ------------------------------------------------------------------ sessio
+
+def create_session(db: Session, org: Organization, *, ip: str, origin: str, lang: str,
+                   cfg: dict[str, Any]) -> tuple[EmbedSession, str]:
+    from ..ratelimit import check_embed_org_ip_rate
+    s = get_settings()
+    start = esvc._day_start()
+    for col, lim, msg in ((EmbedSession.origin == origin, s.CONFIGURATOR_SESSIONS_PER_DAY_PER_ORIGIN,
+                           "Tämän sivuston päiväkiintiö konfiguraattorille on täynnä. Yritä huomenna uudelleen."),
+                          (None, s.CONFIGURATOR_SESSIONS_PER_DAY_PER_ORG,
+                           "Konfiguraattorin päiväkiintiö on täynnä. Yritä huomenna uudelleen.")):
+        if lim > 0:
+            q = select(func.count()).select_from(EmbedSession).where(
+                EmbedSession.organization_id == org.id, EmbedSession.kind == "configurator",
+                EmbedSession.created_at >= start)
+            if col is not None:
+                q = q.where(col)
+            if (db.scalar(q) or 0) >= lim:
+                raise too_many(msg, (start + timedelta(days=1) - _now()).total_seconds(), code="EMBED_LIMIT")
+    check_embed_org_ip_rate(str(org.id), ip)
+    ctx = esvc.embed_ctx(org, lang)
+    p, _ = svc.create_project(db, ctx, "Konfiguraattori", "empty", None)
+    p.source = "embed"
+    token = SESSION_PREFIX + secrets.token_urlsafe(32)
+    sess = EmbedSession(organization_id=org.id, project_id=p.id, token_hash=esvc.hash_token(token), origin=origin,
+                        ip_hash=esvc.hash_ip(ip), language=lang, kind="configurator", config=None,
+                        config_history={"undo": [], "redo": []},
+                        expires_at=_now() + timedelta(minutes=s.EMBED_SESSION_TTL_MINUTES))
+    db.add(sess)
+    db.flush()
+    audit(db, ctx, "configurator.session_create", "embed_session", str(sess.id), {"project_id": str(p.id), "lang": lang})
+    _apply(db, org, sess, cfg, count=False, history=None)
+    return sess, token
+
+
+def load_session(db: Session, org: Organization, token: Optional[str], *, lock: bool = False) -> EmbedSession:
+    if not token or not token.startswith(SESSION_PREFIX) or len(token) > 100:
+        raise ApiError(401, "EMBED_SESSION_INVALID", "Konfiguraattorisessio puuttuu tai on virheellinen.")
+    q = select(EmbedSession).where(EmbedSession.token_hash == esvc.hash_token(token),
+                                   EmbedSession.organization_id == org.id, EmbedSession.kind == "configurator")
+    if lock:
+        q = q.with_for_update().execution_options(populate_existing=True)
+    sess = db.scalar(q)
+    if sess is None:
+        raise ApiError(401, "EMBED_SESSION_INVALID", "Konfiguraattorisessio puuttuu tai on virheellinen.")
+    if sess.expires_at <= _now():
+        raise ApiError(401, "EMBED_SESSION_EXPIRED", "Konfiguraattorisessio on vanhentunut. Aloita uusi sessio.")
+    return sess
+
+
+def _apply(db: Session, org: Organization, sess: EmbedSession, new_cfg: dict[str, Any], *, count: bool,
+           history: Optional[str]) -> None:
+    """Rakentaa speksin työkalukutsuilla ja tallentaa uuden version + tapahtuman + audit-rivin yhdessä transaktiossa.
+    history: "push" (uusi muutos: nykyinen → undo, redo tyhjennetään) | "undo" | "redo" | None (ensimmäinen asetus)."""
+    if count:
+        s = get_settings()
+        if s.EMBED_TOOL_CALLS_PER_SESSION > 0 and sess.tool_calls >= s.EMBED_TOOL_CALLS_PER_SESSION:
+            raise ApiError(429, "EMBED_LIMIT", f"Session muutoskatto ({s.EMBED_TOOL_CALLS_PER_SESSION}) on täynnä.")
+        from ..ratelimit import check_embed_tool_rate
+        check_embed_tool_rate(str(sess.id))
+        sess.tool_calls += 1
+    ctx = esvc.embed_ctx(org, sess.language)
+    canon, calls = build_canon_spec(new_cfg)
+    p = svc.get_project(db, ctx, str(sess.project_id), for_update=True)
+    pv = svc.version_row(db, p)
+    stored = canon.model_copy(update={"id": str(p.id), "name": p.name})
+    new_hash = eng.hash_of(stored)
+    if new_hash != pv.spec_hash:
+        paths = ops.changed_paths(svc.spec_of(pv), stored)
+        ev = svc._event(db, ctx, p, tool="configurator_apply", kind="mutate", source="ui",
+                        args={"config": new_cfg, "tool_calls": calls}, result_summary="Konfiguraatio päivitettiin.",
+                        changed_paths=paths[:200], version_before=pv.version, version_after=pv.version + 1)
+        svc._new_version(db, ctx, p, stored, ev)
+        audit(db, ctx, "configurator.apply", "embed_session", str(sess.id),
+              {"event_id": str(ev.id), "version": p.current_version, "tools": [c["tool"] for c in calls][:30]})
+    h = {"undo": list((sess.config_history or {}).get("undo", [])), "redo": list((sess.config_history or {}).get("redo", []))}
+    if history == "push" and sess.config is not None:
+        h["undo"] = (h["undo"] + [sess.config])[-HISTORY_MAX:]
+        h["redo"] = []
+    sess.config, sess.config_history = new_cfg, h
+    db.flush()
+
+
+def change(db: Session, org: Organization, sess: EmbedSession, ch: dict[str, Any]) -> None:
+    if sess.locked_at is not None:
+        raise ApiError(409, "EMBED_SESSION_LOCKED", "Sessio on lukittu, koska tarjouspyyntö on jo lähetetty.")
+    new = apply_change(sess.config, ch)
+    if new == sess.config:
+        return
+    _apply(db, org, sess, new, count=True, history="push")
+
+
+def undo_redo(db: Session, org: Organization, sess: EmbedSession, kind: str) -> None:
+    if sess.locked_at is not None:
+        raise ApiError(409, "EMBED_SESSION_LOCKED", "Sessio on lukittu, koska tarjouspyyntö on jo lähetetty.")
+    h = {"undo": list((sess.config_history or {}).get("undo", [])), "redo": list((sess.config_history or {}).get("redo", []))}
+    src, dst = ("undo", "redo") if kind == "undo" else ("redo", "undo")
+    if not h[src]:
+        raise ApiError(409, "NOTHING_TO_UNDO" if kind == "undo" else "NOTHING_TO_REDO",
+                       "Ei kumottavaa." if kind == "undo" else "Ei palautettavaa.")
+    target = h[src].pop()
+    h[dst] = (h[dst] + [sess.config])[-HISTORY_MAX:]
+    sess.config_history = h
+    _apply(db, org, sess, target, count=True, history=None)
+
+
+def state(db: Session, org: Organization, sess: EmbedSession, *, show_prices: bool) -> dict[str, Any]:
+    ctx = esvc.embed_ctx(org, sess.language)
+    p = svc.get_project(db, ctx, str(sess.project_id))
+    pv = svc.version_row(db, p)
+    spec = svc.spec_of(pv)
+    canon = spec.model_copy(update={"id": CANON_ID, "name": CANON_NAME})
+    model = eng.model_for(canon)
+    st = svc.state_json(db, p, canon, model)
+    h = sess.config_history or {}
+    return {"config": sess.config, "config_hash": config_hash(sess.config), "version": st["version"], "spec": st["spec"],
+            "model": esvc._scrub_model(st["model"]), "issues": st["issues"],
+            "can_undo": bool(h.get("undo")), "can_redo": bool(h.get("redo")), "locked": sess.locked_at is not None,
+            "price": price_json(db, org, sess.config, canon, show_prices=show_prices, lang=sess.language),
+            "limits": esvc._limits(sess)}
+
+
+def current_price(db: Session, org: Organization, sess: EmbedSession, *, show_prices: bool) -> dict[str, Any]:
+    ctx = esvc.embed_ctx(org, sess.language)
+    p = svc.get_project(db, ctx, str(sess.project_id))
+    canon = svc.spec_of(svc.version_row(db, p)).model_copy(update={"id": CANON_ID, "name": CANON_NAME})
+    return price_json(db, org, sess.config, canon, show_prices=show_prices, lang=sess.language)
+
+
+# ------------------------------------------------------------------ jaettava linkki
+
+def _code_hash(code: str) -> str:
+    return hashlib.sha256(("cfg-share:" + code).encode()).hexdigest()
+
+
+def valid_code(code: Any) -> bool:
+    return isinstance(code, str) and len(code) == SHARE_LEN and all(c in SHARE_ALPHABET for c in code)
+
+
+def create_share(db: Session, org: Organization, sess: EmbedSession, ip: str) -> tuple[str, ConfiguratorShare]:
+    from ..ratelimit import check_configurator_share_rate
+    s = get_settings()
+    if s.CONFIGURATOR_SHARES_PER_SESSION > 0:
+        n = db.scalar(select(func.count()).select_from(ConfiguratorShare).where(ConfiguratorShare.session_id == sess.id)) or 0
+        if n >= s.CONFIGURATOR_SHARES_PER_SESSION:
+            raise too_many("Tästä sessiosta on jaettu jo enimmäismäärä linkkejä.", 3600, code="EMBED_LIMIT")
+    if s.CONFIGURATOR_SHARES_PER_DAY_PER_ORG > 0:
+        n = db.scalar(select(func.count()).select_from(ConfiguratorShare).where(
+            ConfiguratorShare.organization_id == org.id, ConfiguratorShare.created_at >= esvc._day_start())) or 0
+        if n >= s.CONFIGURATOR_SHARES_PER_DAY_PER_ORG:
+            raise too_many("Jaettujen linkkien päiväkiintiö on täynnä.", 3600, code="EMBED_LIMIT")
+    check_configurator_share_rate(ip)
+    code = "".join(secrets.choice(SHARE_ALPHABET) for _ in range(SHARE_LEN))
+    row = ConfiguratorShare(organization_id=org.id, session_id=sess.id, code_hash=_code_hash(code), config=sess.config,
+                            expires_at=_now() + timedelta(days=s.CONFIGURATOR_SHARE_TTL_DAYS))
+    db.add(row)
+    db.flush()
+    audit(db, esvc.embed_ctx(org, sess.language), "configurator.share_create", "configurator_share", str(row.id), {})
+    return code, row
+
+
+def load_share(db: Session, org: Organization, code: Any) -> ConfiguratorShare:
+    if not valid_code(code):
+        raise ApiError(404, "NOT_FOUND", "Jaettua konfiguraatiota ei löydy.")
+    row = db.scalar(select(ConfiguratorShare).where(ConfiguratorShare.code_hash == _code_hash(code),
+                                                    ConfiguratorShare.organization_id == org.id))
+    if row is None or row.expires_at <= _now():
+        raise ApiError(404, "NOT_FOUND", "Jaettua konfiguraatiota ei löydy.")
+    return row
+
+
+def purge_expired_shares(db: Session, *, limit: int = 1000) -> int:
+    ids = db.scalars(select(ConfiguratorShare.id).where(ConfiguratorShare.expires_at < _now()).limit(limit)).all()
+    if not ids:
+        return 0
+    from sqlalchemy import delete
+    db.execute(delete(ConfiguratorShare).where(ConfiguratorShare.id.in_(ids)))
+    db.commit()
+    return len(ids)
+
+
+# ------------------------------------------------------------------ tarjouspyyntö
+
+def config_summary(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Liidille tallennettava, asiakkaan näkemä valintayhteenveto (ei sisäistä tietoa)."""
+    t = tpl.TEMPLATES.get(cfg["template_id"])
+    return {"template_id": cfg["template_id"], "template_name": t.name if t else None, "config": cfg}
+
+
+def price_snapshot(p: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """Asiakkaan näkemä hinta-arvio liidille (vain asiakastason kentät)."""
+    if not p.get("available"):
+        return None
+    keep = ("currency", "is_example", "totals", "groups", "quote_only_items", "partial", "delivery_level")
+    return {**{k: p[k] for k in keep if k in p}, "captured_at": _now().isoformat()}
+
+
+def purge_orphans(db: Session) -> None:    # pragma: no cover - paikanvaraaja siivousajolle
+    purge_expired_shares(db)
+
+
+def prewarm() -> None:
+    """Laskee pohjamallien lähtöhinnat välimuistiin (taustasäie käynnistyksessä, `CONFIGURATOR_PREWARM`). Virheet nielaistaan:
+    esilämmitys on vain nopeutus, ei toiminnallisuutta. Ei sivun latauksessa (SCALING §3)."""
+    import logging
+    from ..db import SessionLocal
+    db = SessionLocal()
+    try:
+        slug = default_slug(db)
+        org = db.scalar(select(Organization).where(Organization.slug == slug)) if slug else None
+        if org is not None:
+            template_prices(db, org)
+    except Exception:       # pragma: no cover
+        logging.getLogger("app").warning("Konfiguraattorin esilämmitys epäonnistui", exc_info=True)
+    finally:
+        db.close()

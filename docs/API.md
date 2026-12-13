@@ -518,3 +518,27 @@ Julkiset (ei kirjautumista, IP-rajoitettu, CORS `*` GET):
 | `GET …/session`, `GET …/session/tools`, `POST …/session/tools/{name}` | tila / sallitut työkalut / työkalukutsu (otsake `X-Embed-Session`). Oma IP-ämpäri `EMBED_API_REQUESTS_PER_MINUTE_PER_IP` (600/min), ei kuluta julkista rajaa. `confirm_locked`/`confirm_replace` → 403 `ARG_NOT_ALLOWED`; epäonnistuneet kutsut kuluttavat session kutsukattoa |
 | `POST …/session/quote-request` | `{name,email,phone?,message?,consent:true}` (`consent` tiukka boolean) → liidi; sessio lukitaan; ei sisäisiä kustannuksia |
 Relatiivinen `logo_url` vaatii API-base-etuliitteen frontendissä. Yksityiskohdat: `docs/PHASE5.md`.
+
+## Kuluttajakonfiguraattori (docs/CONFIGURATOR.md)
+Täysi sopimus esimerkkeineen: **`docs/CONFIGURATOR.md`**. Uudet virhekoodit: `CONFIG_INVALID` (422; `loc`, `tool_code`, `details`), `CONFIG_OPTION_UNAVAILABLE` (422; `loc`). Muut koodit ovat upotuksen kanssa yhteisiä
+(`EMBED_SESSION_INVALID|EXPIRED|LOCKED`, `EMBED_LIMIT`, `ORIGIN_NOT_ALLOWED`, `CONSENT_REQUIRED`, `NOTHING_TO_UNDO|REDO`). Sessiotoken `cs_…` otsakkeessa `X-Configurator-Session`.
+
+Julkiset (ei kirjautumista; CORS: org:n `allowed_origins` + `CORS_ORIGINS`, GET/POST/PATCH):
+| Reitti | Vastaus |
+|---|---|
+| `GET /api/public/configurator` | `{default_slug}` (`CONFIGURATOR_DEFAULT_SLUG`; ei-tuotannossa bootstrap-tunnus `lappilog`); muuten 404 |
+| `GET /api/public/configurator/{slug}/options` | vaiheet, 9 pohjamallia (`params` min/max/step, `price_from`), profiilit, kate-/ikkuna-/ovi-/kuullotevalinnat, toimitustasot, vastuuvapaudet |
+| `POST …/{slug}/sessions` | body `{language?, share_code?, config?}` → `201 {session_token, header, language, config, config_hash, version, spec, model, issues, can_undo, can_redo, locked, price, limits}`; Origin vaaditaan |
+| `GET …/{slug}/session` | sama tila ilman tokenia/kieltä |
+| `PATCH …/{slug}/session/config` | osittainen muutos `{template_id?, params?, windows?, doors?, roof?, finish?, delivery_level?}` → koko tila |
+| `POST …/{slug}/session/undo`, `…/redo` | koko tila |
+| `GET …/{slug}/session/price` | `{price, config_hash}` |
+| `GET …/{slug}/session/deltas?step=template\|profile\|roof\|windows_doors\|surface_treatment\|extras\|delivery` | `{step, base_gross_cents, base_net_cents, is_example, items:[{option_id, delta_net_cents, delta_gross_cents, total_gross_cents, status: priced\|quote\|unavailable}]}` |
+| `POST …/{slug}/session/share` | `201 {code, path, expires_at}` (kannassa vain tiiviste) |
+| `GET …/{slug}/shares/{code}` | `{config, price, created_at, expires_at}` |
+| `POST …/{slug}/session/quote-request` | `{name,email,phone?,message?,country?,language?,consent:true,desired_delivery_month?:"YYYY-MM",site_municipality?}` → `201 {status,reference,created_at}`; sessio lukitaan |
+
+`price`: `{show_prices, available, currency, is_example, totals{net_cents(alv 0 %), vat_cents, gross_cents, vat_pct, vat_source, vat_status}, groups[{id,label,net_cents,gross_cents,price_status}], quote_only_items[], partial, delivery_level, disclaimers[]}`; puuttuva hinta `null` + `quote`; ei sisäisiä kustannuksia (D-011).
+
+Omistaja/suunnittelija (autentikoitu): `GET /api/org/configurator` (owner/designer), `PATCH /api/org/configurator` (owner) `{enabled?, configurator_show_prices?, allowed_origins?}` → `{slug, enabled, configurator_show_prices, allowed_origins}`.
+Liidit: `GET /api/leads` ja `GET /api/leads/{id}` sisältävät lisäksi `source` (`embed|configurator`), `desired_delivery_month`, `site_municipality`; yksityiskohtanäkymässä `configuration` ja `price_estimate` (asiakastaso).

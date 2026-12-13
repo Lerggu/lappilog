@@ -243,7 +243,7 @@ def anonymize_lead(db: Session, lead: EmbedLead) -> None:
     """SEC-049: poistaa liidin henkilötiedot (nimi, sähköposti, puhelin, viesti) ja session ip_hash-arvon. Rivi säilyy
     (välityskirjaus, audit-viittaukset); korjaus ei muokkaa audit-tauluja."""
     lead.contact_name, lead.contact_email = ANON_NAME, ANON_EMAIL
-    lead.contact_phone = lead.message = None
+    lead.contact_phone = lead.message = lead.site_municipality = None
     lead.anonymized_at = _now()
     if lead.session_id is not None:
         db.execute(update(EmbedSession).where(EmbedSession.id == lead.session_id).values(ip_hash=None))

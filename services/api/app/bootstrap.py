@@ -15,11 +15,12 @@ from sqlalchemy import select
 from .auth import Ctx, hash_password
 from .config import get_settings
 from .db import SessionLocal
-from .db.models import Membership, Organization, PriceList, Project, User
+from .db.models import Membership, OrgConfiguratorSettings, Organization, PriceList, Project, User
 from .services import engine as eng
 from .services.projects import create_project
 
 ORG_NAME = "Lappilog"
+ORG_SLUG = "lappilog"      # varattu slug (RESERVED_SLUGS): vain operaattori/bootstrap asettaa; konfiguraattorin oletusvalmistaja
 DEMO_PROJECT = "Testirakennus §17"
 
 
@@ -44,6 +45,14 @@ def bootstrap(email: str, password: str, rotate: bool = False) -> dict:
             db.add(org)
             db.flush()
             created.append("organization")
+        # Konfiguraattori julkaistuna valmistajaorganisaatiolle (hinnat näkyvissä; omistaja voi muuttaa PATCH /api/org/configurator)
+        if org.slug is None and db.scalar(select(Organization.id).where(Organization.slug == ORG_SLUG)) is None:
+            org.slug = ORG_SLUG
+            created.append("slug")
+        if db.get(OrgConfiguratorSettings, org.id) is None:
+            db.add(OrgConfiguratorSettings(organization_id=org.id, enabled=True, configurator_show_prices=True,
+                                           allowed_origins=[]))
+            created.append("configurator")
         if db.scalar(select(Membership).where(Membership.user_id == user.id, Membership.organization_id == org.id)) is None:
             db.add(Membership(user_id=user.id, organization_id=org.id, role="owner"))
             db.flush()

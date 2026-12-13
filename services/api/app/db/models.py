@@ -932,6 +932,8 @@ class EmbedSession(Base):
     __table_args__ = (Index("ix_embed_sessions_org_created", "organization_id", "created_at"),
                       Index("ix_embed_sessions_org_origin_created", "organization_id", "origin", "created_at"),
                       Index("ix_embed_sessions_expires", "expires_at"),
+                      Index("ix_embed_sessions_org_kind_created", "organization_id", "kind", "created_at"),
+                      CheckConstraint("kind in ('embed','configurator')", name="ck_embed_sessions_kind"),
                       UniqueConstraint("token_hash"))
     id: Mapped[uuid.UUID] = _pk()
     organization_id: Mapped[uuid.UUID] = _org_fk()
@@ -945,6 +947,11 @@ class EmbedSession(Base):
     created_at: Mapped[datetime] = _created()
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     locked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))   # lukittu liidin lähetyksen jälkeen
+    # Konfiguraattori (docs/CONFIGURATOR.md): kind = embed | configurator; config = nykyiset valinnat, config_history =
+    # kumoa/palauta-pinot ({"undo": [...], "redo": [...]}, enintään 20 kpl). Ei henkilötietoja.
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="embed", server_default="embed")
+    config: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    config_history: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
 
 
 class EmbedLead(Base):
@@ -953,7 +960,8 @@ class EmbedLead(Base):
     __table_args__ = (Index("ix_embed_leads_queue", "organization_id", "status", "created_at"),
                       Index("ix_embed_leads_retention", "created_at", postgresql_where=text("anonymized_at is null")),
                       UniqueConstraint("session_id"),
-                      CheckConstraint("status in ('new','in_progress','closed')", name="ck_embed_leads_status"))
+                      CheckConstraint("status in ('new','in_progress','closed')", name="ck_embed_leads_status"),
+                      CheckConstraint("source in ('embed','configurator')", name="ck_embed_leads_source"))
     id: Mapped[uuid.UUID] = _pk()
     organization_id: Mapped[uuid.UUID] = _org_fk()
     session_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
@@ -974,6 +982,42 @@ class EmbedLead(Base):
     updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     # SEC-049: henkilötiedot poistettu (owner-poisto tai säilytysaika); rivi säilyy välityskirjausta varten
     anonymized_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # Konfiguraattori: lähde, toivottu toimituskuukausi (YYYY-MM), rakennuspaikkakunta (poistetaan anonymisoinnissa),
+    # asiakkaan näkemät valinnat ja asiakashintaarvio (ei sisäisiä kustannuksia, D-011)
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="embed", server_default="embed")
+    desired_delivery_month: Mapped[Optional[str]] = mapped_column(String(7))
+    site_municipality: Mapped[Optional[str]] = mapped_column(String(120))
+    configuration: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    price_estimate: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+
+
+class OrgConfiguratorSettings(Base):
+    """Kuluttajakonfiguraattorin asetukset: käyttöönotto, hintojen näyttö (`configurator_show_prices`, oletus true,
+    OQ-I-007) ja lisäorigin-osoitteet (CORS + session origin; globaali CORS_ORIGINS on aina sallittu)."""
+    __tablename__ = "org_configurator_settings"
+    organization_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organizations.id",
+                                                       ondelete="CASCADE"), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    configurator_show_prices: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    allowed_origins: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    updated_at: Mapped[datetime] = _created()
+
+
+class ConfiguratorShare(Base):
+    """Jaettava konfiguraatiolinkki. Kantaan vain koodin SHA-256-tiiviste; sisältö on valinnat (ei henkilötietoja)."""
+    __tablename__ = "configurator_shares"
+    __table_args__ = (Index("ix_configurator_shares_org_created", "organization_id", "created_at"),
+                      Index("ix_configurator_shares_expires", "expires_at"),
+                      UniqueConstraint("code_hash"))
+    id: Mapped[uuid.UUID] = _pk()
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                            ForeignKey("embed_sessions.id", ondelete="SET NULL"),
+                                                            index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = _created()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class ManufacturerProfile(Base):

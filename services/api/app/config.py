@@ -95,6 +95,18 @@ class Settings(BaseSettings):
     # SEC-042: DNS TXT -vahvistuksen nimi- ja arvoetuliite.
     DOMAIN_VERIFY_PREFIX: str = "_lappilog-verify"
 
+    # Kuluttajakonfiguraattori (docs/CONFIGURATOR.md). Kiintiöt kannasta (kind = configurator), 0 = ei rajaa.
+    CONFIGURATOR_DEFAULT_SLUG: str = ""               # pääsivun (/rakenna) valmistaja; tyhjä: ei-tuotannossa bootstrap-organisaatio
+    CONFIGURATOR_SESSIONS_PER_DAY_PER_ORG: int = 3000   # uudet konfiguraattorisessiot / org / UTC-vuorokausi
+    CONFIGURATOR_SESSIONS_PER_DAY_PER_ORIGIN: int = 3000
+    CONFIGURATOR_SHARE_TTL_DAYS: int = 180            # jaetun linkin voimassaolo
+    CONFIGURATOR_SHARES_PER_SESSION: int = 10         # jaettuja linkkejä / sessio
+    CONFIGURATOR_SHARES_PER_HOUR_PER_IP: int = 20     # jaetut linkit per IP per tunti
+    CONFIGURATOR_SHARES_PER_DAY_PER_ORG: int = 2000   # jaetut linkit / org / UTC-vuorokausi (kannasta)
+    CONFIGURATOR_DELTA_MAX_CANDIDATES: int = 40       # hintavaikutuslaskennan ehdokkaiden enimmäismäärä / pyyntö
+    CONFIGURATOR_CUTTING_TIME_LIMIT_S: float = 0.1    # katkaisuoptimoinnin deterministinen aikaraja hinta-arviossa (nopeus; tarjouksessa MATERIALS_TIME_LIMIT_S)
+    CONFIGURATOR_PREWARM: bool = False                # laske pohjamallien lähtöhinnat käynnistyksessä taustasäikeessä
+
     @model_validator(mode="after")
     def _defaults(self):
         dev = self.APP_ENV in ("dev", "test")

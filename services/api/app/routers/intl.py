@@ -390,9 +390,13 @@ def lead_json(l: EmbedLead, detail: bool = False) -> dict[str, Any]:
     out = {"id": str(l.id), "status": l.status, "contact_name": l.contact_name, "contact_email": l.contact_email,
            "contact_phone": l.contact_phone, "message": l.message, "country": l.country, "language": l.language,
            "project_id": str(l.project_id) if l.project_id else None, "version": l.version, "spec_hash": l.spec_hash,
-           "anonymized": l.anonymized_at is not None,
+           "anonymized": l.anonymized_at is not None, "source": l.source,
+           "desired_delivery_month": l.desired_delivery_month, "site_municipality": l.site_municipality,
            "consent_at": l.consent_at.isoformat(), "created_at": l.created_at.isoformat(),
            "updated_at": l.updated_at.isoformat() if l.updated_at else None}
+    if detail:    # konfiguraattoriliidi: asiakkaan valinnat ja hänen näkemänsä hinta-arvio (asiakastaso, ei sisäisiä kustannuksia)
+        out["configuration"] = l.configuration
+        out["price_estimate"] = l.price_estimate
     return out
 
 

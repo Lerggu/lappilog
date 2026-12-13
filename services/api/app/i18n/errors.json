@@ -103,7 +103,9 @@
   "LOGO_INVALID": "Logo ei kelpaa (tyyppi tai koko).",
   "ARG_NOT_ALLOWED": "Tätä kenttää ei voi asettaa tässä kanavassa.",
   "DNS_LOOKUP_FAILED": "DNS-haku epäonnistui. Yritä myöhemmin uudelleen.",
-  "DOMAIN_VERIFICATION_UNAVAILABLE": "Automaattinen verkkotunnuksen vahvistus ei ole vielä käytössä."
+  "DOMAIN_VERIFICATION_UNAVAILABLE": "Automaattinen verkkotunnuksen vahvistus ei ole vielä käytössä.",
+  "CONFIG_INVALID": "Virheellinen konfiguraatio tai valinta.",
+  "CONFIG_OPTION_UNAVAILABLE": "Valittu vaihtoehto ei ole tarjolla."
  },
  "en": {
   "UNAUTHORIZED": "Sign-in required or the session has expired.",
@@ -192,7 +194,9 @@
   "LOGO_INVALID": "The logo is invalid (type or size).",
   "ARG_NOT_ALLOWED": "This field cannot be set in this channel.",
   "DNS_LOOKUP_FAILED": "DNS lookup failed. Try again later.",
-  "DOMAIN_VERIFICATION_UNAVAILABLE": "Automatic domain verification is not available yet."
+  "DOMAIN_VERIFICATION_UNAVAILABLE": "Automatic domain verification is not available yet.",
+  "CONFIG_INVALID": "Invalid configuration or selection.",
+  "CONFIG_OPTION_UNAVAILABLE": "The selected option is not available."
  },
  "sv": {
   "UNAUTHORIZED": "Inloggning krävs eller sessionen har gått ut.",
@@ -235,7 +239,9 @@
   "CONSENT_REQUIRED": "Samtycke till behandling av kontaktuppgifter krävs.",
   "SLUG_TAKEN": "Sluggen används redan.",
   "DOMAIN_TAKEN": "Domänen används redan av en annan organisation.",
-  "LOGO_INVALID": "Logotypen är ogiltig (typ eller storlek)."
+  "LOGO_INVALID": "Logotypen är ogiltig (typ eller storlek).",
+  "CONFIG_INVALID": "Ogiltig konfiguration eller ogiltigt val.",
+  "CONFIG_OPTION_UNAVAILABLE": "Det valda alternativet är inte tillgängligt."
  },
  "de": {
   "UNAUTHORIZED": "Anmeldung erforderlich oder Sitzung abgelaufen.",
@@ -278,6 +284,8 @@
   "CONSENT_REQUIRED": "Einwilligung zur Verarbeitung der Kontaktdaten erforderlich.",
   "SLUG_TAKEN": "Der Slug ist bereits vergeben.",
   "DOMAIN_TAKEN": "Die Domain wird bereits von einer anderen Organisation verwendet.",
-  "LOGO_INVALID": "Das Logo ist ungültig (Typ oder Größe)."
+  "LOGO_INVALID": "Das Logo ist ungültig (Typ oder Größe).",
+  "CONFIG_INVALID": "Ungültige Konfiguration oder Auswahl.",
+  "CONFIG_OPTION_UNAVAILABLE": "Die gewählte Option ist nicht verfügbar."
  }
 }

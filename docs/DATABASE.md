@@ -122,3 +122,9 @@ Uudet taulut: `org_branding` (nimi, logo bytea + tyyppi, värit, allekirjoitus, 
 `embed_sessions` (token_hash SHA-256, origin, ip, project_id, lukitus, vanhenee), `embed_leads` (PII: nimi, sähköposti, puhelin, viesti, suostumus),
 `manufacturer_profiles` (listed, kuvaus, verkkosivu, ships_to_countries, languages), `marketplace_referrals` (commission_pct aina null).
 Downgrade poistaa taulut ja `projects`-rivit, joiden `source='embed'`. Testit: `tests/test_phase5.py` (migraatio ylös/alas) ja `test_models_match_migrations`.
+
+## Kuluttajakonfiguraattori – migraatio 0010
+Uudet taulut: `org_configurator_settings` (organization_id PK, enabled, `configurator_show_prices` oletus true, allowed_origins), `configurator_shares`
+(code_hash SHA-256 uniikki, config JSONB, session_id, expires_at; indeksit org+created, expires). Sarakkeet: `embed_sessions.{kind (embed|configurator), config, config_history}`
+(+ indeksi org/kind/created kiintiölaskentaan), `embed_leads.{source, desired_delivery_month, site_municipality, configuration, price_estimate}`.
+Ei henkilötietoa konfiguraatioissa; paikkakunta anonymisoituu liidin mukana. Downgrade poistaa uudet taulut ja sarakkeet. Ks. `docs/CONFIGURATOR.md`.
