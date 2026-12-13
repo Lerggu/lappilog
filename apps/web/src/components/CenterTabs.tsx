@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useStore } from "@/lib/store";
 import type { ViewTab } from "@/types";
 import Plan2D from "./Plan2D";
+import SitePlan from "./SitePlan";
 import Elevations from "./Elevations";
 import LogDiagrams from "./LogDiagrams";
 import Section from "./Section";
@@ -12,7 +13,7 @@ import ShareTab from "./sales/Share";
 
 const View3D = dynamic(() => import("./View3D"), { ssr: false, loading: () => <div className="p-4 text-sm">{t("tab.loading3d")}</div> });
 
-const TAB_KEYS: ViewTab[] = ["3d", "plan", "elevations", "section", "diagrams", "exploded", "quotations", "share"];
+const TAB_KEYS: ViewTab[] = ["3d", "plan", "site", "elevations", "section", "diagrams", "exploded", "quotations", "share"];
 
 export default function CenterTabs() {
   const { tab, setTab, colorMode, setColorMode, explode, setExplode, model, showRoof, setShowRoof, showStructure, setShowStructure } = useStore();
@@ -21,7 +22,7 @@ export default function CenterTabs() {
     <div className="flex flex-col h-full min-h-0">
       <div className="flex items-center border-b bg-white text-sm">
         {TAB_KEYS.map((k) => (
-          <button key={k} onClick={() => setTab(k)} className={`px-3 py-2 ${tab === k ? "border-b-2 border-emerald-700 font-medium" : "text-slate-500"}`}>{t(`tab.${k}`)}</button>
+          <button key={k} onClick={() => setTab(k)} data-testid={`tab-${k}`} className={`px-3 py-2 ${tab === k ? "border-b-2 border-emerald-700 font-medium" : "text-slate-500"}`}>{t(`tab.${k}`)}</button>
         ))}
         {(tab === "3d" || tab === "exploded") && (
           <div className="ml-auto flex items-center gap-3 pr-3 text-xs">
@@ -50,6 +51,7 @@ export default function CenterTabs() {
         {tab === "3d" && <div className="absolute inset-0"><View3D /></div>}
         {tab === "exploded" && <div className="absolute inset-0"><View3D exploded key={`ex-${maxCourse}`} /></div>}
         {tab === "plan" && <div className="absolute inset-0"><Plan2D /></div>}
+        {tab === "site" && <div className="absolute inset-0"><SitePlan /></div>}
         {tab === "elevations" && <div className="absolute inset-0"><Elevations /></div>}
         {tab === "section" && <div className="absolute inset-0"><Section /></div>}
         {tab === "quotations" && <div className="absolute inset-0"><Quotations /></div>}

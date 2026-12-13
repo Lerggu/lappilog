@@ -268,7 +268,32 @@
    "Kpl",
    "Yht. pituus m"
   ],
-  "assembly.no_logs": "Ei hirsiä."
+  "assembly.no_logs": "Ei hirsiä.",
+  "site.h": "Asemapiirros (luonnos)",
+  "site.doc_title": "Asemapiirros – {project} v{version}",
+  "site.stamp": "EI MÄÄRÄYSTENMUKAISUUSTARKASTUS",
+  "site.disclaimer": "Tontin tiedot ovat käyttäjän syöttämiä, ja tarkistukset ovat luonnosvaroituksia vain niitä vasten. Kaavan, rakennusjärjestyksen ja rakentamismääräysten tulkinta kuuluu pääsuunnittelijalle ja rakennusvalvonnalle.",
+  "site.building_area": "Rakennusala",
+  "site.no_data": "Tonttia ei ole määritelty.",
+  "site.table.head": [
+   "Rakennus",
+   "Ala m²",
+   "Krs",
+   "Kerrosala m²",
+   "Tontilla",
+   "Rakennusalalla",
+   "Etäisyys rajaan mm"
+  ],
+  "site.floor_area": "Kerrosala yhteensä (luonnos): {total} m²",
+  "site.method": "Laskentatapa: {method}",
+  "site.rights": "Rakennusoikeus (käyttäjän syöttämä): {rights} k-m², lähde: {source}; käytetty {pct} %",
+  "site.rule.min_boundary": "Vähimmäisetäisyys tonttirajaan (käyttäjän syöttämä): {v} mm",
+  "site.rule.min_building": "Rakennusten välinen vähimmäisetäisyys (käyttäjän syöttämä): {v} mm",
+  "site.rule.fire": "Paloturvallisuusetäisyys (käyttäjän syöttämä): {v} mm",
+  "site.rule.max_floors": "Enimmäiskerrosluku (käyttäjän syöttämä): {v}",
+  "site.rule.max_height": "Enimmäiskorkeus z = 0:sta (käyttäjän syöttämä): {v} mm",
+  "site.rule.notes": "Kaavamääräykset (käyttäjän teksti): {v}",
+  "site.boundary_source": "Tonttirajan lähde: {v}"
  },
  "en": {
   "frame.project": "Project",
@@ -523,7 +548,32 @@
    "Pcs",
    "Total length m"
   ],
-  "assembly.no_logs": "No logs."
+  "assembly.no_logs": "No logs.",
+  "site.h": "Site plan (draft)",
+  "site.doc_title": "Site plan – {project} v{version}",
+  "site.stamp": "NOT A REGULATORY COMPLIANCE CHECK",
+  "site.disclaimer": "Site data is entered by the user, and the checks are draft warnings against that data only. Interpreting the zoning plan, building ordinance and building regulations is the responsibility of the principal designer and the building control authority.",
+  "site.building_area": "Building area",
+  "site.no_data": "No site has been defined.",
+  "site.table.head": [
+   "Building",
+   "Area m²",
+   "Floors",
+   "Floor area m²",
+   "On site",
+   "In building area",
+   "Distance to boundary mm"
+  ],
+  "site.floor_area": "Total floor area (draft): {total} m²",
+  "site.method": "Method: {method}",
+  "site.rights": "Building rights (user-entered): {rights} m² floor area, source: {source}; used {pct} %",
+  "site.rule.min_boundary": "Minimum distance to site boundary (user-entered): {v} mm",
+  "site.rule.min_building": "Minimum distance between buildings (user-entered): {v} mm",
+  "site.rule.fire": "Fire safety distance (user-entered): {v} mm",
+  "site.rule.max_floors": "Maximum number of storeys (user-entered): {v}",
+  "site.rule.max_height": "Maximum height from z = 0 (user-entered): {v} mm",
+  "site.rule.notes": "Zoning regulations (user text): {v}",
+  "site.boundary_source": "Site boundary source: {v}"
  },
  "sv": {
   "frame.project": "Projekt",
@@ -778,7 +828,32 @@
    "St",
    "Total längd m"
   ],
-  "assembly.no_logs": "Inga stockar."
+  "assembly.no_logs": "Inga stockar.",
+  "site.h": "Situationsplan (utkast)",
+  "site.doc_title": "Situationsplan – {project} v{version}",
+  "site.stamp": "INGEN GRANSKNING AV FÖRESKRIFTSENLIGHET",
+  "site.disclaimer": "Tomtuppgifterna har angetts av användaren och kontrollerna är utkastvarningar endast mot dessa. Tolkningen av detaljplan, byggnadsordning och byggbestämmelser hör till huvudprojekteraren och byggnadstillsynen.",
+  "site.building_area": "Byggnadsyta",
+  "site.no_data": "Ingen tomt har definierats.",
+  "site.table.head": [
+   "Byggnad",
+   "Yta m²",
+   "Vån",
+   "Våningsyta m²",
+   "På tomten",
+   "Inom byggnadsytan",
+   "Avstånd till gräns mm"
+  ],
+  "site.floor_area": "Total våningsyta (utkast): {total} m²",
+  "site.method": "Beräkningssätt: {method}",
+  "site.rights": "Byggrätt (angiven av användaren): {rights} m² vy, källa: {source}; använt {pct} %",
+  "site.rule.min_boundary": "Minsta avstånd till tomtgräns (angivet av användaren): {v} mm",
+  "site.rule.min_building": "Minsta avstånd mellan byggnader (angivet av användaren): {v} mm",
+  "site.rule.fire": "Brandsäkerhetsavstånd (angivet av användaren): {v} mm",
+  "site.rule.max_floors": "Högsta våningsantal (angivet av användaren): {v}",
+  "site.rule.max_height": "Högsta höjd från z = 0 (angiven av användaren): {v} mm",
+  "site.rule.notes": "Planbestämmelser (användarens text): {v}",
+  "site.boundary_source": "Källa för tomtgräns: {v}"
  },
  "de": {
   "frame.project": "Projekt",
@@ -1033,6 +1108,31 @@
    "Stk.",
    "Gesamtlänge m"
   ],
-  "assembly.no_logs": "Keine Bohlen."
+  "assembly.no_logs": "Keine Bohlen.",
+  "site.h": "Lageplan (Entwurf)",
+  "site.doc_title": "Lageplan – {project} v{version}",
+  "site.stamp": "KEINE PRÜFUNG DER VORSCHRIFTENKONFORMITÄT",
+  "site.disclaimer": "Die Grundstücksdaten wurden vom Benutzer eingegeben; die Prüfungen sind nur Entwurfswarnungen gegenüber diesen Daten. Die Auslegung von Bebauungsplan, Bauordnung und Bauvorschriften obliegt dem Entwurfsverfasser und der Bauaufsicht.",
+  "site.building_area": "Baufenster",
+  "site.no_data": "Kein Grundstück definiert.",
+  "site.table.head": [
+   "Gebäude",
+   "Fläche m²",
+   "Geschosse",
+   "Geschossfläche m²",
+   "Auf dem Grundstück",
+   "Im Baufenster",
+   "Abstand zur Grenze mm"
+  ],
+  "site.floor_area": "Geschossfläche gesamt (Entwurf): {total} m²",
+  "site.method": "Berechnung: {method}",
+  "site.rights": "Baurecht (Benutzereingabe): {rights} m² GF, Quelle: {source}; genutzt {pct} %",
+  "site.rule.min_boundary": "Mindestabstand zur Grundstücksgrenze (Benutzereingabe): {v} mm",
+  "site.rule.min_building": "Mindestabstand zwischen Gebäuden (Benutzereingabe): {v} mm",
+  "site.rule.fire": "Brandschutzabstand (Benutzereingabe): {v} mm",
+  "site.rule.max_floors": "Maximale Geschosszahl (Benutzereingabe): {v}",
+  "site.rule.max_height": "Maximale Höhe ab z = 0 (Benutzereingabe): {v} mm",
+  "site.rule.notes": "Planfestsetzungen (Benutzertext): {v}",
+  "site.boundary_source": "Quelle der Grundstücksgrenze: {v}"
  }
 }

@@ -32,7 +32,8 @@ def test_policy_classifies_component_tools():
     for ch in ("customer", "internal"):
         assert {"add_fixture", "list_components"} <= policy.allowed_tool_names(ch)
     assert "set_lock" not in policy.allowed_tool_names("internal")
-    unknown = set(ops.TOOLS) - policy.allowed_tool_names("internal") - policy.PRODUCTION_TOOLS - {"set_lock"}
+    unknown = (set(ops.TOOLS) - policy.allowed_tool_names("internal") - policy.PRODUCTION_TOOLS - {"set_lock"}
+               - policy.SITE_USER_TOOLS)   # tontin lähtötiedot vain käyttäjältä (schema 1.5)
     assert not unknown
 
 

@@ -755,6 +755,86 @@ ei saa korotusta pulpettisäännöllä (R-10b), joten parsien tuenta jäisi virh
 **Ei tuettu: grillikota.** 6-/8-kulmainen kota vaatii vinoja seiniä, viistonurkkia ja aumakaton; moottori tukee vain
 akselinsuuntaisia seiniä, joten mallia ei ole (`list_templates.unsupported`).
 
+## Tontti ja sijoittelu (schema 1.5, `geometry/site.py`)
+
+CLAUDE.md §8 "myöhemmin"-osuus luonnostasolla. **Ei määräystenmukaisuustarkastusta**: tarkistukset ovat varoituksia vain
+käyttäjän syöttämiä rajoja vasten; ohjelma ei keksi kaava-, etäisyys- tai paloturvallisuusarvoja. Jokaisessa SITE_*-issuessa
+ja asemapiirroksessa on leima "ei määräystenmukaisuustarkastus".
+
+### Monirakennusratkaisu (valinta ja perustelu)
+
+Nykyinen malli: projekti = yksi `BuildingSpec`, jota versioidaan (`ProjectVersion.spec`), ja kaikki työkalut, kumoa/palauta,
+lukitukset ja hyväksyntöjen mitätöinti toimivat sen päällä. **Valittu ratkaisu (pienin turvallinen):** tontti tallennetaan
+projektin speksiin kenttään `BuildingSpec.site` (tämän projektin rakennus = päärakennus `main`), ja muut saman tontin
+rakennukset (sauna, autotalli …) ovat `site.buildings[]`-massamalleja (ääriviiva + sijainti + korkeus + kerrosluku).
+Rakennuksen voi kopioida toisesta saman organisaation projektista (`add_site_building.linked_project_id`): palvelin kopioi
+ääriviivan ja korkeuden **tilannekuvana** speksiin. Perustelut:
+- Ei uusia tauluja eikä migraatiota; versiointi, tapahtumaloki, kumoa/palauta ja lukitus toimivat sellaisinaan.
+- Determinismi: malli riippuu vain speksistä ja kirjastosta (ei toisen projektin elävästä tilasta) → spec_hash kattaa kaiken.
+- Hirsirakennukset pysyvät omina projekteinaan (omat hirret, tarjoukset, tuotanto); tontilla niitä edustaa massamalli.
+Hylätyt vaihtoehdot: (a) useita täysiä `BuildingSpec`-rakennuksia yhdessä projektissa – muuttaisi kaikki työkalut, tarjoukset,
+tilaukset ja tuotannon monirakennustietoisiksi; (b) erillinen tonttitaulu, johon projektit linkitetään – vaatii migraation,
+oman versioinnin ja kumoamisen sekä projektien välisen invalidoinnin. Linkitetyn kopion päivitys (resync) on avoin (OQ-SITE-006).
+
+### Tietomalli (`model.py`)
+
+| Kenttä | Kuvaus |
+|---|---|
+| `site.boundary`, `boundary_source` | Tonttiraja monikulmiona (mm, tontin paikallinen koordinaatisto), lähde vapaana tekstinä |
+| `site.north_deg` | Todellisen pohjoisen suunta asteina myötäpäivään tontin +y-akselista (0 = D-003) |
+| `site.latitude_deg`, `longitude_deg` | Valinnainen sijainti (auringon suunta käyttöliittymässä) |
+| `site.building_areas[]` | Rakennusalat `{id BA<n>, polygon, label}` (käyttäjän piirtämät) |
+| `site.rules` | `building_rights_m2` (k-m²) + `building_rights_source`, `min_boundary_distance_mm`, `min_building_distance_mm`, `fire_distance_mm`, `max_floors`, `max_height_mm`, `notes` (kaavamääräykset tekstinä), `source`, `status = user_entered`. None = ei annettu → ei tarkisteta |
+| `site.terrain` | Luonnos: `points[{x, y, z_mm}]` (IDW, p = 2) tai `slope_pct` + `slope_direction_deg` (atsimuutti, johon maasto laskee) |
+| `site.placement` | Päärakennuksen sijainti: tontti = R(`rotation_deg`, vastapäivään) · paikallinen + (`x_mm`, `y_mm`) |
+| `site.buildings[]` | Muut rakennukset `{id SB<n>, name, kind residential\|sauna\|garage\|storage\|other, outline, x_mm, y_mm, rotation_deg, height_mm, floors, linked_project_id}` |
+
+Yhteensopivuus: `site = None` poistetaan kanonisesta JSONista → vanhat hashit, golden-malli ja §17-malli ennallaan.
+Speksin oletusversio pysyy 1.4:nä; `effective_schema_version` = 1.5 vain, kun `site` on asetettu. `GeneratedModel.site`
+(`SiteResult`) jätetään serialisoinnista pois, kun None. Tontin muutos muuttaa spec_hashin (tarjoukset vanhenevat) ja palauttaa
+suunnitelman tilaan draft kuten muutkin muutokset (konservatiivinen; avoin OQ-SITE-007). `create_building` ja
+`create_from_template` säilyttävät tontin.
+
+### Tulos `GeneratedModel.site`
+
+`disclaimer`, `north_deg`, `boundary_area_m2`, `boundary_perimeter_mm`, `boundary_valid`, `buildings[]` (tontin koordinaatein:
+`polygon` = ulkoseinien ulkopinnat, `footprint_area_m2`, `floors`, `floor_area_m2`, `height_mm` (harja z = 0:sta),
+`inside_boundary`, `inside_building_area`, `boundary_distance {a, b, distance_mm}`, `terrain_min/max_z_mm`), `distances[]`
+(rakennusparit, lyhimmät pisteet mittaviivoja varten), `floor_area_total_m2`, `floor_area_method`, `floor_area_status =
+simulated`, `building_rights_m2`, `building_rights_used_pct`.
+
+Päärakennuksen ääriviiva: tason 0 ulkoseinien ulkopinta (`exterior_loop`); avoimella kehällä seinien rajaava suorakaide
+(`SITE_FOOTPRINT_APPROXIMATE`). Etäisyydet mitataan ulkoseinän ulkopinnasta (räystäät ja terassit eivät sisälly, OQ-SITE-005).
+**Kerrosala (luonnos):** ulkoseinien ulkopintojen ala × kerrosluku, ei kaavan/määräysten lisäyksiä tai vähennyksiä (OQ-SITE-003).
+
+### Issuet (kaikki warning/info; eivät estä generointia eivätkä tuotantoa)
+
+warning: `SITE_BOUNDARY_INVALID`, `SITE_BUILDING_AREA_INVALID`, `SITE_BUILDING_OUTLINE_INVALID`,
+`SITE_BUILDING_OUTSIDE_BOUNDARY`, `SITE_BUILDING_OUTSIDE_BUILDING_AREA`, `SITE_BOUNDARY_DISTANCE_BELOW_MIN`,
+`SITE_BUILDING_DISTANCE_BELOW_MIN`, `SITE_FIRE_DISTANCE_BELOW_USER_VALUE` (vain käyttäjän `fire_distance_mm`),
+`SITE_BUILDINGS_OVERLAP`, `SITE_FLOOR_AREA_EXCEEDS_RIGHTS`, `SITE_MAX_FLOORS_EXCEEDED`, `SITE_HEIGHT_EXCEEDS_LIMIT`;
+info: `SITE_NOT_COMPLIANCE_CHECK` (aina), `SITE_BOUNDARY_MISSING`, `SITE_RULES_MISSING`, `SITE_FLOOR_AREA_PRELIMINARY`,
+`SITE_FOOTPRINT_APPROXIMATE`, `SITE_NO_MAIN_FOOTPRINT`, `SITE_TERRAIN_HEIGHT_DIFFERENCE`; työkalun huomautus
+`SITE_RULE_SOURCE_MISSING` (rakennusoikeus ilman lähdettä).
+
+### Työkalut (`ops.py`)
+
+`set_site_boundary`, `set_north`, `set_building_area`, `set_site_rules`, `set_terrain` (käyttäjän lähtötiedot; **ei AI:lle**),
+`place_building`, `add_site_building`, `update_site_building`, `remove_site_building` (sijoittelu; AI saa ehdottaa). Rajat:
+tonttiraja ja rakennusalan monikulmio ≤ 200 pistettä, rakennusaloja ≤ 10, muita rakennuksia ≤ 20, korkeuspisteitä ≤ 200,
+koordinaatit ±1 000 000 mm. Lukitus `locked_fields`-polulla (esim. `site.placement`, `site.buildings[SB1]`, `site`).
+Upotus ja konfiguraattori eivät saa tonttityökaluja. Argumentit: docs/API.md "Tontti".
+
+### Asemapiirros
+
+`GET /api/projects/{id}/export/site-plan.svg` ja `site-plan.pdf` (sekä osio `report.pdf`:ssä, kun tontti on): tonttiraja,
+rakennusalat, rakennukset, lyhimmät etäisyydet, pohjoisnuoli (north_deg), mittakaava/-jana, leima ja käyttäjän rajat.
+
+### Aurinko (käyttöliittymä, luonnos)
+
+`apps/web/src/lib/site.ts` `sunPosition`: deklinaatio ja ajantasaus NOAA GML "General Solar Position Calculations",
+atsimuutti Meeus *Astronomical Algorithms* luku 13; tarkkuus noin ±0,5°, ei taittumista. Vaatii käyttäjän leveys-/pituusasteen.
+
 ## Rajoitukset (vaihe 2)
 
 - Vain akselinsuuntaiset suorat seinät, yksi kerros (taso 0); X-liitos vain kahden väliseinän välillä.

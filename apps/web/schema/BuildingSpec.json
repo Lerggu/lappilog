@@ -157,6 +157,18 @@
    "title": "CornerType",
    "type": "string"
   },
+  "DataStatus": {
+   "description": "Teknisen tiedon vahvistusstatus (CLAUDE.md \u00a72, \u00a713).",
+   "enum": [
+    "verified",
+    "preliminary",
+    "simulated",
+    "missing",
+    "user_entered"
+   ],
+   "title": "DataStatus",
+   "type": "string"
+  },
   "DesignStatus": {
    "description": "CLAUDE.md \u00a714. Muutos mit\u00e4t\u00f6i siihen liittyv\u00e4t hyv\u00e4ksynn\u00e4t (palautus 'draft'-tilaan).",
    "enum": [
@@ -926,6 +938,426 @@
    "title": "Room",
    "type": "object"
   },
+  "Site": {
+   "additionalProperties": false,
+   "description": "Tontti (schema 1.5). Paikallinen koordinaatisto (mm): x it\u00e4\u00e4n ja y pohjoiseen, kun north_deg = 0 (D-003).",
+   "properties": {
+    "boundary": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Point2"
+     },
+     "title": "Boundary",
+     "type": "array"
+    },
+    "boundary_source": {
+     "anyOf": [
+      {
+       "maxLength": 200,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Tonttirajan l\u00e4hde (k\u00e4ytt\u00e4j\u00e4n aineisto)",
+     "title": "Boundary Source"
+    },
+    "north_deg": {
+     "default": 0,
+     "description": "Pohjoissuunta: todellisen pohjoisen suunta asteina my\u00f6t\u00e4p\u00e4iv\u00e4\u00e4n paikallisesta +y-akselista",
+     "exclusiveMaximum": 360,
+     "minimum": 0,
+     "title": "North Deg",
+     "type": "number"
+    },
+    "latitude_deg": {
+     "anyOf": [
+      {
+       "maximum": 90,
+       "minimum": -90,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Latitude Deg"
+    },
+    "longitude_deg": {
+     "anyOf": [
+      {
+       "maximum": 180,
+       "minimum": -180,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Longitude Deg"
+    },
+    "building_areas": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/SiteArea"
+     },
+     "title": "Building Areas",
+     "type": "array"
+    },
+    "rules": {
+     "$ref": "#/$defs/SiteRules",
+     "default": {
+      "building_rights_m2": null,
+      "building_rights_source": null,
+      "min_boundary_distance_mm": null,
+      "min_building_distance_mm": null,
+      "fire_distance_mm": null,
+      "max_floors": null,
+      "max_height_mm": null,
+      "notes": null,
+      "source": null,
+      "status": "user_entered"
+     }
+    },
+    "terrain": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Terrain"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "placement": {
+     "$ref": "#/$defs/SitePlacement",
+     "default": {
+      "x_mm": 0.0,
+      "y_mm": 0.0,
+      "rotation_deg": 0.0
+     }
+    },
+    "buildings": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/SiteBuilding"
+     },
+     "title": "Buildings",
+     "type": "array"
+    }
+   },
+   "title": "Site",
+   "type": "object"
+  },
+  "SiteArea": {
+   "additionalProperties": false,
+   "description": "Rakennusala (kaavan rakennusala k\u00e4ytt\u00e4j\u00e4n piirt\u00e4m\u00e4n\u00e4) monikulmiona tontin koordinaatistossa.",
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "polygon": {
+     "items": {
+      "$ref": "#/$defs/Point2"
+     },
+     "title": "Polygon",
+     "type": "array"
+    },
+    "label": {
+     "anyOf": [
+      {
+       "maxLength": 80,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "SiteAreaLabel"
+    }
+   },
+   "required": [
+    "id",
+    "polygon"
+   ],
+   "title": "SiteArea",
+   "type": "object"
+  },
+  "SiteBuilding": {
+   "additionalProperties": false,
+   "description": "Muu rakennus samalla tontilla massamallina (\u00e4\u00e4riviiva paikallisessa koordinaatistossa + sijainti).\nlinked_project_id: \u00e4\u00e4riviiva ja korkeus kopioitu toisesta projektista (tilannekuva lis\u00e4yshetkell\u00e4).",
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "name": {
+     "maxLength": 80,
+     "title": "Name",
+     "type": "string"
+    },
+    "kind": {
+     "default": "other",
+     "enum": [
+      "residential",
+      "sauna",
+      "garage",
+      "storage",
+      "other"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "outline": {
+     "items": {
+      "$ref": "#/$defs/Point2"
+     },
+     "title": "Outline",
+     "type": "array"
+    },
+    "x_mm": {
+     "default": 0,
+     "maximum": 1000000.0,
+     "minimum": -1000000.0,
+     "title": "X Mm",
+     "type": "number"
+    },
+    "y_mm": {
+     "default": 0,
+     "maximum": 1000000.0,
+     "minimum": -1000000.0,
+     "title": "Y Mm",
+     "type": "number"
+    },
+    "rotation_deg": {
+     "default": 0,
+     "exclusiveMaximum": 360,
+     "minimum": 0,
+     "title": "Rotation Deg",
+     "type": "number"
+    },
+    "height_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "maximum": 100000,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Height Mm"
+    },
+    "floors": {
+     "default": 1,
+     "maximum": 20,
+     "minimum": 1,
+     "title": "Floors",
+     "type": "integer"
+    },
+    "linked_project_id": {
+     "anyOf": [
+      {
+       "maxLength": 64,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Linked Project Id"
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "outline"
+   ],
+   "title": "SiteBuilding",
+   "type": "object"
+  },
+  "SitePlacement": {
+   "additionalProperties": false,
+   "description": "Rakennuksen sijainti tontilla: tonttipiste = R(rotation_deg) \u00b7 paikallinen piste + (x_mm, y_mm).\nKierto vastap\u00e4iv\u00e4\u00e4n paikallisen origon ymp\u00e4ri (sama suunta kuin Fixture.rotation_deg).",
+   "properties": {
+    "x_mm": {
+     "default": 0,
+     "maximum": 1000000.0,
+     "minimum": -1000000.0,
+     "title": "X Mm",
+     "type": "number"
+    },
+    "y_mm": {
+     "default": 0,
+     "maximum": 1000000.0,
+     "minimum": -1000000.0,
+     "title": "Y Mm",
+     "type": "number"
+    },
+    "rotation_deg": {
+     "default": 0,
+     "exclusiveMaximum": 360,
+     "minimum": 0,
+     "title": "Rotation Deg",
+     "type": "number"
+    }
+   },
+   "title": "SitePlacement",
+   "type": "object"
+  },
+  "SiteRules": {
+   "additionalProperties": false,
+   "description": "K\u00e4ytt\u00e4j\u00e4n sy\u00f6tt\u00e4m\u00e4t kaavam\u00e4\u00e4r\u00e4ykset ja rajat. EI ohjelman p\u00e4\u00e4ttelemi\u00e4 arvoja: None = ei annettu (ei tarkisteta).",
+   "properties": {
+    "building_rights_m2": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "maximum": 1000000,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Rakennusoikeus k-m\u00b2 (k\u00e4ytt\u00e4j\u00e4n sy\u00f6tt\u00e4m\u00e4)",
+     "title": "Building Rights M2"
+    },
+    "building_rights_source": {
+     "anyOf": [
+      {
+       "maxLength": 200,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Building Rights Source"
+    },
+    "min_boundary_distance_mm": {
+     "anyOf": [
+      {
+       "maximum": 100000,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "V\u00e4himm\u00e4iset\u00e4isyys tonttirajasta (k\u00e4ytt\u00e4j\u00e4n sy\u00f6tt\u00e4m\u00e4)",
+     "title": "Min Boundary Distance Mm"
+    },
+    "min_building_distance_mm": {
+     "anyOf": [
+      {
+       "maximum": 100000,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Rakennusten v\u00e4linen v\u00e4himm\u00e4iset\u00e4isyys (k\u00e4ytt\u00e4j\u00e4n sy\u00f6tt\u00e4m\u00e4)",
+     "title": "Min Building Distance Mm"
+    },
+    "fire_distance_mm": {
+     "anyOf": [
+      {
+       "maximum": 100000,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Rakennusten v\u00e4linen paloturvallisuuset\u00e4isyys VAIN k\u00e4ytt\u00e4j\u00e4n sy\u00f6tt\u00e4m\u00e4n\u00e4; ohjelma ei p\u00e4\u00e4ttele arvoa",
+     "title": "Fire Distance Mm"
+    },
+    "max_floors": {
+     "anyOf": [
+      {
+       "maximum": 20,
+       "minimum": 1,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Suurin sallittu kerrosluku (k\u00e4ytt\u00e4j\u00e4n sy\u00f6tt\u00e4m\u00e4)",
+     "title": "Max Floors"
+    },
+    "max_height_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "maximum": 100000,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Suurin korkeus z = 0:sta (k\u00e4ytt\u00e4j\u00e4n sy\u00f6tt\u00e4m\u00e4)",
+     "title": "Max Height Mm"
+    },
+    "notes": {
+     "anyOf": [
+      {
+       "maxLength": 4000,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Kaavam\u00e4\u00e4r\u00e4ykset vapaana tekstin\u00e4",
+     "title": "Notes"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "maxLength": 200,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Kaavan / aineiston l\u00e4hde",
+     "title": "Source"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "user_entered"
+    }
+   },
+   "title": "SiteRules",
+   "type": "object"
+  },
   "Terrace": {
    "additionalProperties": false,
    "properties": {
@@ -951,6 +1383,98 @@
     "polygon"
    ],
    "title": "Terrace",
+   "type": "object"
+  },
+  "Terrain": {
+   "additionalProperties": false,
+   "description": "Maasto luonnoksena: korkeuspisteet (interpoloidaan) tai tasainen kaltevuus. Ei maastomallia (OQ-SITE-002).",
+   "properties": {
+    "points": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/TerrainPoint"
+     },
+     "title": "Points",
+     "type": "array"
+    },
+    "slope_pct": {
+     "anyOf": [
+      {
+       "maximum": 100,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Slope Pct"
+    },
+    "slope_direction_deg": {
+     "anyOf": [
+      {
+       "exclusiveMaximum": 360,
+       "minimum": 0,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Ilmansuunta (atsimuutti, astetta my\u00f6t\u00e4p\u00e4iv\u00e4\u00e4n pohjoisesta), johon maasto laskee",
+     "title": "Slope Direction Deg"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "maxLength": 200,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "user_entered"
+    }
+   },
+   "title": "Terrain",
+   "type": "object"
+  },
+  "TerrainPoint": {
+   "additionalProperties": false,
+   "properties": {
+    "x": {
+     "maximum": 1000000.0,
+     "minimum": -1000000.0,
+     "title": "X",
+     "type": "number"
+    },
+    "y": {
+     "maximum": 1000000.0,
+     "minimum": -1000000.0,
+     "title": "Y",
+     "type": "number"
+    },
+    "z_mm": {
+     "maximum": 100000,
+     "minimum": -100000,
+     "title": "Z Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "x",
+    "y",
+    "z_mm"
+   ],
+   "title": "TerrainPoint",
    "type": "object"
   },
   "Wall": {
@@ -1113,6 +1637,17 @@
    },
    "title": "Beams",
    "type": "array"
+  },
+  "site": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/Site"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
   },
   "locked_fields": {
    "default": [],

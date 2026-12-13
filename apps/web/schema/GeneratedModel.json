@@ -1544,6 +1544,296 @@
    "title": "Severity",
    "type": "string"
   },
+  "SiteBuildingResult": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "is_main": {
+     "title": "Is Main",
+     "type": "boolean"
+    },
+    "kind": {
+     "title": "Kind",
+     "type": "string"
+    },
+    "polygon": {
+     "items": {
+      "$ref": "#/$defs/Point2"
+     },
+     "title": "Polygon",
+     "type": "array"
+    },
+    "footprint_area_m2": {
+     "title": "Footprint Area M2",
+     "type": "number"
+    },
+    "floors": {
+     "title": "Floors",
+     "type": "integer"
+    },
+    "floor_area_m2": {
+     "title": "Floor Area M2",
+     "type": "number"
+    },
+    "height_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Height Mm"
+    },
+    "inside_boundary": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Inside Boundary"
+    },
+    "inside_building_area": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Inside Building Area"
+    },
+    "boundary_distance": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/SiteDistance"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "terrain_min_z_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Terrain Min Z Mm"
+    },
+    "terrain_max_z_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Terrain Max Z Mm"
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "is_main",
+    "kind",
+    "polygon",
+    "footprint_area_m2",
+    "floors",
+    "floor_area_m2"
+   ],
+   "title": "SiteBuildingResult",
+   "type": "object"
+  },
+  "SiteDistance": {
+   "additionalProperties": false,
+   "description": "Lyhin et\u00e4isyys kahden kohteen v\u00e4lill\u00e4 (tontin koordinaatisto). a/b = l\u00e4himm\u00e4t pisteet mittaviivaa varten.",
+   "properties": {
+    "from_id": {
+     "title": "From Id",
+     "type": "string"
+    },
+    "to_id": {
+     "title": "To Id",
+     "type": "string"
+    },
+    "distance_mm": {
+     "title": "Distance Mm",
+     "type": "number"
+    },
+    "a": {
+     "$ref": "#/$defs/Point2"
+    },
+    "b": {
+     "$ref": "#/$defs/Point2"
+    },
+    "overlaps": {
+     "default": false,
+     "title": "Overlaps",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "from_id",
+    "to_id",
+    "distance_mm",
+    "a",
+    "b"
+   ],
+   "title": "SiteDistance",
+   "type": "object"
+  },
+  "SiteResult": {
+   "additionalProperties": false,
+   "description": "Tontin luonnosanalyysi (schema 1.5). EI m\u00e4\u00e4r\u00e4ystenmukaisuustarkastus: tarkistukset koskevat vain k\u00e4ytt\u00e4j\u00e4n\nsy\u00f6tt\u00e4mi\u00e4 rajoja; ks. disclaimer ja docs/GEOMETRY_ENGINE.md \"Tontti\".",
+   "properties": {
+    "disclaimer": {
+     "title": "Disclaimer",
+     "type": "string"
+    },
+    "north_deg": {
+     "title": "North Deg",
+     "type": "number"
+    },
+    "boundary_area_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Boundary Area M2"
+    },
+    "boundary_perimeter_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Boundary Perimeter Mm"
+    },
+    "boundary_valid": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Boundary Valid"
+    },
+    "buildings": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/SiteBuildingResult"
+     },
+     "title": "Buildings",
+     "type": "array"
+    },
+    "distances": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/SiteDistance"
+     },
+     "title": "Distances",
+     "type": "array"
+    },
+    "floor_area_total_m2": {
+     "default": 0,
+     "title": "Floor Area Total M2",
+     "type": "number"
+    },
+    "floor_area_method": {
+     "title": "Floor Area Method",
+     "type": "string"
+    },
+    "floor_area_status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "building_rights_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Building Rights M2"
+    },
+    "building_rights_used_pct": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Building Rights Used Pct"
+    },
+    "rules_status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "user_entered"
+    },
+    "terrain_status": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/DataStatus"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    }
+   },
+   "required": [
+    "disclaimer",
+    "north_deg",
+    "floor_area_method"
+   ],
+   "title": "SiteResult",
+   "type": "object"
+  },
   "SizingCheck": {
    "additionalProperties": false,
    "description": "Alustava s\u00e4\u00e4nt\u00f6pohjainen tarkistus. allowed_span_mm vain julkisesta nimetyst\u00e4 taulukosta; muuten None ja\nresult = not_checked (vaatii rakennesuunnittelijan mitoituksen). EI rakennelaskentaa eik\u00e4 hyv\u00e4ksynt\u00e4\u00e4.",
@@ -2562,6 +2852,17 @@
    "anyOf": [
     {
      "$ref": "#/$defs/StructureResult"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "site": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/SiteResult"
     },
     {
      "type": "null"

@@ -1,10 +1,11 @@
-"""Viennit: logs.csv, cutting.csv, model.json, report.pdf, purchase-order-draft.pdf.
+"""Viennit: logs.csv, cutting.csv, model.json, report.pdf, purchase-order-draft.pdf, site-plan.svg, site-plan.pdf.
 Sisältö muodostetaan aina nykyisestä versiosta; metatiedot tallennetaan documents-tauluun."""
 from __future__ import annotations
 
 import hashlib
 import json
 import re
+from datetime import datetime, timezone
 
 from typing import Literal, Optional
 
@@ -20,6 +21,7 @@ from ..errors import not_found
 from ..ratelimit import heavy_compute
 from ..exports.csv_export import cutting_csv, logs_csv
 from ..exports.pdf import purchase_order_pdf, report_pdf
+from ..exports.site_plan import site_plan_pdf, site_plan_svg
 from ..services import engine as eng
 from ..services import projects as svc
 from ..services.audit import audit
@@ -29,7 +31,9 @@ router = APIRouter(prefix="/api/projects/{project_id}/export", tags=["exports"])
 
 KINDS = {"logs.csv": "text/csv; charset=utf-8", "cutting.csv": "text/csv; charset=utf-8",
          "model.json": "application/json", "report.pdf": "application/pdf",
-         "purchase-order-draft.pdf": "application/pdf"}
+         "purchase-order-draft.pdf": "application/pdf",
+         # schema 1.5: asemapiirros (vain kun projektilla on tontti; muuten 404)
+         "site-plan.svg": "image/svg+xml; charset=utf-8", "site-plan.pdf": "application/pdf"}
 
 
 def _safe(name: str) -> str:
@@ -47,8 +51,16 @@ def export(project_id: str, kind: str,
     spec = svc.spec_of(pv)
     model = eng.model_for(spec)
     lib = eng.library(spec.manufacturer)
+    if kind.startswith("site-plan.") and model.site is None:
+        raise not_found("Tonttia")
     if kind == "logs.csv":
         body = logs_csv(model)
+    elif kind == "site-plan.svg":
+        body = site_plan_svg(project_name=p.name, version=pv.version, spec=spec, model=model, lang=ctx.lang,
+                             date=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    elif kind == "site-plan.pdf":
+        with heavy_compute():
+            body = site_plan_pdf(project_name=p.name, version=pv.version, spec=spec, model=model, lang=ctx.lang)
     elif kind == "model.json":
         dump = model.model_dump(mode="json")
         if not ctx.can_see_internal:      # SEC-038: ei sisäisiä kustannuksia (cost_eur) muille kuin owner/designer

@@ -261,6 +261,29 @@ Automaattiset tunnisteet: seinä `W<n>`, ikkuna `O<n>`, ovi `D<n>`, huone `R<n>`
 Kantavat rakenteet (schema 1.4): pilareita ja palkkeja enintään 60 kpl kumpaakin (`LIMIT_EXCEEDED`); `create_building` tyhjentää ne. Moottori ei mitoita: sallittu jänneväli vain julkisesta, nimetystä taulukosta, muuten `null` + `STRUCTURE_SIZING_REQUIRED` (estää tuotannon); lumikuorma `null` → `SNOW_LOAD_UNKNOWN`, annettuna `model.structure.roof_snow_load` + varoitus `ROOF_SNOW_LOAD_PRELIMINARY`; NR-ristikkosäännöt → `NR_TRUSS_*`-varoitukset (ei estoa); ristikot mitoittaa ristikkovalmistaja. Tulokset `model.structure` (muoto: docs/GEOMETRY_ENGINE.md). Tilausluonnoksen `data` sisältää rakenteiden ollessa mallissa lisäksi `structural_lines[]` (`key, group, category, ref, description, quantity, unit, count, volume_m3, pieces, status`), `truss_order[]` (`wing_id, truss_type, type_name_fi, count, span_mm, pitch_deg, spacing_mm, overhang_mm, top_chord_length_mm, height_mm, two_part, min_thickness_mm, min_chord_height_mm, min_web_height_mm, ground_snow_load_kn_m2, roof_snow_load_kn_m2, status`; NR-vähimmäismitat Rakennustiedon NR-ohjeesta 2024, lumikuorma ristikkovalmistajaa varten), `snow_load` (`ground_kn_m2, ground_status` user_entered\|missing`, ground_source, country, roof_kn_m2, mu1, ce, ct, roof_status` preliminary\|missing`, note`; katon s = μ1·Ce·Ct·s_k on alustava, ei mitoitus) ja `structural_note` – ne tilataan erikseen, ei Vaaran hirsitoimituksena.
 `create_project` (§12) on `POST /api/projects`.
 
+## Tontti ja sijoittelu (schema 1.5, docs/GEOMETRY_ENGINE.md "Tontti")
+
+Työkalut kulkevat samaa putkea (`POST /api/projects/{id}/tools/{name}`, designer+; viewer → 403; versio, tapahtumaloki,
+kumoa/palauta). Malli: `model.site` ja SITE_*-issuet. **Ei määräystenmukaisuustarkastusta.**
+
+| Työkalu | Laji | Argumentit (mm, astetta) |
+|---|---|---|
+| set_site_boundary | mutate | `points[{x,y}]` (≥ 3, yksinkertainen monikulmio, ≤ 200; `[]` poistaa), `source?` – ei AI:lle |
+| set_north | mutate | `north_deg` 0 ≤ x < 360 (todellinen pohjoinen myötäpäivään tontin +y:stä), `latitude_deg?`, `longitude_deg?` (null poistaa, puuttuva = ennallaan) – ei AI:lle |
+| set_building_area | mutate | `areas[{id?, polygon, label?}]` (korvaa kaikki, ≤ 10; `[]` poistaa) – ei AI:lle |
+| set_site_rules | mutate | `building_rights_m2?` (k-m²), `building_rights_source?`, `min_boundary_distance_mm?`, `min_building_distance_mm?`, `fire_distance_mm?`, `max_floors?`, `max_height_mm?`, `notes?`, `source?`; puuttuva = ennallaan, null poistaa; status `user_entered` – ei AI:lle |
+| set_terrain | mutate | `points?[{x,y,z_mm}]`, `slope_pct?` + `slope_direction_deg?` (molemmat), `source?`, `clear?` – ei AI:lle |
+| place_building | mutate | `building_id?`=main (tai SB…), `x_mm?`, `y_mm?`, `rotation_deg?` (vastapäivään, normalisoidaan 0–360) |
+| add_site_building | mutate | `name, kind?` residential\|sauna\|garage\|storage\|other, `width_mm + depth_mm` **tai** `outline` **tai** `linked_project_id` (saman organisaation projekti; palvelin kopioi ääriviivan ja korkeuden tilannekuvana; muu organisaatio → 404, oma projekti → 422; AI:lta `ARG_NOT_ALLOWED`), `x_mm, y_mm, rotation_deg?, height_mm?, floors?`=1, `id?` (oletus SB<n>) |
+| update_site_building | mutate | `building_id, name?, kind?, width_mm?, depth_mm?` (vain suorakaide), `height_mm?, floors?` |
+| remove_site_building | mutate | `building_id` |
+
+AI-politiikka: `place_building` ja `*_site_building` ovat suunnittelutyökaluja (AI saa ehdottaa sijoittelua); tontin lähtötiedot
+(`policy.SITE_USER_TOOLS`) → `TOOL_NOT_ALLOWED` ja ne piilotetaan mallilta. Upotus ja konfiguraattori: ei tonttityökaluja (403).
+
+Viennit (kaikki roolit, vain kun tontti on; muuten 404): `site-plan.svg` (`image/svg+xml`, deterministinen samalle päivälle)
+ja `site-plan.pdf`; `report.pdf` saa asemapiirrososion. Kieli `lang`/käyttäjän kieli.
+
 ## Chat
 `POST /api/projects/{id}/chat {message}` (designer+, 1–4000 merkkiä; kiintiöt: 429 `AI_QUOTA_EXCEEDED` / `RATE_LIMITED`;
 AI-kanava päätetään roolista ja organisaation lajista, docs/AI_AGENTS.md) →

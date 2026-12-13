@@ -428,6 +428,11 @@ def report_pdf(*, project_name: str, version: int, spec: BuildingSpec, model: Ge
                             [22 * mm, 58 * mm, 16 * mm, 10 * mm, 18 * mm, 24 * mm, 32 * mm], font_size=6.8,
                             align_right_from=2))
 
+    # asemapiirros (schema 1.5; vain kun projektilla on tontti)
+    if model.site is not None:
+        from .site_plan import site_story
+        story += site_story(spec, model, lang)
+
     # huomiot
     story.append(P(L("report.issues.h", n=len(model.issues)), S["h2"]))
     order = {"error": 0, "blocks_production": 1, "warning": 2, "info": 3}

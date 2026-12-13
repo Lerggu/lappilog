@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { useStore } from "@/lib/store";
 import { allWalls, logColor, modelWallIds, profileWidth, terracePolygon, topCutShape, triangulate } from "@/lib/geometry";
 import FixturesAndOpenings3D from "./Fixtures3D";
+import Site3D from "./Site3D";
 import { FAMILY_PALETTE, stainBlend } from "@/lib/components";
 import { cameraFor, type ViewPreset } from "@/lib/configurator";
 import { memberBoxes, visibleMembers } from "@/lib/structure";
@@ -224,6 +225,7 @@ export default function View3D({ exploded = false, view, human = false, dims = n
         <planeGeometry args={[60, 60]} />
         <meshStandardMaterial color="#9fb08a" />
       </mesh>
+      {model.site && spec.site && <Site3D spec={spec} model={model} />}
       <Grid position={[tx, 0, tz]} args={[40, 40]} cellSize={1} sectionSize={5} fadeDistance={40} cellColor="#7d8f6b" sectionColor="#5d6f4b" />
       <group>
         {logs.map((l) => (

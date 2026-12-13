@@ -28,7 +28,7 @@ from typing import Annotated, Any, Callable, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from .geometry.footprint import ShapeError, centerline_loop, make_shape, polygon_area
-from .geometry.polygons import exterior_loop, inside_tol, is_simple, overlap_area_orthogonal, polygon_within
+from .geometry.polygons import dedupe, exterior_loop, inside_tol, is_simple, overlap_area_orthogonal, polygon_within
 from .components import (FIXTURE_CATEGORY, OPENING_CATEGORY, find_component, find_roofing_color,
                          list_components as _list_components)
 from .fittings import FIXTURE_PARAMS
@@ -37,7 +37,8 @@ from .countries import get_country, ground_snow_load_source, ground_snow_load_va
 from .model import (Beam, BuildingSpec, Column, CornerType, DesignStatus, DoorProduct, Finish, Fixture, FixtureKind,
                     Floor, Footprint, FootprintShape, Issue, Library, Opening, OpeningKind, Point2, Roof,
                     RoofingProduct, RoofStructure, RoofStructureSystem, RoofType, RoofWing, Room, Severity, Terrace,
-                    Wall, WallKind, WindowProduct)
+                    Wall, WallKind, WindowProduct, SITE_COORD_MAX, DataStatus, Site, SiteArea, SiteBuilding, Terrain,
+                    TerrainPoint)
 from .structure import SYSTEM_NAMES_FI, structural_of
 from .templates import TEMPLATE_IDS, TemplateError, instantiate as _instantiate_template, \
     list_templates as _list_templates
@@ -749,6 +750,8 @@ def _all_ids(spec: BuildingSpec) -> set[str]:
         ids |= {x.id for x in f.fixtures}
     ids |= {t.id for t in spec.terraces}
     ids |= {c.id for c in spec.columns} | {b.id for b in spec.beams}
+    if spec.site is not None:      # schema 1.5: tontin rakennukset ja rakennusalat
+        ids |= {b.id for b in spec.site.buildings} | {a.id for a in spec.site.building_areas}
     return ids
 
 
@@ -2045,6 +2048,323 @@ def _t_remove_structural_member(s: BuildingSpec, a: RemoveStructuralMemberArgs, 
     return msg
 
 
+# ------------------------------------------------------------------ tontti ja sijoittelu (schema 1.5)
+# docs/GEOMETRY_ENGINE.md "Tontti". Tontin tiedot (raja, pohjoissuunta, rakennusala, kaavamääräykset, maasto) ovat
+# käyttäjän syöttämiä (status user_entered); AI saa vain ehdottaa sijoittelua (place_building, *_site_building).
+# Ei määräystenmukaisuustarkastusta, ei keksittyjä kaava- tai määräysarvoja.
+
+SiteCoord = Annotated[float, Field(ge=-SITE_COORD_MAX, le=SITE_COORD_MAX, allow_inf_nan=False, description="mm")]
+SITE_LIMITS = {"boundary_points": 200, "building_areas": 10, "area_points": 200, "site_buildings": 20,
+               "terrain_points": 200}
+SITE_KIND_FI = {"residential": "asuinrakennus", "sauna": "sauna", "garage": "autotalli", "storage": "varasto",
+                "other": "rakennus"}
+
+
+class SP2(_A):
+    x: SiteCoord
+    y: SiteCoord
+
+
+class SetSiteBoundaryArgs(_A):
+    points: list[SP2] = Field(max_length=SITE_LIMITS["boundary_points"], description=(
+        "Tonttirajan kärkipisteet tontin paikallisessa koordinaatistossa (mm), järjestyksessä; [] poistaa rajan. "
+        "Lähde: käyttäjän aineisto (esim. kiinteistörekisterin kartta)."))
+    source: Optional[str] = Field(None, max_length=200, description="Tonttirajan lähde (vapaa teksti)")
+
+
+class SetNorthArgs(_A):
+    north_deg: float = Field(ge=0, lt=360, allow_inf_nan=False, description=(
+        "Todellisen pohjoisen suunta asteina myötäpäivään tontin +y-akselista (0 = +y on pohjoinen)"))
+    latitude_deg: Optional[float] = Field(None, ge=-90, le=90, description="Leveysaste (auringon suunta); null poistaa")
+    longitude_deg: Optional[float] = Field(None, ge=-180, le=180, description="Pituusaste; null poistaa")
+
+
+class SiteAreaArgs(_A):
+    id: Optional[str] = _id_field()
+    polygon: list[SP2] = Field(min_length=3, max_length=SITE_LIMITS["area_points"])
+    label: Optional[str] = Field(None, max_length=80)
+
+
+class SetBuildingAreaArgs(_A):
+    areas: list[SiteAreaArgs] = Field(max_length=SITE_LIMITS["building_areas"], description=(
+        "Rakennusalat (korvaa kaikki; [] poistaa). Käyttäjän piirtämä kaavan rakennusala, ei ohjelman päättelemä."))
+
+
+_RULE_FIELDS = ("building_rights_m2", "building_rights_source", "min_boundary_distance_mm", "min_building_distance_mm",
+                "fire_distance_mm", "max_floors", "max_height_mm", "notes", "source")
+
+
+class SetSiteRulesArgs(_A):
+    """Puuttuva kenttä = ennallaan, null = poistetaan. Kaikki arvot käyttäjältä (lähde suositeltava)."""
+    building_rights_m2: Optional[float] = Field(None, gt=0, le=1_000_000, description="Rakennusoikeus k-m²")
+    building_rights_source: Optional[str] = Field(None, max_length=200)
+    min_boundary_distance_mm: Optional[float] = Field(None, ge=0, le=100_000)
+    min_building_distance_mm: Optional[float] = Field(None, ge=0, le=100_000)
+    fire_distance_mm: Optional[float] = Field(None, ge=0, le=100_000, description=(
+        "Rakennusten välinen paloturvallisuusetäisyys käyttäjän lähteestä; ohjelma ei määritä arvoa"))
+    max_floors: Optional[int] = Field(None, ge=1, le=20)
+    max_height_mm: Optional[float] = Field(None, gt=0, le=100_000)
+    notes: Optional[str] = Field(None, max_length=4000, description="Kaavamääräykset vapaana tekstinä")
+    source: Optional[str] = Field(None, max_length=200, description="Kaava / aineisto, josta arvot on luettu")
+
+
+class TerrainPointArgs(_A):
+    x: SiteCoord
+    y: SiteCoord
+    z_mm: float = Field(ge=-100_000, le=100_000, allow_inf_nan=False)
+
+
+class SetTerrainArgs(_A):
+    points: Optional[list[TerrainPointArgs]] = Field(None, max_length=SITE_LIMITS["terrain_points"],
+                                                     description="Korkeuspisteet (mm); [] poistaa")
+    slope_pct: Optional[float] = Field(None, ge=0, le=100, description="Tasainen kaltevuus %; null poistaa")
+    slope_direction_deg: Optional[float] = Field(None, ge=0, lt=360, description=(
+        "Suunta (atsimuutti pohjoisesta myötäpäivään), johon maasto laskee"))
+    source: Optional[str] = Field(None, max_length=200)
+    clear: bool = Field(False, description="Poistaa maastotiedot kokonaan")
+
+
+class PlaceBuildingArgs(_A):
+    building_id: str = Field("main", min_length=1, max_length=40, pattern=r"^[A-Za-z0-9_\-]+$",
+                             description="main = tämän projektin rakennus, muuten muun rakennuksen id (SB…)")
+    x_mm: Optional[SiteCoord] = None
+    y_mm: Optional[SiteCoord] = None
+    rotation_deg: Optional[float] = Field(None, ge=-360, le=360, allow_inf_nan=False,
+                                          description="Kierto vastapäivään asteina paikallisen origon ympäri")
+
+
+class AddSiteBuildingArgs(_A):
+    id: Optional[str] = _id_field()
+    name: str = Field(min_length=1, max_length=80)
+    kind: Literal["residential", "sauna", "garage", "storage", "other"] = "other"
+    width_mm: Optional[float] = Field(None, ge=1000, le=60_000, description="Suorakaiteen leveys (paikallinen x)")
+    depth_mm: Optional[float] = Field(None, ge=1000, le=60_000, description="Suorakaiteen syvyys (paikallinen y)")
+    outline: Optional[list[SP2]] = Field(None, min_length=3, max_length=200, description=(
+        "Ääriviiva paikallisessa koordinaatistossa (vaihtoehto leveydelle/syvyydelle)"))
+    x_mm: SiteCoord = 0
+    y_mm: SiteCoord = 0
+    rotation_deg: float = Field(0, ge=-360, le=360, allow_inf_nan=False)
+    height_mm: Optional[float] = Field(None, gt=0, le=100_000)
+    floors: int = Field(1, ge=1, le=20)
+    linked_project_id: Optional[str] = Field(None, max_length=64, description=(
+        "Saman organisaation projekti, josta ääriviiva ja korkeus kopioidaan (palvelin täyttää)"))
+
+
+class UpdateSiteBuildingArgs(_A):
+    building_id: str = Field(min_length=1, max_length=40)
+    name: Optional[str] = Field(None, min_length=1, max_length=80)
+    kind: Optional[Literal["residential", "sauna", "garage", "storage", "other"]] = None
+    width_mm: Optional[float] = Field(None, ge=1000, le=60_000)
+    depth_mm: Optional[float] = Field(None, ge=1000, le=60_000)
+    height_mm: Optional[float] = Field(None, gt=0, le=100_000)
+    floors: Optional[int] = Field(None, ge=1, le=20)
+
+
+class RemoveSiteBuildingArgs(_A):
+    building_id: str = Field(min_length=1, max_length=40)
+
+
+def _site(s: BuildingSpec) -> Site:
+    if s.site is None:
+        s.site = Site()
+    return s.site
+
+
+def _site_poly(pts: list[SP2], what: str, loc: str) -> list[Point2]:
+    poly = [(p.x, p.y) for p in pts]
+    if len(dedupe(poly)) < 3 or not is_simple(poly) or abs(polygon_area(dedupe(poly))) < 1.0:
+        raise ToolError("VALIDATION_ERROR", f"{what} on oltava yksinkertainen monikulmio (vähintään 3 eri pistettä, "
+                                            "sivut eivät leikkaa toisiaan).",
+                        details=[{"loc": [loc], "type": "polygon", "msg": "not a simple polygon"}])
+    return [Point2(x=_r(x), y=_r(y)) for x, y in dedupe(poly)]
+
+
+def _rot(v: float) -> float:
+    r = round(float(v) % 360.0, 3)
+    return 0.0 if r >= 360.0 or r == 0 else r
+
+
+def _site_building(s: BuildingSpec, bid: str):
+    site = s.site
+    b = next((x for x in (site.buildings if site else []) if x.id == bid), None)
+    if b is None:
+        raise ToolError("NOT_FOUND", f"Tontilla ei ole rakennusta {bid}.")
+    return b
+
+
+def _rect_outline(w: float, d: float) -> list[Point2]:
+    return [Point2(x=0, y=0), Point2(x=_r(w), y=0), Point2(x=_r(w), y=_r(d)), Point2(x=0, y=_r(d))]
+
+
+def _t_set_site_boundary(s: BuildingSpec, a: SetSiteBoundaryArgs, lib: Library, ctx: dict) -> str:
+    site = _site(s)
+    if not a.points:
+        site.boundary = []
+        site.boundary_source = None
+        return "Tonttiraja poistettiin."
+    site.boundary = _site_poly(a.points, "Tonttiraja", "points")
+    if "source" in a.model_fields_set:
+        site.boundary_source = a.source
+    area = abs(polygon_area([(p.x, p.y) for p in site.boundary])) / 1e6
+    return f"Tonttiraja asetettiin ({len(site.boundary)} pistettä, {area:.1f} m², käyttäjän syöttämä)."
+
+
+def _t_set_north(s: BuildingSpec, a: SetNorthArgs, lib: Library, ctx: dict) -> str:
+    site = _site(s)
+    upd: dict[str, Any] = {"north_deg": _rot(a.north_deg)}
+    for k in ("latitude_deg", "longitude_deg"):
+        if k in a.model_fields_set:
+            v = getattr(a, k)
+            upd[k] = None if v is None else round(v, 6)
+    s.site = site.model_copy(update=upd)
+    msg = f"Pohjoissuunta {upd['north_deg']:g}° tontin +y-akselista myötäpäivään."
+    if s.site.latitude_deg is not None and s.site.longitude_deg is not None:
+        msg += f" Sijainti {s.site.latitude_deg:g}, {s.site.longitude_deg:g}."
+    return msg
+
+
+def _t_set_building_area(s: BuildingSpec, a: SetBuildingAreaArgs, lib: Library, ctx: dict) -> str:
+    site = _site(s)
+    taken = _all_ids(s) - {x.id for x in site.building_areas}
+    out: list[SiteArea] = []
+    for i, ar in enumerate(a.areas):
+        poly = _site_poly(ar.polygon, f"Rakennusala {i + 1}", f"areas.{i}.polygon")
+        aid = ar.id
+        if aid is None:
+            n = 1
+            while f"BA{n}" in taken:
+                n += 1
+            aid = f"BA{n}"
+        elif aid in taken:
+            raise ToolError("VALIDATION_ERROR", f"Tunniste {aid} on jo käytössä.")
+        taken.add(aid)
+        out.append(SiteArea(id=aid, polygon=poly, label=ar.label))
+    site.building_areas = out
+    return f"Rakennusaloja {len(out)} (käyttäjän piirtämä)." if out else "Rakennusalat poistettiin."
+
+
+def _t_set_site_rules(s: BuildingSpec, a: SetSiteRulesArgs, lib: Library, ctx: dict) -> str:
+    site = _site(s)
+    given = [k for k in _RULE_FIELDS if k in a.model_fields_set]
+    if not given:
+        raise ToolError("VALIDATION_ERROR", "Anna vähintään yksi kaavamääräys tai raja (null poistaa arvon).")
+    upd = {k: getattr(a, k) for k in given}
+    site.rules = site.rules.model_copy(update={**upd, "status": DataStatus.user_entered})
+    set_ = sorted(k for k in given if upd[k] is not None)
+    cleared = sorted(k for k in given if upd[k] is None)
+    msg = "Kaavamääräykset (käyttäjän syöttämä): "
+    msg += ", ".join(set_) if set_ else "–"
+    if cleared:
+        msg += "; poistettiin " + ", ".join(cleared)
+    if a.building_rights_m2 is not None and not (a.building_rights_source or site.rules.building_rights_source
+                                                 or site.rules.source):
+        ctx["issues"].append(Issue(code="SITE_RULE_SOURCE_MISSING", severity=Severity.info,
+                                   message="Rakennusoikeudelle ei annettu lähdettä; lisää kaava tai aineisto "
+                                           "(building_rights_source).", entity_id=None))
+    return msg + ". Ei määräystenmukaisuustarkastusta."
+
+
+def _t_set_terrain(s: BuildingSpec, a: SetTerrainArgs, lib: Library, ctx: dict) -> str:
+    site = _site(s)
+    if a.clear:
+        site.terrain = None
+        return "Maastotiedot poistettiin."
+    t = site.terrain or Terrain()
+    upd: dict[str, Any] = {}
+    if "points" in a.model_fields_set:
+        upd["points"] = [TerrainPoint(x=_r(p.x), y=_r(p.y), z_mm=_r(p.z_mm)) for p in (a.points or [])]
+    for k in ("slope_pct", "slope_direction_deg", "source"):
+        if k in a.model_fields_set:
+            upd[k] = getattr(a, k)
+    if not upd:
+        raise ToolError("VALIDATION_ERROR", "Anna korkeuspisteet, kaltevuus tai clear: true.")
+    t = t.model_copy(update={**upd, "status": DataStatus.user_entered})
+    if (t.slope_pct is None) != (t.slope_direction_deg is None) and not t.points:
+        raise ToolError("VALIDATION_ERROR", "Kaltevuus vaatii sekä slope_pct- että slope_direction_deg-arvon.")
+    site.terrain = t
+    return (f"Maasto (luonnos): {len(t.points)} korkeuspistettä" +
+            (f", kaltevuus {t.slope_pct:g} % suuntaan {t.slope_direction_deg:g}°" if t.slope_pct is not None else "")
+            + ".")
+
+
+def _t_place_building(s: BuildingSpec, a: PlaceBuildingArgs, lib: Library, ctx: dict) -> str:
+    if a.x_mm is None and a.y_mm is None and a.rotation_deg is None:
+        raise ToolError("VALIDATION_ERROR", "Anna x_mm, y_mm tai rotation_deg.")
+    site = _site(s)
+    upd = {k: (_r(v) if k != "rotation_deg" else _rot(v)) for k, v in
+           (("x_mm", a.x_mm), ("y_mm", a.y_mm), ("rotation_deg", a.rotation_deg)) if v is not None}
+    if a.building_id == "main":
+        site.placement = site.placement.model_copy(update=upd)
+        p = site.placement
+        name = "Päärakennus"
+    else:
+        b = _site_building(s, a.building_id)
+        nb = b.model_copy(update=upd)
+        site.buildings = [nb if x.id == b.id else x for x in site.buildings]
+        p = nb
+        name = f"Rakennus {b.name} ({b.id})"
+    return f"{name} sijoitettiin tontille: x {_fmt(p.x_mm)} mm, y {_fmt(p.y_mm)} mm, kierto {p.rotation_deg:g}°."
+
+
+def _t_add_site_building(s: BuildingSpec, a: AddSiteBuildingArgs, lib: Library, ctx: dict) -> str:
+    site = _site(s)
+    if len(site.buildings) >= SITE_LIMITS["site_buildings"]:
+        raise ToolError("VALIDATION_ERROR", f"Tontilla saa olla enintään {SITE_LIMITS['site_buildings']} muuta "
+                                            "rakennusta.", details=[{"loc": ["site", "buildings"], "type": "limit"}])
+    if a.outline is not None:
+        if a.width_mm is not None or a.depth_mm is not None:
+            raise ToolError("VALIDATION_ERROR", "Anna joko outline tai width_mm ja depth_mm, ei molempia.")
+        outline = _site_poly(a.outline, "Rakennuksen ääriviiva", "outline")
+    elif a.width_mm is not None and a.depth_mm is not None:
+        outline = _rect_outline(a.width_mm, a.depth_mm)
+    elif a.linked_project_id is not None:
+        raise ToolError("VALIDATION_ERROR", "Linkitetyn projektin ääriviivaa ei saatu (projekti ilman ulkoseiniä?).")
+    else:
+        raise ToolError("VALIDATION_ERROR", "Anna rakennuksen width_mm ja depth_mm tai ääriviiva (outline).")
+    ids = _all_ids(s) | {"main"}
+    if a.id is not None and a.id in ids:
+        raise ToolError("VALIDATION_ERROR", f"Tunniste {a.id} on jo käytössä.")
+    bid = a.id
+    if bid is None:
+        n = 1
+        while f"SB{n}" in ids:
+            n += 1
+        bid = f"SB{n}"
+    site.buildings = site.buildings + [SiteBuilding(
+        id=bid, name=a.name, kind=a.kind, outline=outline, x_mm=_r(a.x_mm), y_mm=_r(a.y_mm),
+        rotation_deg=_rot(a.rotation_deg), height_mm=None if a.height_mm is None else _r(a.height_mm), floors=a.floors,
+        linked_project_id=a.linked_project_id)]
+    area = abs(polygon_area([(p.x, p.y) for p in outline])) / 1e6
+    return (f"Tontille lisättiin {SITE_KIND_FI[a.kind]} {a.name} ({bid}, {area:.1f} m²" +
+            (", ääriviiva linkitetystä projektista" if a.linked_project_id else "") + ").")
+
+
+def _t_update_site_building(s: BuildingSpec, a: UpdateSiteBuildingArgs, lib: Library, ctx: dict) -> str:
+    b = _site_building(s, a.building_id)
+    upd: dict[str, Any] = {k: getattr(a, k) for k in ("name", "kind", "height_mm", "floors")
+                           if k in a.model_fields_set and (getattr(a, k) is not None or k == "height_mm")}
+    if a.width_mm is not None or a.depth_mm is not None:
+        xs, ys = [p.x for p in b.outline], [p.y for p in b.outline]
+        is_rect = len(b.outline) == 4 and sorted(set(xs)) == sorted({min(xs), max(xs)}) and \
+            sorted(set(ys)) == sorted({min(ys), max(ys)}) and min(xs) == 0 and min(ys) == 0
+        if not is_rect:
+            raise ToolError("VALIDATION_ERROR", f"Rakennuksen {b.id} ääriviiva ei ole suorakaide; mittoja ei voi muuttaa "
+                                                "(poista ja lisää uudelleen).")
+        upd["outline"] = _rect_outline(a.width_mm or max(xs), a.depth_mm or max(ys))
+        upd["linked_project_id"] = None
+    if not upd:
+        raise ToolError("VALIDATION_ERROR", "Anna muutettava kenttä.")
+    nb = b.model_copy(update=upd)
+    s.site.buildings = [nb if x.id == b.id else x for x in s.site.buildings]  # type: ignore[union-attr]
+    return f"Päivitettiin rakennus {b.id}: " + ", ".join(sorted(upd)) + "."
+
+
+def _t_remove_site_building(s: BuildingSpec, a: RemoveSiteBuildingArgs, lib: Library, ctx: dict) -> str:
+    b = _site_building(s, a.building_id)
+    s.site.buildings = [x for x in s.site.buildings if x.id != b.id]  # type: ignore[union-attr]
+    return f"Tontilta poistettiin rakennus {b.name} ({b.id})."
+
+
 # ------------------------------------------------------------------ pohjamallit
 
 def _t_create_from_template(s: BuildingSpec, a: CreateFromTemplateArgs, lib: Library, ctx: dict) -> str:
@@ -2062,8 +2382,8 @@ def _t_create_from_template(s: BuildingSpec, a: CreateFromTemplateArgs, lib: Lib
     except ToolError as e:
         raise ToolError(e.code, f"Pohjamalli {a.template_id}: {e.message}", e.details) from None
     for k in BuildingSpec.model_fields:
-        if k in ("id", "manufacturer", "status", "locked_fields", "schema_version"):
-            continue
+        if k in ("id", "manufacturer", "status", "locked_fields", "schema_version", "site"):
+            continue         # tontti ja sijoittelu säilyvät (schema 1.5)
         setattr(s, k, getattr(new, k))
     if notes:
         summary += " Huom: " + "; ".join(notes) + "."
@@ -2260,6 +2580,35 @@ _REGISTRY: list[tuple[str, ToolKind, type[BaseModel], str, Optional[Callable]]] 
      "section_id, support_ids, purpose) tietoja.", _t_update_structural_member),
     ("remove_structural_member", "mutate", RemoveStructuralMemberArgs,
      "Poistaa pilarin tai palkin (pilari poistetaan myös palkkien tuista).", _t_remove_structural_member),
+    ("set_site_boundary", "mutate", SetSiteBoundaryArgs,
+     "Asettaa tonttirajan monikulmiona tontin paikallisessa koordinaatistossa (mm). Arvo käyttäjän aineistosta "
+     "(ei AI:n käytössä). [] poistaa rajan.", _t_set_site_boundary),
+    ("set_north", "mutate", SetNorthArgs,
+     "Asettaa pohjoissuunnan (astetta myötäpäivään tontin +y-akselista) ja valinnaisesti sijainnin (leveys-/pituusaste "
+     "auringon suuntaa varten). Käyttäjän tieto (ei AI:n käytössä).", _t_set_north),
+    ("set_building_area", "mutate", SetBuildingAreaArgs,
+     "Asettaa kaavan rakennusalat monikulmioina (korvaa kaikki). Käyttäjän piirtämä (ei AI:n käytössä).",
+     _t_set_building_area),
+    ("set_site_rules", "mutate", SetSiteRulesArgs,
+     "Tallentaa käyttäjän syöttämät kaavamääräykset: rakennusoikeus k-m² lähteineen, vähimmäisetäisyydet tonttirajaan "
+     "ja rakennusten välillä, paloturvallisuusetäisyys, enimmäiskerrosluku ja -korkeus, vapaa teksti. Puuttuva = "
+     "ennallaan, null poistaa. Ei määräystenmukaisuustarkastusta (ei AI:n käytössä).", _t_set_site_rules),
+    ("set_terrain", "mutate", SetTerrainArgs,
+     "Maasto luonnoksena: korkeuspisteet tai tasainen kaltevuus ja suunta (käyttäjän tieto, ei AI:n käytössä).",
+     _t_set_terrain),
+    ("place_building", "mutate", PlaceBuildingArgs,
+     "Sijoittaa rakennuksen tontille: building_id main (tämä projekti) tai muun rakennuksen id; x_mm, y_mm = "
+     "paikallisen origon sijainti tontilla, rotation_deg = kierto vastapäivään. Tontin varoitukset eivät ole "
+     "määräystenmukaisuustarkastus.", _t_place_building),
+    ("add_site_building", "mutate", AddSiteBuildingArgs,
+     "Lisää tontille muun rakennuksen massamallina (esim. sauna, autotalli): suorakaide (width_mm, depth_mm) tai "
+     "ääriviiva, sijainti ja kierto, korkeus ja kerrosluku. linked_project_id kopioi ääriviivan toisesta projektista.",
+     _t_add_site_building),
+    ("update_site_building", "mutate", UpdateSiteBuildingArgs,
+     "Muuttaa tontin muun rakennuksen nimeä, tyyppiä, suorakaiteen mittoja, korkeutta tai kerroslukua.",
+     _t_update_site_building),
+    ("remove_site_building", "mutate", RemoveSiteBuildingArgs, "Poistaa tontilta muun rakennuksen.",
+     _t_remove_site_building),
     ("create_from_template", "mutate", CreateFromTemplateArgs,
      "Luo (korvaa) rakennuksen pohjamallista (list_templates): esim. rantasauna, saunamokki, saunarakennus-l, "
      "pihasauna-pulpetti, aitta, vierasmaja, puuvaja, autotalli, tyohuonemaja. Valinnaiset parametrit (width_mm, "

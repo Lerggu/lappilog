@@ -18,6 +18,9 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
 SCHEMA_VERSION = "1.4"  # 1.4: kantavat rakenteet (Roof.structure, BuildingSpec.columns/beams, GeneratedModel.structure)
+# 1.5: tontti (BuildingSpec.site, GeneratedModel.site). Speksin oletusversio pysyy 1.4:nä; 1.5 on käytössä vain, kun
+# speksissä on tontti (generate.effective_schema_version). Speksi ilman tonttia → hash ja malli ennallaan.
+SITE_SCHEMA_VERSION = "1.5"
 FINISH_SCHEMA_VERSION = "1.3"  # 1.3: pintakäsittely ja katemateriaali (BuildingSpec.finish, GeneratedModel.finish)
 # 1.2: komponentit (Opening.trim_*_ref, Floor.fixtures, GeneratedModel.fixtures/opening_details)
 COMPONENTS_SCHEMA_VERSION = "1.2"
@@ -305,6 +308,95 @@ class Beam(_M):
     locked: bool = False
 
 
+# ---------------------------------------------------------------- tontti ja sijoittelu (schema 1.5)
+# Kaikki tontin tiedot ovat käyttäjän syöttämiä (status user_entered) tai luonnoslaskentaa. Ohjelma EI tee
+# määräystenmukaisuustarkastusta eikä keksi kaava- tai määräysarvoja (CLAUDE.md §8, §14). docs/GEOMETRY_ENGINE.md "Tontti".
+
+SITE_COORD_MAX = 1_000_000.0    # mm; tontin paikallinen koordinaatisto (±1 km)
+
+
+class SitePlacement(_M):
+    """Rakennuksen sijainti tontilla: tonttipiste = R(rotation_deg) · paikallinen piste + (x_mm, y_mm).
+    Kierto vastapäivään paikallisen origon ympäri (sama suunta kuin Fixture.rotation_deg)."""
+    x_mm: float = Field(0, ge=-SITE_COORD_MAX, le=SITE_COORD_MAX)
+    y_mm: float = Field(0, ge=-SITE_COORD_MAX, le=SITE_COORD_MAX)
+    rotation_deg: float = Field(0, ge=0, lt=360)
+
+
+class SiteArea(_M):
+    """Rakennusala (kaavan rakennusala käyttäjän piirtämänä) monikulmiona tontin koordinaatistossa."""
+    id: str
+    polygon: list[Point2]
+    label: Optional[str] = Field(None, max_length=80, title="SiteAreaLabel")
+
+
+class SiteRules(_M):
+    """Käyttäjän syöttämät kaavamääräykset ja rajat. EI ohjelman päättelemiä arvoja: None = ei annettu (ei tarkisteta)."""
+    building_rights_m2: Optional[float] = Field(None, gt=0, le=1_000_000, description="Rakennusoikeus k-m² (käyttäjän syöttämä)")
+    building_rights_source: Optional[str] = Field(None, max_length=200)
+    min_boundary_distance_mm: Optional[float] = Field(None, ge=0, le=100_000,
+                                                      description="Vähimmäisetäisyys tonttirajasta (käyttäjän syöttämä)")
+    min_building_distance_mm: Optional[float] = Field(None, ge=0, le=100_000,
+                                                      description="Rakennusten välinen vähimmäisetäisyys (käyttäjän syöttämä)")
+    fire_distance_mm: Optional[float] = Field(None, ge=0, le=100_000, description=(
+        "Rakennusten välinen paloturvallisuusetäisyys VAIN käyttäjän syöttämänä; ohjelma ei päättele arvoa"))
+    max_floors: Optional[int] = Field(None, ge=1, le=20, description="Suurin sallittu kerrosluku (käyttäjän syöttämä)")
+    max_height_mm: Optional[float] = Field(None, gt=0, le=100_000,
+                                           description="Suurin korkeus z = 0:sta (käyttäjän syöttämä)")
+    notes: Optional[str] = Field(None, max_length=4000, description="Kaavamääräykset vapaana tekstinä")
+    source: Optional[str] = Field(None, max_length=200, description="Kaavan / aineiston lähde")
+    status: DataStatus = DataStatus.user_entered
+
+
+class TerrainPoint(_M):
+    x: float = Field(ge=-SITE_COORD_MAX, le=SITE_COORD_MAX)
+    y: float = Field(ge=-SITE_COORD_MAX, le=SITE_COORD_MAX)
+    z_mm: float = Field(ge=-100_000, le=100_000)
+
+
+class Terrain(_M):
+    """Maasto luonnoksena: korkeuspisteet (interpoloidaan) tai tasainen kaltevuus. Ei maastomallia (OQ-SITE-002)."""
+    points: list[TerrainPoint] = []
+    slope_pct: Optional[float] = Field(None, ge=0, le=100)
+    slope_direction_deg: Optional[float] = Field(None, ge=0, lt=360, description=(
+        "Ilmansuunta (atsimuutti, astetta myötäpäivään pohjoisesta), johon maasto laskee"))
+    source: Optional[str] = Field(None, max_length=200)
+    status: DataStatus = DataStatus.user_entered
+
+
+SiteBuildingKind = Literal["residential", "sauna", "garage", "storage", "other"]
+
+
+class SiteBuilding(_M):
+    """Muu rakennus samalla tontilla massamallina (ääriviiva paikallisessa koordinaatistossa + sijainti).
+    linked_project_id: ääriviiva ja korkeus kopioitu toisesta projektista (tilannekuva lisäyshetkellä)."""
+    id: str
+    name: str = Field(max_length=80)
+    kind: SiteBuildingKind = "other"
+    outline: list[Point2]
+    x_mm: float = Field(0, ge=-SITE_COORD_MAX, le=SITE_COORD_MAX)
+    y_mm: float = Field(0, ge=-SITE_COORD_MAX, le=SITE_COORD_MAX)
+    rotation_deg: float = Field(0, ge=0, lt=360)
+    height_mm: Optional[float] = Field(None, gt=0, le=100_000)
+    floors: int = Field(1, ge=1, le=20)
+    linked_project_id: Optional[str] = Field(None, max_length=64)
+
+
+class Site(_M):
+    """Tontti (schema 1.5). Paikallinen koordinaatisto (mm): x itään ja y pohjoiseen, kun north_deg = 0 (D-003)."""
+    boundary: list[Point2] = []
+    boundary_source: Optional[str] = Field(None, max_length=200, description="Tonttirajan lähde (käyttäjän aineisto)")
+    north_deg: float = Field(0, ge=0, lt=360, description=(
+        "Pohjoissuunta: todellisen pohjoisen suunta asteina myötäpäivään paikallisesta +y-akselista"))
+    latitude_deg: Optional[float] = Field(None, ge=-90, le=90)
+    longitude_deg: Optional[float] = Field(None, ge=-180, le=180)
+    building_areas: list[SiteArea] = []
+    rules: SiteRules = SiteRules()
+    terrain: Optional[Terrain] = None
+    placement: SitePlacement = SitePlacement()   # tämän projektin (päärakennuksen) sijainti tontilla
+    buildings: list[SiteBuilding] = []      # lukitus: locked_fields-polku (esim. "site.placement", "site.buildings[SB1]")
+
+
 class BuildingSpec(_M):
     """Suunnitelman tarkoitus. Tämä on se, mitä AI-työkalut muuttavat."""
     schema_version: str = SCHEMA_VERSION
@@ -323,6 +415,7 @@ class BuildingSpec(_M):
     finish: Optional[Finish] = None         # schema 1.3: pintakäsittely ja katemateriaali
     columns: list[Column] = []              # schema 1.4: pilarit
     beams: list[Beam] = []                  # schema 1.4: palkit
+    site: Optional[Site] = None             # schema 1.5: tontti, sijoittelu ja muut rakennukset (None = ei tonttia)
     locked_fields: list[str] = Field([], description="Rakennustason lukitut ominaisuudet JSON-polkuina")
 
 
@@ -980,7 +1073,54 @@ class StructureResult(_M):
     notes: list[str] = []
 
 
-_V12_OUTPUT_KEYS = ("fixtures", "opening_details", "component_catalog", "finish", "structure")
+class SiteDistance(_M):
+    """Lyhin etäisyys kahden kohteen välillä (tontin koordinaatisto). a/b = lähimmät pisteet mittaviivaa varten."""
+    from_id: str
+    to_id: str                       # rakennuksen id tai "boundary"
+    distance_mm: float
+    a: Point2
+    b: Point2
+    overlaps: bool = False           # ääriviivat leikkaavat / sisäkkäin (etäisyys 0)
+
+
+class SiteBuildingResult(_M):
+    id: str                          # päärakennus: "main"
+    name: str
+    is_main: bool
+    kind: str
+    polygon: list[Point2]            # ulkoseinien ulkopinnat tontin koordinaatistossa (vastapäivään)
+    footprint_area_m2: float
+    floors: int
+    floor_area_m2: float             # luonnos: ääriviivan ala × kerrosluku (floor_area_status)
+    height_mm: Optional[float] = None
+    inside_boundary: Optional[bool] = None       # None = tonttirajaa ei annettu
+    inside_building_area: Optional[bool] = None  # None = rakennusalaa ei annettu
+    boundary_distance: Optional[SiteDistance] = None
+    terrain_min_z_mm: Optional[float] = None
+    terrain_max_z_mm: Optional[float] = None
+
+
+class SiteResult(_M):
+    """Tontin luonnosanalyysi (schema 1.5). EI määräystenmukaisuustarkastus: tarkistukset koskevat vain käyttäjän
+    syöttämiä rajoja; ks. disclaimer ja docs/GEOMETRY_ENGINE.md "Tontti"."""
+    disclaimer: str
+    north_deg: float
+    boundary_area_m2: Optional[float] = None
+    boundary_perimeter_mm: Optional[float] = None
+    boundary_valid: Optional[bool] = None
+    buildings: list[SiteBuildingResult] = []
+    distances: list[SiteDistance] = []           # rakennusparit
+    floor_area_total_m2: float = 0
+    floor_area_method: str
+    floor_area_status: DataStatus = DataStatus.simulated
+    building_rights_m2: Optional[float] = None
+    building_rights_used_pct: Optional[float] = None
+    rules_status: DataStatus = DataStatus.user_entered
+    terrain_status: Optional[DataStatus] = None
+    status: DataStatus = DataStatus.simulated
+
+
+_V12_OUTPUT_KEYS = ("fixtures", "opening_details", "component_catalog", "finish", "structure", "site")
 
 
 def _v12_optional_in_schema(schema: dict) -> None:
@@ -1012,6 +1152,7 @@ class GeneratedModel(_M):
     component_catalog: Optional[str] = None      # käytetyn komponenttikirjaston versio, jos komponentteja käytetään
     finish: Optional[FinishResult] = None        # schema 1.3: pintakäsittely ja kate; jätetään pois, kun None
     structure: Optional[StructureResult] = None  # schema 1.4: kantavat rakenteet; jätetään pois, kun None
+    site: Optional[SiteResult] = None            # schema 1.5: tontin analyysi; jätetään pois, kun None
 
     @model_serializer(mode="wrap")
     def _omit_empty_v12(self, handler):

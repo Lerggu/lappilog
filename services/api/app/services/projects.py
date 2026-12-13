@@ -194,7 +194,10 @@ def run_tool(db: Session, ctx: Ctx, project_id: str, name: str, raw_args: Option
                                             "(confirm_replace: true). Muutoksen voi kumota.")
 
     if td.kind == "mutate":
-        out = apply_tool(spec, name, args, confirm_locked=confirm, library=eng.library(spec.manufacturer),
+        tool_args = args
+        if name == "add_site_building" and args.get("linked_project_id"):
+            tool_args = linked_building_args(db, ctx, project, args)
+        out = apply_tool(spec, name, tool_args, confirm_locked=confirm, library=eng.library(spec.manufacturer),
                          country=project.country or ctx.org.country)   # lumikuorman kansallinen arvojoukko
         model = eng.model_for(out.spec)
         if not out.changed_paths:
@@ -224,6 +227,35 @@ def run_tool(db: Session, ctx: Ctx, project_id: str, name: str, raw_args: Option
     db.flush()
     return {"event_id": str(ev.id), "summary": summary, "changed_paths": [], "result": result,
             **state_json(db, project, spec, model)}
+
+
+def linked_building_args(db: Session, ctx: Ctx, project: Project, args: dict) -> dict:
+    """add_site_building + linked_project_id (schema 1.5): toisen saman organisaation projektin ulkoseinien
+    ääriviiva ja korkeus kopioidaan tilannekuvana argumentteihin (deterministinen: speksiin tallentuu ääriviiva, ei
+    viittausta toisen projektin elävään tilaan). Toisen organisaation projekti → 404 kuten muuallakin."""
+    from logengine.geometry.site import building_height, building_outline
+    lid = str(args.get("linked_project_id"))
+    if lid == str(project.id):
+        raise ToolError("VALIDATION_ERROR", "Projektia ei voi linkittää omalle tontilleen muuksi rakennukseksi.")
+    other = get_project(db, ctx, lid)
+    ospec = spec_of(version_row(db, other))
+    lib = eng.library(ospec.manufacturer)
+    outline, _approx = building_outline(ospec, lib)
+    if outline is None:
+        raise ToolError("VALIDATION_ERROR", f"Projektissa {other.name} ei ole seiniä; ääriviivaa ei voi kopioida.")
+    if any(k in args for k in ("outline", "width_mm", "depth_mm")):
+        raise ToolError("VALIDATION_ERROR", "Linkitetyn projektin ääriviiva kopioidaan; älä anna outline- tai "
+                                            "width_mm/depth_mm-arvoja.")
+    m = eng.model_for(ospec)
+    x0 = min(p[0] for p in outline)
+    y0 = min(p[1] for p in outline)
+    out = {**args, "linked_project_id": str(other.id),
+           "outline": [{"x": round(p[0] - x0, 1), "y": round(p[1] - y0, 1)} for p in outline]}
+    if args.get("height_mm") is None:
+        h = building_height(m.roof, [w.top_z_mm for w in m.walls])
+        if h is not None:
+            out["height_mm"] = h
+    return out
 
 
 INTERNAL_ARG_KEYS = ("internal_notes", "margin_pct", "vat_pct", "manual_lines", "line_margins")

@@ -110,7 +110,8 @@ def test_ai_tool_list_excludes_lock_and_production_tools():
     names = {t["name"] for t in policy.filter_tools(OpsExecutor(fixtures.test_building()).list_tools(), "customer")}
     assert "set_lock" not in names and "export_manufacturing_data" not in names
     assert {"create_building", "add_window", "move_opening", "set_log_profile", "calculate_costs"} <= names
-    unknown = set(ops.TOOLS) - policy.allowed_tool_names("internal") - policy.PRODUCTION_TOOLS - {"set_lock"}
+    unknown = (set(ops.TOOLS) - policy.allowed_tool_names("internal") - policy.PRODUCTION_TOOLS - {"set_lock"}
+               - policy.SITE_USER_TOOLS)   # tontin lähtötiedot vain käyttäjältä (schema 1.5)
     assert not unknown, f"rekisterissä työkaluja, joita policy ei luokittele: {unknown}"
 
 

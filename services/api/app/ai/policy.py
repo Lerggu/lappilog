@@ -22,7 +22,15 @@ DESIGN_TOOLS = frozenset({
     "create_from_template",
     # Kantavat rakenteet (schema 1.4, docs/GEOMETRY_ENGINE.md "Kantavat rakenteet"): luonnos, ei rakennelaskentaa.
     "set_roof_structure", "add_column", "add_beam", "update_structural_member", "remove_structural_member",
+    # Tontti (schema 1.5): AI saa ehdottaa sijoittelua ja muita rakennuksia (massamalleja), ei tontin tietoja.
+    "place_building", "add_site_building", "update_site_building", "remove_site_building",
 })
+# Tontin sijoittelutyökalut (docs/GEOMETRY_ENGINE.md "Tontti"): eivät upotukseen eivätkä konfiguraattoriin tässä vaiheessa.
+SITE_PLACEMENT_TOOLS = frozenset({"place_building", "add_site_building", "update_site_building", "remove_site_building"})
+# Tontin lähtötiedot (raja, pohjoissuunta, rakennusala, kaavamääräykset/rakennusoikeus, maasto) syötetään vain
+# käyttäjän omasta aineistosta käyttöliittymässä: AI ei keksi eikä syötä niitä (CLAUDE.md §8, §14, §18).
+SITE_USER_TOOLS = frozenset({"set_site_boundary", "set_north", "set_building_area", "set_site_rules", "set_terrain"})
+SITE_TOOLS = SITE_PLACEMENT_TOOLS | SITE_USER_TOOLS
 # Vapaat rakenneosat (pilarit, palkit): eivät upotettuun suunnittelijaan eivätkä konfiguraattoriin (D-017). Upotus saa
 # vain kattorakenteen järjestelmän valinnan (EMBED_ARG_ALLOWLIST).
 STRUCTURE_MEMBER_TOOLS = frozenset({"add_column", "add_beam", "update_structural_member", "remove_structural_member"})
@@ -70,6 +78,8 @@ AI_DENIED_ARGS: dict[str, frozenset[str]] = {
     "remove_wall": frozenset({"allow_exterior"}),
     # Lumikuorma on rakennesuunnittelijan/viranomaisen antama tieto (CLAUDE.md §14, §18): AI ei keksi eikä aseta sitä.
     "set_roof_structure": frozenset({"snow_load_kn_m2", "snow_load_source", "snow_load_country"}),
+    # Toisen projektin linkitys tontille on käyttäjän toimi (projektien valinta käyttöliittymässä).
+    "add_site_building": frozenset({"linked_project_id"}),
 }
 # Lisäksi asiakkaan kanavassa: kate, ALV ja sisäiset huomautukset ovat myyjän päätöksiä (sisäinen vs. asiakashinta).
 CHANNEL_DENIED_ARGS: dict[str, dict[str, frozenset[str]]] = {
@@ -118,6 +128,11 @@ def filter_tools(tools: list[dict], channel: str) -> list[dict]:
 def check_call(name: str, args: dict, channel: str) -> dict | None:
     """Palauttaa virheen ({code, message}), jos kutsu on politiikan vastainen, muuten None."""
     if name not in allowed_tool_names(channel):
+        if name in SITE_USER_TOOLS:
+            return {"code": "TOOL_NOT_ALLOWED",
+                    "message": "Tontin rajat, pohjoissuunta, rakennusala, kaavamääräykset, rakennusoikeus ja maasto "
+                               "syötetään käyttäjän omasta aineistosta Tontti-näkymässä; AI ei aseta niitä. AI voi "
+                               "ehdottaa rakennusten sijoittelua."}
         if name in PRODUCTION_TOOLS:
             msg = "Tuotanto- ja valmistustietojen työkalut eivät ole AI-chatin käytössä."
         elif name in PROCUREMENT_TOOLS:

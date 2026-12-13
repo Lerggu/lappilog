@@ -33,7 +33,8 @@ TOKEN_PREFIX = "es_"
 # katkaisu), tarjous, hankinta, tuotanto, vienti.
 # Kantavista rakenteista vain kattorakenteen järjestelmän valinta (set_roof_structure, argumentti system); ei vapaita
 # pilareita/palkkeja (policy.STRUCTURE_MEMBER_TOOLS).
-EMBED_TOOLS = (policy.DESIGN_TOOLS - {"create_project"} - policy.STRUCTURE_MEMBER_TOOLS) | {
+# Tontin sijoittelu (schema 1.5) ei kuulu upotukseen tässä vaiheessa (policy.SITE_TOOLS).
+EMBED_TOOLS = (policy.DESIGN_TOOLS - {"create_project"} - policy.STRUCTURE_MEMBER_TOOLS - policy.SITE_TOOLS) | {
     "validate_design", "regenerate_geometry", "list_components", "list_templates"}
 
 
