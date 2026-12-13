@@ -171,7 +171,8 @@ def run_tool(db: Session, org: Organization, sess: EmbedSession, name: str, args
         raise ApiError(409, "EMBED_SESSION_LOCKED", "Sessio on lukittu, koska tarjouspyyntö on jo lähetetty.")
     # BUG-046: hyväksyntäargumentit (confirm_replace, confirm_locked) ovat kirjautuneen käyttäjän toimia, ei anonyymin
     if isinstance(args, dict):
-        bad = sorted(set(args) & set(policy.APPROVAL_ARGS))
+        # BUG-055: anonyymi upotus noudattaa samoja argumenttirajauksia kuin AI (esim. remove_wall.allow_exterior, D-011)
+        bad = sorted(set(args) & (set(policy.APPROVAL_ARGS) | set(policy.AI_DENIED_ARGS.get(name, frozenset()))))
         allow = policy.EMBED_ARG_ALLOWLIST.get(name)
         if allow is not None:
             bad = sorted(set(bad) | (set(args) - allow))

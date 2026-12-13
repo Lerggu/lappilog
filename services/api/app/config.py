@@ -109,6 +109,7 @@ class Settings(BaseSettings):
     # Staging-demo: kirjautuminen ilman salasanaa (omistajan päätös 2026-12-13). Kielletty tuotannossa (validaattori).
     DEMO_AUTOLOGIN: bool = False
     DEMO_AUTOLOGIN_EMAIL: str = ""
+    DEMO_LOGINS_PER_HOUR_PER_IP: int = 30            # SEC-050
 
     @model_validator(mode="after")
     def _defaults(self):

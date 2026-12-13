@@ -271,9 +271,24 @@ def check_configurator_share_rate(ip: str) -> None:
            code="EMBED_LIMIT")
 
 
+demo_login_window = SlidingWindow()
+
+
+def check_demo_login(ip: str) -> None:
+    """SEC-050: staging-demokirjautuminen (DEMO_AUTOLOGIN) enintään DEMO_LOGINS_PER_HOUR_PER_IP kertaa tunnissa per IP."""
+    lim = get_settings().DEMO_LOGINS_PER_HOUR_PER_IP
+    if lim <= 0:
+        return
+    key = "ip:" + ip
+    if demo_login_window.count(key, 3600) >= lim:
+        raise too_many("Liian monta demokirjautumista. Yritä myöhemmin.", demo_login_window.retry_after(key, 3600))
+    demo_login_window.hit(key, 3600)
+
+
 def reset_all() -> None:
     """Testeille: tyhjentää rajoittimien tilan."""
     login_limiter.reset()
+    demo_login_window.clear()
     ai_user_window.clear()
     invite_window.clear()
     quote_request_window.clear()

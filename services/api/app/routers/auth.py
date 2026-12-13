@@ -110,6 +110,8 @@ def demo_login(request: Request, db: Session = Depends(get_db)):
         raise ApiError(404, "NOT_FOUND", "Ei löydy.")
     ip = _client_ip(request)
     login_limiter.check("demo:" + email, ip)
+    from ..ratelimit import check_demo_login
+    check_demo_login(ip)
     user = db.scalar(select(User).where(User.email == email))
     row = None if user is None or not user.is_active else db.execute(
         select(Membership, Organization).join(Organization, Organization.id == Membership.organization_id)

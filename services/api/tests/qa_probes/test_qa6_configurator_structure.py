@@ -450,7 +450,6 @@ def test_demo_infra_static_guards():
         assert "DEMO_AUTOLOGIN" not in p.read_text(), p
 
 
-@pytest.mark.xfail(strict=True, reason="SEC-050: demo-login ilman kutsurajoitusta; auth.py:104-124")
 def test_demo_login_is_not_throttled_and_floods_audit_log(client, monkeypatch, db):
     """SEC-050 (matala): /api/auth/demo-login kutsuu login_limiter.check mutta ei koskaan failed()/hit(), joten kutsuja
     ei rajoiteta; jokainen kutsu kirjoittaa audit-rivin ja allekirjoittaa uuden JWT:n. Anonyymi voi täyttää audit-lokin
@@ -525,17 +524,12 @@ def _etool(client, mfr_embed, tok, name, args):
     return client.post(f"{EB}/{mfr_embed['slug']}/session/tools/{name}", json=args, headers=eh(tok))
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-055: upotus ei sovella AI_DENIED_ARGS-rajausta; anonyymi voi poistaa ulkoseinän "
-                                       "(allow_exterior) ja kiertää D-011-estoa; app/services/embed.py:173-178")
 def test_embed_cannot_remove_exterior_wall(client, mfr_embed, nolimits):
     tok = _embed_session(client, mfr_embed)
     r = _etool(client, mfr_embed, tok, "remove_wall", {"wall_id": "W1", "allow_exterior": True})
     assert r.status_code in (403, 422), r.text
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-055: sama; keep_roof_outline + allow_exterior avaa sivun ilman pilareita (pilari-"
-                                       "työkalut on estetty upotuksessa) → rakenteellisesti tukematon katto asiakkaan "
-                                       "tarjouspyynnössä")
 def test_embed_cannot_open_side_with_keep_roof_outline(client, mfr_embed, nolimits):
     tok = _embed_session(client, mfr_embed)
     r = _etool(client, mfr_embed, tok, "remove_wall", {"wall_id": "W2", "allow_exterior": True, "keep_roof_outline": True})

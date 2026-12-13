@@ -171,3 +171,6 @@ Kaikki BUG-001…BUG-012 korjattu ja niiden QA-testit läpäisevät ilman xfail-
 
 ## Vaihe 5 (2026-12-13, docs/QA_PHASE5.md)
 Löydökset BUG-046…054 ja SEC-042…049 (keskitaso: SEC-045, SEC-042, SEC-046, BUG-051). Kaikki korjattu paitsi: SEC-047 (julkiset hinnat embedissä, omistajan päätös OQ-I-007), DNS TXT -haku (OQ-I-006), CAPTCHA (OQ-I-008), INTERNAL_API_TOKEN/EMBED_IP_HASH_SALT Key Vaultiin (OQ-I-009), rajoittimet prosessikohtaisia (Redis usealle replikalle). Probe-testit services/api/tests/qa_probes/test_qa5_phase5.py ilman xfailia.
+
+## Konfiguraattori, rakenteet ja demo (2026-12-13, docs/QA_CONFIGURATOR_STRUCTURE.md)
+BUG-055 (upotus ohitti AI_DENIED_ARGS, ulkoseinän poisto) ja SEC-050 (demo-login ilman rajoitinta, nyt 30/h/IP) korjattu. Auki: SEC-051 julkinen staging demo-omistajana (riskit raportissa), BUG-057 esimerkkimerkintä ryhmätasolle, BUG-058 palkin uskottavuusvaroitus, BUG-056 Puumesta-mittavastaavuudet/peittoleveys, BUG-059 fraktiomitat.
