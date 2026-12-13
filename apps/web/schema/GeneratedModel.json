@@ -279,7 +279,8 @@
       "body",
       "chimney_stack",
       "bench_tier",
-      "flue"
+      "flue",
+      "bench_step"
      ],
      "title": "Kind",
      "type": "string"

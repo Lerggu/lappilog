@@ -38,7 +38,7 @@ function Inner({ cfg }: { cfg: ReturnType<typeof useConfigurator> }) {
   const tpl = options?.templates.find((x) => x.id === config?.template_id);
   const steps = useMemo(() => {
     if (!options || !tpl) return [];
-    const has = (id: string) => id !== "layout" && id !== "extras" || tpl.params.some((p) => p.step_id === id);
+    const has = (id: string) => id === "sauna" ? tpl.has_sauna === true : (id !== "layout" && id !== "extras" || tpl.params.some((p) => p.step_id === id));
     return [...options.steps.filter((s) => has(s.id)).map((s) => ({ id: s.id, label: trOr(`cfg.step.${s.id}`, s.label) })), { id: SUMMARY, label: t("cfg.step.summary") }];
   }, [options, tpl]);
   const active = steps.some((s) => s.id === stepId) ? stepId : steps[0]?.id ?? "template";
@@ -59,7 +59,7 @@ function Inner({ cfg }: { cfg: ReturnType<typeof useConfigurator> }) {
   const locked = st.locked;
   const currency = options.currency;
   const ctx: StepCtx = {
-    options, config, tpl, deltas: deltaStep ? cfg.deltas[deltaStep]?.data ?? null : null, showPrices: cfg.showPrices, currency, draft: cfg.draft,
+    options, config, tpl, spec: st.spec, deltas: deltaStep ? cfg.deltas[deltaStep]?.data ?? null : null, showPrices: cfg.showPrices, currency, draft: cfg.draft,
     setParam: cfg.setParam, patch: cfg.patch, pending: cfg.pending > 0,
   };
   const base = { options, config, tpl, price: st.price, showPrices: cfg.showPrices };

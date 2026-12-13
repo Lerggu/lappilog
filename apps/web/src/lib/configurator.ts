@@ -12,19 +12,25 @@ import type { BuildingSpec, GeneratedModel } from "@/types";
 
 // ---- tyypit (sopimus §4, §5)
 export interface CfgParams { [name: string]: number | string | boolean | null }
+export interface CfgAddedWindow { wall_id: string; bench_window: boolean; product_ref: string | null }
+export interface CfgWindows { product_ref: string | null; added?: CfgAddedWindow[]; removed?: string[] }
+export type BenchShape = "straight" | "l_shape" | "u_shape" | "stepped";
+export interface CfgSauna { bench_shape: BenchShape | null; bench_tiers: number | null }
 export interface CfgConfig {
   template_id: string;
   params: CfgParams;
-  windows: { product_ref: string | null };
+  windows: CfgWindows;
   doors: { product_ref: string | null };
   roof: { material_ref: string | null; color_code: string | null; structure?: string | null };
   finish: { exterior_ref: string | null; interior_ref: string | null };
   delivery_level: string;
+  sauna?: CfgSauna;
 }
 export type CfgPatch = Partial<{
   template_id: string;
   params: CfgParams;
-  windows: { product_ref: string | null };
+  windows: { product_ref?: string | null; added?: CfgAddedWindow[]; removed?: string[] };
+  sauna: { bench_shape?: BenchShape | null; bench_tiers?: number | null };
   doors: { product_ref: string | null };
   roof: { material_ref?: string | null; color_code?: string | null; structure?: string | null };
   finish: { exterior_ref?: string | null; interior_ref?: string | null };
@@ -77,6 +83,9 @@ export interface CfgTemplate {
   params: CfgParamDef[];
   roof_structure_default?: string | null;
   price_from: { net_cents: number; gross_cents: number; partial: boolean } | null;
+  has_sauna?: boolean;
+  reference?: string;
+  variants?: { id: string; width_mm: number; depth_mm: number; area_m2: number; reference_model: string; reference_area_m2: number; status: string }[];
 }
 export interface CfgColor { code: string; name: string; hex: string; hex_status?: string }
 export interface CfgRoofMaterial { id: string; label: string; type: string; min_pitch_deg: number | null; max_pitch_deg: number | null; price_known: boolean; colors: CfgColor[] }
@@ -96,6 +105,8 @@ export interface CfgOptions {
   delivery_levels: CfgDeliveryLevel[];
   delta_steps: string[];
   disclaimers: CfgDisclaimer[];
+  sauna?: { bench_shapes: { id: BenchShape; label: string; description?: string }[]; bench_tiers: number[]; note?: string };
+  window_edit?: { max_added: number; added_size_mm: { width: number; height: number }; bench_window_size_mm: { width: number; height: number }; note?: string };
 }
 export interface CfgDeltaItem { option_id: string; delta_net_cents: number | null; delta_gross_cents: number | null; total_gross_cents: number | null; status: "priced" | "quote" | "unavailable" }
 export interface CfgDeltas { show_prices: boolean; step: string; currency?: string; is_example?: boolean; base_gross_cents?: number; base_net_cents?: number; items: CfgDeltaItem[] }
@@ -281,3 +292,58 @@ export function structureAvailable(s: CfgRoofStructure, roofType: string): boole
 /** Voimassa oleva kattorakenne: valinta tai pohjamallin oletus. */
 export const effectiveStructure = (cfg: Pick<CfgConfig, "roof">, tpl: Pick<CfgTemplate, "roof_structure_default"> | undefined): string | null =>
   cfg.roof.structure ?? tpl?.roof_structure_default ?? null;
+
+// ---- saunan lauteet ja ikkunoiden lisäys/poisto (docs/CONFIGURATOR.md §4)
+export const BENCH_SHAPES: readonly BenchShape[] = ["straight", "l_shape", "u_shape", "stepped"];
+export const benchShapeOf = (cfg: Pick<CfgConfig, "sauna">): BenchShape | null => cfg.sauna?.bench_shape ?? null;
+export const benchTiersOf = (cfg: Pick<CfgConfig, "sauna">): number | null => cfg.sauna?.bench_tiers ?? null;
+
+export type Compass = "n" | "e" | "s" | "w";
+export interface WallInfo { id: string; side: Compass; length_mm: number; sauna: boolean }
+type SpecLike = { floors: { walls: { id: string; kind?: string | null; start: { x: number; y: number }; end: { x: number; y: number } }[]; openings: { id: string; wall_id: string; kind: string; width_mm: number; height_mm: number; sill_mm?: number | null }[]; rooms?: { id: string; function?: string | null; polygon: { x: number; y: number }[] }[] }[] };
+
+/** Ulkoseinät ilmansuuntineen (pohja: +y = pohjoinen, etusivu = etelä). sauna = seinä rajautuu löylyhuoneeseen. */
+export function exteriorWalls(spec: SpecLike | null | undefined): WallInfo[] {
+  const f = spec?.floors?.[0];
+  if (!f) return [];
+  const ext = f.walls.filter((w) => (w.kind ?? "exterior") === "exterior");
+  if (!ext.length) return [];
+  const xs = ext.flatMap((w) => [w.start.x, w.end.x]), ys = ext.flatMap((w) => [w.start.y, w.end.y]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const saunas = (f.rooms ?? []).filter((r) => (r.function ?? "") === "sauna");
+  return ext.map((w) => {
+    const horiz = Math.abs(w.start.y - w.end.y) < 1;
+    const mx = (w.start.x + w.end.x) / 2, my = (w.start.y + w.end.y) / 2;
+    const side: Compass = horiz ? (my < cy ? "s" : "n") : (mx < cx ? "w" : "e");
+    const lo = horiz ? Math.min(w.start.x, w.end.x) : Math.min(w.start.y, w.end.y), hi = horiz ? Math.max(w.start.x, w.end.x) : Math.max(w.start.y, w.end.y);
+    const sauna = saunas.some((r) => {
+      const rx = r.polygon.map((p) => p.x), ry = r.polygon.map((p) => p.y);
+      const [a0, a1] = horiz ? [Math.min(...rx), Math.max(...rx)] : [Math.min(...ry), Math.max(...ry)];
+      const c = horiz ? w.start.y : w.start.x;
+      const [b0, b1] = horiz ? [Math.min(...ry), Math.max(...ry)] : [Math.min(...rx), Math.max(...rx)];
+      return Math.min(a1, hi) - Math.max(a0, lo) > 300 && Math.min(Math.abs(c - b0), Math.abs(c - b1)) < 400;
+    });
+    return { id: w.id, side, length_mm: Math.round(Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y)), sauna };
+  }).sort((a, b) => "senw".indexOf(a.side) - "senw".indexOf(b.side) || a.id.localeCompare(b.id));
+}
+
+export interface WindowInfo { id: string; wall_id: string; width_mm: number; height_mm: number; sill_mm: number; added: boolean }
+/** Mallin ikkunat (ovet eivät ole poistettavissa); added = konfiguraattorissa lisätty (OX1…). */
+export function windowsOf(spec: SpecLike | null | undefined): WindowInfo[] {
+  return (spec?.floors ?? []).flatMap((f) => f.openings).filter((o) => o.kind === "window")
+    .map((o) => ({ id: o.id, wall_id: o.wall_id, width_mm: o.width_mm, height_mm: o.height_mm, sill_mm: o.sill_mm ?? 0, added: /^OX\d+$/.test(o.id) }))
+    .sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+}
+/** Ikkunan poisto: lisätty (OXn) → poistetaan lisättyjen listasta; pohjamallin ikkuna → poistettujen listaan. */
+export function removeWindowPatch(cfg: CfgConfig, id: string): CfgPatch {
+  const added = cfg.windows.added ?? [];
+  const m = /^OX(\d+)$/.exec(id);
+  if (m && Number(m[1]) >= 1 && Number(m[1]) <= added.length) {
+    const k = Number(m[1]) - 1;
+    return { windows: { added: [...added.slice(0, k), ...added.slice(k + 1)] } };
+  }
+  return { windows: { removed: Array.from(new Set([...(cfg.windows.removed ?? []), id])).sort() } };
+}
+export function addWindowPatch(cfg: CfgConfig, wallId: string, benchWindow = false, productRef: string | null = null): CfgPatch {
+  return { windows: { added: [...(cfg.windows.added ?? []), { wall_id: wallId, bench_window: benchWindow, product_ref: productRef }] } };
+}

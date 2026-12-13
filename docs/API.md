@@ -178,11 +178,15 @@ Sama haku on AI:lle ja käyttöliittymälle työkaluna `list_components` (comput
 ### Pohjamallit
 | Metodi | Polku | Kuvaus |
 |---|---|---|
-| GET | /api/templates | `?category=` (sauna\|outbuilding\|cottage\|garage\|storage\|office) → `{total, items: [{id, name, description, category, defaults, params: [{name, label, kind, default, min, max, unit, step? \| choices}], preview: {area_m2, area_basis, rooms, width_mm, depth_mm, shape, features, terrace_m2}}], unsupported: [{id, name, reason}]}`; kaikki kirjautuneet (myös viewer) |
+| GET | /api/templates | `?category=` (sauna\|outbuilding\|cottage\|garage\|storage\|office) → `{total, items: [{id, name, description, category, defaults, params: [{name, label, kind, default, min, max, unit, step? \| choices}], preview: {area_m2, area_basis, rooms, width_mm, depth_mm, shape, features, terrace_m2}, reference?, variants?: [{id, width_mm, depth_mm, area_m2, reference_model, reference_area_m2, depth_source, status: "preliminary"}]}], unsupported: [{id, name, reason}]}`; kaikki kirjautuneet (myös viewer) |
 
 Moduulimitoitetut mallit `katos`, `varasto` ja `konehalli`: `width_mm`/`depth_mm` `step: 2400` (arvo = min + k · 2 400;
 muu → 422 `VALIDATION_ERROR` "ei ole moduulijaon mukainen"). `konehalli` lisäksi `door_height_mm`. Katos: hirsinen
 takaseinä, avoin etusivu pilareilla ja palkilla (docs/GEOMETRY_ENGINE.md "Pohjamallit").
+
+Vertailumalleja kokoluokaltaan vastaavat omat mallit (2026-12-13): `saunamokki-kylpytupa`, `saunamokki-oma-sisaankaynti`,
+`saunamokki-monitoimi`, `pihasauna-kuisti`, `pihasauna-pukuhuone`, `aitta-makuuhuone`. `reference` kertoo vertailumallin ja
+lähteen; kokoluokka `size` (choice) asettaa johdetut mitat (`variants[]`, status `preliminary`).
 
 Uusi projekti pohjamallista: `POST /api/projects {name, from_template, template_params?}`. Olemassa olevan suunnitelman
 korvaus: työkalu `create_from_template` (mutate) hylätään 409 `CONFIRM_REQUIRED`, jos suunnitelmassa on jo seiniä, aukkoja,
@@ -238,6 +242,8 @@ Muutos → 409 `LOCKED_FIELD`, ellei bodyssa ole `"confirm_locked": true` (vain 
 | add_fixture | mutate | `kind` chimney\|sauna_heater\|sauna_bench, `product_ref?` (pakollinen piipulle ja kiukaalle), `x_mm, y_mm` (keskipiste), `rotation_deg?` 0\|90\|180\|270, `room_id?, params?` (laude: `length_mm, depth_mm, tiers, …`), `floor_id?, id?` |
 | update_fixture | mutate | `fixture_id, product_ref?, x_mm?, y_mm?, rotation_deg?, room_id?, params?` |
 | remove_fixture | mutate | `fixture_id` |
+| set_sauna_bench | mutate | `room_id`, `shape` straight\|l_shape\|u_shape\|stepped, `tiers?` 1–3, `wall?` n\|e\|s\|w, `wing_side?` left\|right, `wing_length_mm?`, `product_ref?` (oletus kirjaston `generic-<shape>`), `floor_id?` – korvaa huoneen lauteen (id säilyy); ei mahdu kiukaan suojaetäisyyksineen → 422 `VALIDATION_ERROR` syineen (docs/GEOMETRY_ENGINE.md "Saunan lauteet ja ikkunat"). Konfiguraattorissa vain `room_id, shape, tiers` |
+| place_window | mutate | `wall_id` (ulkoseinä), `room_id?`, `width_mm?`=900, `height_mm?`=900, `sill_mm?`, `bench_window?`=false (laudeikkuna: 1000 × 400, alareuna ylin laude + 200 mm), `product_ref?`, `id?` – sijainti seinän vapaaseen kohtaan automaattisesti; ei paikkaa → 422 `VALIDATION_ERROR` (`details[0].type: no_free_position`). Konfiguraattorissa vain `id, wall_id, bench_window, width_mm, height_mm` |
 | set_wall_finish | mutate | `exterior_stain_ref?, interior_stain_ref?` (finishes; null poistaa) |
 | set_roof_material | mutate | `roof_material_ref` (roofing; null poistaa), `color_code?` |
 | set_roof_structure | mutate | `system` trusses\|rafters\|purlins\|none (schema 1.4; docs/GEOMETRY_ENGINE.md "Kantavat rakenteet"), `spacing_mm?` 300–2400 (k-jako; null = kirjaston luonnosoletus), `member_section?, ridge_section?, purlin_section?` (rakennekirjaston id, `uses`-tarkistus → 422), `sheathing?` boards\|battens\|none, `underlay?` membrane\|none, `snow_load_kn_m2?` = maan ominaislumikuorma s_k (0–10, vaatii `snow_load_source`; status `user_entered`), `snow_load_country?` (ISO-2; oletus projektin maa, muuten organisaation maa). Jos maaprofiilissa on kansallinen arvojoukko (FI: 2,0 / 2,5 / 2,75 / 3,0 / 3,5 kN/m², YM 6/16), muu arvo → 422 `VALIDATION_ERROR` (`details[0].allowed`); maa ilman arvojoukkoa → hyväksytään tarkistamattomana (info). **AI:n kutsu lumikenttiin hylätään** `ARG_NOT_ALLOWED` (skeemasta piilotettu). Orret vain harja-/pulpettikatolla (tasakatto → 422). Upotuksessa ja konfiguraattorissa vain `system` |
@@ -245,7 +251,7 @@ Muutos → 409 `LOCKED_FIELD`, ellei bodyssa ole `"confirm_locked": true` (vain 
 | add_beam | mutate | `start{x,y}, end{x,y}, section_id` (uses: beam), `top_z_mm?` (null = ulkoseinien yläpinta), `support_ids?` (pilarit/seinät, ≤ 10; tuntematon id → 422), `purpose?, id?` – ei upotuksessa/konfiguraattorissa |
 | update_structural_member | mutate | `member_id` (C…/B…) + pilarille `x_mm?, y_mm?, base_z_mm?, height_mm?` tai palkille `start?, end?, top_z_mm?, support_ids?`; `section_id?, purpose?`; lukitus `columns[C1]`/`beams[B1]` → 409 |
 | remove_structural_member | mutate | `member_id`; poistettu pilari poistetaan myös palkkien `support_ids`-listoista |
-| create_from_template | mutate | `template_id`, `name?`, mitat ja mallikohtaiset parametrit (ks. `GET /api/templates`); vaatii tyhjän suunnitelman tai `confirm_replace: true` |
+| create_from_template | mutate | `template_id`, `name?`, mitat ja mallikohtaiset parametrit (ks. `GET /api/templates`; myös `size?` kokoluokka ja `own_entrance?` no\|yes); vaatii tyhjän suunnitelman tai `confirm_replace: true` |
 | list_components | compute | `category` (windows\|doors\|trims\|chimneys\|sauna_heaters\|sauna_benches\|finishes\|roofing\|wall_stain\|interior_stain) + suodattimet kuten `GET /api/components`, `limit?`=50 (≤ 200) → `result: {category, catalog, total, items, truncated}` |
 | list_templates | compute | `category?` → `result` kuten `GET /api/templates` |
 | set_lock | mutate | `target` wall\|opening\|roof\|field, `id?`, `path?`, `locked?`=true; avaus vaatii `confirm_locked` |
@@ -561,13 +567,13 @@ Julkiset (ei kirjautumista; CORS: org:n `allowed_origins` + `CORS_ORIGINS`, GET/
 | Reitti | Vastaus |
 |---|---|
 | `GET /api/public/configurator` | `{default_slug}` (`CONFIGURATOR_DEFAULT_SLUG`; ei-tuotannossa bootstrap-tunnus `lappilog`); muuten 404 |
-| `GET /api/public/configurator/{slug}/options` | vaiheet, 9 pohjamallia (`params` min/max/step, `price_from`), profiilit, kate-/ikkuna-/ovi-/kuullotevalinnat, toimitustasot, vastuuvapaudet |
+| `GET /api/public/configurator/{slug}/options` | vaiheet, 18 pohjamallia (`params` min/max/step, `price_from`, `has_sauna`, `reference?`, `variants?`), `window_edit`, `sauna` (laudemuodot, tasot), profiilit, kate-/ikkuna-/ovi-/kuullotevalinnat, toimitustasot, vastuuvapaudet |
 | `POST …/{slug}/sessions` | body `{language?, share_code?, config?}` → `201 {session_token, header, language, config, config_hash, version, spec, model, issues, can_undo, can_redo, locked, price, limits}`; Origin vaaditaan |
 | `GET …/{slug}/session` | sama tila ilman tokenia/kieltä |
-| `PATCH …/{slug}/session/config` | osittainen muutos `{template_id?, params?, windows?, doors?, roof?` (myös `roof.structure` trusses\|rafters\|purlins\|null)`, finish?, delivery_level?}` → koko tila |
+| `PATCH …/{slug}/session/config` | osittainen muutos `{template_id?, params?, windows?` (`product_ref?, added?[{wall_id, bench_window, product_ref}], removed?[id]`)`, sauna?` (`bench_shape?, bench_tiers?`)`, doors?, roof?` (myös `roof.structure` trusses\|rafters\|purlins\|null)`, finish?, delivery_level?}` → koko tila |
 | `POST …/{slug}/session/undo`, `…/redo` | koko tila |
 | `GET …/{slug}/session/price` | `{price, config_hash}` |
-| `GET …/{slug}/session/deltas?step=template\|profile\|roof\|windows_doors\|surface_treatment\|extras\|delivery` | `{step, base_gross_cents, base_net_cents, is_example, items:[{option_id, delta_net_cents, delta_gross_cents, total_gross_cents, status: priced\|quote\|unavailable}]}` |
+| `GET …/{slug}/session/deltas?step=template\|profile\|roof\|windows_doors\|sauna\|surface_treatment\|extras\|delivery` | `{step, base_gross_cents, base_net_cents, is_example, items:[{option_id, delta_net_cents, delta_gross_cents, total_gross_cents, status: priced\|quote\|unavailable}]}` |
 | `POST …/{slug}/session/share` | `201 {code, path, expires_at}` (kannassa vain tiiviste) |
 | `GET …/{slug}/shares/{code}` | `{config, price, created_at, expires_at}` |
 | `POST …/{slug}/session/quote-request` | `{name,email,phone?,message?,country?,language?,consent:true,desired_delivery_month?:"YYYY-MM",site_municipality?}` → `201 {status,reference,created_at}`; sessio lukitaan |

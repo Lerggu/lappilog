@@ -52,7 +52,9 @@ def test_registry_kinds_and_schemas():
                        "remove_structural_member",
                        # schema 1.5: tontti ja sijoittelu
                        "set_site_boundary", "set_north", "set_building_area", "set_site_rules", "set_terrain",
-                       "place_building", "add_site_building", "update_site_building", "remove_site_building"}
+                       "place_building", "add_site_building", "update_site_building", "remove_site_building",
+                       # saunan muokkaus (2026-12-13)
+                       "set_sauna_bench", "place_window"}
     expected_compute = {"regenerate_geometry", "generate_logs", "validate_design", "calculate_materials",
                         "optimize_raw_material", "calculate_costs", "generate_quotation", "generate_drawings",
                         "create_purchase_order_draft", "list_components", "list_templates"}

@@ -26,7 +26,7 @@ test("vaihe 3: rantasauna-malli, kiuas, kuullote, kate, ikkunatuote", async ({ p
 
   // --- Mallikirjasto: kortit, grillikota "ei vielä tuettu"
   await tab(page, "Mallit").click();
-  await expect(page.locator("[data-template]")).toHaveCount(9, { timeout: 15_000 });
+  await expect(page.locator("[data-template]")).toHaveCount(18, { timeout: 15_000 });
   await expect(page.locator("[data-template-unsupported='grillikota']")).toContainText("Ei vielä tuettu");
   await page.getByTestId("template-open-rantasauna").click();
   await shot(page, "01-mallikirjasto.png");
@@ -138,6 +138,51 @@ test("vaihe 3: rantasauna-malli, kiuas, kuullote, kate, ikkunatuote", async ({ p
 
   // kumoa toimii kalusteiden jälkeen
   await page.keyboard.press("Control+z");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+test("sauna: kylpytupamalli suunnittelijassa, lauteiden muoto ja tasot oikeasta paneelista, 2D piirtää muodon", async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await page.getByLabel("Sähköposti").fill("demo@lappilog.local");
+  await page.getByLabel("Salasana").fill("demo");
+  await page.getByRole("button", { name: "Kirjaudu", exact: true }).click();
+  await expect(page.getByTestId("log-count")).toBeVisible({ timeout: 30_000 });
+  await tab(page, "Mallit").click();
+  await page.getByTestId("template-open-saunamokki-kylpytupa").click();
+  await page.getByLabel("Projektin nimi").fill(`E2E kylpytupa ${Date.now()}`);
+  await page.getByTestId("template-create").click();
+  await expect(page.getByTestId("fixture-list")).toContainText("Lauteet", { timeout: 40_000 });
+  await tab(page, "2D-pohja").click();
+  await settle(page);
+  await page.getByTestId("fixture-list").getByRole("button", { name: /Lauteet/ }).first().click();
+  await expect(page.getByTestId("fx-bench-shape")).toHaveValue("straight");
+  const benchId = (await page.getByTestId("fixture-detail").innerText()).match(/FX\d+/)![0];
+  const parts = page.locator(`g[data-fixture='${benchId}'] rect`);
+  await expect(parts).toHaveCount(2);                                   // suora, 2 tasoa
+  await page.getByTestId("fx-bench-shape").selectOption("l_shape");
+  await expect(page.getByTestId("fx-bench-shape")).toHaveValue("l_shape", { timeout: 15_000 });
+  await expect(parts).toHaveCount(4, { timeout: 15_000 });              // T1, T1L, T2, T2L
+  await expect(page.getByTestId("fx-bench-wing")).toBeVisible();
+  await settle(page);
+  await shot(page, "07-suunnittelija-2d-L-lauteet.png");
+  await page.getByTestId("fx-bench-shape").selectOption("stepped");
+  await expect(page.getByTestId("fx-bench-shape")).toHaveValue("stepped", { timeout: 15_000 });
+  await expect(page.getByTestId("fx-bench-tiers")).toHaveValue("2");
+  await expect(parts).toHaveCount(2, { timeout: 15_000 });              // istuin + askelma
+  await settle(page);
+  await shot(page, "08-suunnittelija-2d-porraslaude.png");
+  // 3 tasoa ei mahdu 2,2 m löylyhuoneeseen kiukaan suojaetäisyyden vuoksi → selkeä virhe, malli ennallaan
+  await page.getByTestId("fx-bench-tiers").selectOption("3");
+  await expect(page.getByTestId("error-banner")).toContainText("suojaetäisyyden", { timeout: 15_000 });
+  await expect(page.getByTestId("fx-bench-tiers")).toHaveValue("2");
+  await expect(parts).toHaveCount(2);
+  await shot(page, "10-suunnittelija-3-tasoa-ei-mahdu.png");
+  await tab(page, "3D").click();
+  await page.waitForTimeout(3000);
+  await shot(page, "09-suunnittelija-3d-porraslaude.png");
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

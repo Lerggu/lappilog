@@ -109,6 +109,31 @@ export const addFixture = (a: { kind: FixtureKind; x_mm: number; y_mm: number; p
 };
 export const updateFixture = (fixture_id: string, patch: { product_ref?: string; x_mm?: number; y_mm?: number; rotation_deg?: number; params?: Record<string, number | null> }): ToolCall =>
   ({ tool: "update_fixture", args: { fixture_id, ...patch } });
+export type BenchShape = "straight" | "l_shape" | "u_shape" | "stepped";
+export const BENCH_SHAPE_IDS: BenchShape[] = ["straight", "l_shape", "u_shape", "stepped"];
+/** Saunan lauteet muotoon (docs/GEOMETRY_ENGINE.md "Saunan lauteet"). Puuttuva tiers/wall = moottorin oletus. */
+export const setSaunaBench = (room_id: string, shape: BenchShape, opts: { tiers?: number | null; wall?: "n" | "e" | "s" | "w" | null; wing_side?: "left" | "right" | null } = {}): ToolCall => {
+  const args: Record<string, unknown> = { room_id, shape };
+  if (opts.tiers != null) args.tiers = opts.tiers;
+  if (opts.wall) args.wall = opts.wall;
+  if (opts.wing_side) args.wing_side = opts.wing_side;
+  return { tool: "set_sauna_bench", args };
+};
+/** Lisää ikkunan ulkoseinän vapaaseen kohtaan (place_window). */
+export const placeWindow = (wall_id: string, opts: { bench_window?: boolean; width_mm?: number; height_mm?: number; product_ref?: string | null } = {}): ToolCall => {
+  const args: Record<string, unknown> = { wall_id };
+  if (opts.bench_window) args.bench_window = true;
+  if (opts.width_mm) args.width_mm = opts.width_mm;
+  if (opts.height_mm) args.height_mm = opts.height_mm;
+  if (opts.product_ref) args.product_ref = opts.product_ref;
+  return { tool: "place_window", args };
+};
+/** Lauteen osan väri 2D:ssä: tasot vuorotellen tason numeron mukaan (T{k}, T{k}L, T{k}R), askelma omalla värillään. */
+export const benchPartFill = (partId: string, kind: string): string => {
+  if (kind === "bench_step") return "#b07d43";
+  const m = /-T(\d+)[LR]?$/.exec(partId);
+  return m && Number(m[1]) % 2 === 0 ? "#e6bf88" : "#c99655";
+};
 export const removeFixture = (fixture_id: string): ToolCall => ({ tool: "remove_fixture", args: { fixture_id } });
 /** Kierto 90° vastapäivään (0 → 90 → 180 → 270 → 0). */
 export const rotate90 = (deg: number): number => (((Math.round(deg / 90) * 90 + 90) % 360) + 360) % 360;

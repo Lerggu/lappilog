@@ -186,7 +186,8 @@ class Fixture(_M):
     """Kaluste pohjassa. (x_mm, y_mm) = pohjaprojektion keskipiste. Paikallinen kehys: leveys paikallisella x:llä,
     syvyys paikallisella y:llä; etupuoli (kiukaan luukku, lauteen askelmat) = paikallinen −y, takapuoli = +y.
     rotation_deg kiertää vastapäivään keskipisteen ympäri (0: etupuoli etelään, 90: itään, 180: pohjoiseen,
-    270: länteen). params: lauteen length_mm, depth_mm, tiers, top_bench_height_mm, step_rise_mm, lower_depth_mm;
+    270: länteen). params: lauteen length_mm, depth_mm, tiers, top_bench_height_mm, step_rise_mm, lower_depth_mm,
+    shape (straight | l_shape | u_shape | stepped), wing_length_mm, wing_side (left | right), step_depth_mm;
     kiukaan ceiling_height_mm; savupiipun height_mm (ks. docs/GEOMETRY_ENGINE.md "Komponentit")."""
     id: str
     kind: FixtureKind
@@ -839,7 +840,7 @@ class Box3(_M):
 
 class FixturePart(_M):
     id: str                          # esim. "FX1-BODY", "FX2-T1"
-    kind: Literal["body", "chimney_stack", "bench_tier", "flue"]
+    kind: Literal["body", "chimney_stack", "bench_tier", "flue", "bench_step"]   # bench_step = porraslauteen askelma
     box: Box3
     tier: Optional[int] = None       # lauteen taso: 1 = ylin
 

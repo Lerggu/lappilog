@@ -54,7 +54,8 @@ def test_list_templates():
             elif p["kind"] == "choice":
                 assert p["default"] in p["choices"]
     assert [t["id"] for t in run_list_templates({"category": "sauna"})["items"]] == \
-        ["rantasauna", "saunarakennus-l", "pihasauna-pulpetti"]
+        ["rantasauna", "saunarakennus-l", "pihasauna-pulpetti", "saunamokki-kylpytupa", "saunamokki-oma-sisaankaynti",
+         "saunamokki-monitoimi", "pihasauna-kuisti", "pihasauna-pukuhuone"]
     assert any(u["id"] == "grillikota" for u in r["unsupported"]) and UNSUPPORTED_TEMPLATES
     assert TOOLS["list_templates"].kind == "compute" and TOOLS["create_from_template"].kind == "mutate"
     with pytest.raises(ToolError):

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import secrets
 import threading
 from collections import OrderedDict
@@ -49,10 +50,29 @@ HISTORY_MAX = 20
 SHARE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"       # ei sekoitettavia merkkejä (i, l, o, 0, 1)
 SHARE_LEN = 12                                            # 31^12 ≈ 2^59
 CONFIGURATOR_TOOLS = frozenset({"create_from_template", "set_roof_material", "set_wall_finish", "set_opening_product",
-                                "set_roof_structure"})
+                                "set_roof_structure", "set_sauna_bench", "remove_opening", "place_window"})
 # Työkalukohtaiset sallitut argumentit (puolustava): kattorakenteesta vain järjestelmä (ei vapaita parametreja, ei
-# lumikuormaa); pilarit/palkit eivät kuulu konfiguraattoriin.
-CONFIGURATOR_ARG_ALLOWLIST = {"set_roof_structure": frozenset({"system"})}
+# lumikuormaa); pilarit/palkit eivät kuulu konfiguraattoriin. Saunasta vain lauteen muoto ja tasot; ikkunoista vain
+# automaattinen sijoitus (seinä, laudeikkuna, kiinteä koko) ja ikkunan poisto (ovet ja seinät eivät).
+CONFIGURATOR_ARG_ALLOWLIST = {"set_roof_structure": frozenset({"system"}),
+                              "set_sauna_bench": frozenset({"room_id", "shape", "tiers"}),
+                              "remove_opening": frozenset({"opening_id"}),
+                              "place_window": frozenset({"id", "wall_id", "bench_window", "width_mm", "height_mm"})}
+BENCH_SHAPES = ("straight", "l_shape", "u_shape", "stepped")
+BENCH_SHAPE_LABELS = {"straight": "Suora laude", "l_shape": "L-laude (kulma)", "u_shape": "U-laude",
+                      "stepped": "Porraslaude askelmalla"}
+BENCH_SHAPE_DESCRIPTIONS = {
+    "straight": "Lauteet yhdellä seinällä.", "l_shape": "Lauteet kahdella seinällä kulmassa.",
+    "u_shape": "Lauteet kolmella seinällä.", "stepped": "Ylälaude ja askelma (porraslaude).",
+}
+BENCH_TIERS = (1, 2, 3)
+# Pohjamallin vaihdossa säilyvät vain yleiset valinnat; tilojen mitat (sauna_width_mm …) palaavat uuden mallin oletuksiin.
+CARRY_PARAMS = frozenset({"profile_id", "roof_type", "roof_pitch_deg", "target_wall_height_mm", "heater_type", "size"})
+MAX_ADDED_WINDOWS = 6
+ADDED_WINDOW = (900.0, 900.0)       # lisätyn ikkunan luonnoskoko (rajataan tuotteen mittasarjaan, jos tuote valittu)
+BENCH_WINDOW = (1000.0, 400.0)      # laudeikkunan luonnoskoko
+_WALL_ID = re.compile(r"^W[0-9]{1,3}$")
+_OPENING_ID = re.compile(r"^[A-Z]{1,2}[0-9]{1,3}$")
 ROOF_STRUCTURES = ("trusses", "rafters", "purlins")
 STRUCTURE_LABELS = {"trusses": "Kattoristikot (NR)", "rafters": "Kattoparret ja harjapalkki", "purlins": "Orsikatto"}
 STRUCTURE_DESCRIPTIONS = {
@@ -93,10 +113,13 @@ COMPONENT_LABEL = {"windows": "Ikkuna", "doors": "Ovi", "trims": "Vuorilauta", "
                    "finishes": "Kuullote", "chimneys": "Savupiippu", "sauna_heaters": "Kiuas", "sauna_benches": "Laude"}
 PARAM_STEP = {  # parametri → vaihe (UI-ryhmittely)
     "width_mm": "size", "depth_mm": "size", "target_wall_height_mm": "size", "profile_id": "profile",
-    "roof_type": "roof", "roof_pitch_deg": "roof", "terrace_depth_mm": "extras", "heater_type": "extras"}
+    "roof_type": "roof", "roof_pitch_deg": "roof", "terrace_depth_mm": "extras", "heater_type": "sauna",
+    "size": "size", "own_entrance": "layout"}
 CHOICE_LABELS = {"gable": "Harjakatto", "shed": "Pulpettikatto", "flat": "Tasakatto", "wood": "Puukiuas",
-                 "electric": "Sähkökiuas"}
-STEPS = [("template", "Pohjamalli"), ("size", "Mitat"), ("layout", "Tilat"), ("profile", "Hirsiprofiili"),
+                 "electric": "Sähkökiuas", "S": "S", "M": "M", "L": "L", "XL": "XL", "XXL": "XXL",
+                 "no": "Ei", "yes": "Kyllä"}
+STEPS = [("template", "Pohjamalli"), ("size", "Mitat"), ("layout", "Tilat"), ("sauna", "Sauna"),
+         ("profile", "Hirsiprofiili"),
          ("roof", "Katto"), ("windows_doors", "Ikkunat ja ovet"), ("surface_treatment", "Pintakäsittely"),
          ("extras", "Lisävarusteet"), ("delivery", "Toimitussisältö")]
 
@@ -169,9 +192,24 @@ def cfg_error(code: str, message: str, status: int = 422, **extra: Any) -> ApiEr
 
 def default_config(template_id: str = DEFAULT_TEMPLATE) -> dict[str, Any]:
     t = _template(template_id)
-    return {"template_id": t.id, "params": _resolve_params(t, {}), "windows": {"product_ref": None},
+    return {"template_id": t.id, "params": _resolve_params(t, {}),
+            "windows": {"product_ref": None, "added": [], "removed": []},
             "doors": {"product_ref": None}, "roof": {"material_ref": None, "color_code": None, "structure": None},
-            "finish": {"exterior_ref": None, "interior_ref": None}, "delivery_level": "log_package"}
+            "finish": {"exterior_ref": None, "interior_ref": None}, "delivery_level": "log_package",
+            "sauna": {"bench_shape": None, "bench_tiers": None}}
+
+
+def has_sauna(t: tpl.Template) -> bool:
+    return "laude" in t.features
+
+
+def _normalize(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Vanhat (tallennetut) konfiguraatiot ilman saunan ja ikkunoiden lisä-/poistokenttiä → nykyinen muoto."""
+    w = cfg.setdefault("windows", {"product_ref": None})
+    w.setdefault("added", [])
+    w.setdefault("removed", [])
+    cfg.setdefault("sauna", {"bench_shape": None, "bench_tiers": None})
+    return cfg
 
 
 def _template(template_id: Any) -> tpl.Template:
@@ -224,21 +262,43 @@ def _door_offered(d) -> bool:
 
 def apply_change(cfg: dict[str, Any], ch: dict[str, Any]) -> dict[str, Any]:
     """Uusi konfiguraatio = nykyinen + muutos (`ch` = pyynnön asetetut kentät). Validoi kaiken; ei sivuvaikutuksia."""
-    new = json.loads(json.dumps(cfg))
+    new = _normalize(json.loads(json.dumps(cfg)))
     given = dict(ch.get("params") or {})
     if "template_id" in ch and ch["template_id"] != cfg["template_id"]:
         t = _template(ch["template_id"])
         carry = {k: v for k, v in cfg["params"].items()
-                 if any(p.name == k and _ok_param(p, v) and k not in ("width_mm", "depth_mm") for p in t.params)}
+                 if k in CARRY_PARAMS and any(p.name == k and _ok_param(p, v) for p in t.params)}
         new["template_id"], new["params"] = t.id, _resolve_params(t, {**carry, **given})
+        # seinien ja aukkojen tunnisteet ovat mallikohtaisia → ikkunoiden lisäykset/poistot nollataan
+        new["windows"]["added"], new["windows"]["removed"] = [], []
+        if not has_sauna(t):
+            new["sauna"] = {"bench_shape": None, "bench_tiers": None}
     else:
         t = _template(cfg["template_id"])
-        new["params"] = _resolve_params(t, {**cfg["params"], **given})
+        cur = dict(cfg["params"])
+        if "size" in given and given["size"] != cur.get("size"):
+            for k in ("width_mm", "depth_mm"):       # kokovariantti asettaa mitat, ellei niitä anneta samassa muutoksessa
+                if k not in given:
+                    cur.pop(k, None)
+        new["params"] = _resolve_params(t, {**cur, **given})
     if "windows" in ch:
-        ref = ch["windows"].get("product_ref")
+        w = dict(new["windows"])
+        w.update(ch["windows"])
+        ref = w.get("product_ref")
         if ref is not None:
             _offered("windows", ref)
-        new["windows"] = {"product_ref": ref}
+        new["windows"] = {"product_ref": ref, "added": _added_windows(w.get("added")),
+                          "removed": _removed_windows(w.get("removed"))}
+    if "sauna" in ch:
+        sa = {**new["sauna"], **ch["sauna"]}
+        if (sa.get("bench_shape") is not None or sa.get("bench_tiers") is not None) and not has_sauna(t):
+            raise cfg_error("CONFIG_OPTION_UNAVAILABLE", "Pohjamallissa ei ole saunaa.", loc="sauna")
+        if sa.get("bench_shape") is not None and sa["bench_shape"] not in BENCH_SHAPES:
+            raise cfg_error("CONFIG_OPTION_UNAVAILABLE", f"Laudemuoto {sa['bench_shape']} ei ole tarjolla.",
+                            loc="sauna.bench_shape")
+        if sa.get("bench_tiers") is not None and sa["bench_tiers"] not in BENCH_TIERS:
+            raise cfg_error("CONFIG_INVALID", "Lauteen tasojen määrä on 1–3.", loc="sauna.bench_tiers")
+        new["sauna"] = {"bench_shape": sa.get("bench_shape"), "bench_tiers": sa.get("bench_tiers")}
     if "doors" in ch:
         ref = ch["doors"].get("product_ref")
         if ref is not None:
@@ -283,6 +343,33 @@ def apply_change(cfg: dict[str, Any], ch: dict[str, Any]) -> dict[str, Any]:
     return new
 
 
+def _added_windows(v: Any) -> list[dict[str, Any]]:
+    """Lisätyt ikkunat: [{wall_id, bench_window, product_ref}] (kanoninen muoto). Seinä tarkistetaan moottorissa."""
+    if v is None:
+        return []
+    if not isinstance(v, list) or len(v) > MAX_ADDED_WINDOWS:
+        raise cfg_error("CONFIG_INVALID", f"Ikkunoita voi lisätä enintään {MAX_ADDED_WINDOWS}.", loc="windows.added")
+    out = []
+    for it in v:
+        if not isinstance(it, dict) or set(it) - {"wall_id", "bench_window", "product_ref"} \
+                or not isinstance(it.get("wall_id"), str) or not _WALL_ID.match(it["wall_id"]) \
+                or not isinstance(it.get("bench_window", False), bool):
+            raise cfg_error("CONFIG_INVALID", "Virheellinen lisätty ikkuna.", loc="windows.added")
+        ref = it.get("product_ref")
+        if ref is not None:
+            _offered("windows", ref)
+        out.append({"wall_id": it["wall_id"], "bench_window": bool(it.get("bench_window", False)), "product_ref": ref})
+    return out
+
+
+def _removed_windows(v: Any) -> list[str]:
+    if v is None:
+        return []
+    if not isinstance(v, list) or len(v) > 20 or not all(isinstance(x, str) and _OPENING_ID.match(x) for x in v):
+        raise cfg_error("CONFIG_INVALID", "Virheellinen poistettavien ikkunoiden luettelo.", loc="windows.removed")
+    return sorted(set(v))
+
+
 def validate_stored_config(cfg: Any) -> dict[str, Any]:
     """Jaetun linkin / luottamattoman lähteen konfiguraatio → kanoninen konfiguraatio (virhe → CONFIG_INVALID)."""
     if not isinstance(cfg, dict) or not isinstance(cfg.get("template_id"), str):
@@ -290,7 +377,7 @@ def validate_stored_config(cfg: Any) -> dict[str, Any]:
     base = default_config(cfg["template_id"])
     params = cfg.get("params")
     ch: dict[str, Any] = {"params": params if isinstance(params, dict) else {}}
-    for k in ("windows", "doors", "roof", "finish"):
+    for k in ("windows", "doors", "roof", "finish", "sauna"):
         if isinstance(cfg.get(k), dict):
             ch[k] = {kk: vv for kk, vv in cfg[k].items() if kk in base[k]}
     if "delivery_level" in cfg:
@@ -301,7 +388,7 @@ def validate_stored_config(cfg: Any) -> dict[str, Any]:
         except ApiError as e:
             loc = (e.detail or {}).get("loc") if isinstance(e.detail, dict) else None
             key = {"windows": "windows", "doors": "doors", "roofing": "roof", "roof.color_code": "roof",
-                   "finishes": "finish"}.get(loc)
+                   "finishes": "finish", "sauna": "sauna"}.get(loc)
             if (e.detail or {}).get("code") != "CONFIG_OPTION_UNAVAILABLE" or key is None or key not in ch:
                 raise
             ch.pop(key)
@@ -322,6 +409,10 @@ def _run(spec: BuildingSpec, calls: list, name: str, args: dict) -> BuildingSpec
     allow = CONFIGURATOR_ARG_ALLOWLIST.get(name)
     if name not in CONFIGURATOR_TOOLS or set(args) & set(policy.APPROVAL_ARGS) or (allow is not None and set(args) - allow):
         raise ToolError("FORBIDDEN", f"Työkalu {name} ei ole sallittu konfiguraattorissa.")   # puolustava
+    if name == "remove_opening":     # vain ikkunat; ovia ei poisteta (puolustava, myös apply-tasolla)
+        o = next((o for fl in spec.floors for o in fl.openings if o.id == args.get("opening_id")), None)
+        if o is None or o.kind != OpeningKind.window:
+            raise ToolError("FORBIDDEN", "Konfiguraattorissa voi poistaa vain ikkunoita.")
     out = ops.apply_tool(spec, name, args, library=lib())
     calls.append({"tool": name, "args": args})
     return out.spec
@@ -341,6 +432,7 @@ def build_canon_spec(cfg: dict[str, Any]) -> tuple[BuildingSpec, list[dict[str, 
         rs = (cfg.get("roof") or {}).get("structure")
         if rs is not None and (spec.roof.structure is None or spec.roof.structure.system.value != rs):
             spec = _run(spec, calls, "set_roof_structure", {"system": rs})
+        spec = _apply_sauna_and_windows(spec, calls, cfg)
         if cfg["roof"]["material_ref"] is not None:
             spec = _run(spec, calls, "set_roof_material", {"roof_material_ref": cfg["roof"]["material_ref"],
                                                             "color_code": cfg["roof"]["color_code"]})
@@ -349,9 +441,11 @@ def build_canon_spec(cfg: dict[str, Any]) -> tuple[BuildingSpec, list[dict[str, 
             spec = _run(spec, calls, "set_wall_finish", {k: v for k, v in (
                 ("exterior_stain_ref", f["exterior_ref"]), ("interior_stain_ref", f["interior_ref"])) if v is not None})
         walls = {w.id: w for fl in spec.floors for w in fl.walls}
+        own = {f"OX{i + 1}": a["product_ref"] for i, a in enumerate(cfg["windows"].get("added") or [])
+               if a.get("product_ref")}
         for o in sorted((o for fl in spec.floors for o in fl.openings), key=lambda o: o.id):
-            if o.kind == OpeningKind.window and cfg["windows"]["product_ref"]:
-                ref = cfg["windows"]["product_ref"]
+            if o.kind == OpeningKind.window and (own.get(o.id) or cfg["windows"]["product_ref"]):
+                ref = own.get(o.id) or cfg["windows"]["product_ref"]
             elif o.kind == OpeningKind.door and cfg["doors"]["product_ref"] \
                     and walls[o.wall_id].kind == WallKind.exterior:
                 ref = cfg["doors"]["product_ref"]
@@ -364,6 +458,37 @@ def build_canon_spec(cfg: dict[str, Any]) -> tuple[BuildingSpec, list[dict[str, 
         raise cfg_error("CONFIG_INVALID", str(e), loc=e.loc) from None
     _spec_cache.put(key, (spec.model_copy(deep=True), [dict(c) for c in calls]))
     return spec, calls
+
+
+def sauna_room_id(spec: BuildingSpec) -> Optional[str]:
+    return next((r.id for fl in spec.floors for r in fl.rooms if (r.function or "") == "sauna"), None)
+
+
+def _apply_sauna_and_windows(spec: BuildingSpec, calls: list, cfg: dict[str, Any]) -> BuildingSpec:
+    """Saunan lauteet (set_sauna_bench), poistetut ikkunat (remove_opening, vain ikkunat) ja lisätyt ikkunat
+    (place_window, automaattinen sijainti) – samassa kiinteässä järjestyksessä aina."""
+    cfg = _normalize(json.loads(json.dumps(cfg)))
+    sa = cfg["sauna"]
+    if sa["bench_shape"] is not None or sa["bench_tiers"] is not None:
+        rid = sauna_room_id(spec)
+        if rid is None:
+            raise cfg_error("CONFIG_OPTION_UNAVAILABLE", "Pohjamallissa ei ole saunaa.", loc="sauna")
+        args: dict[str, Any] = {"room_id": rid, "shape": sa["bench_shape"] or "straight"}
+        if sa["bench_tiers"] is not None:
+            args["tiers"] = sa["bench_tiers"]
+        spec = _run(spec, calls, "set_sauna_bench", args)
+    ops_by_id = {o.id: o for fl in spec.floors for o in fl.openings}
+    for oid in cfg["windows"]["removed"]:
+        o = ops_by_id.get(oid)
+        if o is None or o.kind != OpeningKind.window:
+            raise cfg_error("CONFIG_INVALID", "Vain pohjamallin ikkunoita voi poistaa (ei ovia).",
+                            loc="windows.removed")
+        spec = _run(spec, calls, "remove_opening", {"opening_id": oid})
+    for i, a in enumerate(cfg["windows"]["added"]):
+        w, h = BENCH_WINDOW if a["bench_window"] else ADDED_WINDOW
+        spec = _run(spec, calls, "place_window", {"id": f"OX{i + 1}", "wall_id": a["wall_id"],
+                                                  "bench_window": a["bench_window"], "width_mm": w, "height_mm": h})
+    return spec
 
 
 def model_of(spec: BuildingSpec) -> GeneratedModel:
@@ -532,6 +657,27 @@ def _candidates(step: str, cfg: dict[str, Any]) -> list[tuple[str, Optional[str]
         out.append(("doors:none", None, {"doors": {"product_ref": None}}, None))
         out += [(f"doors:{d.id}", d.id, {"doors": {"product_ref": d.id}}, d) for d in comps.doors
                 if is_verified(d) and _door_offered(d)]
+        # ikkunan poisto ja lisäys (vakiokoko, automaattinen sijainti) nykyisen speksin seinille/ikkunoille
+        w = _normalize(json.loads(json.dumps(cfg)))["windows"]
+        try:
+            spec, _ = build_canon_spec(cfg)
+        except ApiError:
+            spec = None
+        if spec is not None:
+            added = w["added"]
+            for o in sorted((o for fl in spec.floors for o in fl.openings if o.kind == OpeningKind.window),
+                            key=lambda o: o.id):
+                if o.id.startswith("OX") and o.id[2:].isdigit() and int(o.id[2:]) <= len(added):
+                    k = int(o.id[2:]) - 1
+                    chg = {"windows": {"added": added[:k] + added[k + 1:]}}
+                else:
+                    chg = {"windows": {"removed": w["removed"] + [o.id]}}
+                out.append((f"window_remove:{o.id}", None, chg, None))
+            if len(added) < MAX_ADDED_WINDOWS:
+                for wl in sorted((x for fl in spec.floors for x in fl.walls if x.kind == WallKind.exterior),
+                                 key=lambda x: x.id):
+                    out.append((f"window_add:{wl.id}", None, {"windows": {"added": added + [
+                        {"wall_id": wl.id, "bench_window": False, "product_ref": None}]}}, None))
     elif step == "surface_treatment":
         out.append(("finish_exterior:none", None, {"finish": {"exterior_ref": None}}, None))
         out += [(f"finish_exterior:{f.id}", f.id, {"finish": {"exterior_ref": f.id}}, f) for f in comps.finishes
@@ -539,6 +685,13 @@ def _candidates(step: str, cfg: dict[str, Any]) -> list[tuple[str, Optional[str]
         out.append(("finish_interior:none", None, {"finish": {"interior_ref": None}}, None))
         out += [(f"finish_interior:{f.id}", f.id, {"finish": {"interior_ref": f.id}}, f) for f in comps.finishes
                 if is_verified(f) and f.category == "interior_stain"]
+    elif step == "sauna":
+        if has_sauna(t):
+            out += [(f"bench_shape:{x}", None, {"sauna": {"bench_shape": x}}, None) for x in BENCH_SHAPES]
+            out += [(f"bench_tiers:{n}", None, {"sauna": {"bench_tiers": n}}, None) for n in BENCH_TIERS]
+            p = P.get("heater_type")
+            if p is not None:
+                out += [(f"heater_type:{v}", None, {"params": {"heater_type": v}}, None) for v in p.choices]
     elif step == "extras":
         for name in ("terrace_depth_mm", "heater_type"):
             p = P.get(name)
@@ -557,7 +710,7 @@ def _candidates(step: str, cfg: dict[str, Any]) -> list[tuple[str, Optional[str]
     return out
 
 
-DELTA_STEPS = ("template", "profile", "roof", "windows_doors", "surface_treatment", "extras", "delivery")
+DELTA_STEPS = ("template", "profile", "roof", "sauna", "windows_doors", "surface_treatment", "extras", "delivery")
 
 
 def _finish_key(f) -> tuple:
@@ -678,11 +831,16 @@ def options_json(db: Session, org: Organization, settings: OrgConfiguratorSettin
     prices = template_prices(db, org) if show else {}
     templates = []
     for t in tpl.TEMPLATES.values():
-        templates.append({"id": t.id, "name": t.name, "description": t.description, "category": t.category,
-                          "shape": t.shape, "rooms": list(t.rooms), "features": list(t.features),
-                          "preview": t.preview(), "params": [_param_json(p) for p in t.params],
-                          "roof_structure_default": t.roof_structure,
-                          "price_from": prices.get(t.id) if show else None})
+        item = {"id": t.id, "name": t.name, "description": t.description, "category": t.category,
+                "shape": t.shape, "rooms": list(t.rooms), "features": list(t.features),
+                "preview": t.preview(), "params": [_param_json(p) for p in t.params],
+                "roof_structure_default": t.roof_structure, "has_sauna": has_sauna(t),
+                "price_from": prices.get(t.id) if show else None}
+        if t.reference:
+            item["reference"] = t.reference
+        if t.variants:
+            item["variants"] = [v.describe() for v in t.variants]
+        templates.append(item)
     profiles = [{"id": p.id, "name": p.name, "width_mm": p.width_mm, "height_mm": p.height_mm,
                  "species": list(p.species), "status": p.status.value} for p in L.profiles]
     roofing = [{"id": r.id, "label": _label(r), "type": r.type, "min_pitch_deg": r.min_pitch_deg,
@@ -714,6 +872,15 @@ def options_json(db: Session, org: Organization, settings: OrgConfiguratorSettin
                                      "roof_types": ["gable", "shed"] if x == "purlins" else ["gable", "shed", "flat"]}
                                     for x in ROOF_STRUCTURES]},
             "windows": windows, "doors": doors,
+            "window_edit": {"max_added": MAX_ADDED_WINDOWS,
+                            "added_size_mm": {"width": ADDED_WINDOW[0], "height": ADDED_WINDOW[1]},
+                            "bench_window_size_mm": {"width": BENCH_WINDOW[0], "height": BENCH_WINDOW[1]},
+                            "note": "Sijainti automaattisesti seinän vapaaseen kohtaan; ovia ja seiniä ei voi poistaa."},
+            "sauna": {"bench_shapes": [{"id": x, "label": BENCH_SHAPE_LABELS[x],
+                                        "description": BENCH_SHAPE_DESCRIPTIONS[x]} for x in BENCH_SHAPES],
+                      "bench_tiers": list(BENCH_TIERS),
+                      "note": "Lauteiden muodot ja mitat ovat luonnoksia; turvaetäisyys kiukaaseen kiuastuotteen "
+                              "tiedoista."},
             "finishes": {"exterior": stains("wall_stain"), "interior": stains("interior_stain")},
             "delivery_levels": levels,
             "delta_steps": list(DELTA_STEPS),
@@ -870,7 +1037,8 @@ def state(db: Session, org: Organization, sess: EmbedSession, *, show_prices: bo
     model = eng.model_for(canon)
     st = svc.state_json(db, p, canon, model)
     h = sess.config_history or {}
-    return {"config": sess.config, "config_hash": config_hash(sess.config), "version": st["version"], "spec": st["spec"],
+    cfg = _normalize(json.loads(json.dumps(sess.config)))
+    return {"config": cfg, "config_hash": config_hash(sess.config), "version": st["version"], "spec": st["spec"],
             "model": esvc._scrub_model(st["model"]), "issues": st["issues"],
             "can_undo": bool(h.get("undo")), "can_redo": bool(h.get("redo")), "locked": sess.locked_at is not None,
             "price": price_json(db, org, sess.config, canon, show_prices=show_prices, lang=sess.language),

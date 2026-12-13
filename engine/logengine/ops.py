@@ -427,6 +427,12 @@ class FixtureParamsArgs(_A):
     ceiling_height_mm: Optional[float] = Field(None, ge=1500, le=5000,
                                                description="Kiuas/laude: saunan sisäkorkeus (oletus seinien yläpinta)")
     height_mm: Optional[float] = Field(None, ge=500, le=30000, description="Savupiippu: kokonaiskorkeus z=0:sta")
+    shape: Optional[Literal["straight", "l_shape", "u_shape", "stepped"]] = Field(
+        None, description="Laude: muoto (suora, L, U, porraslaude askelmalla); oletus tuotteen tyypistä")
+    wing_length_mm: Optional[float] = Field(None, ge=600, le=6000,
+                                            description="L/U-laude: siiven pituus takaseinästä mitattuna")
+    wing_side: Optional[Literal["left", "right"]] = Field(None, description="L-laude: siiven puoli (vasen = paikallinen −x)")
+    step_depth_mm: Optional[float] = Field(None, ge=150, le=600, description="Porraslaude: askelman syvyys")
 
 
 class AddFixtureArgs(_A):
@@ -455,6 +461,32 @@ class UpdateFixtureArgs(_A):
 
 class RemoveFixtureArgs(_A):
     fixture_id: str
+
+
+class SetSaunaBenchArgs(_A):
+    room_id: str = Field(max_length=40, description="Löylyhuone (suorakaide)")
+    shape: Literal["straight", "l_shape", "u_shape", "stepped"] = Field(
+        "straight", description="straight = suora, l_shape = L (kulma), u_shape = U, stepped = porraslaude askelmalla")
+    tiers: Optional[int] = Field(None, ge=1, le=3, description="Tasojen määrä (oletus laudetuotteesta)")
+    wall: Optional[Literal["n", "e", "s", "w"]] = Field(
+        None, description="Seinä, jolle laude sijoitetaan (oletus nykyisen lauteen seinä, muuten ensimmäinen vapaa)")
+    wing_side: Optional[Literal["left", "right"]] = Field(None, description="L-laude: siiven puoli (oletus vapaa puoli)")
+    wing_length_mm: Optional[float] = Field(None, ge=600, le=6000,
+                                            description="L/U: siiven pituus (oletus pisin, joka mahtuu)")
+    product_ref: Optional[str] = _ref_field("Laudetuote (sauna_benches); oletus kirjaston generic-<muoto>")
+    floor_id: Optional[str] = None
+
+
+class PlaceWindowArgs(_A):
+    wall_id: str = Field(description="Ulkoseinä")
+    room_id: Optional[str] = Field(None, max_length=40, description="Rajaa sijainnin huoneen kohdalle seinällä")
+    width_mm: float = Field(900, ge=200, le=6000)
+    height_mm: float = Field(900, ge=200, le=3000)
+    sill_mm: Optional[float] = Field(None, ge=0, le=3000, description="Alareuna z=0:sta (oletus 900; laudeikkunalla "
+                                                                       "ylin laude + luonnosväli)")
+    bench_window: bool = Field(False, description="Laudeikkuna: alareuna ylimmän lauteen yläpuolelle, lauteen kohdalle")
+    product_ref: Optional[str] = Field(None, max_length=100)
+    id: Optional[str] = _id_field()
 
 
 ComponentCategoryName = Literal["windows", "doors", "trims", "chimneys", "sauna_heaters", "sauna_benches",
@@ -593,6 +625,9 @@ class CreateFromTemplateArgs(_A):
     door_width_mm: Optional[float] = Field(None, ge=500, le=6000)
     door_height_mm: Optional[float] = Field(None, ge=1500, le=6000)
     heater_type: Optional[Literal["wood", "electric"]] = None
+    size: Optional[Literal["S", "M", "L", "XL", "XXL"]] = Field(
+        None, description="Kokovariantti (mallit, joilla variants): asettaa leveyden ja syvyyden, ellei niitä anneta")
+    own_entrance: Optional[Literal["no", "yes"]] = Field(None, description="Pesu-/kylpytuvan oma sisäänkäynti ulkoa")
 
 
 def _describe_template_limits() -> None:
@@ -1690,7 +1725,7 @@ def _fixture_params(kind: FixtureKind, p: Optional[FixtureParamsArgs], base: dic
         if v is None:
             out.pop(k, None)
         else:
-            out[k] = float(v)
+            out[k] = v if isinstance(v, str) else float(v)
     return out
 
 
@@ -1754,6 +1789,191 @@ def _t_remove_fixture(s: BuildingSpec, a: RemoveFixtureArgs, lib: Library, ctx: 
     f, fx = _find_fixture(s, a.fixture_id)
     f.fixtures = [x for x in f.fixtures if x.id != fx.id]
     return f"Poistettiin {_FIXTURE_NAMES[fx.kind.value]} {fx.id}."
+
+
+# ------------------------------------------------------------------ sauna: lauteet ja ikkunan automaattinen sijoitus
+
+DEFAULT_BENCH_TIERS = 2
+_BENCH_SHAPE_FI = {"straight": "suora", "l_shape": "L-muotoinen", "u_shape": "U-muotoinen", "stepped": "porraslaude"}
+_KEEP_BENCH_PARAMS = ("top_bench_height_mm", "ceiling_height_mm")
+
+
+def _t_set_sauna_bench(s: BuildingSpec, a: SetSaunaBenchArgs, lib: Library, ctx: dict) -> str:
+    from . import sauna as sa
+    f = _floor(s, a.floor_id)
+    room = next((r for r in f.rooms if r.id == a.room_id), None)
+    if room is None:
+        raise ToolError("VALIDATION_ERROR", f"Huonetta {a.room_id} ei ole kerroksessa {f.id}.",
+                        details=[{"loc": ["room_id"], "type": "not_found"}])
+    rr = sa.room_rect(room)
+    if rr is None:
+        raise ToolError("VALIDATION_ERROR", f"Lauteen automaattinen sijoitus vaatii suorakaiteen muotoisen huoneen "
+                                            f"({room.id}); käytä add_fixture/update_fixture.",
+                        details=[{"loc": ["room_id"], "type": "not_rectangle"}])
+    ref = a.product_ref if "product_ref" in a.model_fields_set else sa.generic_bench_ref(lib, a.shape)
+    _check_fixture_product(FixtureKind.sauna_bench, ref, lib)
+    item = find_component(lib, ref)[1] if ref else None
+    cur = next((x for x in f.fixtures if x.kind == FixtureKind.sauna_bench
+                and (x.room_id == room.id or (x.room_id is None and sa.in_rect(x.x_mm, x.y_mm, rr)))), None)
+    wall = a.wall
+    if wall is None and cur is not None:
+        wall = {v: k for k, v in sa.WALL_ROT.items()}.get(int(cur.rotation_deg))
+    zones = sa.heater_zones(s, lib, room, rr)
+    # tasomäärä: annettu tai tuotteen oletus; jos oletus ei mahdu, kokeillaan pienempiä (deterministinen järjestys)
+    n0 = a.tiers or int((item.tiers if item is not None and item.tiers else None) or DEFAULT_BENCH_TIERS)
+    tier_opts = [a.tiers] if a.tiers else list(range(n0, 0, -1))
+    plan, why, tiers_used = None, "", a.tiers
+    for n in tier_opts:
+        dims = sa.bench_dims(item, n, a.shape)
+        plan, why = sa.plan_bench(rr, zones, a.shape, dims, wall, a.wing_side, a.wing_length_mm)
+        if plan is None and a.wall is None and wall is not None:     # nykyinen seinä ei käy → kokeillaan muita
+            plan, why = sa.plan_bench(rr, zones, a.shape, dims, None, a.wing_side, a.wing_length_mm)
+        if plan is not None:
+            tiers_used = n if (a.tiers or n != n0) else None
+            break
+    if plan is None:
+        raise ToolError("VALIDATION_ERROR", f"Lauteen muoto {_BENCH_SHAPE_FI[a.shape]} ei mahdu huoneeseen {room.id}: "
+                                            f"{why}. Valitse toinen muoto, seinä tai pienempi tasomäärä.",
+                        details=[{"loc": ["shape"], "type": "does_not_fit", "reason": why}])
+    params: dict[str, Any] = {k: v for k, v in (cur.params if cur else {}).items() if k in _KEEP_BENCH_PARAMS}
+    params.update({"length_mm": plan.length, "shape": a.shape})
+    if tiers_used is not None:
+        params["tiers"] = float(tiers_used)
+    if plan.wing_length is not None:
+        params["wing_length_mm"] = plan.wing_length
+    if plan.wing_side is not None:
+        params["wing_side"] = plan.wing_side
+    fid = cur.id if cur is not None else _next_id(s, "FX")
+    fx = Fixture(id=fid, kind=FixtureKind.sauna_bench, product_ref=ref, room_id=room.id, x_mm=plan.x, y_mm=plan.y,
+                 rotation_deg=plan.rotation, params=params, locked=cur.locked if cur else False)
+    f.fixtures = [fx if x.id == fid else x for x in f.fixtures] if cur is not None else f.fixtures + [fx]
+    extra = f", siipi {_fmt(plan.wing_length)} mm" if plan.wing_length else ""
+    return (f"{'Päivitettiin' if cur else 'Lisättiin'} laude {fid} huoneeseen {room.id}: "
+            f"{_BENCH_SHAPE_FI[a.shape]}, seinä {plan.wall}, pituus {_fmt(plan.length)} mm{extra}"
+            f"{f', {tiers_used} tasoa' if tiers_used else ''}"
+            f"{' (tasoja vähennetty, jotta laude mahtuu)' if tiers_used and not a.tiers else ''} (luonnos).")
+
+
+def _wall_span(w: Wall, lo: float, hi: float) -> tuple[float, float]:
+    """Akselin väli [lo, hi] → seinän offset-väli (etäisyys alkupisteestä)."""
+    if abs(w.start.y - w.end.y) < 1:
+        a, b = (lo - w.start.x, hi - w.start.x) if w.end.x > w.start.x else (w.start.x - hi, w.start.x - lo)
+    else:
+        a, b = (lo - w.start.y, hi - w.start.y) if w.end.y > w.start.y else (w.start.y - hi, w.start.y - lo)
+    return max(0.0, a), min(_wall_len(w), b)
+
+
+def _t_place_window(s: BuildingSpec, a: PlaceWindowArgs, lib: Library, ctx: dict) -> str:
+    from . import sauna as sa
+    from .fittings import DEFAULT_RULES
+    f, w = _find_wall(s, a.wall_id)
+    if w.kind != WallKind.exterior:
+        raise ToolError("VALIDATION_ERROR", f"Ikkunan voi sijoittaa vain ulkoseinälle ({w.id} on väliseinä).",
+                        details=[{"loc": ["wall_id"], "type": "not_exterior"}])
+    _check_axis_aligned(w.start, w.end)
+    xaxis = abs(w.start.y - w.end.y) < 1
+    coord = w.start.y if xaxis else w.start.x
+    t = _profile_width(lib, w.profile_id or DEFAULT_EXTERIOR_PROFILE)
+    rid = a.room_id
+    if a.bench_window and rid is None:
+        rid = next((r.id for r in f.rooms if sa.is_sauna(r) and (rr := sa.room_rect(r)) is not None
+                    and min(abs(coord - rr[1 if xaxis else 0]), abs(coord - rr[3 if xaxis else 2])) <= t / 2 + 50),
+                   None)
+        if rid is None:
+            raise ToolError("VALIDATION_ERROR", f"Laudeikkuna vaatii löylyhuoneen seinän {w.id} vieressä.",
+                            details=[{"loc": ["bench_window"], "type": "no_sauna"}])
+    seg = (0.0, _wall_len(w))
+    room = None
+    if rid is not None:
+        room = next((r for r in f.rooms if r.id == rid), None)
+        rr = sa.room_rect(room) if room is not None else None
+        if rr is None:
+            raise ToolError("VALIDATION_ERROR", f"Huonetta {rid} ei löydy tai se ei ole suorakaide.",
+                            details=[{"loc": ["room_id"], "type": "not_found"}])
+        near = min(abs(coord - rr[1 if xaxis else 0]), abs(coord - rr[3 if xaxis else 2]))
+        if near > t / 2 + 50:
+            raise ToolError("VALIDATION_ERROR", f"Huone {rid} ei rajaudu seinään {w.id}.",
+                            details=[{"loc": ["room_id"], "type": "not_adjacent"}])
+        seg = _wall_span(w, rr[0], rr[2]) if xaxis else _wall_span(w, rr[1], rr[3])
+    width, height = a.width_mm, a.height_mm
+    if a.bench_window and "height_mm" not in a.model_fields_set:
+        height = 400.0
+    if a.bench_window and "width_mm" not in a.model_fields_set:
+        width = 1000.0
+    sill = a.sill_mm if a.sill_mm is not None else 900.0
+    note = ""
+    segs: list[tuple[float, float]] = [seg]
+    if a.bench_window:
+        prep = prepare(s, lib)
+        benches = [r for r in (prep.fittings.fixtures if prep.fittings else [])
+                   if r.kind == FixtureKind.sauna_bench and r.room_id == rid]
+        if not benches:
+            raise ToolError("VALIDATION_ERROR", f"Laudeikkuna vaatii lauteen huoneessa {rid}.",
+                            details=[{"loc": ["bench_window"], "type": "no_bench"}])
+        bres = benches[0]
+        if a.sill_mm is None:
+            sill = round(bres.height_mm + DEFAULT_RULES.bench_window_sill_above_top_mm, 1)
+            note = (f" Alareuna {_fmt(sill)} mm = ylin laude {_fmt(bres.height_mm)} mm + "
+                    f"{_fmt(DEFAULT_RULES.bench_window_sill_above_top_mm)} mm (luonnossääntö).")
+        b0, b1 = (bres.bbox.min.x, bres.bbox.max.x) if xaxis else (bres.bbox.min.y, bres.bbox.max.y)
+        bs = _wall_span(w, b0, b1)
+        bseg = (max(seg[0], bs[0]), min(seg[1], bs[1]))
+        if bseg[1] - bseg[0] >= width:          # ensisijaisesti lauteen kohdalle
+            segs.insert(0, bseg)
+    if a.product_ref is not None:
+        item = _check_product(lib, a.product_ref, OPENING_CATEGORY["window"], "ikkuna")
+        if "width_mm" not in a.model_fields_set and getattr(item, "width_mm", None):
+            width = float(item.width_mm)
+        if "height_mm" not in a.model_fields_set and getattr(item, "height_mm", None):
+            height = float(item.height_mm)
+    if seg[1] - seg[0] < width:
+        raise ToolError("VALIDATION_ERROR", f"Ikkuna {_fmt(width)} mm ei mahdu seinälle {w.id}"
+                                            f"{f' huoneen {rid} kohdalle' if rid else ''} ({_fmt(seg[1] - seg[0])} mm).",
+                        details=[{"loc": ["width_mm"], "type": "does_not_fit"}])
+    oid = _next_id(s, "O", a.id)
+
+    def cands_of(sg: tuple[float, float]) -> list[float]:
+        lo, hi = sg[0], sg[1] - width
+        mid = _r((lo + hi) / 2)
+        out: list[float] = []
+        for k in range(_PLACE_MAX_STEPS):
+            for sign in ((1,) if k == 0 else (-1, 1)):
+                off = _r(mid + sign * k * RELOCATE_STEP_MM)
+                if lo - 0.05 <= off <= hi + 0.05 and off not in out:
+                    out.append(off)
+        return out
+
+    before = set(opening_errors(s, lib))
+    chosen: Optional[float] = None
+    for strict in (True, False):
+        for off in (o for sg in segs for o in cands_of(sg)):
+            trial = s.model_copy(deep=True)
+            tf = next(x for x in trial.floors if x.id == f.id)
+            tf.openings = tf.openings + [Opening(id=oid, wall_id=w.id, kind=OpeningKind.window, offset_mm=off,
+                                                 width_mm=width, height_mm=height, sill_mm=sill,
+                                                 product_ref=a.product_ref)]
+            issues = validate_spec(trial, lib)
+            ids = {x.id for fl in trial.floors for x in fl.openings}
+            errs = {(i.entity_id, i.code) for i in issues
+                    if i.severity.value == "error" and i.entity_id in ids and i.code.startswith("OPENING_")}
+            if errs - before:
+                continue
+            if strict and any(i.entity_id == oid and i.code == "OPENING_NEAR_JOINT" for i in issues):
+                continue
+            chosen = off
+            break
+        if chosen is not None:
+            break
+    if chosen is None:
+        raise ToolError("VALIDATION_ERROR", f"Ikkunalle {_fmt(width)} × {_fmt(height)} mm ei löytynyt vapaata paikkaa "
+                                            f"seinältä {w.id}{f' huoneen {rid} kohdalta' if rid else ''} (aukot, "
+                                            "liitokset tai seinän korkeus). Pienennä ikkunaa tai valitse toinen seinä.",
+                        details=[{"loc": ["wall_id"], "type": "no_free_position"}])
+    f.openings = f.openings + [Opening(id=oid, wall_id=w.id, kind=OpeningKind.window, offset_mm=chosen,
+                                       width_mm=width, height_mm=height, sill_mm=sill, product_ref=a.product_ref)]
+    what = "laudeikkuna" if a.bench_window else "ikkuna"
+    return (f"Lisättiin {what} {oid} seinälle {w.id}: {_fmt(width)} × {_fmt(height)} mm, etäisyys seinän alusta "
+            f"{_fmt(chosen)} mm (automaattinen sijoitus).{note}")
 
 
 # ------------------------------------------------------------------ pintakäsittely ja kate (schema 1.3)
@@ -2555,6 +2775,15 @@ _REGISTRY: list[tuple[str, ToolKind, type[BaseModel], str, Optional[Callable]]] 
     ("update_fixture", "mutate", UpdateFixtureArgs, "Muuttaa kalusteen tuotetta, paikkaa, kiertoa, huonetta tai "
      "parametreja.", _t_update_fixture),
     ("remove_fixture", "mutate", RemoveFixtureArgs, "Poistaa kalusteen.", _t_remove_fixture),
+    ("set_sauna_bench", "mutate", SetSaunaBenchArgs,
+     "Asettaa löylyhuoneen lauteen muodon (suora, L, U, porraslaude) ja tasomäärän ja sijoittaa sen automaattisesti "
+     "seinälle (wall n/e/s/w; oletus nykyisen lauteen seinä). L/U-siiven pituus ja puoli valitaan niin, että laude "
+     "pysyy kiukaan suojaetäisyyden (kiuastuotteesta) ulkopuolella; ei mahdu → VALIDATION_ERROR. Luonnosgeometria.",
+     _t_set_sauna_bench),
+    ("place_window", "mutate", PlaceWindowArgs,
+     "Lisää ikkunan ulkoseinälle automaattisesti vapaaseen kohtaan: seinän (tai room_id:n huoneen kohdan) keskeltä "
+     "50 mm askelin, ilman päällekkäisyyttä ja liitosten vähimmäisetäisyyttä. bench_window: laudeikkuna löylyhuoneeseen "
+     "(alareuna ylimmän lauteen yläpuolella, luonnossääntö).", _t_place_window),
     ("set_wall_finish", "mutate", SetWallFinishArgs,
      "Asettaa ulko- ja/tai sisäseinien kuullotteen (värisävy = tuote) komponenttikirjastosta (finishes; hae "
      "list_components category wall_stain / interior_stain). null poistaa. Malli laskee litrat (luonnos).",
@@ -2658,6 +2887,7 @@ _IMPL: dict[str, Callable] = {name: fn for name, _, _, _, fn in _REGISTRY if fn 
 _OPENING_CHECK_CACHE: "OrderedDict[tuple, dict]" = OrderedDict()
 RELOCATE_STEP_MM = 50.0
 _RELOCATE_MAX_STEPS = 700
+_PLACE_MAX_STEPS = 40          # place_window: keskeltä ± 40 × 50 mm
 
 
 def _opening_error_map(spec: BuildingSpec, lib: Library) -> dict[tuple[str, str], str]:

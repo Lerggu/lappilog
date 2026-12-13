@@ -68,15 +68,19 @@ Nopeusrajat: sivulatausreitit (`options`, `sessions`, `shares`, oletus) IP:n `PU
  "params": {"width_mm": 7000.0, "depth_mm": 5000.0, "wet_width_mm": 2200.0, "sauna_depth_mm": 2100.0, "terrace_depth_mm": 2000.0,
             "target_wall_height_mm": 2600.0, "roof_pitch_deg": 30.0, "roof_type": "gable",
             "profile_id": "vaara-stabil-202x260", "heater_type": "wood"},
- "windows": {"product_ref": null},
+ "windows": {"product_ref": null, "added": [], "removed": []},
  "doors": {"product_ref": null},
  "roof": {"material_ref": null, "color_code": null, "structure": null},
  "finish": {"exterior_ref": null, "interior_ref": null},
+ "sauna": {"bench_shape": null, "bench_tiers": null},
  "delivery_level": "log_package"
 }
 ```
 - `params`: pohjamallin parametrit (`options.templates[].params`); kanoninen muoto täyttää oletukset ja muuttaa luvut liukuluvuiksi. Eri malleilla eri parametrijoukko.
 - `windows.product_ref`: ikkunatuote **kaikille** ikkunoille (aukon koko säilyy, rajataan tuotteen mittasarjaan); `null` = vakioikkuna (esimerkkihinta €/kpl).
+- `windows.added[]` (enintään 6): `{"wall_id": "W2", "bench_window": false, "product_ref": null}` – lisätty ikkuna ulkoseinälle; palvelin hakee sijainnin (`place_window`, seinän vapaa kohta, ks. docs/GEOMETRY_ENGINE.md "Saunan lauteet ja ikkunat"). Tunnisteet `OX1…OXn` järjestyksessä. Koko 900 × 900, laudeikkuna (`bench_window`, vain löylyhuoneen seinällä) 1000 × 400 alareuna ylimmän lauteen yläpuolella. `product_ref` = ikkunakohtainen tuote, `null` = sama kuin `windows.product_ref`. Seinä ilman vapaata paikkaa → 422 `CONFIG_INVALID` (`no_free_position`). `wall_id`-muoto `W<n>`.
+- `windows.removed[]` (enintään 20): pohjamallin ikkunoiden tunnisteet (esim. `"O2"`), jotka poistetaan (`remove_opening`). Vain ikkunat: ovi → 422 `CONFIG_INVALID` (`loc: windows.removed`); seiniä ei voi poistaa. Tuntematon tunniste → 422.
+- `sauna` (vain malleilla, joilla `templates[].has_sauna`): `bench_shape` `straight | l_shape | u_shape | stepped | null` (null = pohjamallin laude), `bench_tiers` `1 | 2 | 3 | null` (null = automaattinen). Palvelin kutsuu `set_sauna_bench`; muoto, joka ei mahdu kiukaan suojaetäisyyksineen → 422 `CONFIG_INVALID` (viesti kertoo syyn). Lauteilla ei ole hintaa kirjastossa → muodon vaihto ei muuta hintaa ("tarjouksella"; ei keksitä).
 - `doors.product_ref`: ulko-ovituote **ulkoseinien ovet** (sisäovet eivät muutu); `null` = vakio-ovi.
 - `roof`: katemateriaali ja väri (`colors[].code`); `null` = ei valittua katetta (kattorakenne hinnoitellaan silti).
 - `roof.structure`: kantava kattorakenne `trusses` (NR-ristikot) | `rafters` (kattoparret + harjapalkki; tasakatossa vasat) | `purlins` (orret päätykolmioiden varassa) | `null` = pohjamallin oletus (`options.templates[].roof_structure_default`). Asiakas valitsee vain järjestelmän; k-jako, poikkileikkaukset ja laudoitus tulevat rakennekirjaston luonnosoletuksista (`manufacturers/structural/structural.json`). Pilareita/palkkeja ei voi lisätä konfiguraattorissa. Malli ei mitoita rakenteita (ks. docs/GEOMETRY_ENGINE.md "Kantavat rakenteet").
@@ -94,8 +98,12 @@ Osittainen muutos; vain annetut kentät muuttuvat, `null` tyhjentää tuotevalin
 ```json
 {"roof": {"structure": "trusses"}}
 ```
-- `template_id` vaihtaa pohjamallin: mitat (`width_mm`, `depth_mm`) palaavat uuden mallin oletuksiin, muut yhteensopivat parametrit (profiili, kattotyyppi,
-  kaltevuus, seinäkorkeus, kiuastyyppi) ja tuotevalinnat säilyvät.
+- `template_id` vaihtaa pohjamallin: vain parametrit `profile_id`, `roof_type`, `roof_pitch_deg`, `target_wall_height_mm`, `heater_type` ja `size`
+  siirtyvät (jos uusi malli tuntee ne ja arvo kelpaa; `CARRY_PARAMS`), muut palaavat uuden mallin oletuksiin (2026-12-13 alkaen: aiemmin kaikki yhteensopivat
+  parametrit siirtyivät, mikä teki esim. pesuhuoneen leveydestä uudessa mallissa kelvottoman). Tuotevalinnat säilyvät; `windows.added`/`removed` tyhjenevät ja
+  `sauna` nollautuu (myös jos uudessa mallissa ei ole saunaa).
+- `params.size` (kokoluokka, mm. `saunamokki-kylpytupa`, `aitta-makuuhuone`): asettaa `width_mm`/`depth_mm` kokoluokan johdettuihin mittoihin
+  (`templates[].variants[]`, status `preliminary`); kokoluokan vaihto pudottaa aiemmin säädetyt leveyden ja syvyyden.
 - `roof.material_ref` vaihdettaessa vanha väri putoaa, jos se ei kuulu uudelle katteelle. Väriä ei voi asettaa ilman katetta.
 - `roof.structure`: tuntematon arvo → 422 `CONFIG_OPTION_UNAVAILABLE` (`loc: roof.structure`). `purlins` + tasakatto suoraan valittuna → 422 `CONFIG_INVALID`; jos taas kattotyyppi vaihdetaan tasakatoksi orsivalinnan ollessa voimassa, valinta palautuu `null`iin (pohjamallin oletus). Pohjamallin vaihto säilyttää valinnan, jos se sopii uuden mallin kattoon.
 - Kattokaltevuus katteen sallitun alueen ulkopuolella ei estä muutosta; moottori tuottaa varoituksen (`issues[]`, `ROOF_PITCH_MATERIAL`) – näytä se.
@@ -164,10 +172,13 @@ alkaa oletusmallilla (`options.default_template_id`). Jaetun linkin tuote, jota 
  "delivery_levels": [{"id":"log_package","label":"Hirsipaketti","includes":["…"],"price_status":"priced"},
                      {"id":"shell","label":"Runkovalmis","includes":["…"],"price_status":"quote"},
                      {"id":"turnkey","label":"Avaimet käteen","includes":["…"],"price_status":"quote"}],
- "delta_steps": ["template","profile","roof","windows_doors","surface_treatment","extras","delivery"],
+ "delta_steps": ["template","profile","roof","windows_doors","sauna","surface_treatment","extras","delivery"],
+ "window_edit": {"max_added": 6, "added_size_mm": {"width": 900, "height": 900}, "bench_window_size_mm": {"width": 1000, "height": 400}, "note": "…"},
+ "sauna": {"bench_shapes": [{"id": "straight", "label": "Suora laude", "description": "…"}, …], "bench_tiers": [1, 2, 3], "note": "…"},
  "disclaimers": [{"code":"ESTIMATE_NOT_BINDING","text":"…"}, {"code":"NOT_STRUCTURAL_APPROVAL","text":"…"}]
 }
 ```
+- `templates[]` sisältää lisäksi `has_sauna` (saunavaihe näytetään), valinnaisesti `reference` (vertailumalli ja lähde, esim. "Vastaa kokoluokaltaan Tervas Teno -sarjaa …, tervas.fi, haettu 2026-12-13") ja `variants[]` (`{id, width_mm, depth_mm, area_m2, reference_model, reference_area_m2, depth_source, status: "preliminary"}`). Vaihe `sauna` ("Sauna") on `layout`-vaiheen jälkeen; `heater_type` näytetään siinä (`step_id: "sauna"`), `size` vaiheessa `size` ja `own_entrance` vaiheessa `layout`.
 - `params[].step_id` kertoo, missä vaiheessa kontrolli näytetään (`size`, `layout`, `profile`, `roof`, `extras`). Luvut: liukusäädin min/max/`step`; `choice`: valintanapit.
 - **Moduulimitoitetut mallit** `katos` (avoin katos, hirsinen takaseinä, pilarit + palkki + ristikot), `varasto` ja `konehalli` (pieni konehalli / autotallihalli): `width_mm`/`depth_mm` `step: 2400` (min ja max ovat 2 400:n monikertoja). Arvo, joka ei ole `min + k · 2400`, hylätään 422 `CONFIG_INVALID` (`loc: params`); pohjamallin vaihdossa sellaista arvoa ei siirretä uuteen malliin. UI: liukusäädin pyöristää askeleeseen (`snapParam`), käännösavaimet `cfg.tpl.katos|varasto|konehalli`, `cfg.param.door_height_mm`, `cfg.feature.*`. Katoksella ei ole ikkunoita eikä ovia (tuotevalinnat eivät vaikuta); tasakattoinen katos vaatii syvyys ≤ leveys. Hinnat omasta esimerkkihinnastosta (ei Vieskan Elementin hintoja). Lumikuormaa ei voi asettaa konfiguraattorissa (vain projektin työkalusta käyttäjän/suunnittelijan syöttämänä).
   `kind: "profile"`: valinta `profiles[]`-listasta. Mallikohtaiset rajat ovat aina `templates[].params[]`; UI ei saa käyttää kovakoodattuja rajoja.
@@ -211,7 +222,7 @@ alkaa oletusmallilla (`options.default_template_id`). Jaetun linkin tuote, jota 
 - Hinta-arvio käyttää lyhyttä katkaisuoptimointiaikaa (`CONFIGURATOR_CUTTING_TIME_LIMIT_S`, 0,1 s) nopeuden vuoksi; tarjous (`generate_quotation`) käyttää täyttä aikaa ja voi olla hieman edullisempi.
 
 ### 5.4 `GET …/session/deltas?step=…`
-`step` ∈ `template | profile | roof | windows_doors | surface_treatment | extras | delivery`. Vastaus:
+`step` ∈ `template | profile | roof | windows_doors | sauna | surface_treatment | extras | delivery`. Vastaus:
 ```json
 {
  "show_prices": true, "step": "roof", "currency": "EUR", "is_example": true, "base_gross_cents": 4210466, "base_net_cents": 3354953,
@@ -224,7 +235,7 @@ alkaa oletusmallilla (`options.default_template_id`). Jaetun linkin tuote, jota 
 ```
 - Delta = (hinta valinnan jälkeen) − (nykyinen hinta), asiakashintana (`delta_gross_cents` = ALV 25,5 % sis.; `delta_net_cents` = alv 0 %). Nykyisen valinnan delta on 0. Näytä esim. "+1 240 €" / "−3 575 €".
 - `status`: `priced` (delta numeerinen) | `quote` ("tarjouksella": hinta puuttuu tai valinta tekisi osan hinnasta tarjouksella; delta `null`) | `unavailable` (valinta ei ole tällä konfiguraatiolla mahdollinen; piilota tai harmaa).
-- `option_id`-muodot: `step=template`: pohjamallin id; `profile`: profiilin id; `roof`: `roof_type:<gable|shed|flat>`, `roof_material:<id|none>`, `roof_structure:<trusses|rafters|purlins>` (orret tasakatolla → `unavailable`); `windows_doors`: `windows:<id|none>`, `doors:<id|none>`;
+- `option_id`-muodot: `step=template`: pohjamallin id; `profile`: profiilin id; `roof`: `roof_type:<gable|shed|flat>`, `roof_material:<id|none>`, `roof_structure:<trusses|rafters|purlins>` (orret tasakatolla → `unavailable`); `windows_doors`: `windows:<id|none>`, `doors:<id|none>`, `window_remove:<ikkunan id>` (myös lisätyt `OXn`), `window_add:<seinän id>` (lisäys ulkoseinälle; ei paikkaa → `unavailable`; huom. delta sisältää myös hirsimäärän muutoksen, joten se voi vaihdella ikkunasta toiseen katkaisuoptimoinnin vuoksi); `sauna`: `bench_shape:<muoto>`, `bench_tiers:<1|2|3|auto>`, `heater_type:<wood|electric>`;
   `surface_treatment`: `finish_exterior:<id|none>`, `finish_interior:<id|none>`; `extras`: `<param>:<arvo>` (esim. `terrace_depth_mm:0`, `terrace_depth_mm:3500`, `heater_type:electric`; arvoina rajat ja oletus);
   `delivery`: `delivery:<level>`. Jatkuville mitoille (leveys, syvyys…) deltoja ei lasketa; hinta päivittyy PATCH-vastauksessa.
 - Pohjamallin vaihto: delta lasketaan vaihdon jälkeisestä tilasta (mitat palaavat uuden mallin oletuksiin).
@@ -299,7 +310,8 @@ Hinta-arvio muutosvastauksessa tavoite < 500 ms tavalliselle mallille: mitattu 0
 - Katteen hinta lisätään kattorakenteen esimerkkihinnan päälle (kuten tarjouslaskennassa); mahdollinen päällekkäisyys tarkistetaan hinnaston vahvistuksessa.
 - Kattorakenne (schema 1.4): asiakas valitsee vain järjestelmän; poikkileikkaukset ja k-jako ovat kirjaston luonnosoletuksia, eikä mitään mitoiteta. Ristikot mitoittaa ristikkovalmistaja, muut osat rakennesuunnittelija; lumikuormaa ei kysytä (`SNOW_LOAD_UNKNOWN`). Oletusjärjestelmät pohjamalleittain ovat luonnoksia (rantasauna ja aitta orret, autotalli ristikot, muut parret). Palvelin kutsuu konfiguraattorissa vain työkalua `set_roof_structure` ja vain argumentilla `system` (`CONFIGURATOR_ARG_ALLOWLIST`, puolustava tarkistus; asiakas lähettää vain `config`-kentät). Upotetussa suunnittelijassa vastaava raja palauttaa muille argumenteille 403 `ARG_NOT_ALLOWED`. Rakennehinnat ovat esimerkkejä (OQ-ST-004).
 - Ikkuna-/ovivalinta tarjoaa vain mittasarjatuotteet (`size_range`); kiinteämittaiset tuotteet (esim. Lammin MSEA) vaativat aukkokohtaisen valinnan (jatkotyö).
-- Kiukaan, piipun ja lauteen tuotevalinta tehdään pohjamallin säännöllä (kirjaston järjestys); asiakas valitsee vain kiuastyypin (`heater_type`).
+- Kiukaan, piipun ja lauteen tuotevalinta tehdään pohjamallin säännöllä (kirjaston järjestys); asiakas valitsee kiuastyypin (`heater_type`) sekä lauteiden muodon ja tasot (`sauna`). Lauteen seinää, siiven puolta tai jakkaraa ei voi valita konfiguraattorissa (suunnittelijassa seinä ja siipi kyllä). Konfiguraattorin työkaluraja: `set_sauna_bench` {`room_id`, `shape`, `tiers`}, `remove_opening` {`opening_id`} (palvelin sallii vain ikkunat, ovi → `FORBIDDEN`), `place_window` {`id`, `wall_id`, `bench_window`, `width_mm`, `height_mm`}; ei `confirm_*`- eikä `allow_exterior`-argumentteja.
+- Pienin kokoluokka paksulla profiililla voi olla kelvoton (sisätilat eivät mahdu) → 422 `CONFIG_INVALID`; UI näyttää virheen.
 - Ei CAPTCHAa (OQ-I-008); IP-rajat ovat prosessikohtaisia; NAT-verkon takana rajoja voi nostaa ympäristömuuttujilla.
 - Tekstit (vaihtoehtojen otsikot) ovat suomeksi; sv/de/en-versiot UI:n käännöksinä.
 
@@ -308,5 +320,6 @@ Hinta-arvio muutosvastauksessa tavoite < 500 ms tavalliselle mallille: mitattu 0
 - Koodi: `src/components/configurator/` (ConfiguratorApp, useConfigurator, Steps, Viewer, PriceBar, Summary), `src/lib/configurator.ts` (tyypit, API, muotoilu), 3D-lisät `View3D` (`view`, `human`, `dims`, `lowPower`).
 - Vaiheet `options.steps`-järjestyksessä (tyhjät `layout`/`extras` piilotetaan mallin parametrien mukaan) + UI:n oma yhteenveto-vaihe (01 Luonnoksesi, 02 rakennuspaikka ja toimituskuukausi, 03 yhteystiedot, 04 suostumus ja lähetys). Deltat haetaan kun vaihe avataan ja kun `config_hash` muuttuu. Mitat: PATCH 250 ms viiveellä, pyynnöt jonossa yksi kerrallaan; `EMBED_SESSION_EXPIRED` → uusi sessio nykyisellä konfiguraatiolla.
 - Hinnat: sentit API:sta; esitys kokonaisina euroina säännöllä DISPLAY_ROUND_EUR (puolikas poispäin nollasta), erittely senttitarkasti; null → "Tarjouksella", ei koskaan 0 €; `show_prices=false` → hinnat, deltat ja lähtöhinnat piilossa.
+- Saunavaihe (`SaunaStep`): laudemuotojen kuvakortit (`bench-shape-<muoto>`, SVG-pohjakuva), tasot (`bench-tiers-auto|1|2|3`), kiuastyyppi; deltat `sauna`-vaiheesta. Ikkunat ja ovet -vaiheen `WindowEditor`: nykyiset ikkunat (`window-row-<id>`, poisto `window-remove-<id>`, delta), lisäyslomake (seinä `window-add-wall` ilmansuuntineen, tuote `window-add-product`, laudeikkuna `window-add-bench` löylyhuoneen seinällä, `window-add`). Mallikortissa kokoluokat (`cfg-sizes-<id>`), kokovalinnat kortteina mittoineen.
 - Tekstit: `cfg.*`-avaimet (fi, en täydet; sv, de luonnos). Tuotteiden nimet (ikkunat, katteet, kuullotteet) näytetään API:n otsikoilla; mallien, profiilien ja parametrien nimille on omat käännökset.
 - Tunnettu aukko (backend): `GET /api/branding?slug=lappilog` palauttaa 404, koska `lappilog` on varattu slug; oletusvalmistajan brändiä ei voi hakea julkisesti, joten otsikossa näkyy `app.title`.

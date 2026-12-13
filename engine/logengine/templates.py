@@ -61,6 +61,35 @@ class TemplateParam:
 
 
 @dataclass(frozen=True)
+class SizeVariant:
+    """Kokovariantti (2026-12-13, vertailumallisto). Leveys ja syvyys ovat JOHDETTUJA luonnosmittoja (status
+    preliminary): syvyys = lähteen runkosyvyys tai oletettu syvyys, leveys = vertailumallin pinta-ala / syvyys
+    pyöristettynä 100 mm:iin. Vertailumallin ala on valmistajan ilmoittama (ei tiedetä, onko se ulko- vai
+    lattiapinta-ala, OPEN_QUESTIONS OQ-TPL-001)."""
+    id: str
+    width_mm: float
+    depth_mm: float
+    reference_model: str
+    reference_area_m2: float
+    depth_source: str                      # "lähde: …" tai "oletus: …"
+
+    def describe(self) -> dict[str, Any]:
+        return {"id": self.id, "width_mm": self.width_mm, "depth_mm": self.depth_mm,
+                "area_m2": round(self.width_mm * self.depth_mm / 1e6, 1), "reference_model": self.reference_model,
+                "reference_area_m2": self.reference_area_m2, "depth_source": self.depth_source,
+                "status": "preliminary"}
+
+
+def _variants(model: str, depth_source: str, rows: list[tuple[str, float, float]]) -> tuple[SizeVariant, ...]:
+    """(koko, vertailuala m², syvyys mm) → kokovariantit; leveys = ala / syvyys pyöristettynä 100 mm:iin."""
+    out = []
+    for sid, area, depth in rows:
+        width = math.floor(area * 1e6 / depth / 100.0 + 0.5) * 100.0
+        out.append(SizeVariant(sid, width, depth, f"{model} {sid}", area, depth_source))
+    return tuple(out)
+
+
+@dataclass(frozen=True)
 class Template:
     id: str
     name: str
@@ -74,6 +103,12 @@ class Template:
     # schema 1.4: kattorakenteen LUONNOSoletus (set_roof_structure). Orret vain harja-/pulpettikatolle; tasakatolla
     # orsioletus vaihtuu parsiin (vasat). Oletus ei ole mitoitus (vaatii rakennesuunnittelijan mitoituksen).
     roof_structure: Literal["trusses", "rafters", "purlins"] = "rafters"
+    # Vertailumalli (julkinen lähde) ja kokovariantit; omat parametriset mallit, ei valmistajan piirustuksia tai hintoja.
+    reference: str = ""
+    variants: tuple[SizeVariant, ...] = ()
+
+    def variant(self, sid: Any) -> Optional[SizeVariant]:
+        return next((v for v in self.variants if v.id == sid), None)
 
     def defaults(self) -> dict[str, Any]:
         return {p.name: p.default for p in self.params}
@@ -602,6 +637,216 @@ def _hall(p: dict, b: Builder) -> None:
     b.window("O2", "y", x1, Y0 + (Y1 - Y0) * 2 / 3, 1200, 600, 1500)
 
 
+
+# ------------------------------------------------------------------ vertailumalliston mukaiset mallit (2026-12-13)
+# Omat parametriset mallit, jotka vastaavat kokoluokaltaan ja tilaohjelmaltaan julkisen vertailumalliston
+# (Tervas, tervas.fi, haettu 2026-12-13) piharakennuksia. Ei valmistajan piirustuksia, kuvia, nimiä eikä hintoja.
+# Huoneiden jako, aukkojen paikat ja sisämitat ovat omia luonnosratkaisuja.
+
+REF_SRC = "tervas.fi, haettu 2026-12-13"
+REF_BROCHURE = "Tervas piharakennusesite 11/2023 (tervas.fi)"
+DOOR_H = 1900.0          # pienten piharakennusten ovikorkeus (luonnos; mahtuu 2 200 mm seinään)
+
+
+def P_SIZE(variants: tuple[SizeVariant, ...], default: str) -> TemplateParam:
+    return TemplateParam("size", "Kokovariantti (asettaa leveyden ja syvyyden; johdetut luonnosmitat)", "choice",
+                         default, choices=tuple(v.id for v in variants))
+
+
+P_OWN_ENTRANCE = TemplateParam("own_entrance", "Kylpytuvan oma sisäänkäynti ulkoa", "choice", "no",
+                               choices=("no", "yes"))
+
+
+def _slices(b: Builder, p: dict, specs: list[tuple[str, str, str, Optional[float], float]], first_wall: int = 5
+            ) -> list[tuple[str, float, float]]:
+    """Huoneet länsi→itä koko syvyydeltä: (id, nimi, käyttö, sisäleveys tai None = loput, vähimmäisleveys).
+    Väliseinät W{first_wall}… Palauttaa [(id, x0, x1)] (huoneen sisäpinnat)."""
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    ti = b.ti
+    fixed = sum(w for *_, w, _ in specs if w is not None)
+    rest = (X1 - X0) - fixed - ti * (len(specs) - 1)
+    out: list[tuple[str, float, float]] = []
+    x = X0
+    for i, (rid, name, func, w, wmin) in enumerate(specs):
+        width = rest if w is None else w
+        if width < wmin - 0.5:
+            raise TemplateError(f"Huoneen {name} sisäleveys olisi {width:.0f} mm (vähintään {wmin:.0f} mm): kasvata "
+                                "leveyttä (width_mm) tai pienennä muita tiloja.", "width_mm")
+        b.rect_room(rid, name, func, x, Y0, x + width, Y1)
+        out.append((rid, x, x + width))
+        if i < len(specs) - 1:
+            b.interior_wall(f"W{first_wall + i}", x + width + ti / 2, y0, x + width + ti / 2, y1)
+        x += width + ti
+    return out
+
+
+def _sauna_end(b: Builder, p: dict, rid: str, sx0: float, sx1: float, *, bench_window: bool = True) -> None:
+    """Löylyhuone itäpäässä: kiuas lounaisnurkassa (etupuoli pohjoiseen), laude itäseinällä, laudeikkuna itäseinään."""
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    bw, bh = 1000.0, 400.0
+    furnish_sauna(b, rid, (sx0, Y0, sx1, Y1), heater_back="s", bench_wall="e", heater_type=str(p["heater_type"]),
+                  glass_m2=bw * bh / 1e6 if bench_window else 0.0)
+    if bench_window:
+        if any(f.kind.value == "sauna_bench" for f in b.spec.floors[0].fixtures):
+            b.tool("place_window", {"id": "O9", "wall_id": b.wall("y", x1, (Y0 + Y1) / 2).id, "room_id": rid,
+                                    "bench_window": True, "width_mm": bw, "height_mm": bh})
+        else:   # pragma: no cover - laudetta ei ole (testikirjasto ilman laudemallia lisää silti parametrisen)
+            b.window("O9", "y", x1, (Y0 + Y1) / 2, 600, 400, 1500)
+
+
+def _cottage_kylpytupa(p: dict, b: Builder) -> None:
+    """Saunamökki kylpytuvalla (vertailu: Teno). Länsi→itä: [tupa] [eteinen, vain XXL] kylpytupa, löylyhuone. Tupa
+    jätetään pois, jos leveys ei riitä (pienin koko: kylpytupa + sauna + terassi)."""
+    _create(b, p, ridge="x")
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    sw, ww, ti = float(p["sauna_width_mm"]), float(p["wash_width_mm"]), b.ti
+    inner = X1 - X0
+    has_tupa = inner - sw - ww - 2 * ti >= 1800
+    has_hall = has_tupa and p.get("size") == "XXL" and inner - sw - ww - 3 * ti - 1500 >= 1800
+    specs: list[tuple[str, str, str, Optional[float], float]] = []
+    if has_tupa:
+        specs.append(("R1", "Tupa", "oleskelu", None, 1800))
+        if has_hall:
+            specs.append(("R4", "Eteinen", "eteinen", 1500, 1500))
+        specs.append(("R2", "Kylpytupa", "pesuhuone", ww, 1400))
+    else:
+        specs.append(("R2", "Kylpytupa", "pesuhuone", None, 1400))
+    specs.append(("R3", "Löylyhuone", "sauna", sw, 1700))
+    rooms = {rid: (a, c) for rid, a, c in _slices(b, p, specs)}
+    k0, k1 = rooms["R2"]
+    s0, s1 = rooms["R3"]
+    if has_tupa:
+        t0, t1 = rooms["R1"]
+        if has_hall:
+            h0, h1 = rooms["R4"]
+            b.door("D1", "x", y0, (h0 + h1) / 2, 800, DOOR_H)
+            b.door("D4", "y", h0 - ti / 2, (Y0 + Y1) / 2, 800, DOOR_H)
+            b.door("D2", "y", h1 + ti / 2, (Y0 + Y1) / 2, 800, DOOR_H)
+        else:
+            b.door("D1", "x", y0, (t0 + t1) / 2, 900, DOOR_H)
+            b.door("D2", "y", t1 + ti / 2, (Y0 + Y1) / 2, 800, DOOR_H)
+        b.window("O1", "y", x0, (Y0 + Y1) / 2, 1000, 1000, 900)
+        b.window("O2", "x", y1, (t0 + t1) / 2, 1000, 1000, 900)
+        if p.get("own_entrance") == "yes":
+            b.door("D5", "x", y0, (k0 + k1) / 2, 800, DOOR_H)
+    else:
+        b.door("D1", "x", y0, (k0 + k1) / 2, 800, DOOR_H)
+        b.window("O1", "y", x0, (Y0 + Y1) / 2, 800, 800, 1000)
+    b.door("D3", "y", s0 - ti / 2, Y1 - 300 - 350, 700, DOOR_H)
+    b.window("O3", "x", y1, (k0 + k1) / 2, 600, 600, 1300)
+    _front_terrace(b, p)
+    _sauna_end(b, p, "R3", s0, s1)
+
+
+def _cottage_own_entrance(p: dict, b: Builder) -> None:
+    """Saunamökki tuvalla, saunaosastolla oma sisäänkäynti (vertailu: Naruska). Länsi→itä: tupa, pesuhuone,
+    löylyhuone. Tuvalla ja pesuhuoneella omat ulko-ovet etusivulla; tuvan ja pesuhuoneen välillä ei ovea."""
+    _create(b, p, ridge="x")
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    ti = b.ti
+    rooms = {rid: (a, c) for rid, a, c in _slices(b, p, [
+        ("R1", "Tupa", "oleskelu", None, 1800), ("R2", "Pesuhuone", "pesuhuone", float(p["wash_width_mm"]), 1400),
+        ("R3", "Löylyhuone", "sauna", float(p["sauna_width_mm"]), 1700)])}
+    (t0, t1), (k0, k1), (s0, s1) = rooms["R1"], rooms["R2"], rooms["R3"]
+    b.door("D1", "x", y0, (t0 + t1) / 2, 900, DOOR_H)
+    b.door("D2", "x", y0, (k0 + k1) / 2, 800, DOOR_H)
+    b.door("D3", "y", s0 - ti / 2, Y1 - 300 - 350, 700, DOOR_H)
+    b.window("O1", "y", x0, (Y0 + Y1) / 2, 1000, 1000, 900)
+    b.window("O2", "x", y1, (t0 + t1) / 2, 1000, 1000, 900)
+    b.window("O3", "x", y1, (k0 + k1) / 2, 600, 600, 1300)
+    _front_terrace(b, p)
+    _sauna_end(b, p, "R3", s0, s1)
+
+
+def _cottage_multi(p: dict, b: Builder) -> None:
+    """Saunamökki monitoimitilalla ja sisäänkäyntiterassilla (vertailu: Nellim, Sevetti). Länsi→itä: monitoimitila,
+    pukuhuone/pesu, löylyhuone; ovi monitoimitilasta pesuun. Terassi koko etusivulla (katosta ei mallinneta)."""
+    _create(b, p, ridge="x")
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    ti = b.ti
+    rooms = {rid: (a, c) for rid, a, c in _slices(b, p, [
+        ("R1", "Monitoimitila", "oleskelu", None, 1800),
+        ("R2", "Pukuhuone ja pesu", "pesuhuone", float(p["wash_width_mm"]), 1400),
+        ("R3", "Löylyhuone", "sauna", float(p["sauna_width_mm"]), 1700)])}
+    (t0, t1), (k0, k1), (s0, s1) = rooms["R1"], rooms["R2"], rooms["R3"]
+    b.door("D1", "x", y0, (t0 + t1) / 2, 900, DOOR_H)
+    b.door("D2", "y", t1 + ti / 2, (Y0 + Y1) / 2, 800, DOOR_H)
+    b.door("D3", "y", s0 - ti / 2, Y1 - 300 - 350, 700, DOOR_H)
+    b.window("O1", "y", x0, (Y0 + Y1) / 2, 1000, 1000, 900)
+    b.window("O2", "x", y1, (t0 + t1) / 2, 1000, 1000, 900)
+    if p.get("own_entrance") == "yes":
+        b.door("D5", "x", y0, (k0 + k1) / 2, 800, DOOR_H)
+    else:
+        b.window("O3", "x", y1, (k0 + k1) / 2, 600, 600, 1300)
+    _front_terrace(b, p)
+    _sauna_end(b, p, "R3", s0, s1)
+
+
+def _yard_sauna_porch(p: dict, b: Builder) -> None:
+    """Kompakti pihasauna kuistilla (vertailu: Havu, Naava): yksi löylyhuone, ovi etusivulla, kiuas
+    luoteisnurkassa, laude itäseinällä, kuisti (terassi) etusivulla. Kuistin katosta ei mallinneta."""
+    _create(b, p, ridge="x")
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    _require(X1 - X0 >= 1700 and Y1 - Y0 >= 1700, "Löylyhuoneen sisämitat alle 1 700 mm.", "width_mm")
+    b.rect_room("R1", "Löylyhuone", "sauna", X0, Y0, X1, Y1)
+    b.door("D1", "x", y0, X0 + 300 + 350, 700, DOOR_H)
+    b.window("O1", "y", x0, Y0 + 300 + 250, 500, 500, 1200)
+    _front_terrace(b, p)
+    furnish_sauna(b, "R1", (X0, Y0, X1, Y1), heater_back="n", bench_wall="e", heater_type=str(p["heater_type"]),
+                  glass_m2=0.25)
+
+
+def _yard_sauna_dressing(p: dict, b: Builder) -> None:
+    """Pihasauna pukuhuoneella (vertailu: Lastu): pukuhuone (länsi, ulko-ovi etusivulla) ja löylyhuone (itä)."""
+    _create(b, p, ridge="x")
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    ti = b.ti
+    rooms = {rid: (a, c) for rid, a, c in _slices(b, p, [("R1", "Pukuhuone", "pukuhuone", None, 1300),
+                                                            ("R2", "Löylyhuone", "sauna", float(p["sauna_width_mm"]),
+                                                             1700)])}
+    (k0, k1), (s0, s1) = rooms["R1"], rooms["R2"]
+    b.door("D1", "x", y0, (k0 + k1) / 2, 700, DOOR_H)
+    b.door("D2", "y", s0 - ti / 2, Y1 - 300 - 350, 700, DOOR_H)
+    b.window("O1", "y", x0, (Y0 + Y1) / 2, 600, 600, 1200)
+    _front_terrace(b, p)
+    _sauna_end(b, p, "R2", s0, s1)
+
+
+def _storehouse_bedroom(p: dict, b: Builder) -> None:
+    """Aitta / vierasmaja (vertailu: Lokka). Pienet koot yksi makuutila; isommissa (leveys riittää) oleskelutila ja
+    erillinen makuuhuone. Kuisti (terassi) etusivulla."""
+    _create(b, p, ridge="x")
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    bw, ti = float(p["bedroom_width_mm"]), b.ti
+    if (X1 - X0) - bw - ti >= 1800:
+        rooms = {rid: (a, c) for rid, a, c in _slices(b, p, [("R1", "Oleskelu", "oleskelu", None, 1800),
+                                                                ("R2", "Makuuhuone", "makuuhuone", bw, 1800)])}
+        (t0, t1), (m0, m1) = rooms["R1"], rooms["R2"]
+        b.door("D1", "x", y0, (t0 + t1) / 2, 900, DOOR_H)
+        b.door("D2", "y", t1 + ti / 2, Y1 - 300 - 400, 800, DOOR_H)
+        b.window("O1", "y", x0, (Y0 + Y1) / 2, 1000, 1000, 900)
+        b.window("O2", "y", x1, (Y0 + Y1) / 2, 900, 900, 1000)
+    else:
+        b.rect_room("R1", "Aitta", "makuuhuone", X0, Y0, X1, Y1)
+        b.door("D1", "x", y0, (X0 + X1) / 2, 800, DOOR_H)
+        b.window("O1", "y", x1, (Y0 + Y1) / 2, 600, 600, 1100)
+    _front_terrace(b, p)
+
+
+V_KYLPYTUPA = _variants("Tervas Teno", "lähde: runkosyvyys tervas.fi/mallisto/teno",
+                        [("M", 9.5, 2200), ("L", 15.0, 2200), ("XL", 19.1, 2400), ("XXL", 24.8, 2600)])
+V_OWN = _variants("Tervas Naruska", "oletus: runkosyvyys ei julkinen, luonnosoletus",
+                  [("M", 15.8, 2600), ("L", 19.8, 2800), ("XL", 24.2, 3200), ("XXL", 32.2, 3600)])
+V_MULTI = _variants("Tervas Nellim", "oletus: runkosyvyys ei julkinen, luonnosoletus",
+                    [("M", 16.8, 2800), ("L", 19.6, 3000), ("XL", 24.9, 3400), ("XXL", 24.4, 3400)])
+V_LOKKA = _variants("Tervas Lokka", "oletus: runkosyvyys ei julkinen, luonnosoletus",
+                    [("S", 8.3, 2400), ("M", 15.8, 3600), ("L", 18.7, 3600), ("XL", 28.4, 4400), ("XXL", 29.9, 4400)])
+
+
+def _vdef(vs: tuple[SizeVariant, ...], sid: str) -> SizeVariant:
+    return next(v for v in vs if v.id == sid)
+
+
 TEMPLATES: dict[str, Template] = {t.id: t for t in [
     Template(
         "rantasauna", "Pieni rantasauna",
@@ -703,6 +948,95 @@ TEMPLATES: dict[str, Template] = {t.id: t for t in [
          _num("door_height_mm", "Hallin oven korkeus", 3000, 2100, 3000),
          P_HEIGHT(3600, 3400, 4200), P_PITCH(20, 10, 35), P_ROOF("gable"), P_PROFILE),
         ("Halli",), _hall, features=("halliovi", "sivuovi"), roof_structure="trusses"),
+    # Vertailumalliston (tervas.fi) kokoluokkia vastaavat omat mallit; omat esimerkkihinnat (hinnasto), VAARA-hirsi.
+    Template(
+        "saunamokki-kylpytupa", "Saunamökki kylpytuvalla",
+        "Saunamökki, jossa kylpytupa löylyhuoneen vieressä: löylyhuone (laude, kiuas, laudeikkuna), kylpytupa ja "
+        "isommissa koissa tupa (XXL: myös eteinen), terassi etusivulla. Kylpytuvalle valinnainen oma sisäänkäynti. "
+        "Kokovariantit M–XXL; mitat johdettu vertailumallin pinta-alasta ja runkosyvyydestä (luonnos).", "sauna",
+        (P_SIZE(V_KYLPYTUPA, "L"),
+         _num("width_mm", "Leveys (ulkomitta)", _vdef(V_KYLPYTUPA, "L").width_mm, 4000, 10000),
+         _num("depth_mm", "Syvyys (ulkomitta)", _vdef(V_KYLPYTUPA, "L").depth_mm, 2200, 3200),
+         _num("sauna_width_mm", "Löylyhuoneen sisäleveys", 2200, 1800, 2600),
+         _num("wash_width_mm", "Kylpytuvan sisäleveys", 2000, 1600, 2800),
+         P_OWN_ENTRANCE, P_TERRACE(1500, hi=2500), P_HEIGHT(2400, 2200, 2800), P_PITCH(25, 10, 40),
+         P_ROOF("gable", ("gable", "shed")), P_PROFILE_SMALL, P_HEATER),
+        ("Tupa", "Kylpytupa", "Löylyhuone"), _cottage_kylpytupa,
+        features=("kiuas", "savupiippu", "laude", "laudeikkuna", "terassi"), roof_structure="rafters",
+        reference="Vastaa kokoluokaltaan Tervas Teno -sarjaa (M 9,5 / L 15,0 / XL 19,1 / XXL 24,8 m², runkosyvyys "
+                  f"2 200–2 600 mm; kylpytupa saunan vieressä, laudeikkuna), {REF_SRC}.",
+        variants=V_KYLPYTUPA),
+    Template(
+        "saunamokki-oma-sisaankaynti", "Saunamökki tuvalla ja saunan omalla sisäänkäynnillä",
+        "Saunamökki, jossa tupa ja saunaosasto (pesuhuone ja löylyhuone) ovat erillään: kummallakin oma ulko-ovi "
+        "etusivulla. Laudeikkuna, terassi. Kokovariantit M–XXL (johdetut luonnosmitat).", "sauna",
+        (P_SIZE(V_OWN, "L"),
+         _num("width_mm", "Leveys (ulkomitta)", _vdef(V_OWN, "L").width_mm, 6000, 10000),
+         _num("depth_mm", "Syvyys (ulkomitta)", _vdef(V_OWN, "L").depth_mm, 2400, 4000),
+         _num("sauna_width_mm", "Löylyhuoneen sisäleveys", 2200, 1800, 2600),
+         _num("wash_width_mm", "Pesuhuoneen sisäleveys", 1500, 1400, 2400),
+         P_TERRACE(1500, hi=2500), P_HEIGHT(2400, 2200, 2800), P_PITCH(25, 10, 40),
+         P_ROOF("gable", ("gable", "shed")), P_PROFILE_SMALL, P_HEATER),
+        ("Tupa", "Pesuhuone", "Löylyhuone"), _cottage_own_entrance,
+        features=("kiuas", "savupiippu", "laude", "laudeikkuna", "oma sisäänkäynti", "terassi"),
+        roof_structure="rafters",
+        reference="Vastaa kokoluokaltaan Tervas Naruska -sarjaa (M 15,8 / L 19,8 / XL 24,2 / XXL 32,2 m²; saunalla "
+                  f"oma sisäänkäynti), {REF_BROCHURE}, {REF_SRC}. Runkosyvyys oletettu.",
+        variants=V_OWN),
+    Template(
+        "saunamokki-monitoimi", "Saunamökki monitoimitilalla ja terassilla",
+        "Saunamökki: monitoimitila, pukuhuone ja pesu sekä löylyhuone (laudeikkuna); sisäänkäyntiterassi koko "
+        "etusivulla. Pesulle valinnainen oma sisäänkäynti. Terassin katosta ei mallinneta (tarjouksella). "
+        "Kokovariantit M–XXL (johdetut luonnosmitat).", "sauna",
+        (P_SIZE(V_MULTI, "L"),
+         _num("width_mm", "Leveys (ulkomitta)", _vdef(V_MULTI, "L").width_mm, 6000, 10000),
+         _num("depth_mm", "Syvyys (ulkomitta)", _vdef(V_MULTI, "L").depth_mm, 2600, 4000),
+         _num("sauna_width_mm", "Löylyhuoneen sisäleveys", 2200, 1800, 2600),
+         _num("wash_width_mm", "Pukuhuoneen ja pesun sisäleveys", 1400, 1400, 2000),
+         P_OWN_ENTRANCE, P_TERRACE(2400, hi=3500), P_HEIGHT(2400, 2200, 2800), P_PITCH(25, 10, 40),
+         P_ROOF("gable", ("gable", "shed")), P_PROFILE_SMALL, P_HEATER),
+        ("Monitoimitila", "Pukuhuone ja pesu", "Löylyhuone"), _cottage_multi,
+        features=("kiuas", "savupiippu", "laude", "laudeikkuna", "terassi"), roof_structure="rafters",
+        reference="Vastaa kokoluokaltaan Tervas Nellim -sarjaa (M 16,8 / L 19,6 / XL 24,9 / XXL 24,4 m²; "
+                  "monitoimitila sisäänkäyntiterassilla) ja Sevetti-sarjaa (M 12,2 / L 24 m²; katettu terassi, sauna "
+                  f"ja monitoimitila erillään), {REF_BROCHURE}, {REF_SRC}. Runkosyvyys oletettu.",
+        variants=V_MULTI),
+    Template(
+        "pihasauna-kuisti", "Pihasauna kuistilla",
+        "Kompakti pihasauna: yksi löylyhuone (kiuas, laude), ovi kuistille. Kuisti (terassi) etusivulla; kuistin "
+        "katosta ei mallinneta. Pulpetti- tai harjakatto.", "sauna",
+        (_num("width_mm", "Leveys (ulkomitta)", 2400, 2200, 3200), _num("depth_mm", "Syvyys (ulkomitta)", 2400, 2200, 3200),
+         P_TERRACE(1200, hi=2000), P_HEIGHT(2300, 2200, 2700), P_PITCH(12, 5, 30), P_ROOF("shed", ("shed", "gable")),
+         P_PROFILE_SMALL, P_HEATER),
+        ("Löylyhuone",), _yard_sauna_porch, features=("kiuas", "savupiippu", "laude", "kuisti"),
+        roof_structure="rafters",
+        reference="Vastaa kokoluokaltaan Tervas Havu (5,7 m², katettu kuisti) ja Naava (5,7 m²) -pihasaunoja, "
+                  f"{REF_BROCHURE}, {REF_SRC}. Mitat 2 400 × 2 400 mm johdettu pinta-alasta (luonnos)."),
+    Template(
+        "pihasauna-pukuhuone", "Pihasauna eristetyllä pukuhuoneella",
+        "Pihasauna: pukuhuone ja löylyhuone (kiuas, laude). Pukuhuoneen eristys kuuluu toimitussisältöön "
+        "(ei mallinnu hirsigeometriaan; tarjouksella). Pulpetti- tai harjakatto.", "sauna",
+        (_num("width_mm", "Leveys (ulkomitta)", 3900, 3700, 5000), _num("depth_mm", "Syvyys (ulkomitta)", 2400, 2400, 3200),
+         _num("sauna_width_mm", "Löylyhuoneen sisäleveys", 1900, 1800, 2200), P_TERRACE(0, hi=2000),
+         P_HEIGHT(2400, 2200, 2800), P_PITCH(12, 5, 30), P_ROOF("shed", ("shed", "gable")), P_PROFILE_SMALL, P_HEATER),
+        ("Pukuhuone", "Löylyhuone"), _yard_sauna_dressing,
+        features=("kiuas", "savupiippu", "laude", "laudeikkuna", "pukuhuone"),
+        roof_structure="rafters",
+        reference=f"Vastaa kokoluokaltaan Tervas Lastu -pihasaunaa (9,3 m², eristetty pukuhuone), {REF_BROCHURE}, "
+                  f"{REF_SRC}. Mitat 3 900 × 2 400 mm johdettu pinta-alasta (luonnos)."),
+    Template(
+        "aitta-makuuhuone", "Aitta makuuhuoneella",
+        "Aitta / vierasmaja: pienissä koissa yksi makuutila, isommissa oleskelutila ja erillinen makuuhuone. Kuisti "
+        "etusivulla. Kokovariantit S–XXL (johdetut luonnosmitat).", "outbuilding",
+        (P_SIZE(V_LOKKA, "L"),
+         _num("width_mm", "Leveys (ulkomitta)", _vdef(V_LOKKA, "L").width_mm, 3000, 8000),
+         _num("depth_mm", "Syvyys (ulkomitta)", _vdef(V_LOKKA, "L").depth_mm, 2400, 5000),
+         _num("bedroom_width_mm", "Makuuhuoneen sisäleveys", 2300, 2000, 2800), P_TERRACE(1200, hi=2500),
+         P_HEIGHT(2400, 2200, 2800), P_PITCH(25, 10, 40), P_ROOF("gable", ("gable", "shed")), P_PROFILE_SMALL),
+        ("Oleskelu", "Makuuhuone"), _storehouse_bedroom, features=("makuuhuone", "kuisti"), roof_structure="rafters",
+        reference="Vastaa kokoluokaltaan Tervas Lokka -aittasarjaa (S 8,3 / M 15,8 / L 18,7 / XL 28,4 / XXL 29,9 m²; "
+                  f"isommissa erillinen makuuhuone), {REF_BROCHURE}, {REF_SRC}. Runkosyvyys oletettu.",
+        variants=V_LOKKA),
 ]}
 
 UNSUPPORTED_TEMPLATES = [
@@ -720,8 +1054,13 @@ def list_templates(category: Optional[str] = None) -> dict[str, Any]:
     for t in TEMPLATES.values():
         if category is not None and t.category != category:
             continue
-        items.append({"id": t.id, "name": t.name, "description": t.description, "category": t.category,
-                      "defaults": t.defaults(), "params": [p.describe() for p in t.params], "preview": t.preview()})
+        d = {"id": t.id, "name": t.name, "description": t.description, "category": t.category,
+             "defaults": t.defaults(), "params": [p.describe() for p in t.params], "preview": t.preview()}
+        if t.reference:
+            d["reference"] = t.reference
+        if t.variants:
+            d["variants"] = [v.describe() for v in t.variants]
+        items.append(d)
     return {"total": len(items), "items": items, "unsupported": UNSUPPORTED_TEMPLATES}
 
 
@@ -764,6 +1103,12 @@ def resolve_params(t: Template, given: dict[str, Any], lib: Library) -> dict[str
             if not any(x.id == v for x in lib.profiles):
                 raise TemplateError(f"Hirsiprofiilia '{v}' ei löydy kirjastosta.", k)
             out[k] = v
+    if "size" in given and given["size"] is not None and t.variants:
+        v = t.variant(out.get("size"))
+        if v is not None:                      # kokovariantti asettaa mitat, ellei niitä annettu erikseen
+            for k, val in (("width_mm", v.width_mm), ("depth_mm", v.depth_mm)):
+                if given.get(k) is None:
+                    out[k] = float(val)
     if not any(x.id == out.get("profile_id") for x in lib.profiles):
         raise TemplateError(f"Pohjamallin oletusprofiilia '{out.get('profile_id')}' ei löydy kirjastosta; anna "
                             "profile_id.", "profile_id")

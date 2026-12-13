@@ -31,7 +31,7 @@ function BoxMesh({ box, color, opacity = 1, selected, onClick, edges = true, rou
   );
 }
 
-const FIXTURE_COLOR: Record<string, string> = { body: "#3a3d41", chimney_stack: "#8c9196", flue: "#55595d", bench_tier: "#dcb37c" };
+const FIXTURE_COLOR: Record<string, string> = { body: "#3a3d41", chimney_stack: "#8c9196", flue: "#55595d", bench_tier: "#dcb37c", bench_step: "#c99a5e" };
 
 function FixtureMesh({ f, selected, onSelect }: { f: FixtureResult; selected: boolean; onSelect: () => void }) {
   return (

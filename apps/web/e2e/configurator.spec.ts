@@ -68,7 +68,7 @@ test("työpöytä: malli, mitat → hinta muuttuu, varuste → delta näkyy, kum
   await expect(page.getByTestId("price-example")).toHaveText("esimerkkihinta");
   await expect(page.getByTestId("price-disclaimer")).toContainText("ei sitova");
   // 01 Malli: kuvakortit lähtöhinnalla
-  await expect(page.locator("[data-testid^=tpl-]:not([data-testid$=-from])")).toHaveCount(9);
+  await expect(page.locator("[data-testid^=tpl-]:not([data-testid$=-from])")).toHaveCount(18);
   await expect(page.getByTestId("tpl-saunamokki-from")).toContainText("alk.");
   await expect(page.getByTestId("tpl-saunamokki-from")).toContainText("€");
   await shot(page, "01-desktop-mallivalinta.png");
@@ -126,6 +126,69 @@ test("työpöytä: malli, mitat → hinta muuttuu, varuste → delta näkyy, kum
   await expect(page.getByTestId("breakdown-panel").getByTestId("disclaimers")).toContainText("rakennesuunnittelijan");
   await shot(page, "04-desktop-erittely-auki.png");
   await page.getByTestId("breakdown-toggle").click();
+  expect(errors).toEqual([]);
+});
+
+test("sauna: kylpytupamalli, L-lauteet, ikkunan lisäys ja poisto muuttavat hintaa", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await open(page);
+  await expect(page.getByTestId("cfg-sizes-saunamokki-kylpytupa")).toContainText("XXL");
+  await page.getByTestId("tpl-saunamokki-kylpytupa").click();
+  await expect(page.getByTestId("tpl-saunamokki-kylpytupa")).toHaveAttribute("aria-pressed", "true");
+  const p0 = await settled(page);
+  await shot(page, "01-kylpytupa-mallivalinta.png");
+
+  // kokoluokka XL (vastaa kokoluokaltaan vertailumallia; mitat johdettu, alustava)
+  await step(page, "size");
+  await page.getByTestId("choice-size-XL").click();
+  await expect(page.getByTestId("choice-size-XL")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => cents(page), { timeout: 15_000 }).toBeGreaterThan(p0);
+  const p1 = await settled(page);
+  await shot(page, "02-kokoluokka-XL.png");
+
+  // saunavaihe: lauteiden muoto ja tasot
+  await step(page, "sauna");
+  await expect(page.getByTestId("bench-shape-straight")).toBeVisible();
+  await page.getByTestId("bench-shape-l_shape").click();
+  await expect(page.getByTestId("bench-shape-l_shape")).toHaveAttribute("aria-pressed", "true");
+  await settled(page);
+  await page.getByTestId("bench-tiers-2").click();
+  await expect(page.getByTestId("bench-tiers-2")).toHaveAttribute("aria-pressed", "true");
+  const p2 = await settled(page);
+  await shot(page, "03-saunavaihe-L-lauteet.png");
+  await page.getByTestId("cfg-view-top").click();
+  await page.getByTestId("cfg-toggle-roof").click();
+  await expect(page.getByTestId("cfg-toggle-roof")).toHaveAttribute("aria-pressed", "true");
+  const structure = page.getByTestId("cfg-toggle-structure");
+  if (await structure.count() && (await structure.getAttribute("aria-pressed")) === "true") await structure.click();
+  await settled(page);
+  await shot(page, "04-L-lauteet-ylhaalta-katto-pois.png");
+  await page.getByTestId("cfg-toggle-roof").click();
+  await page.getByTestId("cfg-view-corner").click();
+
+  // ikkunat: lisäys nostaa hintaa, poisto laskee; ovia ei voi poistaa
+  await step(page, "windows_doors");
+  await expect(page.getByTestId("window-list")).toBeVisible();
+  await expect(page.locator("[data-testid^=window-remove-D]")).toHaveCount(0);
+  const before = await page.locator("[data-testid^=window-row-]").count();
+  await page.getByTestId("window-add").click();
+  await expect(page.getByTestId("window-row-OX1")).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => cents(page), { timeout: 15_000 }).toBeGreaterThan(p2);
+  const p3 = await settled(page);
+  await expect(page.locator("[data-testid^=window-row-]")).toHaveCount(before + 1);
+  await shot(page, "05-ikkuna-lisatty.png");
+  await page.getByTestId("window-remove-OX1").click();
+  await expect(page.getByTestId("window-row-OX1")).toHaveCount(0);
+  await expect.poll(() => cents(page), { timeout: 15_000 }).toBe(p2);
+  // pohjamallin ikkunan poisto
+  const first = (await page.locator("[data-testid^=window-remove-]").first().getAttribute("data-testid"))!.replace("window-remove-", "");
+  await page.getByTestId(`window-remove-${first}`).click();
+  await expect(page.getByTestId(`window-row-${first}`)).toHaveCount(0);
+  await expect.poll(() => cents(page), { timeout: 15_000 }).toBeLessThan(p2);
+  await settled(page);
+  await shot(page, "06-ikkuna-poistettu.png");
+  expect(p3).toBeGreaterThan(p1);
   expect(errors).toEqual([]);
 });
 

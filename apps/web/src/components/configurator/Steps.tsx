@@ -1,14 +1,18 @@
 "use client";
 import { fmtNumber, t } from "@/i18n";
+import { useState } from "react";
 import {
-  deltaMap, deltaView, effectiveStructure, structureAvailable, numParam, outerAreaM2, trOr, type CfgConfig, type CfgDeltas, type CfgOptions, type CfgParamDef, type CfgPatch, type CfgTemplate, type DeltaView,
+  addWindowPatch, BENCH_SHAPES, benchShapeOf, benchTiersOf, deltaMap, deltaView, effectiveStructure, exteriorWalls, removeWindowPatch, structureAvailable, numParam, outerAreaM2, trOr, windowsOf,
+  type BenchShape, type CfgConfig, type CfgDeltas, type CfgOptions, type CfgParamDef, type CfgPatch, type CfgTemplate, type DeltaView,
 } from "@/lib/configurator";
+import type { BuildingSpec } from "@/types";
 import { fmtEur } from "@/lib/configurator";
 import { OptionCard, ParamSlider, SectionTitle } from "./parts";
 
 export interface StepCtx {
   options: CfgOptions;
   config: CfgConfig;
+  spec?: BuildingSpec | null;
   tpl: CfgTemplate | undefined;
   deltas: CfgDeltas | null;
   showPrices: boolean;
@@ -51,6 +55,7 @@ function TemplateStep({ c }: { c: StepCtx }) {
               sub={area != null ? t("cfg.m2", { area: fmtNumber(area, { maximumFractionDigits: 1 }) }) : undefined} onSelect={() => c.patch({ template_id: tp.id })}>
               <Footprint w={tp.preview.width_mm ?? 4000} d={tp.preview.depth_mm ?? 3000} terrace={(tp.preview.terrace_m2 ?? 0) > 0} />
               <span className="flex flex-wrap gap-1">{tp.features.slice(0, 4).map((f) => <span key={f} className="rounded bg-slate-100 px-1 text-[10px] text-slate-700">{trOr(`cfg.feature.${f}`, f)}</span>)}</span>
+              {tp.variants && tp.variants.length > 0 && <span className="text-[10px] text-slate-600" data-testid={`cfg-sizes-${tp.id}`}>{t("cfg.sizes", { list: tp.variants.map((v) => v.id).join(" / ") })}</span>}
               {c.showPrices && <span className="text-xs text-slate-700" data-testid={`tpl-${tp.id}-from`}>{t("cfg.from")} <b className="tabular-nums">{price ?? t("cfg.quote")}</b></span>}
             </OptionCard>
           );
@@ -60,12 +65,40 @@ function TemplateStep({ c }: { c: StepCtx }) {
   );
 }
 
+/** Valintaparametrit (kokovariantti, oma sisäänkäynti, kiuastyyppi) kuvakortteina. */
+function ChoiceParams({ c, stepId }: { c: StepCtx; stepId: string }) {
+  const map = deltaMap(c.deltas);
+  const ps = paramsOf(c, stepId).filter((p) => p.kind === "choice" && Array.isArray(p.choices));
+  return (
+    <>
+      {ps.map((p) => {
+        const cur = String(c.config.params[p.name] ?? p.default);
+        const variants = p.name === "size" ? c.tpl?.variants ?? [] : [];
+        return (
+          <div key={p.name} className="space-y-2" data-testid={`choice-${p.name}`}>
+            <SectionTitle hint={p.name === "size" ? t("cfg.size_variant_hint") : undefined}>{pname(p)}</SectionTitle>
+            <Grid>{(p.choices as { id: string; label: string }[]).map((ch) => {
+              const v = variants.find((x) => x.id === ch.id);
+              return (
+                <OptionCard key={ch.id} id={`${p.name}:${ch.id}`} testId={`choice-${p.name}-${ch.id}`} title={trOr(`cfg.choice.${ch.id}`, ch.label)} selected={cur === ch.id}
+                  sub={v ? `${fmtNumber(v.width_mm)} × ${fmtNumber(v.depth_mm)} mm · ${t("cfg.m2", { area: fmtNumber(v.area_m2, { maximumFractionDigits: 1 }) })}` : undefined}
+                  delta={dv(c, map, `${p.name}:${ch.id}`, cur === ch.id)} currency={c.currency} onSelect={() => c.patch({ params: { [p.name]: ch.id } })} />
+              );
+            })}</Grid>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 function SliderStep({ c, stepId, hint }: { c: StepCtx; stepId: string; hint?: string }) {
   const ps = paramsOf(c, stepId).filter((p) => p.kind === "number");
   const w = val(c, "width_mm", 0), d = val(c, "depth_mm", 0);
   return (
     <div className="space-y-4" data-testid={`step-${stepId}`}>
       {hint && <p className="text-xs text-slate-600">{hint}</p>}
+      <ChoiceParams c={c} stepId={stepId} />
       {ps.map((p) => <ParamSlider key={p.name} def={p} label={pname(p)} value={val(c, p.name, Number(p.default))} onChange={(v) => c.setParam(p.name, v)} />)}
       {stepId === "size" && w > 0 && d > 0 && (
         <p className="text-sm rounded bg-slate-100 px-2 py-1.5" data-testid="size-summary">{t("cfg.outer_dims", { w: fmtNumber(w), d: fmtNumber(d) })} · {t("cfg.m2", { area: fmtNumber(outerAreaM2(w, d), { maximumFractionDigits: 1 }) })}</p>
@@ -228,6 +261,123 @@ function ExtrasStep({ c }: { c: StepCtx }) {
   );
 }
 
+/** Lauteen muodon kuva (pohjakuva ylhäältä): seinä ylhäällä, tasot portaittain. */
+function BenchIcon({ shape }: { shape: BenchShape }) {
+  const wood = "#d8a864", dark = "#a7773a";
+  return (
+    <svg viewBox="0 0 84 60" className="h-12 w-full" aria-hidden="true">
+      <rect x="4" y="4" width="76" height="52" fill="#f8fafc" stroke="#475569" strokeWidth="3" />
+      {shape !== "u_shape" && shape !== "l_shape" && <rect x="7" y="7" width="70" height="12" fill={wood} stroke={dark} />}
+      {shape !== "u_shape" && shape !== "l_shape" && <rect x="7" y="19" width="70" height="8" fill="#e6bf88" stroke={dark} />}
+      {shape === "stepped" && <rect x="7" y="27" width="70" height="6" fill="#f0d3a8" stroke={dark} />}
+      {(shape === "l_shape" || shape === "u_shape") && <path d={shape === "l_shape" ? "M7 7 H77 V25 H25 V53 H7 Z" : "M7 7 H77 V53 H59 V25 H25 V53 H7 Z"} fill={wood} stroke={dark} />}
+      <rect x={shape === "u_shape" ? 36 : 58} y="40" width="12" height="12" fill="#4b5563" />
+    </svg>
+  );
+}
+
+function SaunaStep({ c }: { c: StepCtx }) {
+  const map = deltaMap(c.deltas);
+  const shapes = c.options.sauna?.bench_shapes ?? BENCH_SHAPES.map((id) => ({ id, label: id, description: "" }));
+  const tiers = c.options.sauna?.bench_tiers ?? [1, 2, 3];
+  const curShape = benchShapeOf(c.config) ?? "straight";
+  const curTiers = benchTiersOf(c.config);
+  return (
+    <div className="space-y-5" data-testid="step-sauna">
+      <div className="space-y-2" data-testid="bench-shapes">
+        <SectionTitle hint={t("cfg.bench_hint")}>{t("cfg.bench_shape")}</SectionTitle>
+        <Grid>{shapes.map((sh) => (
+          <OptionCard key={sh.id} id={`bench_shape:${sh.id}`} testId={`bench-shape-${sh.id}`} title={trOr(`cfg.bench.${sh.id}`, sh.label)} selected={curShape === sh.id}
+            delta={dv(c, map, `bench_shape:${sh.id}`, curShape === sh.id)} currency={c.currency} onSelect={() => c.patch({ sauna: { bench_shape: sh.id } })}>
+            <BenchIcon shape={sh.id} />
+            <span className="block text-[11px] text-slate-600">{trOr(`cfg.bench_desc.${sh.id}`, sh.description ?? "")}</span>
+          </OptionCard>
+        ))}</Grid>
+      </div>
+      <div className="space-y-2" data-testid="bench-tiers">
+        <SectionTitle>{t("cfg.bench_tiers")}</SectionTitle>
+        <Grid cols={2}>
+          <OptionCard id="bench_tiers:auto" testId="bench-tiers-auto" title={t("cfg.bench_tiers_auto")} selected={curTiers == null} delta={dv(c, map, "bench_tiers:auto", curTiers == null)} currency={c.currency}
+            onSelect={() => c.patch({ sauna: { bench_tiers: null } })} />
+          {tiers.map((n) => (
+            <OptionCard key={n} id={`bench_tiers:${n}`} testId={`bench-tiers-${n}`} title={t("cfg.bench_tiers_n", { n })} selected={curTiers === n}
+              delta={dv(c, map, `bench_tiers:${n}`, curTiers === n)} currency={c.currency} onSelect={() => c.patch({ sauna: { bench_tiers: n } })} />
+          ))}
+        </Grid>
+      </div>
+      <ChoiceParams c={c} stepId="sauna" />
+      <p className="text-[11px] text-slate-500">{t("cfg.bench_note")}</p>
+    </div>
+  );
+}
+
+const SIDE_KEY = { n: "cfg.side.n", e: "cfg.side.e", s: "cfg.side.s", w: "cfg.side.w" } as const;
+
+/** Ikkunoiden lisäys (seinä, laudeikkuna) ja poisto. Ovia ja seiniä ei voi poistaa. Sijainti automaattisesti palvelimella. */
+function WindowEditor({ c }: { c: StepCtx }) {
+  const map = deltaMap(c.deltas);
+  const walls = exteriorWalls(c.spec);
+  const wins = windowsOf(c.spec);
+  const [wall, setWall] = useState<string>("");
+  const [bench, setBench] = useState(false);
+  const [prod, setProd] = useState<string>("");
+  const sel = walls.find((w) => w.id === wall) ?? walls[0];
+  const max = c.options.window_edit?.max_added ?? 6;
+  const full = (c.config.windows.added ?? []).length >= max;
+  const wallLabel = (id: string) => { const w = walls.find((x) => x.id === id); return w ? t(SIDE_KEY[w.side]) : id; };
+  const addDelta = sel ? dv(c, map, `window_add:${sel.id}`, false) : ({ kind: "none" } as DeltaView);
+  return (
+    <div className="space-y-3" data-testid="window-editor">
+      <SectionTitle hint={t("cfg.window_edit_hint")}>{t("cfg.window_edit")}</SectionTitle>
+      <ul className="space-y-1" data-testid="window-list">
+        {wins.map((w) => (
+          <li key={w.id} className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-white px-2 py-1 text-sm" data-testid={`window-row-${w.id}`}>
+            <span className="min-w-0">
+              <b>{w.id}</b> · {wallLabel(w.wall_id)} · {fmtNumber(w.width_mm)} × {fmtNumber(w.height_mm)} mm
+              {w.added && <span className="ml-1 rounded bg-emerald-100 px-1 text-[10px] text-emerald-800">{t("cfg.window_added")}</span>}
+            </span>
+            <span className="flex shrink-0 items-center gap-2">
+              <DeltaInline v={dv(c, map, `window_remove:${w.id}`, false)} currency={c.currency} />
+              <button type="button" disabled={c.pending} data-testid={`window-remove-${w.id}`} aria-label={t("cfg.window_remove_aria", { id: w.id })}
+                className="rounded-full border border-red-300 px-2 py-0.5 text-xs text-red-700 hover:bg-red-50 disabled:opacity-40" onClick={() => c.patch(removeWindowPatch(c.config, w.id))}>{t("cfg.window_remove")}</button>
+            </span>
+          </li>
+        ))}
+        {!wins.length && <li className="text-xs text-slate-500">{t("cfg.no_windows")}</li>}
+      </ul>
+      <div className="flex flex-wrap items-end gap-2 rounded border border-slate-200 bg-white p-2" data-testid="window-add-form">
+        <label className="text-xs">
+          <span className="block font-medium">{t("cfg.window_wall")}</span>
+          <select className="mt-0.5 rounded border border-slate-300 px-1 py-1 text-sm" value={sel?.id ?? ""} data-testid="window-add-wall" onChange={(e) => { setWall(e.target.value); setBench(false); }}>
+            {walls.map((w) => <option key={w.id} value={w.id}>{t(SIDE_KEY[w.side])} ({w.id}){w.sauna ? ` · ${t("cfg.window_wall_sauna")}` : ""}</option>)}
+          </select>
+        </label>
+        <label className="text-xs">
+          <span className="block font-medium">{t("cfg.window_product")}</span>
+          <select className="mt-0.5 max-w-[12rem] rounded border border-slate-300 px-1 py-1 text-sm" value={prod} data-testid="window-add-product" onChange={(e) => setProd(e.target.value)}>
+            <option value="">{t("cfg.window_product_same")}</option>
+            {c.options.windows.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
+        </label>
+        {c.tpl?.has_sauna && sel?.sauna && (
+          <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={bench} onChange={(e) => setBench(e.target.checked)} data-testid="window-add-bench" />{t("cfg.bench_window")}</label>
+        )}
+        <button type="button" disabled={!sel || full || c.pending} data-testid="window-add" className="rounded-full bg-[var(--brand-primary,#047857)] px-3 py-1 text-xs font-medium text-white disabled:opacity-40"
+          onClick={() => sel && c.patch(addWindowPatch(c.config, sel.id, bench && sel.sauna, prod || null))}>{t("cfg.window_add")}</button>
+        {!bench && <DeltaInline v={addDelta} currency={c.currency} />}
+        {full && <span className="text-[11px] text-slate-500">{t("cfg.window_max", { n: max })}</span>}
+      </div>
+      <p className="text-[11px] text-slate-500">{t("cfg.window_auto_note")}</p>
+    </div>
+  );
+}
+
+function DeltaInline({ v, currency }: { v: DeltaView; currency: string }) {
+  if (v.kind !== "delta" && v.kind !== "quote") return null;
+  if (v.kind === "quote") return <span className="text-[11px] text-slate-600">{t("cfg.quote")}</span>;
+  return <span className="text-xs font-semibold tabular-nums" data-testid="delta-inline">{fmtEur(v.cents, currency, true)}</span>;
+}
+
 function DeliveryStep({ c }: { c: StepCtx }) {
   const map = deltaMap(c.deltas);
   return (
@@ -252,9 +402,10 @@ export default function StepContent({ c, stepId }: { c: StepCtx; stepId: string 
     case "template": return <TemplateStep c={c} />;
     case "size": return <SliderStep c={c} stepId="size" hint={t("cfg.size_hint")} />;
     case "layout": return <SliderStep c={c} stepId="layout" />;
+    case "sauna": return <SaunaStep c={c} />;
     case "profile": return <ProfileStep c={c} />;
     case "roof": return <RoofStep c={c} />;
-    case "windows_doors": return <div className="space-y-5" data-testid="step-windows_doors"><ProductList c={c} kind="windows" /><ProductList c={c} kind="doors" /></div>;
+    case "windows_doors": return <div className="space-y-5" data-testid="step-windows_doors"><WindowEditor c={c} /><ProductList c={c} kind="windows" /><ProductList c={c} kind="doors" /></div>;
     case "surface_treatment": return <div className="space-y-5" data-testid="step-surface_treatment"><FinishList c={c} side="exterior" /><FinishList c={c} side="interior" /></div>;
     case "extras": return <ExtrasStep c={c} />;
     case "delivery": return <DeliveryStep c={c} />;

@@ -9,7 +9,7 @@ kentät), hinnat vain asiakastasolla (D-011).
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
-from typing import Any, Literal, Optional, Union
+from typing import Annotated, Any, Literal, Optional, Union
 
 from fastapi import APIRouter, Body, Depends, Header, Query, Request, Response
 from pydantic import Field, StrictFloat, StrictInt, field_validator
@@ -48,6 +48,25 @@ class _RoofIn(In):
     structure: Optional[Literal["trusses", "rafters", "purlins"]] = None
 
 
+class _AddedWindowIn(In):
+    wall_id: str = Field(min_length=2, max_length=8, pattern=r"^W[0-9]{1,3}$")
+    bench_window: bool = False
+    product_ref: Optional[str] = Field(None, min_length=1, max_length=100)
+
+
+class _WindowsIn(In):
+    """Ikkunat: tuote kaikille ikkunoille, lisätyt ikkunat (koko lista) ja poistetut pohjamallin ikkunat (koko lista)."""
+    product_ref: Optional[str] = Field(None, min_length=1, max_length=100)
+    added: Optional[list[_AddedWindowIn]] = Field(None, max_length=6)
+    removed: Optional[list[Annotated[str, Field(min_length=2, max_length=6, pattern=r"^[A-Z]{1,2}[0-9]{1,3}$")]]] = \
+        Field(None, max_length=20)
+
+
+class _SaunaIn(In):
+    bench_shape: Optional[Literal["straight", "l_shape", "u_shape", "stepped"]] = None
+    bench_tiers: Optional[int] = Field(None, ge=1, le=3, strict=True)
+
+
 class _FinishIn(In):
     exterior_ref: Optional[str] = Field(None, min_length=1, max_length=100)
     interior_ref: Optional[str] = Field(None, min_length=1, max_length=100)
@@ -61,10 +80,11 @@ class ConfigChangeIn(In):
     pohjamallin (mitat palaavat uuden mallin oletuksiin; yhteensopivat muut parametrit säilyvät)."""
     template_id: Optional[str] = Field(None, max_length=60)
     params: Optional[dict[str, Param]] = Field(None, max_length=30)
-    windows: Optional[_ProductIn] = None
+    windows: Optional[_WindowsIn] = None
     doors: Optional[_ProductIn] = None
     roof: Optional[_RoofIn] = None
     finish: Optional[_FinishIn] = None
+    sauna: Optional[_SaunaIn] = None
     delivery_level: Optional[Literal["log_package", "shell", "turnkey"]] = None
 
     @field_validator("params")
@@ -86,12 +106,14 @@ class ConfigChangeIn(In):
                 out[k] = getattr(self, k)
         if "params" in sent:
             out["params"] = dict(self.params or {})
-        for k in ("windows", "doors", "roof", "finish"):
+        for k in ("windows", "doors", "roof", "finish", "sauna"):
             sub = getattr(self, k)
             if k in sent:
                 if sub is None:
                     raise ApiError(422, "CONFIG_INVALID", f"{k} ei voi olla null.", loc=k)
                 out[k] = {f: getattr(sub, f) for f in sub.model_fields_set}
+                if k == "windows" and out[k].get("added") is not None:
+                    out[k]["added"] = [a.model_dump() for a in out[k]["added"]]
         return out
 
 
@@ -280,7 +302,7 @@ def configurator_price(slug: str, request: Request, token: Optional[str] = Sessi
 
 @router.get(PUB + "/{slug}/session/deltas")
 def configurator_deltas(slug: str, request: Request,
-                        step: Literal["template", "profile", "roof", "windows_doors", "surface_treatment", "extras",
+                        step: Literal["template", "profile", "roof", "sauna", "windows_doors", "surface_treatment", "extras",
                                       "delivery"] = Query(...),
                         token: Optional[str] = SessionHeader, _ip: str = Depends(_embed_api),
                         db: Session = Depends(get_db)):

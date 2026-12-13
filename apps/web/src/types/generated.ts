@@ -410,7 +410,7 @@ export type Footprint1 = Point2[];
 export type HeightMm4 = number;
 export type Round = boolean;
 export type Id18 = string;
-export type Kind4 = "body" | "chimney_stack" | "bench_tier" | "flue";
+export type Kind4 = "body" | "chimney_stack" | "bench_tier" | "flue" | "bench_step";
 export type Tier = number | null;
 export type Parts = FixturePart[];
 export type RoofZMm = number | null;
@@ -956,7 +956,8 @@ export interface Room {
  * Kaluste pohjassa. (x_mm, y_mm) = pohjaprojektion keskipiste. Paikallinen kehys: leveys paikallisella x:llä,
  * syvyys paikallisella y:llä; etupuoli (kiukaan luukku, lauteen askelmat) = paikallinen −y, takapuoli = +y.
  * rotation_deg kiertää vastapäivään keskipisteen ympäri (0: etupuoli etelään, 90: itään, 180: pohjoiseen,
- * 270: länteen). params: lauteen length_mm, depth_mm, tiers, top_bench_height_mm, step_rise_mm, lower_depth_mm;
+ * 270: länteen). params: lauteen length_mm, depth_mm, tiers, top_bench_height_mm, step_rise_mm, lower_depth_mm,
+ * shape (straight | l_shape | u_shape | stepped), wing_length_mm, wing_side (left | right), step_depth_mm;
  * kiukaan ceiling_height_mm; savupiipun height_mm (ks. docs/GEOMETRY_ENGINE.md "Komponentit").
  */
 export interface Fixture {

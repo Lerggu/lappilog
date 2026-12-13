@@ -135,7 +135,7 @@ def test_options_catalog_shape_and_no_internal_data(client, cfg_org):
     assert r.status_code == 200, r.text
     o = r.json()
     assert r.headers["access-control-allow-origin"] == ORIGIN
-    assert len(o["templates"]) == 12 and o["show_prices"] is True and o["default_template_id"] in {t["id"] for t in o["templates"]}
+    assert len(o["templates"]) == 18 and o["show_prices"] is True and o["default_template_id"] in {t["id"] for t in o["templates"]}
     assert [s["id"] for s in o["steps"]][0] == "template"
     t = o["templates"][0]
     assert {"id", "name", "params", "preview", "price_from", "features"} <= set(t)

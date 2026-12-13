@@ -309,12 +309,14 @@ sarjaan) ja `add_window`/`add_door` tuotteella ilman erikseen annettua kokoa. Mi
   ylä- ja alalauta aukon leveys + 2 × leveys, sivulaudat aukon korkeus; ovessa ei alalautaa. Ulkopuoli päätellään
   ulkoseinien kehästä (avoimella kehällä keskipisteestä).
 - `fixtures[]` (`FixtureResult`): `footprint`, `bbox` (Box3), `height_mm`, `parts[]` (`body`, `chimney_stack`,
-  `bench_tier` + `tier`), `room_id` (annettu tai keskipisteestä päätelty), `params_used`, `notes`, `status`.
+  `bench_tier` + `tier`, `bench_step`), `room_id` (annettu tai keskipisteestä päätelty), `params_used`, `notes`, `status`.
   Kiuas: tuotteen leveys × syvyys × korkeus (puuttuessa `outer_diameter_mm`, `round`), `room_volume_m3`, `effective_room_volume_m3`, `connects_to` (lähin
   savupiippu, puukiuas). Savupiippu: z = 0 … sääntökorkeus (ks. Säännöt; tai `params.height_mm`), `round`
   pyöreälle, `roof_z_mm` = katon pinnan korko piipun keskikohdassa. Laude: tasot takaa eteen, ylin taso
   `top_bench_height_mm`, alemmat `step_rise_mm` alempana, syvyydet `depth_mm` (ylin) ja `lower_depth_mm`.
-  Laudetyypit l_shape/u_shape/corner piirretään suorana (info `BENCH_SHAPE_SIMPLIFIED`).
+  Laudemuoto `params.shape` (oletus tuotteen `type`, muuten straight): `straight`, `l_shape`, `u_shape`, `stepped`
+  (ks. "Saunan lauteet ja ikkunat"). Muut kirjaston laudetyypit (esim. corner) piirretään suorana (info
+  `BENCH_SHAPE_SIMPLIFIED`).
 - Box3 = `{min: Point3, max: Point3}` maailman koordinaateissa (kaikki akselinsuuntaisia, koska seinät ja kierrot ovat).
 
 ### Säännöt (`fittings.ComponentRules`, luonnosarvot – EI viranomaisvaatimuksia)
@@ -327,6 +329,9 @@ sarjaan) ja `add_window`/`add_door` tuotteella ilman erikseen annettua kokoa. Mi
 | Savupiipun yläpää harjan (katon puuttuessa seinien yläpinnan) yläpuolella + lisä lappeen metriä kohden piipusta harjaan (vaakaetäisyys lähimpään harjalinjaan / cos p) | 800 mm + 100 mm/m | simulated (kirjaston piipputuotteiden `height_rules`-lähteissä mainittu "0,8 m + 0,1 m/lapemetri"; ei moottorin viranomaisväite) |
 | Puukiukaan ja savupiipun keskipisteiden suurin etäisyys | 1 500 mm | simulated |
 | Laude-oletukset (pituus, syvyydet, tasot, korkeus, nousu) | 1 800 / 600 / 400 mm, 2, 1 000 mm, 400 mm | simulated (järjestys: params → tuote → oletus) |
+| L/U-lauteen siiven pituus takaseinästä (`bench_wing_length_mm`, jos ei `params.wing_length_mm`) | 1 500 mm | simulated |
+| Porraslauteen askelman syvyys (`bench_footstep_depth_mm`) / nousu alimmasta tasosta (`bench_footstep_rise_mm`, jos tuotteella ei `step_rise_range_mm`) | 300 / 300 mm | simulated |
+| Laudeikkunan alareuna ylimmän lauteen yläpuolella (`bench_window_sill_above_top_mm`) | 200 mm | simulated (OQ-SAUNA-002) |
 
 Suojaetäisyydet ja tilavuusalueet tulevat aina tuotteesta. Hirsiseinä on palava pinta: etäisyys mitataan kalusteen
 pohjasuorakaiteesta lähimmän seinän hirsirungon pintaan kussakin suunnassa (vain seinät, joiden kohdalla kaluste on).
@@ -388,6 +393,8 @@ Tuotteella hinnoitellut aukot vähennetään yleisestä `windows_doors`-rivistä
 | `add_fixture` | `kind`, `x_mm`, `y_mm`, `product_ref?`, `room_id?`, `rotation_deg` = 0, `params?`, `floor_id?`, `id?` (oletus FX1, FX2 …) | params-avaimet kalustelajin mukaan, muuten VALIDATION_ERROR |
 | `update_fixture` | `fixture_id`, `product_ref?`, `room_id?`, `x_mm?`, `y_mm?`, `rotation_deg?`, `params?` (yhdistetään; null poistaa) | |
 | `remove_fixture` | `fixture_id` | |
+| `set_sauna_bench` | `room_id`, `shape` (straight/l_shape/u_shape/stepped), `tiers?` (1–3), `wall?` (n/e/s/w), `wing_side?` (left/right), `wing_length_mm?`, `product_ref?`, `floor_id?` | ks. "Saunan lauteet ja ikkunat" |
+| `place_window` | `wall_id`, `room_id?`, `width_mm` = 900, `height_mm` = 900, `sill_mm?`, `bench_window` = false, `product_ref?`, `id?` | ulkoseinän vapaa kohta automaattisesti |
 | `list_components` (compute) | `category` (myös 1.3: `finishes`, `roofing`, `wall_stain`, `interior_stain`), `type?`, `manufacturer?`, `status?`, `use?`, `min_power_kw?`, `max_power_kw?`, `room_volume_m3?`, `width_mm?`, `height_mm?`, `subcategory?`, `pitch_deg?`, `color?`, `limit` = 50 (1–200) | `ops.run_list_components(args, library)` → `{category, catalog, total, items, truncated}`; ehto, jonka arvo tuotteelta puuttuu, ei täyty. `wall_stain`/`interior_stain` = `finishes` + `subcategory`; `pitch_deg` vaatii tiedossa olevan min-kaltevuuden (puuttuva max ei rajaa pois); `color` = värikoodin tai -nimen osamerkkijono |
 
 Tuntematon tuote tai väärä kategoria → `VALIDATION_ERROR` (sijaintia ei hylätä työkalussa; sijainti- ja
@@ -714,6 +721,12 @@ T1, FX1 kiuas, FX2 savupiippu, FX3 laude).
 | `katos` | Katos (avoin, hirsinen takaseinä) | outbuilding | katos-huone (alue); takaseinä hirttä, etusivu ja päädyt avoimia; pilarit `C1…` moduulijaolla + palkki `B1` (open_space); ristikot | width 7200 (4800–14400), depth 4800 (2400–7200), **askel 2 400**; korkeus 2600 (2400–3200), kaltevuus 20° (10–35), roof_type gable/flat (tasakatto vain depth ≤ width); profiili 134 × 210 |
 | `varasto` | Varasto (moduulimitoitus) | storage | varasto; pariovi | width 4800 (2400–9600), depth 2400 (2400–4800), **askel 2 400**; door_width 1500 (1000–2400), korkeus 2400 (2200–3000), kaltevuus 20°; profiili 134 × 210; parret |
 | `konehalli` | Pieni konehalli / autotallihalli | garage | halli; halliovi etupäädyssä, sivuovi, 2 ikkunaa; ristikot | width 7200 (4800–12000), depth 9600 (7200–14400), **askel 2 400**; door_width 3000 (2400–4000), door_height 3000 (2100–3000, ≥ 400 mm seinän yläpinnasta), korkeus 3600 (3400–4200), kaltevuus 20° (10–35) |
+| `saunamokki-kylpytupa` | Saunamökki kylpytuvalla | sauna | tupa (jos ≥ 1 800 mm), kylpytupa (pesuhuone), löylyhuone; XXL: eteinen 1 500; kiuas, piippu, laude, laudeikkuna; terassi | `size` M/L/XL/XXL (oletus L → 6800 × 2200), width 4000–10000, depth 2200–3200, sauna_width 2200 (1800–2600), wash_width 2000 (1600–2800), `own_entrance` no/yes, terrace_depth 1500 (0–2500), korkeus 2400 (2200–2800), kaltevuus 25°; profiili 134 × 210 |
+| `saunamokki-oma-sisaankaynti` | Saunamökki tuvalla ja saunan omalla sisäänkäynnillä | sauna | tupa, pesuhuone, löylyhuone; kaksi ulko-ovea etusivulla | `size` M/L/XL/XXL (oletus L → 7100 × 2800), width 6000–10000, depth 2400–4000, sauna_width 2200, wash_width 1500 (1400–2400), terrace_depth 1500 |
+| `saunamokki-monitoimi` | Saunamökki monitoimitilalla ja terassilla | sauna | monitoimitila, pukuhuone ja pesu, löylyhuone; sisäänkäyntiterassi | `size` M/L/XL/XXL (oletus L → 6500 × 3000), width 6000–10000, depth 2600–4000, wash_width 1400 (1400–2000), `own_entrance`, terrace_depth 2400 (0–3500) |
+| `pihasauna-kuisti` | Pihasauna kuistilla | sauna | löylyhuone; kuisti = terassi edessä | width 2400 (2200–3200), depth 2400 (2200–3200), terrace_depth 1200 (0–2000), korkeus 2300, kaltevuus 12°, roof_type shed (oletus) |
+| `pihasauna-pukuhuone` | Pihasauna eristetyllä pukuhuoneella | sauna | pukuhuone (ovi 700), löylyhuone | width 3900 (3700–5000), depth 2400 (2400–3200), sauna_width 1900 (1800–2200), terrace_depth 0 (0–2000), kaltevuus 12°, roof_type shed |
+| `aitta-makuuhuone` | Aitta makuuhuoneella | outbuilding | oleskelu + makuuhuone (jos mahtuu), muuten yksi tila; terassi | `size` S/M/L/XL/XXL (oletus L → 5200 × 3600), width 3000–8000, depth 2400–5000, bedroom_width 2300 (2000–2800), terrace_depth 1200 |
 
 Kaikilla lisäksi `target_wall_height_mm`, `roof_pitch_deg`, `roof_type` (gable/shed/flat; L: gable/flat) ja
 `profile_id` (kirjaston profiili; oletus 202 × 260, aitta ja puuvaja 134 × 210); saunoilla `heater_type` (wood/electric,
@@ -738,7 +751,7 @@ area_basis, rooms, width_mm, depth_mm, shape, features, terrace_m2?}}], unsuppor
 `create_from_template` (mutate; `template_id`, `name?`, `width_mm?`, `depth_mm?`, `target_wall_height_mm?`,
 `roof_pitch_deg?`, `roof_type?`, `profile_id?`, `terrace_depth_mm?`, `sauna_width_mm?`, `sauna_depth_mm?`,
 `wet_width_mm?`, `wash_width_mm?`, `bedroom_width_mm?`, `main_depth_mm?`, `wing_width_mm?`, `door_width_mm?`,
-`door_height_mm?`, `heater_type?`): korvaa rakennuksen kuten `create_building` (säilyttää id:n, valmistajan, `locked_fields`in ja
+`door_height_mm?`, `heater_type?`, `size?`, `own_entrance?`): korvaa rakennuksen kuten `create_building` (säilyttää id:n, valmistajan, `locked_fields`in ja
 `finish`in); mallille kuulumaton parametri → `VALIDATION_ERROR`; lukitut kohteet → `LOCKED_FIELD` ilman vahvistusta.
 
 **Moduulimitoitus (katos, varasto, konehalli).** Vieskan Elementin hallien ja katosten tapaan leveys ja syvyys
@@ -754,6 +767,71 @@ ei saa korotusta pulpettisäännöllä (R-10b), joten parsien tuenta jäisi virh
 
 **Ei tuettu: grillikota.** 6-/8-kulmainen kota vaatii vinoja seiniä, viistonurkkia ja aumakaton; moottori tukee vain
 akselinsuuntaisia seiniä, joten mallia ei ole (`list_templates.unsupported`).
+
+### Vertailumalleja vastaavat pohjamallit ja kokoluokat (2026-12-13)
+
+Omistajan pyynnöstä mallistoon lisättiin kuusi **omaa** parametrista pohjamallia, jotka vastaavat kokoluokaltaan ja
+tilaohjelmaltaan Tervaksen mallistoa (tervas.fi). Malleissa ei käytetä Tervaksen kuvia, piirustuksia, hintoja eikä
+tavaramerkkejä nimissä; hirret ovat VAARA-profiileja ja hinnat omia esimerkkihintoja (`pricing.json`). Lähde ja
+vertailumalli kirjataan kenttään `Template.reference` (näkyy `list_templates`- ja konfiguraattorin `templates[].reference`-
+kentässä), esim. "Vastaa kokoluokaltaan Tervas Teno -sarjaa (M 9,5 / L 15,0 / XL 19,1 / XXL 24,8 m², …), tervas.fi,
+haettu 2026-12-13".
+
+**Kokoluokat ovat parametri** `size` (`TemplateParam kind=choice`), ei erillisiä malleja. `SizeVariant` (`Template.variants`,
+`describe()` → `{id, width_mm, depth_mm, area_m2, reference_model, reference_area_m2, depth_source, status:
+"preliminary"}`): leveys johdetaan vertailualasta ja runkosyvyydestä `width = round(area · 10⁶ / depth / 100) · 100`
+(ulkomitat; vertailualan perusta – sisä- vai ulkomitta – on avoin, OQ-TPL-001). Runkosyvyys on lähteestä vain
+Teno-sarjalle, muille **oletus** (`depth_source` kertoo). Jos `width_mm`/`depth_mm` annetaan erikseen, ne voittavat
+kokoluokan mitat (vain annettu mitta).
+
+| id | Vastaa (kokoluokka) | Kokoluokat → ulkomitat (mm), vertailuala m² |
+|---|---|---|
+| `saunamokki-kylpytupa` | Tervas Teno | M 4300 × 2200 (9,5) · L 6800 × 2200 (15,0) · XL 8000 × 2400 (19,1) · XXL 9500 × 2600 (24,8); syvyys lähteestä |
+| `saunamokki-oma-sisaankaynti` | Tervas Naruska | M 6100 × 2600 (15,8) · L 7100 × 2800 (19,8) · XL 7600 × 3200 (24,2) · XXL 8900 × 3600 (32,2); syvyys oletus |
+| `saunamokki-monitoimi` | Tervas Nellim (ja Sevetti) | M 6000 × 2800 (16,8) · L 6500 × 3000 (19,6) · XL 7300 × 3400 (24,9) · XXL 7200 × 3400 (24,4); syvyys oletus |
+| `pihasauna-kuisti` | Tervas Havu / Naava | 2400 × 2400 (5,7), mitat johdettu |
+| `pihasauna-pukuhuone` | Tervas Lastu | 3900 × 2400 (9,3), mitat johdettu |
+| `aitta-makuuhuone` | Tervas Lokka | S 3500 × 2400 (8,3) · M 4400 × 3600 (15,8) · L 5200 × 3600 (18,7) · XL 6500 × 4400 (28,4) · XXL 6800 × 4400 (29,9); syvyys oletus |
+
+Tilat jaetaan lännestä itään täyden syvyyden viipaleiksi (väliseinät W5…); löylyhuone on itäpäädyssä: kiuas
+takanurkassa, laude itäseinällä ja **laudeikkuna** `O9` (1000 × 400) itäseinälle `place_window(bench_window=true)`-
+työkalulla. `own_entrance = yes` lisää saunaosalle oman ulko-oven. Katettu terassi/kuisti ei ole mallinnettavissa
+(katto ei jatku terassin yli) → terassi on kattamaton taso ja rajoitus mainitaan kuvauksessa (OQ-TPL-002). Smart-
+malleja ei tehty (valmistaja selvittämättä).
+
+### Saunan lauteet ja ikkunat (`logengine/sauna.py`, `ops.py`)
+
+**Laudemuodot** (`Fixture.params.shape`, luonnosgeometria, status simulated; mitat ja tasot tuotteesta tai säännöistä):
+
+| Muoto | Geometria | Osat (`parts[].id`) |
+|---|---|---|
+| `straight` | tasot takaseinästä eteen: taso k on vyöhyke [a₍ₖ₋₁₎, aₖ], aₖ = `depth_mm` + k · `lower_depth_mm` | `T1…Tn` |
+| `l_shape` | kuten suora + siipi sivuseinällä (`wing_side` left/right lauteen paikallisessa kehyksessä), siiven pituus `wing_length_mm` takaseinästä; tasot porrastuvat myös siivessä, osat eivät mene päällekkäin | `Tk`, `TkL`/`TkR` |
+| `u_shape` | siivet molemmilla sivuilla | `Tk`, `TkL`, `TkR` |
+| `stepped` | `tiers` sisältää askelman: istuintasoja `max(1, tiers − 1)` + askelma (`bench_step`, syvyys `step_depth_mm`, nousu tuotteen `step_rise_range_mm`-keskiarvo tai sääntö) | `Tk`, `S1` |
+
+L/U-muodon pohjaprojektio on monikulmio (`footprint`); suorakaiteet (`parts_rects`) käytetään törmäys- ja
+suojaetäisyystarkistuksissa (`BENCH_HEATER_CLASH`, `BENCH_HEATER_CLEARANCE`, `FIXTURE_OVERLAP`). Virheellinen muoto →
+warning `BENCH_SHAPE_INVALID` ja suora piirto (siipi < tasojen syvyys + 100 mm; U: pituus < 2 · syvyys + 300 mm);
+askelma liian matalalla → info `BENCH_STEP_SKIPPED`.
+
+**`set_sauna_bench`** (mutate): vain akselinsuuntainen suorakaidehuone (muuten `VALIDATION_ERROR`). Tuote oletuksena
+kirjaston `generic-<shape>` (jos on), muuten nykyinen. Korvaa huoneen nykyisen lauteen säilyttäen tunnisteen (tai luo
+uuden). Seinä: annettu, muuten nykyisen lauteen seinä, sitten järjestys e, w, n, s; L-siiven puoli: annettu, muuten
+left → right; siiven pituus pisin mahtuva 50 mm:n askelin. Tasot: annettu, muuten tuotteen oletuksesta alaspäin 1:een
+(oletus 2). Ehdot: laude huoneen sisällä 5 mm:n välyksellä, ei kiukaan pohjaprojektion + tuotteen suojaetäisyyksien
+alueella (vain tunnetut arvot). Mikään ei mahdu → `VALIDATION_ERROR`, jonka viesti kertoo syyt (esim. "laude seinällä e
+olisi kiukaan suojaetäisyyden sisällä"). Kiinteät tuotetiedot vain kirjastosta; muodot ovat luonnoksia.
+
+**`place_window`** (mutate): ikkuna vain ulkoseinälle; `room_id` rajaa seinän osuuden huoneen kohdalle (huoneen oltava
+seinän vieressä). Sijainti: keskeltä ±50 mm:n askelin (enintään 40 askelta suuntaansa), ensin tiukka kierros (ei
+`OPENING_NEAR_JOINT`), sitten väljä; muut aukkojen säännöt kuten `add_window`. `bench_window = true`: löylyhuone
+päätellään, oletuskoko 1000 × 400, alareuna = ylin laude + 200 mm (`prepare().fittings`), ja lauteen kohtaa
+yritetään ensin. Ei paikkaa → `VALIDATION_ERROR` (`details[0].type = "no_free_position"`). Ikkunan poisto =
+olemassa oleva `remove_opening`; ovia ja ulkoseiniä ei voi poistaa konfiguraattorissa (ks. docs/CONFIGURATOR.md).
+
+Testit: `engine/tests/test_geometry_sauna.py` (mallit ja kokoluokat, determinismi, muotojen geometria kaikissa
+kierroissa, validointi, työkalut, laudeikkuna, §17-testirakennuksen hash ennallaan).
 
 ## Tontti ja sijoittelu (schema 1.5, `geometry/site.py`)
 
@@ -847,7 +925,8 @@ atsimuutti Meeus *Astronomical Algorithms* luku 13; tarkkuus noin ±0,5°, ei ta
 - Ei karapuita, tappeja, tiivisteitä eikä sähkövarauksia omina osinaan (vain merkintä aukon katkaisussa).
 - Pintakäsittely: pinta-alat luonnoksia (ei nurkkaulkonemia, profiilimuotoja, sisäkattoa); käsittelykerrat ja katteen
   hukka simuloituja; katteen limitys/kiinnikkeet/listat eivät sisälly.
-- Pohjamallit: yksi kerros, akselinsuuntaiset seinät; grillikota ei tuettu; ovien kääntösuuntia ja kiukaan eteen jäävää
+- Pohjamallit: yksi kerros, akselinsuuntaiset seinät; grillikota ei tuettu; katettua terassia/kuistia ei mallinneta
+  (terassi on kattamaton taso, OQ-TPL-002); vertailumallien kokoluokat ovat johdettuja (OQ-TPL-001); ovien kääntösuuntia ja kiukaan eteen jäävää
   kulkutilaa ei tarkisteta.
 - Komponentit: kalusteet vain tason 0 kerroksessa; savupiipun läpivientiä katon rakenteeseen tai hormin vetoa ei
-  mallinneta; laude aina suorana porraslauteena; karmin paikka seinän syvyyssuunnassa (keskellä) on luonnos.
+  mallinneta; lauteet suora/L/U/porras (muut tyypit suorana), ei jakkaraa eikä vinoja/kaarevia lauteita; karmin paikka seinän syvyyssuunnassa (keskellä) on luonnos.

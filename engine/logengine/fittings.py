@@ -57,6 +57,11 @@ class ComponentRules:
     bench_top_height_mm: float = 1000.0
     bench_step_rise_mm: float = 400.0
     bench_platform_thickness_mm: float = 45.0   # vain 3D-esitykseen
+    # Lauteen muodot (L, U, porraslaude): luonnosoletukset (simuloitu, ei valmistajatietoa eikä mitoitusohje).
+    bench_wing_length_mm: float = 1500.0        # L/U-lauteen siiven pituus takaseinästä mitattuna, jos ei annettu
+    bench_footstep_depth_mm: float = 300.0      # porraslauteen askelman syvyys
+    bench_footstep_rise_mm: float = 300.0       # askelman nousu alimmasta tasosta, jos tuotteella ei ole tietoa
+    bench_window_sill_above_top_mm: float = 200.0   # laudeikkunan alareuna ylimmän lauteen yläpuolella (luonnos)
     room_tol_mm: float = 10.0                   # laude / kaluste huoneen sisällä tällä toleranssilla
     size_tol_mm: float = 1.0                    # aukon ja tuotteen mittaero ilman varoitusta
 
@@ -64,7 +69,10 @@ class ComponentRules:
 DEFAULT_RULES = ComponentRules()
 
 BENCH_PARAMS = ("length_mm", "depth_mm", "tiers", "top_bench_height_mm", "step_rise_mm", "lower_depth_mm",
-                "ceiling_height_mm")
+                "ceiling_height_mm", "shape", "wing_length_mm", "wing_side", "step_depth_mm")
+# Lauteen muodot (params.shape). Oletus tuotteen tyypistä (sauna_benches.json type), muuten suora.
+BENCH_SHAPES = ("straight", "l_shape", "u_shape", "stepped")
+BENCH_STR_PARAMS = {"shape": BENCH_SHAPES, "wing_side": ("left", "right")}
 FIXTURE_PARAMS: dict[FixtureKind, tuple[str, ...]] = {
     FixtureKind.chimney: ("height_mm",),
     FixtureKind.sauna_heater: ("ceiling_height_mm",),
@@ -444,6 +452,10 @@ class _Fx:
     rect: Rect
     res: FixtureResult
     room: Optional[Room]
+    rects: list[Rect] = field(default_factory=list)   # lauteen tasojen pohjaprojektiot (L/U-muoto); tyhjä = [rect]
+
+    def parts_rects(self) -> list[Rect]:
+        return self.rects or [self.rect]
 
 
 def _find_room(fp: "FloorPrep", fx: Fixture, issues: _Issues) -> Optional[Room]:
@@ -519,7 +531,9 @@ def _fixtures(spec: BuildingSpec, lib: Library, fp: "FloorPrep", roof: Optional[
             continue
         rect, res = built
         res.room_id = room.id if room else None
-        placed.append(_Fx(fx, item, rect, res, room))
+        rects = [(pt.box.min.x, pt.box.min.y, pt.box.max.x, pt.box.max.y) for pt in res.parts] \
+            if fx.kind == FixtureKind.sauna_bench and res.params_used.get("shape", "straight") != "straight" else []
+        placed.append(_Fx(fx, item, rect, res, room, rects))
 
     # savupiippu kiukaan päällä (keskipiste puukiukaan pohjaprojektion sisällä): piippu alkaa kiukaan yläpinnasta
     stacked: set[tuple[str, str]] = set()
@@ -566,7 +580,7 @@ def _fixtures(spec: BuildingSpec, lib: Library, fp: "FloorPrep", roof: Optional[
                 continue
             if (a.fx.id, b.fx.id) in stacked or (b.fx.id, a.fx.id) in stacked:
                 continue
-            if _overlap(a.rect, b.rect) > EPS:
+            if any(_overlap(ra, rb) > EPS for ra in a.parts_rects() for rb in b.parts_rects()):
                 issues.add("FIXTURE_OVERLAP", Severity.warning,
                            f"Kalusteet {a.fx.id} ja {b.fx.id} ovat päällekkäin.", b.fx.id)
     return [p.res for p in placed]
@@ -692,27 +706,129 @@ def _build_fixture(fx: Fixture, item: Optional[ComponentBase], fp: "FloorPrep", 
                    "Alimmat tasot jätetään pois.", fx.id)
         tiers = max(1, min(tiers, int((H - rules.bench_platform_thickness_mm) // rise) + 1)) if rise > 0 else 1
         used["tiers"] = float(tiers)
-    total_d = D + (tiers - 1) * Dl
-    back = total_d / 2
+    shape = _bench_shape(fx, b, issues)
+    notes = []
+    # tasojen ulkoreunat takaseinästä: a_k = D + k · Dl (a_-1 = 0). Taso k = rengas [a_(k-1), a_k] takaseinästä ja
+    # L/U-muodossa myös siiven sivuseinästä → tasot eivät mene päällekkäin (kulmassa porrastus jatkuu).
+    # porraslaude: tasojen määrä sisältää askelman (kirjaston generic-stepped: tiers 3 = ylä- ja alalaude + askelma)
+    seats = max(1, tiers - 1) if shape == "stepped" else tiers
+    sd = pick("step_depth_mm", None, rules.bench_footstep_depth_mm) if shape == "stepped" else 0.0
+    a = [D + k * Dl for k in range(seats)]
+    T = a[-1]
+    wings: tuple[str, ...] = ()
+    WL = 0.0
+    if shape in ("l_shape", "u_shape"):
+        side = _sparam(fx, "wing_side", issues) or "left"
+        wings = ("left", "right") if shape == "u_shape" else (side,)
+        WL = pick("wing_length_mm", None, rules.bench_wing_length_mm)
+        if shape == "l_shape":
+            used["wing_side"] = side
+        if WL < T + 100 - EPS:
+            issues.add("BENCH_SHAPE_INVALID", Severity.warning,
+                       f"Lauteen {fx.id} siiven pituus {fmt_mm(WL)} mm on liian lyhyt tasojen syvyyteen {fmt_mm(T)} mm "
+                       "nähden; laude piirretään suorana.", fx.id)
+            wings, WL = (), 0.0
+        if shape == "u_shape" and L < 2 * T + 300 - EPS:
+            issues.add("BENCH_SHAPE_INVALID", Severity.warning,
+                       f"U-lauteen {fx.id} pituus {fmt_mm(L)} mm ei riitä kahdelle siivelle (syvyys {fmt_mm(T)} mm); "
+                       "laude piirretään suorana.", fx.id)
+            wings, WL = (), 0.0
+    if shape in ("l_shape", "u_shape") and not wings:
+        shape = "straight"
+    used["shape"] = shape
+    back = (T + sd) / 2 if shape == "stepped" else T / 2     # keskipiste = pohjaprojektion keskipiste (L/U: päälaude)
     parts: list[FixturePart] = []
-    for k in range(tiers):
-        y1 = back if k == 0 else back - D - (k - 1) * Dl
-        y0 = back - D - k * Dl
+    for k in range(seats):
+        ap, ak = (a[k - 1] if k else 0.0), a[k]
         zt = H - k * rise
-        r = _local_rect_to_world(cx, cy, deg, -L / 2, y0, L / 2, y1)
+        x0 = -L / 2 + (ap if "left" in wings else 0.0)
+        x1 = L / 2 - (ap if "right" in wings else 0.0)
+        r = _local_rect_to_world(cx, cy, deg, x0, back - ak, x1, back - ap)
         parts.append(FixturePart(id=f"{fx.id}-T{k + 1}", kind="bench_tier", tier=k + 1,
                                  box=_box(r, zt - rules.bench_platform_thickness_mm, zt)))
-    rect = _local_rect_to_world(cx, cy, deg, -L / 2, -back, L / 2, back)
-    notes = []
+        for w in wings:
+            if WL <= ak + EPS:
+                continue
+            lx0, lx1 = (-L / 2 + ap, -L / 2 + ak) if w == "left" else (L / 2 - ak, L / 2 - ap)
+            r = _local_rect_to_world(cx, cy, deg, lx0, back - WL, lx1, back - ak)
+            parts.append(FixturePart(id=f"{fx.id}-T{k + 1}{'L' if w == 'left' else 'R'}", kind="bench_tier",
+                                     tier=k + 1, box=_box(r, zt - rules.bench_platform_thickness_mm, zt)))
+    front = T
+    if shape == "stepped":
+        srise = rules.bench_footstep_rise_mm
+        rng = getattr(b, "step_rise_range_mm", None) if b is not None else None
+        if rng and len(rng) == 2:
+            srise = (float(rng[0]) + float(rng[1])) / 2.0
+        used["footstep_rise_mm"] = r1(srise)
+        zs = H - (seats - 1) * rise - srise
+        if zs <= rules.bench_platform_thickness_mm + EPS:
+            issues.add("BENCH_STEP_SKIPPED", Severity.info,
+                       f"Lauteen {fx.id} askelma jätetään pois: alin taso on liian matalalla ({fmt_mm(H - (seats - 1) * rise)} "
+                       "mm).", fx.id)
+        else:
+            r = _local_rect_to_world(cx, cy, deg, -L / 2, back - T - sd, L / 2, back - T)
+            parts.append(FixturePart(id=f"{fx.id}-S1", kind="bench_step", box=_box(
+                r, zs - rules.bench_platform_thickness_mm, zs)))
+            front = T + sd
+    if wings:
+        used["wing_length_mm"] = r1(WL)
+        loc = _bench_outline(L, back, T, WL, wings)
+        foot = [Point2(x=r1(cx + _rot(x, y, deg)[0]), y=r1(cy + _rot(x, y, deg)[1])) for x, y in loc]
+        xs, ys = [q.x for q in foot], [q.y for q in foot]
+        rect = (min(xs), min(ys), max(xs), max(ys))
+    else:
+        rect = _local_rect_to_world(cx, cy, deg, -L / 2, back - front, L / 2, back)
+        foot = _rect_poly(rect)
     if defaults:
         notes.append("Luonnosoletuksia käytetty: " + ", ".join(defaults) + " (simuloitu, ei valmistajatieto).")
-    if b is not None and (b.type or "straight") not in ("straight", "stepped"):
+    if shape != "straight":
+        notes.append(f"Laudemuoto {shape}: luonnosgeometria (tasot portaittain, kulmat ja siivet simuloituja).")
+    if b is not None and (b.type or "straight") not in BENCH_SHAPES:
         issues.add("BENCH_SHAPE_SIMPLIFIED", Severity.info,
                    f"Laudemalli {b.id} on tyyppiä {b.type}; luonnosgeometria piirretään suorana porraslauteena.",
                    fx.id)
-    res = FixtureResult(**base, footprint=_rect_poly(rect), bbox=_box(rect, 0, H), height_mm=r1(H), parts=parts,
+    res = FixtureResult(**base, footprint=foot, bbox=_box(rect, 0, H), height_mm=r1(H), parts=parts,
                         params_used=used, status=DataStatus.simulated, notes=notes)
     return rect, res
+
+
+def _sparam(fx: Fixture, key: str, issues: _Issues) -> Optional[str]:
+    if key not in fx.params:
+        return None
+    v = fx.params[key]
+    allowed = BENCH_STR_PARAMS.get(key, ())
+    if isinstance(v, str) and v in allowed:
+        return v
+    issues.add("FIXTURE_PARAM_INVALID", Severity.warning,
+               f"Kalusteen {fx.id} parametri {key} = {v!r} ei ole sallittu ({', '.join(allowed)}); parametri ohitetaan.",
+               fx.id)
+    return None
+
+
+def _bench_shape(fx: Fixture, b: Optional[SaunaBenchProduct], issues: _Issues) -> str:
+    """Lauteen muoto: params.shape, muuten tuotteen tyyppi (straight/l_shape/u_shape/stepped), muuten suora."""
+    v = _sparam(fx, "shape", issues)
+    if v is not None:
+        return v
+    t = (b.type if b is not None else None) or "straight"
+    return t if t in BENCH_SHAPES else "straight"
+
+
+def _bench_outline(L: float, back: float, T: float, WL: float, wings: tuple[str, ...]) -> list[tuple[float, float]]:
+    """L/U-lauteen ulkoreuna paikallisessa kehyksessä vastapäivään (takareuna +y, siivet eteen −y)."""
+    yb, yt, yw = back - T, back, back - WL
+    xl, xr = -L / 2, L / 2
+    pts: list[tuple[float, float]] = []
+    if "left" in wings:
+        pts += [(xl, yw), (xl + T, yw), (xl + T, yb)]
+    else:
+        pts += [(xl, yb)]
+    if "right" in wings:
+        pts += [(xr - T, yb), (xr - T, yw), (xr, yw)]
+    else:
+        pts += [(xr, yb)]
+    pts += [(xr, yt), (xl, yt)]
+    return pts
 
 
 def _slope_m_to_ridge(roof: Optional[RoofResult], x: float, y: float) -> float:
@@ -853,19 +969,19 @@ def _check_chimney(p: _Fx, gaps: dict, issues: _Issues) -> None:
 def _check_bench(p: _Fx, inner: Optional[list[tuple[float, float]]], placed: list[_Fx], rules: ComponentRules,
                  issues: _Issues) -> None:
     fx = p.fx
-    poly = [(p.rect[0], p.rect[1]), (p.rect[2], p.rect[1]), (p.rect[2], p.rect[3]), (p.rect[0], p.rect[3])]
+    polys = [[(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])] for r in p.parts_rects()]
     if p.room is not None and len(p.room.polygon) >= 3:
         rp = [(q.x, q.y) for q in p.room.polygon]
-        if not polygon_within(poly, rp, rules.room_tol_mm):
+        if not all(polygon_within(poly, rp, rules.room_tol_mm) for poly in polys):
             issues.add("BENCH_OUTSIDE_ROOM", Severity.warning,
                        f"Laude {fx.id} ei mahdu huoneeseen {p.room.id}.", fx.id)
-    elif inner is not None and not polygon_within(poly, inner, rules.room_tol_mm):
+    elif inner is not None and not all(polygon_within(poly, inner, rules.room_tol_mm) for poly in polys):
         issues.add("BENCH_OUTSIDE_ROOM", Severity.warning,
                    f"Laude {fx.id} ulottuu rakennuksen sisäpinnan ulkopuolelle.", fx.id)
     for h in placed:
         if h.fx.kind != FixtureKind.sauna_heater:
             continue
-        if _overlap(p.rect, h.rect) > EPS:
+        if any(_overlap(r, h.rect) > EPS for r in p.parts_rects()):
             issues.add("BENCH_HEATER_CLASH", Severity.warning,
                        f"Laude {fx.id} on päällekkäin kiukaan {h.fx.id} kanssa.", fx.id)
             continue
@@ -877,7 +993,7 @@ def _check_bench(p: _Fx, inner: Optional[list[tuple[float, float]]], placed: lis
                         ("left", it.clearance_side_mm), ("right", it.clearance_side_mm)):
             if v is not None:
                 exp[_world_dir(side, deg)] = float(v)
-        if exp and _overlap(p.rect, _expand(h.rect, exp)) > EPS:
+        if exp and any(_overlap(r, _expand(h.rect, exp)) > EPS for r in p.parts_rects()):
             issues.add("BENCH_HEATER_CLEARANCE", Severity.warning,
                        f"Laude {fx.id} on kiukaan {h.fx.id} suojaetäisyyden sisällä (tuotteen {it.id} "
                        "suojaetäisyydet palaviin materiaaleihin).", fx.id)

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { useProduct } from "@/lib/componentData";
 import { clearanceZone, localSize } from "@/lib/components";
-import { snap10, updateFixture } from "@/lib/tools";
+import { benchPartFill, snap10, updateFixture } from "@/lib/tools";
 import type { FixtureResult } from "@/types";
 
 const pts = (poly: { x: number; y: number }[]) => poly.map((p) => `${p.x},${-p.y}`).join(" ");
@@ -37,7 +37,7 @@ export default function FixturePlan2D({ f, font, toWorld, canEdit, drawing }: {
   const front = { x: Math.round(Math.sin(th)), y: -Math.round(Math.cos(th)) };
   const r = f.round ? Math.max(...f.footprint.map((p) => Math.hypot(p.x - f.center.x, p.y - f.center.y))) : 0;
   const fill = f.kind === "sauna_heater" ? "#4b5563" : f.kind === "chimney" ? "#9ca3af" : "#d8a864";
-  const tiers = f.parts.filter((p) => p.kind === "bench_tier");
+  const tiers = f.parts.filter((p) => p.kind === "bench_tier" || p.kind === "bench_step");
 
   return (
     <g data-fixture={f.fixture_id} data-kind={f.kind} style={{ touchAction: "none" }}>
@@ -66,9 +66,9 @@ export default function FixturePlan2D({ f, font, toWorld, canEdit, drawing }: {
         {f.round
           ? <circle cx={c.x} cy={-c.y} r={r} fill={fill} fillOpacity={0.9} stroke={sel ? "#d97706" : "#111827"} strokeWidth={sel ? font * 0.25 : font * 0.12} />
           : <polygon points={pts(foot)} fill={fill} fillOpacity={0.85} stroke={sel ? "#d97706" : "#111827"} strokeWidth={sel ? font * 0.25 : font * 0.12} />}
-        {f.kind === "sauna_bench" && tiers.map((p, i) => (
+        {f.kind === "sauna_bench" && tiers.map((p) => (
           <rect key={p.id} x={p.box.min.x + dx} y={-(p.box.max.y + dy)} width={p.box.max.x - p.box.min.x} height={p.box.max.y - p.box.min.y}
-            fill={i % 2 ? "#e6bf88" : "#c99655"} stroke="#6b4a1f" strokeWidth={font * 0.08} pointerEvents="none" />
+            fill={benchPartFill(p.id, p.kind)} stroke="#6b4a1f" strokeWidth={font * 0.08} pointerEvents="none" />
         ))}
         {f.kind !== "chimney" && <line x1={c.x} y1={-c.y} x2={c.x + front.x * font * 1.6} y2={-(c.y + front.y * font * 1.6)} stroke="#fbbf24" strokeWidth={font * 0.2} pointerEvents="none" markerEnd="" />}
         <text x={c.x} y={-c.y + font * 0.3} fontSize={font * 0.9} textAnchor="middle" fill="#fff" stroke="#111827" strokeWidth={font * 0.03} pointerEvents="none">{f.fixture_id}</text>

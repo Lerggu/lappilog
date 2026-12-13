@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { useProduct } from "@/lib/componentData";
 import { keyDims, localSize, type ComponentItem } from "@/lib/components";
-import { removeFixture, rotate90, setOpeningProduct, setOpeningTrim, updateFixture, type FixtureKind, type ToolCall } from "@/lib/tools";
+import { BENCH_SHAPE_IDS, removeFixture, rotate90, setOpeningProduct, setOpeningTrim, setSaunaBench, updateFixture, type BenchShape, type FixtureKind, type ToolCall } from "@/lib/tools";
 import { fmtMm, polygonCentroid } from "@/lib/geometry";
 import { issueHint, issueTitle } from "@/lib/issues";
 import type { Fixture, Opening } from "@/types";
@@ -110,6 +110,28 @@ export function FixtureEditor({ id }: { id: string }) {
       {product && <div className="text-[11px] text-slate-500">{keyDims(product)}</div>}
       <NumField label={tr("fixt.keskipiste_x_mm")} value={Math.round(fx.x_mm)} step={10} disabled={!canEdit || busy} testId="fx-x" onCommit={(v) => call(updateFixture(fx.id, { x_mm: v }))} />
       <NumField label={tr("fixt.keskipiste_y_mm")} value={Math.round(fx.y_mm)} step={10} disabled={!canEdit || busy} testId="fx-y" onCommit={(v) => call(updateFixture(fx.id, { y_mm: v }))} />
+      {fx.kind === "sauna_bench" && (res?.room_id ?? fx.room_id) && (
+        <div className="flex flex-wrap items-end gap-2" data-testid="fx-bench-shape-row">
+          <label className="text-xs">{tr("fixt.bench_shape")}
+            <select className="ml-1 border rounded px-1 py-0.5" data-testid="fx-bench-shape" disabled={!canEdit || busy}
+              value={String(res?.params_used?.shape ?? fx.params?.shape ?? "straight")}
+              onChange={(e) => call(setSaunaBench(String(res?.room_id ?? fx.room_id), e.target.value as BenchShape, { tiers: Number(res?.params_used?.tiers ?? fx.params?.tiers) || null }))}>
+              {BENCH_SHAPE_IDS.map((s) => <option key={s} value={s}>{tr(`cfg.bench.${s}`)}</option>)}
+            </select>
+          </label>
+          <label className="text-xs">{tr("fixt.bench_tiers")}
+            <select className="ml-1 border rounded px-1 py-0.5" data-testid="fx-bench-tiers" disabled={!canEdit || busy}
+              value={String(res?.params_used?.tiers ?? fx.params?.tiers ?? "")}
+              onChange={(e) => call(setSaunaBench(String(res?.room_id ?? fx.room_id), (String(res?.params_used?.shape ?? fx.params?.shape ?? "straight") as BenchShape), { tiers: Number(e.target.value) }))}>
+              {[1, 2, 3].map((n) => <option key={n} value={String(n)}>{n}</option>)}
+            </select>
+          </label>
+          {(res?.params_used?.shape === "l_shape" || fx.params?.shape === "l_shape") && (
+            <button disabled={!canEdit || busy} data-testid="fx-bench-wing" className="border rounded px-2 py-0.5 text-xs disabled:opacity-40"
+              onClick={() => call(setSaunaBench(String(res?.room_id ?? fx.room_id), "l_shape", { tiers: Number(res?.params_used?.tiers ?? fx.params?.tiers) || null, wing_side: (res?.params_used?.wing_side ?? fx.params?.wing_side) === "right" ? "left" : "right" }))}>{tr("fixt.bench_wing_flip")}</button>
+          )}
+        </div>
+      )}
       {fx.kind === "sauna_bench" && benchParams().map(([k, l]) => (
         <NumField key={k} label={l} value={Number(fx.params?.[k] ?? res?.params_used?.[k] ?? 0)} disabled={!canEdit || busy} onCommit={(v) => call(updateFixture(fx.id, { params: { [k]: v } }))} />
       ))}

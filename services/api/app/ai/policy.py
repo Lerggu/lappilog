@@ -18,6 +18,8 @@ DESIGN_TOOLS = frozenset({
     # Komponentit ja pinnoitteet (docs/COMPONENTS.md): tuotteet valitaan vain list_components-haun tuloksista.
     "set_opening_product", "set_opening_trim", "add_fixture", "update_fixture", "remove_fixture",
     "set_wall_finish", "set_roof_material",
+    # Saunan muokkaus (2026-12-13): lauteiden muoto ja ikkunan automaattinen sijoitus (myös laudeikkuna).
+    "set_sauna_bench", "place_window",
     # Pohjamalli korvaa koko suunnitelman: AI saa kutsua sitä vain tyhjään suunnitelmaan (ks. APPROVAL_ARGS).
     "create_from_template",
     # Kantavat rakenteet (schema 1.4, docs/GEOMETRY_ENGINE.md "Kantavat rakenteet"): luonnos, ei rakennelaskentaa.

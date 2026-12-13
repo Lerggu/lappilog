@@ -405,9 +405,11 @@ def test_bench_tiers_invalid_and_shape_simplified():
     s = with_fixtures(bench(product_ref="TEST-BENCH-L", params={"length_mm": 1500, "top_bench_height_mm": 500,
                                                                 "tiers": 4}))
     c = ncodes(s)
-    assert "BENCH_TIERS_INVALID" in c and "BENCH_SHAPE_SIMPLIFIED" in c
+    # L-laude piirretään L-muotoisena (2026-12-13, laudemuodot); yksinkertaistus koskee vain muita tyyppejä
+    assert "BENCH_TIERS_INVALID" in c and "BENCH_SHAPE_SIMPLIFIED" not in c
     b = generate_model(s, LIB).fixtures[0]
     assert len(b.parts) >= 1 and min(p.box.min.z for p in b.parts) > 0
+    assert b.params_used["shape"] == "l_shape" and len(b.footprint) == 6
 
 
 def test_fixture_param_invalid_and_unknown():
