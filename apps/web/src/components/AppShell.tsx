@@ -2,6 +2,7 @@
 import { t } from "@/i18n";
 import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
+import { demoLogin, setToken } from "@/lib/api";
 import { MOCK_EDIT_MESSAGE } from "@/lib/mock";
 import type { ViewTab } from "@/types";
 import Header from "./Header";
@@ -13,6 +14,17 @@ function LoginDialog() {
   const { login, error } = useStore();
   const [email, setEmail] = useState("demo@lappilog.local");
   const [pw, setPw] = useState("");
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    demoLogin().then((tok) => {
+      if (!alive) return;
+      if (tok) { setToken(tok); useStore.setState({ needsLogin: false, ready: false, error: null }); void useStore.getState().init(); }
+      else setAuto(false);
+    });
+    return () => { alive = false; };
+  }, []);
+  if (auto) return null;
   return (
     <div className="fixed inset-0 bg-black/40 grid place-items-center z-50">
       <form className="bg-white rounded p-4 w-80 space-y-2" onSubmit={(e) => { e.preventDefault(); void login(email, pw); }}>

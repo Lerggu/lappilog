@@ -125,6 +125,9 @@ var apiEnv = concat([
   { name: 'BOOTSTRAP_ENABLED', value: 'true' }
   { name: 'BOOTSTRAP_OWNER_EMAIL', value: 'omistaja@lappilog.local' }
   { name: 'BOOTSTRAP_OWNER_PASSWORD', secretRef: 'owner-password' }
+  // Omistajan päätös 2026-12-13: staging ilman salasanaa (automaattinen kirjautuminen omistajana). API kieltää tämän tuotannossa.
+  { name: 'DEMO_AUTOLOGIN', value: 'true' }
+  { name: 'DEMO_AUTOLOGIN_EMAIL', value: 'omistaja@lappilog.local' }
 ], concat(usesClaude ? [
   { name: 'ANTHROPIC_API_KEY', secretRef: 'anthropic-api-key' }
 ] : [], !empty(anthropicModel) ? [

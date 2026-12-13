@@ -112,6 +112,10 @@ export interface View3DExtras {
   bounds?: { minX: number; minY: number; maxX: number; maxY: number } | null;
   /** Säästötila: piirto vain muutoksista (frameloop demand) ja rajattu pikselitiheys; sopii kuluttajasivulle ja puhelimille. */
   lowPower?: boolean;
+  /** Katon esitys: paikallaan, nostettu ylös ja sivuun (sisään näkee, katto näkyy yhä) tai pois. Oletus: storen showRoof. */
+  roofMode?: "on" | "aside" | "off";
+  /** Leikkausnäkymä: hirret, joiden alapinta on tämän korkeuden (mm) yläpuolella, ja katto piilotetaan; aukot piiloon. */
+  cutZ?: number | null;
 }
 
 function CameraRig({ preset, nonce, target, dist }: { preset: ViewPreset; nonce: number; target: [number, number, number]; dist: number }) {
@@ -131,7 +135,7 @@ function CameraRig({ preset, nonce, target, dist }: { preset: ViewPreset; nonce:
 /** Ihmishahmo (1,75 m) mittakaavaksi: kapseli + pää, ei henkilötietoa. */
 function HumanScale({ at }: { at: [number, number, number] }) {
   return (
-    <group position={at} data-human-scale="1">
+    <group position={at} userData={{ humanScale: true }}>
       <mesh position={[0, 0.8, 0]}><capsuleGeometry args={[0.2, 1.1, 4, 12]} /><meshStandardMaterial color="#475569" /></mesh>
       <mesh position={[0, 1.6, 0]}><sphereGeometry args={[0.13, 16, 12]} /><meshStandardMaterial color="#cbd5e1" /></mesh>
     </group>
@@ -157,7 +161,7 @@ function DimLines({ b, dims }: { b: NonNullable<View3DExtras["bounds"]>; dims: N
   );
 }
 
-export default function View3D({ exploded = false, view, human = false, dims = null, bounds = null, lowPower = false }: { exploded?: boolean } & View3DExtras) {
+export default function View3D({ exploded = false, view, human = false, dims = null, bounds = null, lowPower = false, roofMode, cutZ = null }: { exploded?: boolean } & View3DExtras) {
   const { model, spec, library, selection, colorMode, explode, select, showRoof } = useStore();
   const wallIds = useMemo(() => (model ? modelWallIds(model) : []), [model]);
   const center = useMemo(() => {
@@ -185,6 +189,11 @@ export default function View3D({ exploded = false, view, human = false, dims = n
   const ext = allWalls(spec).flatMap((w) => [w.start, w.end]);
   const camD = Math.max(10, (Math.max(...ext.map((p) => p.x)) - Math.min(...ext.map((p) => p.x)) + Math.max(...ext.map((p) => p.y)) - Math.min(...ext.map((p) => p.y))) * S * 0.75);
   const tx = center[0] * S, tz = -center[1] * S;
+  const roofState = cutZ != null ? "off" : roofMode ?? (showRoof ? "on" : "off");
+  const spanX = (Math.max(...ext.map((p) => p.x)) - Math.min(...ext.map((p) => p.x))) * S;
+  // "aside": katto nostetaan 2,5 m ja siirretään rakennuksen leveyden + 1,5 m verran sivulle (metreinä, kolmen akselin ryhmäsiirto)
+  const roofOffset: [number, number, number] = roofState === "aside" ? [spanX + 1.5, 2.5, 0] : [0, 0, 0];
+  const logs = cutZ != null ? model.logs.filter((l) => l.origin.z < cutZ) : model.logs;
   return (
     <Canvas shadows frameloop={lowPower ? "demand" : "always"} dpr={lowPower ? [1, 1.5] : undefined} camera={{ position: [tx + camD * 0.6, camD * 0.5, tz + camD * 0.9], fov: 45, near: 0.1, far: 300 }}
       onPointerMissed={() => select(null)} style={{ touchAction: "none" }}>
@@ -197,19 +206,19 @@ export default function View3D({ exploded = false, view, human = false, dims = n
       </mesh>
       <Grid position={[tx, 0, tz]} args={[40, 40]} cellSize={1} sectionSize={5} fadeDistance={40} cellColor="#7d8f6b" sectionColor="#5d6f4b" />
       <group>
-        {model.logs.map((l) => (
+        {logs.map((l) => (
           <LogMesh key={l.id} log={l} width={widthByWall.get(l.wall_id) ?? profileWidth(library, l.profile_id)}
             color={stainFor(l.wall_id) ? stainBlend(woodBase(l.course), stainFor(l.wall_id)) : logColor(l, colorMode, wallIds)} selected={selection?.kind === "log" && selection.id === l.id}
             lift={exploded ? l.course * explode : 0} onSelect={() => select({ kind: "log", id: l.id })} />
         ))}
       </group>
-      {showRoof && model.roof && (
-        <group>
+      {roofState !== "off" && model.roof && (
+        <group position={roofOffset}>
           {model.roof.planes.map((p) => <RoofPlaneMesh key={p.id} plane={p} lift={liftRoof} color={roofHex ?? "#b45309"} opacity={roofChosen ? 0.92 : 0.38} />)}
           <RoofLines lines={model.roof.lines} lift={liftRoof} />
         </group>
       )}
-      <FixturesAndOpenings3D model={model} selection={selection} select={select} />
+      <FixturesAndOpenings3D model={model} selection={selection} select={select} hideOpenings={cutZ != null} />
       {spec.terraces.map((tr) => (
         <TerraceSlab key={tr.id} terrace={tr} selected={selection?.kind === "terrace" && selection.id === tr.id}
           onSelect={() => select({ kind: "terrace", id: tr.id })} />

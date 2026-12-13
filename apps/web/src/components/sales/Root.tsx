@@ -1,8 +1,8 @@
 "use client";
 import { regionName, setCountry, t } from "@/i18n";
 import { LanguageSwitcher } from "@/i18n/react";
-import { useCallback, useEffect, useState } from "react";
-import { ApiError, FORCE_MOCK, realBackend, setToken, getToken } from "@/lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, FORCE_MOCK, demoLogin, realBackend, setToken, getToken } from "@/lib/api";
 import { getOrg } from "@/lib/sales";
 import { KIND_FI, ROLE_FI, SECTIONS, surfaceFor, type SectionKey } from "@/lib/salesLogic";
 import { useStore } from "@/lib/store";
@@ -29,6 +29,15 @@ export function LoginForm({ onDone }: { onDone: () => void }) {
   const [pw, setPw] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [auto, setAuto] = useState(true);
+  const done = useRef(onDone);
+  useEffect(() => { done.current = onDone; }, [onDone]);
+  useEffect(() => {
+    let alive = true;
+    demoLogin().then((tok) => { if (!alive) return; if (tok) { setToken(tok); done.current(); } else setAuto(false); });
+    return () => { alive = false; };
+  }, []);
+  if (auto) return <div className="fixed inset-0 bg-slate-100 grid place-items-center z-50 text-sm text-slate-500" data-testid="demo-login-wait">{t("login.auto")}</div>;
   return (
     <div className="fixed inset-0 bg-slate-100 grid place-items-center z-50">
       <form className="bg-white rounded border p-4 w-80 space-y-2" onSubmit={(e) => {

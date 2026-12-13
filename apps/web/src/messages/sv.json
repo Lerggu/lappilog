@@ -1816,6 +1816,9 @@
   "cfg.partial_note": "Vissa artiklar offereras",
   "cfg.print_title": "Utkast till timmerbyggnad",
   "cfg.print_note": "Detta är ett utkast och en prisuppskattning, inte en offert eller beställning.",
-  "cfg.link_copy_failed": "Det gick inte att kopiera länken."
+  "cfg.link_copy_failed": "Det gick inte att kopiera länken.",
+  "login.auto": "Loggar in…",
+  "cfg.toggle_roof_aside": "Lyft taket åt sidan",
+  "cfg.toggle_cut": "Genomskärning: se in"
  }
 }

@@ -120,7 +120,10 @@ def branding_lookup(request: Request, response: Response, domain: Optional[str] 
         if domain is not None:
             org, br = isvc.published_by_domain(db, iv.check_domain(domain))
         else:
-            org, br = isvc.published_by_slug(db, iv.check_slug(slug))
+            s_ = slug.strip().lower()
+            if not iv.SLUG_RE.match(s_):   # vain muoto: varattu tunnus (esim. bootstrap-org 'lappilog') voi olla jo asetettu
+                raise ValueError(s_)
+            org, br = isvc.published_by_slug(db, s_)
     except ValueError:
         raise not_found("Organisaatiota") from None
     return _branding_response(db, org, br, response)

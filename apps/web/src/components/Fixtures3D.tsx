@@ -83,13 +83,13 @@ function OpeningMesh({ d, selected, onSelect }: { d: OpeningDetailResult; select
   );
 }
 
-export default function FixturesAndOpenings3D({ model, selection, select }: { model: GeneratedModel; selection: Selection; select: (s: Selection) => void }) {
+export default function FixturesAndOpenings3D({ model, selection, select, hideOpenings = false }: { model: GeneratedModel; selection: Selection; select: (s: Selection) => void; hideOpenings?: boolean }) {
   return (
     <group>
       {(model.fixtures ?? []).map((f) => (
         <FixtureMesh key={f.fixture_id} f={f} selected={selection?.kind === "fixture" && selection.id === f.fixture_id} onSelect={() => select({ kind: "fixture", id: f.fixture_id })} />
       ))}
-      {(model.opening_details ?? []).map((d) => (
+      {!hideOpenings && (model.opening_details ?? []).map((d) => (
         <OpeningMesh key={d.opening_id} d={d} selected={selection?.kind === "opening" && selection.id === d.opening_id} onSelect={() => select({ kind: "opening", id: d.opening_id })} />
       ))}
     </group>

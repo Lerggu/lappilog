@@ -8,7 +8,10 @@ from pydantic import Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
+from sqlalchemy import select
+
 from ..auth import Ctx, authenticate, create_token, get_ctx
+from ..db.models import Membership, Organization, User
 from ..db import get_db
 from ..db.models import AuditLog
 from ..errors import ApiError
@@ -84,6 +87,38 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     login_limiter.succeeded(email)
     ctx = Ctx(user=user, org=org, role=role)
     audit(db, ctx, "auth.login", "user", str(user.id), {"ip": ip})
+    db.commit()
+    lang = resolve_language(user_lang=user.language, accept_language=request.headers.get("accept-language"),
+                            org_lang=org.language)
+    return {"token": create_token(user.id, org.id), "token_type": "bearer", **_me(user, org, role, lang)}
+
+
+@router.get("/demo")
+def demo_info():
+    """Kertoo käyttöliittymälle, onko salasanaton demokirjautuminen päällä (vain staging)."""
+    st = get_settings()
+    return {"enabled": bool(st.DEMO_AUTOLOGIN and st.APP_ENV != "production" and st.DEMO_AUTOLOGIN_EMAIL)}
+
+
+@router.post("/demo-login")
+def demo_login(request: Request, db: Session = Depends(get_db)):
+    """Staging-demo ilman salasanaa (omistajan päätös 2026-12-13). Tuotannossa aina 404 (config-validaattori estää myös
+    asetuksen). Kirjaa demo-käyttäjän (DEMO_AUTOLOGIN_EMAIL) sisään; kirjaus audit-lokiin."""
+    st = get_settings()
+    email = st.DEMO_AUTOLOGIN_EMAIL.strip().lower()
+    if not st.DEMO_AUTOLOGIN or st.APP_ENV == "production" or not email:
+        raise ApiError(404, "NOT_FOUND", "Ei löydy.")
+    ip = _client_ip(request)
+    login_limiter.check("demo:" + email, ip)
+    user = db.scalar(select(User).where(User.email == email))
+    row = None if user is None or not user.is_active else db.execute(
+        select(Membership, Organization).join(Organization, Organization.id == Membership.organization_id)
+        .where(Membership.user_id == user.id).order_by(Membership.created_at, Membership.id)).first()
+    if row is None:
+        raise ApiError(404, "NOT_FOUND", "Ei löydy.")
+    org, role = row[1], row[0].role
+    ctx = Ctx(user=user, org=org, role=role)
+    audit(db, ctx, "auth.demo_login", "user", str(user.id), {"ip": ip})
     db.commit()
     lang = resolve_language(user_lang=user.language, accept_language=request.headers.get("accept-language"),
                             org_lang=org.language)

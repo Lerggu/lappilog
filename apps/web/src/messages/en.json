@@ -1816,6 +1816,9 @@
   "cfg.partial_note": "Some items on quotation",
   "cfg.print_title": "Log building design",
   "cfg.print_note": "This is a draft and price estimate, not a quotation or an order.",
-  "cfg.link_copy_failed": "Could not copy the link."
+  "cfg.link_copy_failed": "Could not copy the link.",
+  "login.auto": "Signing in…",
+  "cfg.toggle_roof_aside": "Lift roof aside",
+  "cfg.toggle_cut": "Cutaway: see inside"
  }
 }

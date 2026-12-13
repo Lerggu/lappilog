@@ -1816,6 +1816,9 @@
   "cfg.partial_note": "Osa tuotteista tarjouksella",
   "cfg.print_title": "Hirsirakennuksen luonnos",
   "cfg.print_note": "Tämä on luonnos ja hinta-arvio, ei tarjous eikä tilaus.",
-  "cfg.link_copy_failed": "Linkin kopiointi ei onnistunut."
+  "cfg.link_copy_failed": "Linkin kopiointi ei onnistunut.",
+  "login.auto": "Kirjaudutaan…",
+  "cfg.toggle_roof_aside": "Katto sivuun",
+  "cfg.toggle_cut": "Leikkaus: näe sisälle"
  }
 }

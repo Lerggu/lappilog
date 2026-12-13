@@ -178,3 +178,14 @@ export async function downloadExport(url: string, filename: string): Promise<voi
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+
+/** Staging-demo: salasanaton kirjautuminen, jos taustapalvelu sallii (DEMO_AUTOLOGIN, ei koskaan tuotannossa).
+ *  Palauttaa tokenin tai null. Virheet niellään: silloin näytetään tavallinen kirjautumislomake. */
+export async function demoLogin(): Promise<string | null> {
+  try {
+    const info = await request<{ enabled: boolean }>("GET", "/api/auth/demo");
+    if (!info.enabled) return null;
+    const { token } = await request<{ token: string }>("POST", "/api/auth/demo-login");
+    return token ?? null;
+  } catch { return null; }
+}

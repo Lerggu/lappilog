@@ -31,6 +31,9 @@ class Boundary extends Component<{ fallback: ReactNode; children: ReactNode }, {
 
 const chip = (on: boolean) => `shrink-0 rounded-full border px-2.5 py-1 text-xs whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#047857)] ${on ? "bg-[var(--brand-primary,#047857)] text-[var(--brand-on-primary,#fff)] border-transparent" : "bg-white border-slate-300 hover:border-slate-500"}`;
 
+/** Leikkausnäkymän korkeus (mm): seinät näytetään noin ikkunalaudan yläpuolelle asti, jolloin huoneet, lauteet ja kiuas näkyvät. */
+const CUT_Z_MM = 1300;
+
 /** 3D-esikatselu (olemassa oleva View3D) ja pohjakuva samasta mallista (store), kuvakulmat ja kytkimet. WebGL puuttuu → pohja ja mitat. */
 export default function Viewer({ st }: { st: CfgState }) {
   const webgl = useSyncExternalStore(noSub, detectWebgl, () => true);
@@ -38,8 +41,8 @@ export default function Viewer({ st }: { st: CfgState }) {
   const [view, setView] = useState<{ preset: ViewPreset; nonce: number }>({ preset: "corner", nonce: 0 });
   const [dims, setDims] = useState(true);
   const [human, setHuman] = useState(false);
-  const showRoof = useStore((s) => s.showRoof);
-  const setShowRoof = useStore((s) => s.setShowRoof);
+  const [roofMode, setRoofMode] = useState<"on" | "aside" | "off">("on");
+  const [cut, setCut] = useState(false);
 
   useEffect(() => {
     useStore.setState({ spec: st.spec, model: st.model, library: LIB, projectId: null, projectName: "", role: "viewer", ready: true, selection: null, placing: null, mock: false, canUndo: false, canRedo: false, needsLogin: false });
@@ -68,12 +71,14 @@ export default function Viewer({ st }: { st: CfgState }) {
         {use3d && <span className="mx-1 h-4 w-px shrink-0 bg-slate-300" aria-hidden />}
         {use3d && <button type="button" data-testid="cfg-toggle-dims" aria-pressed={dims} className={chip(dims)} onClick={() => setDims((v) => !v)}>{t("cfg.toggle_dims")}</button>}
         {use3d && <button type="button" data-testid="cfg-toggle-human" aria-pressed={human} className={chip(human)} onClick={() => setHuman((v) => !v)}>{t("cfg.toggle_human")}</button>}
-        {use3d && <button type="button" data-testid="cfg-toggle-roof" aria-pressed={!showRoof} className={chip(!showRoof)} onClick={() => setShowRoof(!showRoof)}>{t("cfg.toggle_roof_off")}</button>}
+        {use3d && <button type="button" data-testid="cfg-toggle-roof-aside" aria-pressed={roofMode === "aside" && !cut} className={chip(roofMode === "aside" && !cut)} onClick={() => { setCut(false); setRoofMode((m) => (m === "aside" ? "on" : "aside")); }}>{t("cfg.toggle_roof_aside")}</button>}
+        {use3d && <button type="button" data-testid="cfg-toggle-roof" aria-pressed={roofMode === "off" && !cut} className={chip(roofMode === "off" && !cut)} onClick={() => { setCut(false); setRoofMode((m) => (m === "off" ? "on" : "off")); }}>{t("cfg.toggle_roof_off")}</button>}
+        {use3d && <button type="button" data-testid="cfg-toggle-cut" aria-pressed={cut} className={chip(cut)} onClick={() => setCut((v) => !v)}>{t("cfg.toggle_cut")}</button>}
       </div>
       <div className="relative min-h-0 flex-1" role="img" aria-label={t("cfg.model_label")} data-testid="cfg-canvas" data-view={view.preset}>
         {use3d ? (
           <Boundary fallback={<>{plan}<p className="absolute left-2 top-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900" role="status">{t("cfg.webgl_missing")}</p></>}>
-            <div className="absolute inset-0"><View3D lowPower view={view} human={human} dims={dims ? geo?.dims ?? null : null} bounds={geo?.bounds ?? null} /></div>
+            <div className="absolute inset-0"><View3D lowPower view={view} human={human} roofMode={roofMode} cutZ={cut ? CUT_Z_MM : null} dims={dims ? geo?.dims ?? null : null} bounds={geo?.bounds ?? null} /></div>
           </Boundary>
         ) : (
           <>{plan}{!webgl && <p className="absolute left-2 top-2 right-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900" role="status" data-testid="cfg-nowebgl">{t("cfg.webgl_missing")}</p>}</>

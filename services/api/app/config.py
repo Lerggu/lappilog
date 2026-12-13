@@ -106,6 +106,9 @@ class Settings(BaseSettings):
     CONFIGURATOR_DELTA_MAX_CANDIDATES: int = 40       # hintavaikutuslaskennan ehdokkaiden enimmäismäärä / pyyntö
     CONFIGURATOR_CUTTING_TIME_LIMIT_S: float = 0.1    # katkaisuoptimoinnin deterministinen aikaraja hinta-arviossa (nopeus; tarjouksessa MATERIALS_TIME_LIMIT_S)
     CONFIGURATOR_PREWARM: bool = False                # laske pohjamallien lähtöhinnat käynnistyksessä taustasäikeessä
+    # Staging-demo: kirjautuminen ilman salasanaa (omistajan päätös 2026-12-13). Kielletty tuotannossa (validaattori).
+    DEMO_AUTOLOGIN: bool = False
+    DEMO_AUTOLOGIN_EMAIL: str = ""
 
     @model_validator(mode="after")
     def _defaults(self):
@@ -120,6 +123,8 @@ class Settings(BaseSettings):
             self.JWT_SECRET = DEV_JWT_SECRET
         elif not dev and (len(self.JWT_SECRET) < 32 or self.JWT_SECRET == DEV_JWT_SECRET):
             raise ValueError("JWT_SECRET on liian lyhyt tai kehitysarvo")
+        if self.DEMO_AUTOLOGIN and self.APP_ENV == "production":
+            raise ValueError("DEMO_AUTOLOGIN on kielletty tuotannossa")
         if not self.CORS_ORIGINS and dev:
             self.CORS_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
         return self

@@ -1816,6 +1816,9 @@
   "cfg.partial_note": "Einige Positionen auf Anfrage",
   "cfg.print_title": "Entwurf eines Blockhauses",
   "cfg.print_note": "Dies ist ein Entwurf und eine Preisschätzung, kein Angebot und keine Bestellung.",
-  "cfg.link_copy_failed": "Der Link konnte nicht kopiert werden."
+  "cfg.link_copy_failed": "Der Link konnte nicht kopiert werden.",
+  "login.auto": "Anmeldung…",
+  "cfg.toggle_roof_aside": "Dach zur Seite",
+  "cfg.toggle_cut": "Schnitt: Innenansicht"
  }
 }
