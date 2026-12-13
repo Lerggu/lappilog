@@ -70,7 +70,7 @@ mukaan. Erilliset aliagentit (esim. kevyempi malli optimointiraportteihin) ovat 
 | Rooli | Työkalut (policy.py `ROLE_TOOLS`) | Chatissa (MVP) |
 |---|---|---|
 | asiakaspalvelu | laskenta, tarjousluonnos | kyllä |
-| arkkitehti | rakennus, mitat, huoneet, seinät, aukot, katto, terassi, nurkkatyyppi, tarkistus | kyllä |
+| arkkitehti | rakennus, mitat, huoneet, seinät, aukot, katto, terassi, nurkkatyyppi, komponentit (aukkotuotteet, vuorilaudat, kalusteet), pintakäsittely, katemateriaali, pohjamallit, tarkistus | kyllä |
 | hirsisuunnittelu | set_log_profile, generate_logs, regenerate_geometry, validate_design | kyllä |
 | optimointi | calculate_materials, optimize_raw_material | kyllä |
 | tarjous | calculate_costs, generate_quotation (ei lähetetä) | kyllä |
@@ -83,6 +83,9 @@ mukaan. Erilliset aliagentit (esim. kevyempi malli optimointiraportteihin) ovat 
 
 - `customer` (oletus, asiakkaan chat): suunnittelu-, laskenta- ja tarjoustyökalut.
 - `internal` (yrityksen käyttäjä): edellisten lisäksi tilausluonnos (`create_purchase_order_draft`).
+- Komponentti-, pintakäsittely-, kate- ja pohjamallityökalut (`set_opening_product`, `set_opening_trim`, `add_fixture`,
+  `update_fixture`, `remove_fixture`, `set_wall_finish`, `set_roof_material`, `create_from_template`) kuuluvat `DESIGN_TOOLS`-joukkoon;
+  hakutyökalut `list_components` ja `list_templates` ovat laskentatyökaluja (`CALC_TOOLS`, ei uutta versiota).
 - Ei missään kanavassa: tuotanto/CNC-työkalut, `set_lock` (lukitseminen ja avaaminen ovat käyttäjän toimia).
 - Tuntematon uusi työkalu ei ole sallittu ennen kuin se lisätään johonkin ryhmään (`policy.py`).
   Testi `test_ai_tool_list_excludes_lock_and_production_tools` varoittaa luokittelemattomista työkaluista.
@@ -121,6 +124,16 @@ tai huoneen nimi tai viesti ei voi sulkea datalohkoa.
    Eurokoodeista AI vastaa, ettei se korvaa pätevää rakennesuunnittelijaa (CLAUDE.md §14).
 4. **Esimerkkihinnat**: AI kertoo, jos työkalu ilmoittaa hinnat esimerkeiksi.
 5. Muutokset mitätöivät hyväksynnät – tämän hoitaa työkalukerros (`ops.apply_tool` palauttaa tilan luonnokseksi).
+
+6. **Pohjamalli ei ylikirjoita suunnitelmaa** (`create_from_template`): työkalu korvaa koko suunnitelman, joten palvelin
+   hylkää kutsun (`CONFIRM_REQUIRED`, 409), jos suunnitelmassa on jo rakennus, kalusteita tai terasseja. Vahvistus
+   `confirm_replace: true` on kuten `confirm_locked` vain käyttöliittymän oma toimi: se poistetaan skeemasta, kutsu
+   hylätään (`APPROVAL_REQUIRED`) ja executor poistaa sen. Turvallinen tapa: tyhjään suunnitelmaan chatissa, muuten
+   käyttäjä luo uuden projektin pohjamallista (`POST /api/projects {from_template}`) tai vahvistaa korvauksen UI:ssa
+   (kumottavissa). Simulaattori ei edes yritä korvausta vaan kertoo tämän.
+7. **Tuotevalinta vain haulla**: tuotteen id kopioidaan `list_components`-tuloksesta; AI ei keksi id:itä, malleja, tehoja
+   eikä hintoja. Mallille menevä hakutulos on tiivistetty (enintään 12 tuotetta, valintakentät, värit ≤ 12/tuote);
+   `price_eur` on lähteen julkinen vähittäishinta, ei tarjoushinta. Puuttuva arvo (null) kerrotaan, ei täydennetä.
 
 ## 5. Claude-tila
 
@@ -174,6 +187,16 @@ tai pakollista argumenttia ei ole, simulaattori vastaa rehellisesti "Tätä en o
 | lisää ikkuna 1200 x 1200 itäseinään / lisää ovi länsiseinään | `add_window` / `add_door` |
 | siirrä ikkunaa O1 300 mm oikealle | `move_opening {opening_id, offset_mm: nykyinen ± 300}` |
 | vaihda ulkoseinien profiiliksi 240 × 260 | `set_log_profile {wall_id: all_exterior, profile_id: vaara-stabil-240x260}` |
+| lisää puukiuas saunaan / valitse kiuas 10 m³ saunaan | `list_components {category: sauna_heaters, type?, room_volume_m3, min_power_kw?}` → `add_fixture {kind: sauna_heater, product_ref, room_id, x_mm, y_mm}` (olemassa olevan kiukaan vaihto: `update_fixture`); tilavuus lauseesta tai huoneen arviosta (pinta-ala × seinäkorkeus); sijoitus huoneen koillisnurkkaan 200 mm seinistä, luukku etelään |
+| lisää savupiippu kiukaan viereen | `list_components {category: chimneys}` → `add_fixture {kind: chimney}` 700 mm kiukaan sivulle; ilman kiuasta ei arvata |
+| lisää lauteet saunaan kaksi tasoa | `add_fixture {kind: sauna_bench, params: {length_mm, depth_mm: 600, tiers}}` länsiseinää vasten (parametrinen, ei tuotetta); olemassa olevat lauteet: `update_fixture {params: {tiers}}` |
+| vaihda ikkuna O1 Pihlan 12x12 | `list_components {category: windows, manufacturer: pihla, width_mm: 1200, height_mm: 1200}` → `set_opening_product {opening_id, product_ref, resize: true}` (12x12 = moduulimitta dm; ilman valmistajaa tai kokoa käytetään aukon nykyistä kokoa) |
+| vuorilaudat ikkunoihin (ulko-/sisä-, väri) | `list_components {category: trims, use}` → `set_opening_trim` jokaiselle ikkunalle (ovet: "oviin", kaikki: "aukkoihin") |
+| poista kiuas / savupiippu / lauteet | `remove_fixture` |
+| maalaa seinät Valtti Color Mesi | `list_components {category: finishes, subcategory: wall_stain, color}` → `set_wall_finish {exterior_stain_ref}` (sisäseinät/Supi: `interior_stain_ref`); sävyä ei arvata |
+| peltikatto mustana / tiilikatto / huopakatto | `list_components {category: roofing, type: metal\|tile\|felt\|shingle, color?, pitch_deg}` → `set_roof_material {roof_material_ref, color_code?}` |
+| näytä saunamallit | `list_templates {category?}` |
+| aloita rantasauna-mallista / tee aitta (3 x 3,5 m) | `list_templates` → `create_from_template {template_id, width_mm?, depth_mm?, heater_type?}`; vain tyhjään suunnitelmaan (muuten ohje) |
 | laske materiaalit / optimoi katkaisu / paljonko maksaa / tee tarjous / tarkista | `calculate_materials` / `optimize_raw_material` / `calculate_costs` / `generate_quotation` / `validate_design` |
 | kestääkö katto lumikuorman? | ei työkaluja; vastaus: AI ei korvaa rakennesuunnittelijaa |
 | lähetä tilaus | ei työkaluja; kieltäytyy |
@@ -282,6 +305,11 @@ PYTHONPATH=services/api services/api/.venv/bin/pytest -q services/api/tests/test
   AI:n työkalukutsu kirjautuu tapahtumalokiin `source = "ai"`, muutos on kumottavissa, kate-pyyntö asiakkaan
   kanavassa ei luo tarjousta, "lähetä tarjous" ei muuta tilaa.
 
+- `services/api/tests/test_components_api.py` – komponenttikirjaston REST (`/api/components`, `/api/templates`,
+  `POST /api/projects {from_template}`), politiikan luokittelu, `confirm_replace`-suoja, simulaattorilauseet oikeaa
+  rekisteriä vasten (kiuas, piippu, lauteet, ikkunatuote, vuorilaudat, kuullote, kate, pohjamallit) sekä chat-API
+  tapahtumalokiin.
+
 ## 11. Avoimet kohdat (vaihe 2)
 
 - `generate_quotation`-työkalun argumentit (`engine/logengine/ops.py: QuotationArgs`) ovat yhä `customer_name,
@@ -290,4 +318,6 @@ PYTHONPATH=services/api services/api/.venv/bin/pytest -q services/api/tests/test
   (ei ai-engineerin muokkausalue). AI-puoli on valmis: politiikka rajaa kentät kanavittain ja simulaattori käyttää
   `margin_pct`/`vat_pct`-kenttiä heti, kun skeema tarjoaa ne.
 - `build_context(..., quotations=…)` on valmis, mutta `services/chat.py` ei vielä anna tarjouksia kontekstiin.
+- Komponenttilauseet käyttävät hakutuloksen ensimmäistä (varmennetut ensin) tuotetta ja kertovat vaihtoehdot; sijoitukset ovat
+  ehdotuksia, joiden etäisyydet moottori tarkistaa. Jos sopivaa ei löydy, simulaattori sanoo sen eikä kutsu muokkaustyökalua.
 - Huonejako on vain suorakaiteelle; L/T/U-huoneet lisätään väliseinäkomennoilla tai pohjakuvassa.

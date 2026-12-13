@@ -15,11 +15,18 @@ DESIGN_TOOLS = frozenset({
     "add_wall", "update_wall", "set_log_profile", "add_window", "add_door", "move_opening",
     "update_opening", "remove_opening", "set_roof_type", "set_roof_pitch", "add_terrace", "set_corner_type",
     "add_interior_wall", "remove_wall", "set_roof_overhang", "update_terrace", "remove_terrace",
+    # Komponentit ja pinnoitteet (docs/COMPONENTS.md): tuotteet valitaan vain list_components-haun tuloksista.
+    "set_opening_product", "set_opening_trim", "add_fixture", "update_fixture", "remove_fixture",
+    "set_wall_finish", "set_roof_material",
+    # Pohjamalli korvaa koko suunnitelman: AI saa kutsua sitä vain tyhjään suunnitelmaan (ks. APPROVAL_ARGS).
+    "create_from_template",
 })
 # set_lock ei ole AI:n käytössä: lukitseminen ja avaaminen ovat käyttäjän omia toimia käyttöliittymässä.
 CALC_TOOLS = frozenset({
     "regenerate_geometry", "generate_logs", "calculate_materials", "optimize_raw_material",
     "calculate_costs", "validate_design", "generate_drawings",
+    # Luku-/hakutyökalut: eivät muuta suunnitelmaa eikä luo versiota.
+    "list_components", "list_templates",
 })
 QUOTE_TOOLS = frozenset({"generate_quotation"})
 PROCUREMENT_TOOLS = frozenset({"create_purchase_order_draft"})
@@ -33,7 +40,8 @@ CHANNEL_TOOLS: dict[str, frozenset[str]] = {
 # Roolit (CLAUDE.md §11) ja niiden työkalut. Pääagentti käyttää roolin työkaluja vain, jos kanava sallii.
 ROLE_TOOLS: dict[str, frozenset[str]] = {
     "asiakaspalvelu": CALC_TOOLS | QUOTE_TOOLS,
-    "arkkitehti": DESIGN_TOOLS | frozenset({"validate_design", "generate_drawings", "regenerate_geometry"}),
+    "arkkitehti": DESIGN_TOOLS | frozenset({"validate_design", "generate_drawings", "regenerate_geometry",
+                                           "list_components", "list_templates"}),
     "hirsisuunnittelu": frozenset({"set_log_profile", "generate_logs", "regenerate_geometry", "validate_design"}),
     "optimointi": frozenset({"calculate_materials", "optimize_raw_material"}),
     "tarjous": frozenset({"calculate_costs", "generate_quotation"}),
@@ -44,7 +52,8 @@ ROLE_TOOLS: dict[str, frozenset[str]] = {
 }
 
 # Argumentit, joita AI ei saa koskaan asettaa itse: hyväksyntä kuuluu ihmiselle.
-APPROVAL_ARGS = ("confirm_locked",)
+# confirm_replace: olemassa olevan suunnitelman korvaaminen pohjamallilla (create_from_template) vain käyttäjältä.
+APPROVAL_ARGS = ("confirm_locked", "confirm_replace")
 
 # Työkalukohtaiset argumentit, joita AI ei saa asettaa (D-010, CLAUDE.md §7): käsinrivit sisältävät
 # yksikköhintoja (AI ei keksi hintoja), rivikohtaiset katteet ja revisiot ovat käyttöliittymän toimia.
@@ -111,7 +120,8 @@ def check_call(name: str, args: dict, channel: str) -> dict | None:
     for a in APPROVAL_ARGS:
         if isinstance(args, dict) and a in args:
             return {"code": "APPROVAL_REQUIRED",
-                    "message": "AI ei voi hyväksyä lukitun ominaisuuden muutosta. Kysy hyväksyntä käyttäjältä."}
+                    "message": "AI ei voi hyväksyä lukitun ominaisuuden muutosta tai suunnitelman korvaamista. "
+                               "Kysy hyväksyntä käyttäjältä."}
     if isinstance(args, dict):
         bad = sorted(set(args) & (denied_args(name, channel) - frozenset(APPROVAL_ARGS)))
         if bad:

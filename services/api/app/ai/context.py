@@ -198,6 +198,7 @@ def build_context(spec: dict | None, model: dict | None = None, *, max_issues: i
     walls: list[dict] = []
     openings: list[dict] = []
     rooms: list[dict] = []
+    fixtures: list[dict] = []
     model_rooms = {r.get("room_id"): r for r in (model or {}).get("rooms") or [] if isinstance(r, dict)}
     for f in floors:
         for w in f.get("walls") or []:
@@ -210,14 +211,24 @@ def build_context(spec: dict | None, model: dict | None = None, *, max_issues: i
                 "length_mm": round(math.hypot(ex - sx, ey - sy), 1), "locked": bool(w.get("locked")),
             })
         for o in f.get("openings") or []:
-            openings.append({k: o.get(k) for k in
-                             ("id", "wall_id", "kind", "offset_mm", "width_mm", "height_mm", "sill_mm", "locked")})
+            op = {k: o.get(k) for k in ("id", "wall_id", "kind", "offset_mm", "width_mm", "height_mm", "sill_mm",
+                                        "locked")}
+            op.update({k: o[k] for k in ("product_ref", "trim_exterior_ref", "trim_interior_ref") if o.get(k)})
+            openings.append(op)
+        for fx in f.get("fixtures") or []:
+            fixtures.append({k: fx.get(k) for k in ("id", "kind", "product_ref", "room_id", "x_mm", "y_mm",
+                                                    "rotation_deg", "params", "locked")
+                             if fx.get(k) not in (None, {})})
         for r in f.get("rooms") or []:
             mr = model_rooms.get(r.get("id"))
             area = mr.get("area_m2") if mr else polygon_area_m2(r.get("polygon") or [])
-            rooms.append({"id": r.get("id"), "name": r.get("name"), "function": r.get("function"),
-                          "area_m2": round(float(area), 3) if area is not None else None,
-                          "bbox": bbox(r.get("polygon") or [])})
+            room = {"id": r.get("id"), "name": r.get("name"), "function": r.get("function"),
+                    "area_m2": round(float(area), 3) if area is not None else None,
+                    "bbox": bbox(r.get("polygon") or [])}
+            h = spec.get("target_wall_height_mm")
+            if area is not None and isinstance(h, (int, float)) and h > 0:
+                room["volume_m3_approx"] = round(float(area) * h / 1000.0, 1)   # pinta-ala × seinäkorkeus (kiukaan mitoitukseen)
+            rooms.append(room)
     annotate_orientations(walls)
     for w in walls:
         if w.get("orientation"):
@@ -271,12 +282,14 @@ def build_context(spec: dict | None, model: dict | None = None, *, max_issues: i
         "walls": walls[:max_items], "openings": openings[:max_items], "rooms": rooms[:max_items],
         "rooms_total_m2": round(sum(r["area_m2"] or 0 for r in rooms), 3) if rooms else 0,
         "terraces": terraces[:max_items],
+        "fixtures": fixtures[:max_items],
         "roof": _roof(spec.get("roof"), (model or {}).get("roof"), model is not None),
         "locked_fields": spec.get("locked_fields") or [],
         "locked_items": [w["id"] for w in walls if w["locked"]] + [o["id"] for o in openings if o.get("locked")]
                         + (["roof"] if (spec.get("roof") or {}).get("locked") else []),
     }
-    for key, full in (("walls", walls), ("openings", openings), ("rooms", rooms), ("terraces", terraces)):
+    for key, full in (("walls", walls), ("openings", openings), ("rooms", rooms), ("terraces", terraces),
+                      ("fixtures", fixtures)):
         if len(full) > max_items:
             ctx[f"{key}_truncated"] = len(full) - max_items
     if quotations is not None:

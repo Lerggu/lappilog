@@ -26,6 +26,8 @@ router = APIRouter(prefix="/api", tags=["projects"])
 class ProjectIn(In):
     name: Name
     template: Literal["test_building", "empty"] = "test_building"
+    from_template: Optional[str] = Field(None, max_length=60, description="Pohjamallin id (GET /api/templates)")
+    template_params: Optional[dict[str, Any]] = Field(None, description="create_from_template-työkalun parametrit")
     customer_id: Optional[uuid.UUID] = None
 
 
@@ -61,7 +63,23 @@ def list_projects(ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
 @router.post("/projects", status_code=201)
 def create_project(body: ProjectIn, ctx: Ctx = Depends(require_editor), db: Session = Depends(get_db)):
     _customer_ok(db, ctx, body.customer_id)
-    p, pv = svc.create_project(db, ctx, body.name, body.template, body.customer_id)
+    if body.from_template is None:
+        if body.template_params:
+            raise ApiError(422, "VALIDATION_ERROR", "template_params vaatii from_template-kentän.")
+        p, pv = svc.create_project(db, ctx, body.name, body.template, body.customer_id)
+    else:
+        if "template" in body.model_fields_set and body.template != "empty":
+            raise ApiError(422, "VALIDATION_ERROR", "from_template ei yhdisty template-arvoon "
+                                                    f"'{body.template}'; jätä template pois tai käytä 'empty'.")
+        # Uusi projekti tyhjästä + create_from_template samassa transaktiossa (ei ylikirjoita mitään olemassa olevaa).
+        p, _ = svc.create_project(db, ctx, body.name, "empty", body.customer_id)
+        try:
+            svc.run_tool(db, ctx, str(p.id), "create_from_template",
+                         {"name": body.name, **(body.template_params or {}), "template_id": body.from_template}, source="ui")
+        except BaseException:
+            db.rollback()
+            raise
+        pv = svc.version_row(db, p)
     db.commit()
     db.refresh(p)
     return svc.project_json(p, pv.status)

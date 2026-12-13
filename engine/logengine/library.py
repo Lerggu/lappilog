@@ -23,7 +23,11 @@ def _strip_meta(d: dict, model: type | None = None) -> dict:
     return out
 
 
-def load_library(manufacturer: str = "vaara", base_dir: Path | None = None) -> Library:
+def load_library(manufacturer: str = "vaara", base_dir: Path | None = None,
+                 components_dir: Path | None = None) -> Library:
+    """Valmistajan hirsikirjasto + komponenttikirjasto (schema 1.2). `components_dir` oletus
+    `<base_dir>/components` (manufacturers/components/); puuttuva hakemisto → tyhjä komponenttikirjasto."""
+    from .components import load_components   # kiertävän importin välttämiseksi
     root = (base_dir or DEFAULT_DIR) / manufacturer
     prof = json.loads((root / "profiles.json").read_text(encoding="utf-8"))
     raw = json.loads((root / "raw_materials.json").read_text(encoding="utf-8"))
@@ -32,6 +36,7 @@ def load_library(manufacturer: str = "vaara", base_dir: Path | None = None) -> L
         version=str(prof.get("library_version", "unknown")),
         profiles=[LogProfile(**_strip_meta(p, LogProfile)) for p in prof["profiles"]],
         raw_materials=[RawMaterialProfile(**_strip_meta(r, RawMaterialProfile)) for r in raw["raw_materials"]],
+        components=load_components(components_dir or (base_dir or DEFAULT_DIR) / "components"),
     )
 
 

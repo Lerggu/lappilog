@@ -1,0 +1,39 @@
+{
+ "catalog": "TESTIDATA chimneys",
+ "catalog_version": "test-1",
+ "checked": "2026-12-13",
+ "_note": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+ "items": [
+  {
+   "manufacturer": "Testi Oy",
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "preliminary",
+   "price_eur": 900.0,
+   "price_status": "example",
+   "id": "TEST-CHIM-STEEL",
+   "model": "Teräspiippu 115",
+   "category": "chimneys",
+   "type": "steel_insulated",
+   "flue_diameter_mm": 115,
+   "outer_diameter_mm": 220,
+   "temp_class": "T600",
+   "clearance_combustible_mm": 50,
+   "weight_kg_per_m": 12
+  },
+  {
+   "manufacturer": "Testi Oy",
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "preliminary",
+   "price_eur": null,
+   "price_status": null,
+   "id": "TEST-CHIM-BLOCK",
+   "model": "Harkkopiippu",
+   "category": "chimneys",
+   "type": "block",
+   "flue_diameter_mm": 150,
+   "outer_w_mm": 400,
+   "outer_d_mm": 400,
+   "clearance_combustible_mm": null
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+{
+ "catalog": "TESTIDATA sauna_benches",
+ "catalog_version": "test-1",
+ "checked": "2026-12-13",
+ "_note": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+ "items": [
+  {
+   "manufacturer": "Testi Oy",
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "preliminary",
+   "price_eur": null,
+   "price_status": null,
+   "id": "TEST-BENCH-STRAIGHT",
+   "model": "Suora laude",
+   "category": "sauna_benches",
+   "type": "straight",
+   "tiers": 2,
+   "top_bench_to_ceiling_mm": 1100,
+   "depth_mm": 600,
+   "step_mm": 400,
+   "wood": "haapa",
+   "parametric": true
+  },
+  {
+   "manufacturer": "Testi Oy",
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "preliminary",
+   "price_eur": 1500.0,
+   "price_status": "example",
+   "id": "TEST-BENCH-L",
+   "model": "L-laude",
+   "category": "sauna_benches",
+   "type": "l_shape",
+   "tiers": 3,
+   "top_bench_height_mm": 1100,
+   "depth_mm": 550,
+   "step_mm": 350,
+   "wood": "leppä",
+   "parametric": true
+  }
+ ]
+}

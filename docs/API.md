@@ -57,7 +57,7 @@ Kehitystilassa (`APP_ENV=dev`, `python -m app.seed`) on käyttäjä `demo@lappil
 | Metodi | Polku | Rooli | Kuvaus |
 |---|---|---|---|
 | GET | /api/projects | kaikki | `Project[]` (`{id, name, manufacturer, status, current_version, customer_id, created_at, updated_at}`) |
-| POST | /api/projects | designer+ | `{name, template?: "test_building"\|"empty", customer_id?}` → 201 Project |
+| POST | /api/projects | designer+ | `{name, template?: "test_building"\|"empty", from_template?: <pohjamallin id>, template_params?: {…}, customer_id?}` → 201 Project. `from_template` luo tyhjän projektin ja ajaa `create_from_template`-työkalun samassa transaktiossa (versio 2, tapahtuma `create_from_template`); `template_params` = työkalun valinnaiset argumentit (`width_mm`, `depth_mm`, `roof_pitch_deg`, `heater_type` …; ks. `GET /api/templates` → `params`). Virhe → 422, projektia ei synny. `from_template` ei yhdisty `template: "test_building"`-arvoon. |
 | GET | /api/projects/{id} | kaikki | `{project, spec: BuildingSpec, version, role, can_undo, can_redo}` |
 | PATCH | /api/projects/{id} | designer+ | `{name?, customer_id?}` → kuten GET |
 | DELETE | /api/projects/{id} | owner | 204 |
@@ -157,6 +157,34 @@ example_price_notice, disclaimer, disclaimers[]}`. `data` (internal) lisäksi: r
 NO_CUSTOMER_NAME`), `pricing`, `costs` (moottorin CostBreakdown, vain sisäinen). Rivi-id: `E<n>` moottoririvi, `M<n>` käsinrivi.
 Työkalu `generate_quotation` luo saman rakenteen (draft) ja palauttaa kuten ennen.
 
+## Komponenttikirjasto (kaikki kirjautuneet roolit, myös viewer)
+Tuotetiedot ovat julkista lähdetietoa (`manufacturers/components/*.json`, docs/COMPONENTS.md). Kirjaston `version`
+ja jokaisen tuotteen `status`/`source`/`checked` palautetaan sellaisenaan; puuttuva tieto on `null` (ei täydennetä).
+`price_eur` on lähteen julkinen vähittäishinta (`price_status` kertoo lähteen), ei tarjoushinta eikä sisäinen hinnasto;
+sisäisiä hinnastoja ei palauteta tässä rajapinnassa.
+
+| Metodi | Polku | Kuvaus |
+|---|---|---|
+| GET | /api/components | `?category=` (windows\|doors\|trims\|chimneys\|sauna_heaters\|sauna_benches\|finishes\|roofing; puuttuessa kaikki), `type`, `manufacturer`, `status`, `use`, `min_power_kw`, `max_power_kw`, `room_volume_m3`, `width_mm`, `height_mm` (suodatus engine-paketin `list_components`-haulla), `limit` 1–200 (oletus 50), `offset` ≥ 0 → `{library, total, limit, offset, items}` |
+| GET | /api/components/{id} | `{library, library_category, item}`; tuntematon id → 404 `NOT_FOUND` |
+
+`library` = `{manufacturer, version, digest, catalogs: [{category, catalog, catalog_version, checked, item_count}], load_issues}`.
+Jokaisella `items`-rivillä on lisäksi `library_category` (monikko, sama kuin `category`-suodatin) tuotteen oman
+`category`-kentän (yksikkö, esim. `window`) rinnalla. Virheellinen suodatin → 422 `VALIDATION_ERROR`; ei kirjautumista → 401.
+Sama haku on AI:lle ja käyttöliittymälle työkaluna `list_components` (compute; ei uutta versiota). Lisäsuodattimet:
+`subcategory` (finishes: wall_stain\|interior_stain; kategoria voi olla myös suoraan `wall_stain`/`interior_stain`),
+`pitch_deg` (roofing: sallii kattokaltevuuden), `color` (väri: koodi tai nimi, osamerkkijono).
+
+### Pohjamallit
+| Metodi | Polku | Kuvaus |
+|---|---|---|
+| GET | /api/templates | `?category=` (sauna\|outbuilding\|cottage\|garage\|storage\|office) → `{total, items: [{id, name, description, category, defaults, params: [{name, label, kind, default, min, max, unit \| choices}], preview: {area_m2, area_basis, rooms, width_mm, depth_mm, shape, features, terrace_m2}}], unsupported: [{id, name, reason}]}`; kaikki kirjautuneet (myös viewer) |
+
+Uusi projekti pohjamallista: `POST /api/projects {name, from_template, template_params?}`. Olemassa olevan suunnitelman
+korvaus: työkalu `create_from_template` (mutate) hylätään 409 `CONFIRM_REQUIRED`, jos suunnitelmassa on jo seiniä, aukkoja,
+huoneita, kalusteita tai terasseja, ellei bodyssa ole `"confirm_replace": true` (vain käyttöliittymä; AI:n kutsuista se
+hylätään `APPROVAL_REQUIRED`-virheellä). Korvaus luo uuden version ja on kumottavissa.
+
 ## Työkalut (sama rajapinta käyttöliittymälle ja AI:lle)
 `GET /api/tools` → `[{name, description, input_schema, kind: "mutate"|"compute"|"blocked"}]` (ei vaadi kirjautumista).
 `GET /api/schema/{tool_name}` → työkalun JSON Schema.
@@ -200,6 +228,16 @@ Muutos → 409 `LOCKED_FIELD`, ellei bodyssa ole `"confirm_locked": true` (vain 
 | set_roof_pitch | mutate | `pitch_deg` (0 < x < 60) |
 | add_terrace | mutate | `polygon` **tai** `x_mm, y_mm, width_mm, depth_mm`; `level_mm?, id?` |
 | set_corner_type | mutate | `corner_type` (cross\|short\|miter\|dovetail\|city), `corner_overhang_mm?` (vain cross) |
+| set_opening_product | mutate | `opening_id, product_ref` (ikkuna/ovi komponenttikirjastosta; null poistaa), `resize?`=false |
+| set_opening_trim | mutate | `opening_id, exterior_ref?, interior_ref?` (trims; null poistaa, puuttuva = ei muutosta) |
+| add_fixture | mutate | `kind` chimney\|sauna_heater\|sauna_bench, `product_ref?` (pakollinen piipulle ja kiukaalle), `x_mm, y_mm` (keskipiste), `rotation_deg?` 0\|90\|180\|270, `room_id?, params?` (laude: `length_mm, depth_mm, tiers, …`), `floor_id?, id?` |
+| update_fixture | mutate | `fixture_id, product_ref?, x_mm?, y_mm?, rotation_deg?, room_id?, params?` |
+| remove_fixture | mutate | `fixture_id` |
+| set_wall_finish | mutate | `exterior_stain_ref?, interior_stain_ref?` (finishes; null poistaa) |
+| set_roof_material | mutate | `roof_material_ref` (roofing; null poistaa), `color_code?` |
+| create_from_template | mutate | `template_id`, `name?`, mitat ja mallikohtaiset parametrit (ks. `GET /api/templates`); vaatii tyhjän suunnitelman tai `confirm_replace: true` |
+| list_components | compute | `category` (windows\|doors\|trims\|chimneys\|sauna_heaters\|sauna_benches\|finishes\|roofing\|wall_stain\|interior_stain) + suodattimet kuten `GET /api/components`, `limit?`=50 (≤ 200) → `result: {category, catalog, total, items, truncated}` |
+| list_templates | compute | `category?` → `result` kuten `GET /api/templates` |
 | set_lock | mutate | `target` wall\|opening\|roof\|field, `id?`, `path?`, `locked?`=true; avaus vaatii `confirm_locked` |
 | regenerate_geometry, generate_logs, validate_design, generate_drawings | compute | – |
 | calculate_materials, optimize_raw_material | compute | `kerf_mm?, end_allowance_mm?, min_reusable_offcut_mm?, stock_length_mm?` |

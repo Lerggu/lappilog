@@ -15,20 +15,68 @@ from .geometry import r1
 from .geometry.areas import room_results, terrace_results
 from .logs.builder import BuiltLog, build_floor
 from .logs.params import DEFAULT_PARAMS, LogRuleParams
-from .model import BuildingSpec, CuttingParams, GeneratedModel, Issue, Joint, Library, Severity, WallResult
+from .components import components_of
+from .fittings import uses_components
+from .finishes import uses_finish
+from .model import (COMPONENTS_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION, SCHEMA_VERSION, BuildingSpec, CuttingParams, GeneratedModel, Issue, Joint,
+                    Library, Severity, WallResult)
 from .validate import SpecValidationError, has_blocking, prepare
 
 __all__ = ["generate_model", "spec_hash", "canonical_spec_json", "SpecValidationError"]
 
 
+def effective_schema_version(spec: BuildingSpec) -> str:
+    """Speksin käyttämien ominaisuuksien mukainen versio: 1.3 (finish), 1.2 (komponentit) tai 1.1."""
+    if uses_finish(spec):
+        return SCHEMA_VERSION
+    if uses_components(spec):
+        return COMPONENTS_SCHEMA_VERSION
+    return LEGACY_SCHEMA_VERSION
+
+
+_NORMALIZED_VERSIONS = (SCHEMA_VERSION, COMPONENTS_SCHEMA_VERSION)
+
+
+def _canonical_dict(spec: BuildingSpec) -> dict:
+    """Speksi JSON-sanakirjana. Käyttämättömät uudet kentät poistetaan ja schema_version (1.2/1.3) normalisoidaan
+    käytettyjen ominaisuuksien tasolle, jolloin hash on sama kuin ennen uutta versiota:
+    - ei 1.3:n finish-kenttää → `finish` pois (1.2- tai 1.1-hash ennallaan),
+    - ei 1.2:n komponentteja → tyhjä `fixtures` ja tyhjät `trim_*_ref` pois, versio 1.1."""
+    d = spec.model_dump(mode="json")
+    eff = effective_schema_version(spec)
+    if d.get("schema_version") in _NORMALIZED_VERSIONS:
+        d["schema_version"] = eff
+    if not uses_finish(spec):
+        d.pop("finish", None)
+    if uses_components(spec):
+        return d
+    for f in d.get("floors", []):
+        if not f.get("fixtures"):
+            f.pop("fixtures", None)
+        for o in f.get("openings", []):
+            for k in ("trim_exterior_ref", "trim_interior_ref"):
+                if o.get(k) is None:
+                    o.pop(k, None)
+    return d
+
+
 def canonical_spec_json(spec: BuildingSpec) -> str:
-    """Kanoninen JSON: avaimet järjestyksessä, ei välilyöntejä, UTF-8 sellaisenaan."""
-    return json.dumps(spec.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    """Kanoninen JSON: avaimet järjestyksessä, ei välilyöntejä, UTF-8 sellaisenaan (ks. `_canonical_dict`)."""
+    return json.dumps(_canonical_dict(spec), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def component_catalog_tag(library: Library) -> str:
+    """Komponenttikirjaston tunniste spec_hashiin: versiot + sisällön tiiviste (muuttuu, jos tuotetiedot muuttuvat)."""
+    c = components_of(library)
+    return f"{c.version}#{c.digest[:16]}"
 
 
 def spec_hash(spec: BuildingSpec, library: Library) -> str:
-    """sha256( kanoninen spec-JSON + "|" + kirjaston versio ), heksana."""
+    """sha256( kanoninen spec-JSON + "|" + kirjaston versio [+ "|components:" + komponenttikirjaston tunniste] ).
+    Komponenttikirjasto otetaan mukaan vain, jos speksi käyttää komponentteja (1.2) tai pintakäsittelyä (1.3)."""
     payload = canonical_spec_json(spec) + "|" + library.version
+    if uses_components(spec) or uses_finish(spec):
+        payload += "|components:" + component_catalog_tag(library)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
@@ -79,7 +127,11 @@ def generate_model(spec: BuildingSpec, library: Library, *, strict: bool = False
     logs = [bl.log.model_copy(update={"number": n, "assembly_order": n}) for n, bl in enumerate(built, start=1)]
 
     issues = _dedupe(issues)
+    v12 = uses_components(spec) or uses_finish(spec)
+    fit = prep.fittings
+    fin = prep.finish
     return GeneratedModel(
+        schema_version=effective_schema_version(spec),
         engine_version=ENGINE_VERSION,
         spec_id=spec.id,
         spec_hash=spec_hash(spec, library),
@@ -92,4 +144,8 @@ def generate_model(spec: BuildingSpec, library: Library, *, strict: bool = False
         roof=prep.roof.result if prep.roof is not None else None,
         rooms=room_results(spec),
         terraces=terrace_results(spec),
+        fixtures=fit.fixtures if fit is not None else [],
+        opening_details=fit.opening_details if fit is not None else [],
+        component_catalog=component_catalog_tag(library) if v12 else None,
+        finish=fin.result if fin is not None else None,
     )

@@ -1,0 +1,37 @@
+{
+ "catalog": "TESTIDATA doors",
+ "catalog_version": "test-1",
+ "checked": "2026-12-13",
+ "_note": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+ "items": [
+  {
+   "manufacturer": "Testi Oy",
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "verified",
+   "price_eur": 1200.0,
+   "price_status": "list_price",
+   "id": "TEST-DOOR-EXT",
+   "model": "Ulko-ovi",
+   "category": "doors",
+   "type": "exterior",
+   "width_mm": 1000,
+   "height_mm": 2100,
+   "frame_depth_mm": 130,
+   "u_value": 1.0
+  },
+  {
+   "manufacturer": "Testi Oy",
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "preliminary",
+   "price_eur": null,
+   "price_status": null,
+   "id": "TEST-DOOR-SAUNA",
+   "model": "Saunan lasiovi",
+   "category": "doors",
+   "type": "sauna_glass",
+   "width_mm": 700,
+   "height_mm": 1900,
+   "frame_depth_mm": null
+  }
+ ]
+}

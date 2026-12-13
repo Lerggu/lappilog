@@ -29,15 +29,21 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from .geometry.footprint import ShapeError, centerline_loop, make_shape, polygon_area
 from .geometry.polygons import exterior_loop, inside_tol, is_simple, overlap_area_orthogonal, polygon_within
+from .components import (FIXTURE_CATEGORY, OPENING_CATEGORY, find_component, find_roofing_color,
+                         list_components as _list_components)
+from .fittings import FIXTURE_PARAMS
 from .library import load_library
-from .model import (BuildingSpec, CornerType, DesignStatus, Floor, Footprint, FootprintShape, Issue, Library, Opening,
-                    OpeningKind, Point2, Roof, RoofType, RoofWing, Room, Severity, Terrace, Wall, WallKind)
+from .model import (BuildingSpec, CornerType, DesignStatus, DoorProduct, Finish, Fixture, FixtureKind, Floor,
+                    Footprint, FootprintShape, Issue, Library, Opening, OpeningKind, Point2, Roof, RoofingProduct,
+                    RoofType, RoofWing, Room, Severity, Terrace, Wall, WallKind, WindowProduct)
+from .templates import TEMPLATE_IDS, TemplateError, instantiate as _instantiate_template, \
+    list_templates as _list_templates
 from .logs.corners import CORNER_NAMES_FI
 from .validate import prepare, validate_spec
 
 __all__ = ["ToolDef", "TOOLS", "ToolError", "ToolOutcome", "apply_tool", "validate_args", "blocked_error",
            "DEFAULT_EXTERIOR_PROFILE", "DEFAULT_INTERIOR_PROFILE", "LIMITS", "COST_EXTRA_KEYS", "opening_errors",
-           "has_control_chars"]
+           "has_control_chars", "run_list_components", "run_list_templates"]
 
 DEFAULT_EXTERIOR_PROFILE = "vaara-stabil-202x260"
 DEFAULT_INTERIOR_PROFILE = "vaara-stabil-110x210"
@@ -50,6 +56,7 @@ LIMITS: dict[str, float] = {
     "openings": 200,             # aukkoja per speksi
     "rooms": 40,                 # huoneita per speksi
     "terraces": 10,              # terasseja per speksi
+    "fixtures": 50,              # kalusteita (savupiiput, kiukaat, lauteet) per speksi (schema 1.2)
     "wall_length_mm": 30_000,    # yksittäisen seinän keskilinjan enimmäispituus
     "extent_mm": 40_000,         # seinien ja terassien ulottuma (x- ja y-suunnassa)
     "min_terrace_area_mm2": 10_000,   # 0,01 m²: tätä pienempi terassi on surkastunut (BUG-012)
@@ -371,10 +378,139 @@ class SetCornerTypeArgs(_A):
 
 
 class SetLockArgs(_A):
-    target: Literal["wall", "opening", "roof", "field"]
-    id: Optional[str] = Field(None, description="Seinän tai aukon id (target wall/opening)")
+    target: Literal["wall", "opening", "roof", "field", "fixture"]
+    id: Optional[str] = Field(None, description="Seinän, aukon tai kalusteen id (target wall/opening/fixture)")
     path: Optional[str] = Field(None, max_length=200, description="Lukittava polku (target field), esim. roof.pitch_deg")
     locked: bool = True
+
+
+# ------------------------------------------------------------------ argumenttimallit: komponentit (schema 1.2)
+
+def _ref_field(desc: str):
+    return Field(None, min_length=1, max_length=100, description=desc)
+
+
+class SetOpeningProductArgs(_A):
+    opening_id: str
+    product_ref: Optional[str] = Field(..., min_length=1, max_length=100,
+                                       description="Komponenttikirjaston tuote (ikkuna: windows, ovi: doors); "
+                                                   "null poistaa tuotteen")
+    resize: bool = Field(False, description="true: aukon leveys ja korkeus tuotteen mitoista (kiinteä koko) tai "
+                                            "rajattuna tuotteen mittasarjaan (size_range)")
+
+
+class SetOpeningTrimArgs(_A):
+    opening_id: str
+    exterior_ref: Optional[str] = _ref_field("Ulkovuorilauta (trims); null poistaa, puuttuva kenttä = ei muutosta")
+    interior_ref: Optional[str] = _ref_field("Sisävuorilauta (trims); väliseinällä molemmille puolille; null poistaa")
+
+
+class FixtureParamsArgs(_A):
+    length_mm: Optional[float] = Field(None, ge=300, le=10000, description="Laude: pituus")
+    depth_mm: Optional[float] = Field(None, ge=200, le=1500, description="Laude: ylimmän tason syvyys")
+    tiers: Optional[int] = Field(None, ge=1, le=5, description="Laude: tasojen määrä")
+    top_bench_height_mm: Optional[float] = Field(None, ge=300, le=2500, description="Laude: ylimmän tason korkeus")
+    step_rise_mm: Optional[float] = Field(None, ge=100, le=800, description="Laude: tasojen välinen nousu")
+    lower_depth_mm: Optional[float] = Field(None, ge=150, le=1000, description="Laude: alempien tasojen syvyys")
+    ceiling_height_mm: Optional[float] = Field(None, ge=1500, le=5000,
+                                               description="Kiuas/laude: saunan sisäkorkeus (oletus seinien yläpinta)")
+    height_mm: Optional[float] = Field(None, ge=500, le=30000, description="Savupiippu: kokonaiskorkeus z=0:sta")
+
+
+class AddFixtureArgs(_A):
+    kind: FixtureKind = Field(description="chimney = savupiippu, sauna_heater = kiuas, sauna_bench = laude")
+    product_ref: Optional[str] = _ref_field("Tuote (chimneys / sauna_heaters / sauna_benches); pakollinen "
+                                            "savupiipulle ja kiukaalle, laude voi olla parametrinen")
+    room_id: Optional[str] = Field(None, max_length=40, description="Huone; oletus päätellään sijainnista")
+    x_mm: Coord = Field(description="Pohjaprojektion keskipiste x, mm")
+    y_mm: Coord = Field(description="Pohjaprojektion keskipiste y, mm")
+    rotation_deg: Literal[0, 90, 180, 270] = Field(0, description="Etupuoli: 0 etelään, 90 itään, 180 pohjoiseen, "
+                                                                  "270 länteen")
+    params: Optional[FixtureParamsArgs] = None
+    floor_id: Optional[str] = None
+    id: Optional[str] = _id_field()
+
+
+class UpdateFixtureArgs(_A):
+    fixture_id: str
+    product_ref: Optional[str] = _ref_field("Uusi tuote; null poistaa (vain laude)")
+    room_id: Optional[str] = Field(None, max_length=40, description="null = päätellään sijainnista")
+    x_mm: Optional[Coord] = None
+    y_mm: Optional[Coord] = None
+    rotation_deg: Optional[Literal[0, 90, 180, 270]] = None
+    params: Optional[FixtureParamsArgs] = Field(None, description="Yhdistetään nykyisiin; null-arvo poistaa parametrin")
+
+
+class RemoveFixtureArgs(_A):
+    fixture_id: str
+
+
+ComponentCategoryName = Literal["windows", "doors", "trims", "chimneys", "sauna_heaters", "sauna_benches",
+                                "finishes", "roofing", "wall_stain", "interior_stain"]
+
+
+class ListComponentsArgs(_A):
+    category: ComponentCategoryName
+    type: Optional[str] = Field(None, max_length=40, description="Esim. wood / electric (kiuas), exterior (ovi)")
+    manufacturer: Optional[str] = Field(None, max_length=100)
+    status: Optional[str] = Field(None, max_length=40, description="Esim. verified / preliminary")
+    use: Optional[str] = Field(None, max_length=40, description="Vuorilauta: exterior / interior")
+    min_power_kw: Optional[float] = Field(None, ge=0, le=100)
+    max_power_kw: Optional[float] = Field(None, ge=0, le=100)
+    room_volume_m3: Optional[float] = Field(None, ge=0, le=1000,
+                                            description="Kiuas: room_min_m3 ≤ tilavuus ≤ room_max_m3")
+    width_mm: Optional[float] = Field(None, ge=100, le=10000, description="Ikkuna/ovi: sopii leveyteen")
+    height_mm: Optional[float] = Field(None, ge=100, le=10000, description="Ikkuna/ovi: sopii korkeuteen")
+    subcategory: Optional[str] = Field(None, max_length=40, description="Pintakäsittely: wall_stain / interior_stain "
+                                                                        "(tuotteen category-kenttä)")
+    pitch_deg: Optional[float] = Field(None, ge=0, le=90, description="Kate: sallii tämän kattokaltevuuden "
+                                                                      "(min_pitch_deg…max_pitch_deg)")
+    color: Optional[str] = Field(None, min_length=1, max_length=60,
+                                 description="Pintakäsittely/kate: värikoodin tai -nimen osa")
+    limit: int = Field(50, ge=1, le=200)
+
+
+# ------------------------------------------------------------------ argumenttimallit: pintakäsittely ja kate (1.3)
+
+class SetWallFinishArgs(_A):
+    exterior_stain_ref: Optional[str] = _ref_field("Ulkoseinien kuullote (finishes, wall_stain); null poistaa, "
+                                                   "puuttuva kenttä = ei muutosta")
+    interior_stain_ref: Optional[str] = _ref_field("Sisäseinien kuullote (finishes, interior_stain); null poistaa")
+
+
+class SetRoofMaterialArgs(_A):
+    roof_material_ref: Optional[str] = Field(..., min_length=1, max_length=100,
+                                             description="Katemateriaali (roofing); null poistaa katteen ja värin")
+    color_code: Optional[str] = Field(None, min_length=1, max_length=60,
+                                      description="Katteen värikoodi (tuotteen colors[].code); puuttuva = säilytetään, "
+                                                  "jos sama koodi löytyy uudelta tuotteelta")
+
+
+# ------------------------------------------------------------------ argumenttimallit: pohjamallit
+
+class ListTemplatesArgs(_A):
+    category: Optional[Literal["sauna", "outbuilding", "cottage", "garage", "storage", "office"]] = None
+
+
+class CreateFromTemplateArgs(_A):
+    template_id: Literal[TEMPLATE_IDS] = Field(description="Pohjamallin id (list_templates)")  # type: ignore[valid-type]
+    name: Optional[str] = Field(None, max_length=200)
+    width_mm: Optional[float] = Field(None, ge=1000, le=30000, description="Leveys (ulkomitta), mm")
+    depth_mm: Optional[float] = Field(None, ge=1000, le=30000, description="Syvyys (ulkomitta), mm")
+    target_wall_height_mm: Optional[float] = Field(None, ge=1000, le=6000)
+    roof_pitch_deg: Optional[float] = Field(None, gt=0, lt=60)
+    roof_type: Optional[Literal["gable", "shed", "flat"]] = None
+    profile_id: Optional[str] = Field(None, max_length=100, description="Ulkoseinän hirsiprofiili")
+    terrace_depth_mm: Optional[float] = Field(None, ge=0, le=10000)
+    sauna_width_mm: Optional[float] = Field(None, ge=500, le=10000)
+    sauna_depth_mm: Optional[float] = Field(None, ge=500, le=10000)
+    wet_width_mm: Optional[float] = Field(None, ge=500, le=10000)
+    wash_width_mm: Optional[float] = Field(None, ge=500, le=10000)
+    bedroom_width_mm: Optional[float] = Field(None, ge=500, le=10000)
+    main_depth_mm: Optional[float] = Field(None, ge=500, le=30000)
+    wing_width_mm: Optional[float] = Field(None, ge=500, le=30000)
+    door_width_mm: Optional[float] = Field(None, ge=500, le=6000)
+    heater_type: Optional[Literal["wood", "electric"]] = None
 
 
 # ------------------------------------------------------------------ argumenttimallit: laskenta ja estetyt
@@ -478,6 +614,27 @@ def _find_room(spec: BuildingSpec, room_id: str) -> tuple[Floor, Room]:
     raise ToolError("NOT_FOUND", f"Huonetta {room_id} ei löydy.")
 
 
+def _find_fixture(spec: BuildingSpec, fixture_id: str) -> tuple[Floor, Fixture]:
+    for f in spec.floors:
+        for x in f.fixtures:
+            if x.id == fixture_id:
+                return f, x
+    raise ToolError("NOT_FOUND", f"Kalustetta {fixture_id} ei löydy.")
+
+
+def _check_product(lib: Library, ref: str, want: str, what: str):
+    """Tuote kirjastosta ja oikeasta kategoriasta; muuten VALIDATION_ERROR."""
+    cat, item = find_component(lib, ref)
+    if item is None:
+        raise ToolError("VALIDATION_ERROR", f"Tuotetta '{ref}' ei löydy komponenttikirjastosta ({what}). "
+                                            "Hae tuotteet työkalulla list_components.",
+                        details=[{"loc": ["product_ref"], "type": "unknown_component"}])
+    if cat != want:
+        raise ToolError("VALIDATION_ERROR", f"Tuote '{ref}' on kategoriassa {cat}; {what} vaatii kategorian {want}.",
+                        details=[{"loc": ["product_ref"], "type": "component_category"}])
+    return item
+
+
 def _wall_len(w: Wall) -> float:
     return abs(w.end.x - w.start.x) + abs(w.end.y - w.start.y)   # akselinsuuntainen
 
@@ -487,6 +644,7 @@ def _all_ids(spec: BuildingSpec) -> set[str]:
     for f in spec.floors:
         ids.add(f.id)
         ids |= {w.id for w in f.walls} | {o.id for o in f.openings} | {r.id for r in f.rooms}
+        ids |= {x.id for x in f.fixtures}
     ids |= {t.id for t in spec.terraces}
     return ids
 
@@ -776,6 +934,7 @@ def _locked_hits(old: BuildingSpec, new: BuildingSpec, paths: list[str]) -> list
     locked_walls = {f"floors[{f.id}].walls[{w.id}]" for f in old.floors for w in f.walls if w.locked}
     locked_wall_ids = {w.id for f in old.floors for w in f.walls if w.locked}
     locked_openings = {f"floors[{f.id}].openings[{o.id}]" for f in old.floors for o in f.openings if o.locked}
+    locked_fixtures = {f"floors[{f.id}].fixtures[{x.id}]" for f in old.floors for x in f.fixtures if x.locked}
     opening_wall = {}
     for s in (old, new):
         for f in s.floors:
@@ -792,6 +951,10 @@ def _locked_hits(old: BuildingSpec, new: BuildingSpec, paths: list[str]) -> list
             for lo in locked_openings:
                 if p == lo or p.startswith(lo + "."):
                     why = f"aukko {lo.split('[')[-1][:-1]} on lukittu"
+        if why is None:
+            for lx in locked_fixtures:
+                if p == lx or p.startswith(lx + "."):
+                    why = f"kaluste {lx.split('[')[-1][:-1]} on lukittu"
         if why is None and ".openings[" in p:
             key = p.split("]", 2)
             okey = key[0] + "]" + key[1] + "]"
@@ -1136,24 +1299,33 @@ def _refit_footprint(s: BuildingSpec, lib: Library) -> bool:
     return True
 
 
-def _add_opening(s: BuildingSpec, a: _OpeningBase, kind: OpeningKind, prefix: str) -> str:
+def _add_opening(s: BuildingSpec, a: _OpeningBase, kind: OpeningKind, prefix: str, lib: Library) -> str:
     f, w = _find_wall(s, a.wall_id)
     oid = _next_id(s, prefix, a.id)
-    o = Opening(id=oid, wall_id=w.id, kind=kind, offset_mm=_r(a.offset_mm), width_mm=a.width_mm,
-                height_mm=a.height_mm, sill_mm=a.sill_mm, product_ref=a.product_ref)
+    width, height = a.width_mm, a.height_mm
+    if a.product_ref is not None:
+        item = _check_product(lib, a.product_ref, OPENING_CATEGORY[kind.value], "ikkuna" if kind == OpeningKind.window
+                              else "ovi")
+        # Kiinteäkokoinen tuote mitoittaa aukon, ellei kokoa annettu erikseen (schema 1.2).
+        if "width_mm" not in a.model_fields_set and getattr(item, "width_mm", None):
+            width = float(item.width_mm)
+        if "height_mm" not in a.model_fields_set and getattr(item, "height_mm", None):
+            height = float(item.height_mm)
+    o = Opening(id=oid, wall_id=w.id, kind=kind, offset_mm=_r(a.offset_mm), width_mm=width,
+                height_mm=height, sill_mm=a.sill_mm, product_ref=a.product_ref)
     f.openings = f.openings + [o]
     _check_opening_fits(s, o)
     name = "ikkuna" if kind == OpeningKind.window else "ovi"
-    return (f"Lisättiin {name} {oid} seinälle {w.id}: {_fmt(a.width_mm)} × {_fmt(a.height_mm)} mm, "
+    return (f"Lisättiin {name} {oid} seinälle {w.id}: {_fmt(width)} × {_fmt(height)} mm, "
             f"etäisyys seinän alusta {_fmt(a.offset_mm)} mm.")
 
 
 def _t_add_window(s: BuildingSpec, a: AddWindowArgs, lib: Library, ctx: dict) -> str:
-    return _add_opening(s, a, OpeningKind.window, "O")
+    return _add_opening(s, a, OpeningKind.window, "O", lib)
 
 
 def _t_add_door(s: BuildingSpec, a: AddDoorArgs, lib: Library, ctx: dict) -> str:
-    return _add_opening(s, a, OpeningKind.door, "D")
+    return _add_opening(s, a, OpeningKind.door, "D", lib)
 
 
 def _replace_opening(s: BuildingSpec, old: Opening, new: Opening) -> None:
@@ -1188,6 +1360,9 @@ def _t_update_opening(s: BuildingSpec, a: UpdateOpeningArgs, lib: Library, ctx: 
            for k, v in a.model_dump(exclude={"opening_id"}, exclude_none=True).items()}
     if not upd:
         raise ToolError("VALIDATION_ERROR", "Ei muutettavia kenttiä.")
+    if "product_ref" in upd:
+        _check_product(lib, upd["product_ref"], OPENING_CATEGORY[o.kind.value],
+                       "ikkuna" if o.kind == OpeningKind.window else "ovi")
     n = o.model_copy(update=upd)
     _replace_opening(s, o, n)
     _check_opening_fits(s, n)
@@ -1306,6 +1481,253 @@ def _t_set_corner_type(s: BuildingSpec, a: SetCornerTypeArgs, lib: Library, ctx:
     return f"Nurkkatyypiksi asetettiin {CORNER_NAMES_FI[a.corner_type]}."
 
 
+# ------------------------------------------------------------------ komponentit (schema 1.2)
+
+def _t_set_opening_product(s: BuildingSpec, a: SetOpeningProductArgs, lib: Library, ctx: dict) -> str:
+    f, o = _find_opening(s, a.opening_id)
+    name = "ikkuna" if o.kind == OpeningKind.window else "ovi"
+    if a.product_ref is None:
+        if a.resize:
+            raise ToolError("VALIDATION_ERROR", "resize vaatii tuotteen (product_ref).")
+        _replace_opening(s, o, o.model_copy(update={"product_ref": None}))
+        return f"Poistettiin aukon {o.id} tuote."
+    item = _check_product(lib, a.product_ref, OPENING_CATEGORY[o.kind.value], name)
+    upd: dict[str, Any] = {"product_ref": item.id}
+    note = ""
+    if a.resize:
+        assert isinstance(item, (WindowProduct, DoorProduct))
+        w, h = o.width_mm, o.height_mm
+        if item.width_mm or item.height_mm:
+            w = float(item.width_mm) if item.width_mm else w
+            h = float(item.height_mm) if item.height_mm else h
+        elif item.size_range is not None:
+            sr = item.size_range
+            w = min(max(w, sr.min_w if sr.min_w is not None else w), sr.max_w if sr.max_w is not None else w)
+            h = min(max(h, sr.min_h if sr.min_h is not None else h), sr.max_h if sr.max_h is not None else h)
+        else:
+            ctx["issues"].append(Issue(code="COMPONENT_DATA_MISSING", severity=Severity.info, entity_id=item.id,
+                                       message=f"Tuotteen {item.id} mitat puuttuvat; aukon kokoa ei muutettu."))
+            note = " Tuotteen mitat puuttuvat, kokoa ei muutettu."
+        if (w, h) != (o.width_mm, o.height_mm):
+            upd.update(width_mm=_r(w), height_mm=_r(h))
+            note = f" Aukon koko {_fmt(o.width_mm)} × {_fmt(o.height_mm)} → {_fmt(w)} × {_fmt(h)} mm."
+    n = o.model_copy(update=upd)
+    _replace_opening(s, o, n)
+    _check_opening_fits(s, n)
+    return f"Aukon {o.id} tuotteeksi asetettiin {item.id} ({item.manufacturer or ''} {item.model or ''}".rstrip() \
+        + ")." + note
+
+
+def _t_set_opening_trim(s: BuildingSpec, a: SetOpeningTrimArgs, lib: Library, ctx: dict) -> str:
+    _, o = _find_opening(s, a.opening_id)
+    given = a.model_fields_set & {"exterior_ref", "interior_ref"}
+    if not given:
+        raise ToolError("VALIDATION_ERROR", "Anna exterior_ref ja/tai interior_ref (null poistaa).")
+    upd: dict[str, Any] = {}
+    parts = []
+    for fld, key, label in (("exterior_ref", "trim_exterior_ref", "ulko"), ("interior_ref", "trim_interior_ref", "sisä")):
+        if fld not in given:
+            continue
+        ref = getattr(a, fld)
+        if ref is not None:
+            _check_product(lib, ref, "trims", f"{label}vuorilauta")
+        upd[key] = ref
+        parts.append(f"{label}vuorilauta {ref or '–'}")
+    _replace_opening(s, o, o.model_copy(update=upd))
+    return f"Aukon {o.id} vuorilaudat: " + ", ".join(parts) + "."
+
+
+def _fixture_params(kind: FixtureKind, p: Optional[FixtureParamsArgs], base: dict | None = None) -> dict:
+    out = dict(base or {})
+    if p is None:
+        return out
+    allowed = FIXTURE_PARAMS[kind]
+    for k in sorted(p.model_fields_set):
+        if k not in allowed:
+            raise ToolError("VALIDATION_ERROR", f"Parametri {k} ei koske kalustetta {kind.value} "
+                                                f"(sallitut: {', '.join(allowed)}).",
+                            details=[{"loc": ["params", k], "type": "param_not_allowed"}])
+        v = getattr(p, k)
+        if v is None:
+            out.pop(k, None)
+        else:
+            out[k] = float(v)
+    return out
+
+
+def _check_fixture_product(kind: FixtureKind, ref: Optional[str], lib: Library) -> None:
+    if ref is None:
+        if kind != FixtureKind.sauna_bench:
+            raise ToolError("VALIDATION_ERROR", f"Kaluste {kind.value} vaatii tuotteen (product_ref); hae tuotteet "
+                                                "työkalulla list_components.")
+        return
+    _check_product(lib, ref, FIXTURE_CATEGORY[kind], {"chimney": "savupiippu", "sauna_heater": "kiuas",
+                                                      "sauna_bench": "laude"}[kind.value])
+
+
+def _check_room_ref(f: Floor, room_id: Optional[str]) -> None:
+    if room_id is not None and not any(r.id == room_id for r in f.rooms):
+        raise ToolError("VALIDATION_ERROR", f"Huonetta {room_id} ei ole kerroksessa {f.id}.")
+
+
+_FIXTURE_NAMES = {"chimney": "savupiippu", "sauna_heater": "kiuas", "sauna_bench": "laude"}
+
+
+def _t_add_fixture(s: BuildingSpec, a: AddFixtureArgs, lib: Library, ctx: dict) -> str:
+    f = _floor(s, a.floor_id)
+    _check_fixture_product(a.kind, a.product_ref, lib)
+    _check_room_ref(f, a.room_id)
+    fid = _next_id(s, "FX", a.id)
+    fx = Fixture(id=fid, kind=a.kind, product_ref=a.product_ref, room_id=a.room_id, x_mm=_r(a.x_mm), y_mm=_r(a.y_mm),
+                 rotation_deg=a.rotation_deg, params=_fixture_params(a.kind, a.params))
+    f.fixtures = f.fixtures + [fx]
+    what = f" ({a.product_ref})" if a.product_ref else " (parametrinen)"
+    return (f"Lisättiin {_FIXTURE_NAMES[a.kind.value]} {fid}{what} kohtaan ({_fmt(a.x_mm)}, {_fmt(a.y_mm)}) mm, "
+            f"kierto {a.rotation_deg}°.")
+
+
+def _t_update_fixture(s: BuildingSpec, a: UpdateFixtureArgs, lib: Library, ctx: dict) -> str:
+    f, fx = _find_fixture(s, a.fixture_id)
+    given = a.model_fields_set - {"fixture_id"}
+    if not given:
+        raise ToolError("VALIDATION_ERROR", "Ei muutettavia kenttiä.")
+    upd: dict[str, Any] = {}
+    if "product_ref" in given:
+        _check_fixture_product(fx.kind, a.product_ref, lib)
+        upd["product_ref"] = a.product_ref
+    if "room_id" in given:
+        _check_room_ref(f, a.room_id)
+        upd["room_id"] = a.room_id
+    for k in ("x_mm", "y_mm", "rotation_deg"):
+        if k in given:
+            v = getattr(a, k)
+            if v is None:
+                raise ToolError("VALIDATION_ERROR", f"{k} ei voi olla null.")
+            upd[k] = _r(v) if k != "rotation_deg" else v
+    if "params" in given and a.params is not None:
+        upd["params"] = _fixture_params(fx.kind, a.params, fx.params)
+    n = fx.model_copy(update=upd)
+    f.fixtures = [n if x.id == fx.id else x for x in f.fixtures]
+    return f"Päivitettiin kaluste {fx.id}: " + ", ".join(sorted(upd)) + "."
+
+
+def _t_remove_fixture(s: BuildingSpec, a: RemoveFixtureArgs, lib: Library, ctx: dict) -> str:
+    f, fx = _find_fixture(s, a.fixture_id)
+    f.fixtures = [x for x in f.fixtures if x.id != fx.id]
+    return f"Poistettiin {_FIXTURE_NAMES[fx.kind.value]} {fx.id}."
+
+
+# ------------------------------------------------------------------ pintakäsittely ja kate (schema 1.3)
+
+def _set_finish(s: BuildingSpec, upd: dict[str, Any]) -> None:
+    cur = s.finish or Finish()
+    new = cur.model_copy(update=upd)
+    s.finish = None if all(v is None for v in new.model_dump().values()) else new
+
+
+def _t_set_wall_finish(s: BuildingSpec, a: SetWallFinishArgs, lib: Library, ctx: dict) -> str:
+    given = a.model_fields_set & {"exterior_stain_ref", "interior_stain_ref"}
+    if not given:
+        raise ToolError("VALIDATION_ERROR", "Anna exterior_stain_ref ja/tai interior_stain_ref (null poistaa).")
+    upd: dict[str, Any] = {}
+    parts = []
+    for fld, sub, label in (("exterior_stain_ref", "wall_stain", "ulkoseinät"),
+                            ("interior_stain_ref", "interior_stain", "sisäseinät")):
+        if fld not in given:
+            continue
+        ref = getattr(a, fld)
+        if ref is not None:
+            item = _check_product(lib, ref, "finishes", f"{label} (pintakäsittely)")
+            if (item.category or "").lower() != sub:
+                ctx["issues"].append(Issue(code="FINISH_USE_MISMATCH", severity=Severity.info, entity_id=item.id,
+                                           message=f"Tuote {item.id} on luokassa '{item.category}', mutta se "
+                                                   f"asetettiin: {label} (odotettiin {sub})."))
+            desc = f"{item.id} ({item.manufacturer or ''} {item.model or ''} {item.color_code or ''})"
+            parts.append(f"{label} {' '.join(desc.split())}")
+        else:
+            parts.append(f"{label} – (poistettu)")
+        upd[fld] = ref
+    _set_finish(s, upd)
+    return "Pintakäsittely: " + ", ".join(parts) + "."
+
+
+def _t_set_roof_material(s: BuildingSpec, a: SetRoofMaterialArgs, lib: Library, ctx: dict) -> str:
+    if a.roof_material_ref is None:
+        if a.color_code is not None:
+            raise ToolError("VALIDATION_ERROR", "color_code vaatii katemateriaalin (roof_material_ref).")
+        _set_finish(s, {"roof_material_ref": None, "roof_color_code": None})
+        return "Poistettiin katemateriaali."
+    item = _check_product(lib, a.roof_material_ref, "roofing", "katemateriaali")
+    assert isinstance(item, RoofingProduct)
+    code: Optional[str]
+    note = ""
+    if a.color_code is not None:
+        if find_roofing_color(item, a.color_code) is None:
+            codes = ", ".join(c.code for c in item.colors[:20]) or "ei värejä kirjastossa"
+            raise ToolError("VALIDATION_ERROR", f"Katteella {item.id} ei ole värikoodia '{a.color_code}' "
+                                                f"(vaihtoehdot: {codes}).",
+                            details=[{"loc": ["color_code"], "type": "unknown_color"}])
+        code = a.color_code
+    else:
+        old = s.finish.roof_color_code if s.finish else None
+        code = old if old is not None and find_roofing_color(item, old) is not None else None
+        if old is not None and code is None:
+            note = f" Aiempi väri {old} ei kuulu uudelle katteelle; väri poistettiin."
+    _set_finish(s, {"roof_material_ref": item.id, "roof_color_code": code})
+    pitch = 0.0 if s.roof.type == RoofType.flat else s.roof.pitch_deg
+    lo, hi = item.min_pitch_deg, item.max_pitch_deg
+    if (lo is not None and pitch < lo - 1e-9) or (hi is not None and pitch > hi + 1e-9):
+        ctx["issues"].append(Issue(
+            code="ROOF_PITCH_MATERIAL", severity=Severity.warning, entity_id=item.id,
+            message=f"Katon kaltevuus {pitch:g}° on katteen {item.id} sallitun alueen "
+                    f"{format(lo, 'g') if lo is not None else '?'}–{format(hi, 'g') if hi is not None else '?'}° "
+                    "ulkopuolella."))
+    col = find_roofing_color(item, code)
+    cdesc = f", väri {col.code} {col.name or ''}".rstrip() if col else ""
+    return f"Katemateriaaliksi asetettiin {item.id} ({item.manufacturer or ''} {item.model or ''}".rstrip() \
+        + f"){cdesc}." + note
+
+
+# ------------------------------------------------------------------ pohjamallit
+
+def _t_create_from_template(s: BuildingSpec, a: CreateFromTemplateArgs, lib: Library, ctx: dict) -> str:
+    given = a.model_dump(exclude={"template_id", "name"}, exclude_none=True)
+    base = BuildingSpec(id=s.id, manufacturer=s.manufacturer, floors=[], finish=s.finish)
+
+    def run(spec: BuildingSpec, name: str, args: dict) -> BuildingSpec:
+        return apply_tool(spec, name, args, confirm_locked=True, library=lib).spec
+
+    try:
+        new, summary, notes = _instantiate_template(a.template_id, given, base, lib, run, a.name)
+    except TemplateError as e:
+        raise ToolError("VALIDATION_ERROR", str(e),
+                        details=[{"loc": [e.loc or "template_id"], "type": "template_param"}]) from None
+    except ToolError as e:
+        raise ToolError(e.code, f"Pohjamalli {a.template_id}: {e.message}", e.details) from None
+    for k in BuildingSpec.model_fields:
+        if k in ("id", "manufacturer", "status", "locked_fields", "schema_version"):
+            continue
+        setattr(s, k, getattr(new, k))
+    if notes:
+        summary += " Huom: " + "; ".join(notes) + "."
+    return summary
+
+
+def run_list_templates(args: dict | None = None) -> dict:
+    """list_templates-laskentatyökalu (ei muuta speksiä): mallit, oletusparametrit, rajat ja esikatselutiedot."""
+    a = validate_args("list_templates", args)
+    assert isinstance(a, ListTemplatesArgs)
+    return _list_templates(a.category)
+
+
+def run_list_components(args: dict | None, library: Library | None = None, manufacturer: str = "vaara") -> dict:
+    """list_components-laskentatyökalu (ei muuta speksiä). Palauttaa {category, catalog, total, items, truncated}."""
+    a = validate_args("list_components", args)
+    assert isinstance(a, ListComponentsArgs)
+    lib = library or _default_library(manufacturer)
+    return _list_components(lib, a.category, **a.model_dump(exclude={"category"}))
+
+
 _SEG_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)((?:\[[A-Za-z0-9_\-]+\])*)")
 _SEL_RE = re.compile(r"\[([A-Za-z0-9_\-]+)\]")
 _UNLOCKABLE_ROOTS = ("id", "status", "locked_fields", "schema_version")
@@ -1354,10 +1776,14 @@ def _t_set_lock(s: BuildingSpec, a: SetLockArgs, lib: Library, ctx: dict) -> str
         s.roof = s.roof.model_copy(update={"locked": a.locked})
         return f"{state} katto."
     if not a.id:
-        raise ToolError("VALIDATION_ERROR", "Anna id, kun target on wall tai opening.")
+        raise ToolError("VALIDATION_ERROR", "Anna id, kun target on wall, opening tai fixture.")
     if a.target == "wall":
         f, w = _find_wall(s, a.id)
         f.walls = [x.model_copy(update={"locked": a.locked}) if x.id == w.id else x for x in f.walls]
+    elif a.target == "fixture":
+        f, fx = _find_fixture(s, a.id)
+        f.fixtures = [x.model_copy(update={"locked": a.locked}) if x.id == fx.id else x for x in f.fixtures]
+        return f"{state} kaluste {a.id}."
     else:
         f, o = _find_opening(s, a.id)
         f.openings = [x.model_copy(update={"locked": a.locked}) if x.id == o.id else x for x in f.openings]
@@ -1438,9 +1864,44 @@ _REGISTRY: list[tuple[str, ToolKind, type[BaseModel], str, Optional[Callable]]] 
      "short = lyhytnurkka, miter = jiirinurkka, dovetail = lohenpyrstönurkka, city = citynurkka (liitos piilossa). "
      "Salvosmitat ovat simuloituja; Vaara ei ole vahvistanut nurkkatyyppejä.",
      _t_set_corner_type),
+    ("set_opening_product", "mutate", SetOpeningProductArgs,
+     "Asettaa aukolle ikkuna- tai ovituotteen komponenttikirjastosta (null poistaa). resize: true mitoittaa aukon "
+     "tuotteen mukaan (kiinteä koko tai mittasarjaan rajattu). Kokoristiriita näkyy varoituksena.",
+     _t_set_opening_product),
+    ("set_opening_trim", "mutate", SetOpeningTrimArgs,
+     "Asettaa aukon ulko- ja/tai sisävuorilaudan (trims) komponenttikirjastosta; null poistaa. Vuorilauta kiertää "
+     "aukon (ikkunassa myös alalauta).", _t_set_opening_trim),
+    ("add_fixture", "mutate", AddFixtureArgs,
+     "Lisää kalusteen: savupiippu (chimney), kiuas (sauna_heater) tai laude (sauna_bench). x_mm/y_mm = keskipiste, "
+     "rotation_deg = etupuolen suunta. Laude voi olla parametrinen (params: length_mm, tiers, top_bench_height_mm …).",
+     _t_add_fixture),
+    ("update_fixture", "mutate", UpdateFixtureArgs, "Muuttaa kalusteen tuotetta, paikkaa, kiertoa, huonetta tai "
+     "parametreja.", _t_update_fixture),
+    ("remove_fixture", "mutate", RemoveFixtureArgs, "Poistaa kalusteen.", _t_remove_fixture),
+    ("set_wall_finish", "mutate", SetWallFinishArgs,
+     "Asettaa ulko- ja/tai sisäseinien kuullotteen (värisävy = tuote) komponenttikirjastosta (finishes; hae "
+     "list_components category wall_stain / interior_stain). null poistaa. Malli laskee litrat (luonnos).",
+     _t_set_wall_finish),
+    ("set_roof_material", "mutate", SetRoofMaterialArgs,
+     "Asettaa katemateriaalin (roofing: huopa, pelti, tiili …) ja valinnaisesti värin (color_code). null poistaa. "
+     "Kaltevuus tarkistetaan tuotteen min/max-kaltevuutta vasten (varoitus ROOF_PITCH_MATERIAL).",
+     _t_set_roof_material),
+    ("create_from_template", "mutate", CreateFromTemplateArgs,
+     "Luo (korvaa) rakennuksen pohjamallista (list_templates): esim. rantasauna, saunamokki, saunarakennus-l, "
+     "pihasauna-pulpetti, aitta, vierasmaja, puuvaja, autotalli, tyohuonemaja. Valinnaiset parametrit (width_mm, "
+     "depth_mm, profile_id …) mallin rajoissa. Tulos on muokattava luonnos.", _t_create_from_template),
     ("set_lock", "mutate", SetLockArgs,
-     "Lukitsee tai avaa seinän, aukon, katon tai ominaisuuspolun. Lukituksen avaaminen vaatii käyttäjän vahvistuksen.",
+     "Lukitsee tai avaa seinän, aukon, kalusteen, katon tai ominaisuuspolun. Lukituksen avaaminen vaatii käyttäjän vahvistuksen.",
      _t_set_lock),
+    ("list_components", "compute", ListComponentsArgs,
+     "Hakee komponenttikirjastosta tuotteita (ikkunat, ovet, vuorilaudat, savupiiput, kiukaat, lauteet, "
+     "pintakäsittelyt: finishes / wall_stain / interior_stain, katteet: roofing) suodattimin (type, manufacturer, "
+     "status, use, teho kW, saunan tilavuus m³, leveys/korkeus, subcategory, pitch_deg, color). Hinnat ja puuttuvat tiedot "
+     "(null) palautetaan sellaisinaan.", None),
+    ("list_templates", "compute", ListTemplatesArgs,
+     "Listaa pohjamallit (saunat, piharakennukset, mökit, autotalli, varasto, työhuonemaja): kuvaus, kategoria, "
+     "oletusmitat, säädettävät parametrit rajoineen ja esikatselu (ala m², huoneet). Ei tuetut mallit (esim. "
+     "grillikota) kerrotaan erikseen.", None),
     ("regenerate_geometry", "compute", NoArgs, "Generoi geometrian ja hirret uudelleen speksistä.", None),
     ("generate_logs", "compute", NoArgs, "Muodostaa hirsiluettelon (numero, seinä, kerta, pituus, tilavuus).", None),
     ("validate_design", "compute", NoArgs, "Tarkistaa suunnitelman ja palauttaa virheet ja varoitukset.", None),
@@ -1579,7 +2040,8 @@ def _check_openings(old: BuildingSpec, new: BuildingSpec, lib: Library, summary:
 
 def _counts(spec: BuildingSpec) -> dict[str, int]:
     return {"walls": sum(len(f.walls) for f in spec.floors), "openings": sum(len(f.openings) for f in spec.floors),
-            "rooms": sum(len(f.rooms) for f in spec.floors), "terraces": len(spec.terraces)}
+            "rooms": sum(len(f.rooms) for f in spec.floors), "terraces": len(spec.terraces),
+            "fixtures": sum(len(f.fixtures) for f in spec.floors)}
 
 
 def _extent(spec: BuildingSpec) -> tuple[float, float, float]:
@@ -1596,7 +2058,8 @@ def _extent(spec: BuildingSpec) -> tuple[float, float, float]:
 def _check_limits(old: BuildingSpec, new: BuildingSpec) -> None:
     """Kovat kokorajat (SEC-001). Vain kasvattava muutos hylätään, joten rajan ylittävää vanhaa speksiä voi pienentää."""
     a, b = _counts(old), _counts(new)
-    names = {"walls": "seiniä", "openings": "aukkoja", "rooms": "huoneita", "terraces": "terasseja"}
+    names = {"walls": "seiniä", "openings": "aukkoja", "rooms": "huoneita", "terraces": "terasseja",
+             "fixtures": "kalusteita"}
     for k, label in names.items():
         if b[k] > LIMITS[k] and b[k] > a[k]:
             raise ToolError("VALIDATION_ERROR", f"Suunnitelmassa saa olla enintään {LIMITS[k]:.0f} {label} "

@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-from logengine import fixtures
+from logengine import fixtures, ops
 from logengine.model import BuildingSpec, Floor, GeneratedModel, Severity
 from logengine.ops import TOOLS, ToolError, apply_tool, blocked_error, validate_args
 from sqlalchemy import func, select, update
@@ -156,8 +156,12 @@ def run_tool(db: Session, ctx: Ctx, project_id: str, name: str, raw_args: Option
     confirm = args.pop("confirm_locked", False)
     if not isinstance(confirm, bool):
         raise ToolError("VALIDATION_ERROR", "confirm_locked on totuusarvo.")
+    confirm_replace = args.pop("confirm_replace", False)
+    if not isinstance(confirm_replace, bool):
+        raise ToolError("VALIDATION_ERROR", "confirm_replace on totuusarvo.")
     if source == "ai":
         confirm = False   # AI ei koskaan vahvista lukitun muutoksen
+        confirm_replace = False   # eikä olemassa olevan suunnitelman korvaamista pohjamallilla
     td = TOOLS[name]
     if name == "generate_quotation" and not ctx.can_see_internal:
         bad = sorted(k for k in ("margin_pct", "internal_notes") if k in args)
@@ -178,6 +182,12 @@ def run_tool(db: Session, ctx: Ctx, project_id: str, name: str, raw_args: Option
         audit(db, ctx, f"tool.refused.{name}", "project", str(project.id), {"code": err.code, "source": source})
         db.flush()
         raise err
+
+    if name == "create_from_template" and not confirm_replace and not spec_is_empty(spec):
+        # Pohjamalli korvaa koko suunnitelman: vain tyhjään suunnitelmaan ilman vahvistusta (docs/AI_AGENTS.md).
+        raise ToolError("CONFIRM_REQUIRED", "Suunnitelmassa on jo rakennus. Pohjamalli korvaisi sen: luo uusi projekti "
+                                            "pohjamallista (POST /api/projects) tai vahvista korvaus käyttöliittymässä "
+                                            "(confirm_replace: true). Muutoksen voi kumota.")
 
     if td.kind == "mutate":
         out = apply_tool(spec, name, args, confirm_locked=confirm, library=eng.library(spec.manufacturer))
@@ -281,9 +291,23 @@ def _next_number(db: Session, ctx: Ctx, model_cls, prefix: str) -> str:
     return f"{prefix}-{year}-{n:04d}"
 
 
+def spec_is_empty(spec: BuildingSpec) -> bool:
+    """Ei seiniä, aukkoja, huoneita, kalusteita eikä terasseja: pohjamallin voi ladata ilman vahvistusta."""
+    return not spec.terraces and all(not (f.walls or f.openings or f.rooms or f.fixtures) for f in spec.floors)
+
+
 def _compute(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion, spec: BuildingSpec,
              model: GeneratedModel, name: str, a, *, source: str = "ui") -> tuple[str, dict[str, Any]]:
     base = f"/api/projects/{project.id}"
+    if name == "list_components":
+        res = ops.run_list_components(a.model_dump(), eng.library(spec.manufacturer))
+        extra = " (lista lyhennetty)" if res["truncated"] else ""
+        cat = res["catalog"] or {}
+        ver = f", kirjasto {cat.get('catalog_version')}" if cat.get("catalog_version") else ""
+        return f"Komponenttihaku {res['category']}: {res['total']} osumaa{extra}{ver}.", res
+    if name == "list_templates":
+        res = ops.run_list_templates(a.model_dump())
+        return f"Pohjamalleja {len(res.get('items', []))} kpl.", res
     sev = {s.value: sum(1 for i in model.issues if i.severity == s) for s in Severity}
     if name in ("regenerate_geometry", "generate_logs"):
         vol = sum(l.volume_m3 for l in model.logs)

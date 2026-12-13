@@ -1,0 +1,47 @@
+{
+ "catalog": "TESTIDATA windows",
+ "catalog_version": "test-1",
+ "checked": "2026-12-13",
+ "_note": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+ "items": [
+  {
+   "manufacturer": "Testi Oy",
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "preliminary",
+   "price_eur": 450.0,
+   "price_status": "example",
+   "id": "TEST-WIN-1200",
+   "model": "Ikkuna 12x12",
+   "category": "windows",
+   "type": "fixed",
+   "width_mm": 1200,
+   "height_mm": 1200,
+   "frame_depth_mm": 170,
+   "u_value": 1.0,
+   "glazing": "3K",
+   "suitable_for": [
+    "log"
+   ],
+   "extra_unknown_field": "ohitetaan"
+  },
+  {
+   "manufacturer": "Testi Oy",
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "preliminary",
+   "price_eur": null,
+   "price_status": null,
+   "id": "TEST-WIN-RANGE",
+   "model": "Mittatilausikkuna",
+   "category": "windows",
+   "type": "side_hung",
+   "size_range": {
+    "min_w": 400,
+    "max_w": 2000,
+    "min_h": 400,
+    "max_h": 1800
+   },
+   "frame_depth_mm": null,
+   "u_value": null
+  }
+ ]
+}

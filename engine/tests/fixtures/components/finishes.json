@@ -1,0 +1,70 @@
+{
+ "catalog": "TESTIDATA finishes",
+ "catalog_version": "test-1",
+ "checked": "2026-12-13",
+ "_note": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+ "items": [
+  {
+   "id": "TEST-STAIN-EXT-RED",
+   "manufacturer": "Testi Oy",
+   "model": "Ulkokuullote",
+   "category": "wall_stain",
+   "color_code": "T-101",
+   "color_name": "Testipunainen",
+   "hex": "#8a2b1f",
+   "hex_status": "example",
+   "use": "exterior",
+   "coverage_m2_per_l": 8,
+   "pack_sizes_l": [
+    0.9,
+    2.7,
+    9
+   ],
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "preliminary",
+   "price_eur": 20.0,
+   "price_status": "example",
+   "price_unit": "l"
+  },
+  {
+   "id": "TEST-STAIN-EXT-NOHEX",
+   "manufacturer": "Testi Oy",
+   "model": "Ulkokuullote",
+   "category": "wall_stain",
+   "color_code": "T-102",
+   "color_name": "Testiharmaa",
+   "hex": null,
+   "hex_status": "missing",
+   "use": "exterior",
+   "coverage_m2_per_l": null,
+   "pack_sizes_l": [
+    2.7
+   ],
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "verified_from_source",
+   "price_eur": null,
+   "price_status": null,
+   "price_unit": null
+  },
+  {
+   "id": "TEST-STAIN-INT-WHITE",
+   "manufacturer": "Testi Oy",
+   "model": "Sisäkuullote",
+   "category": "interior_stain",
+   "color_code": "T-201",
+   "color_name": "Testivalkoinen",
+   "hex": "#F2EFE6",
+   "hex_status": "example",
+   "use": "interior",
+   "coverage_m2_per_l": 10,
+   "pack_sizes_l": [
+    2.7
+   ],
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "guideline",
+   "price_eur": 50.0,
+   "price_status": "example",
+   "price_unit": "kpl"
+  }
+ ]
+}

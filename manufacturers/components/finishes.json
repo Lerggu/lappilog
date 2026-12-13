@@ -1,0 +1,4333 @@
+{
+ "catalog": "Pintakäsittelyt: Tikkurila-kuullotteet (ulko- ja sisäkuullotteet) sävyineen",
+ "catalog_version": "0.1",
+ "checked": "2026-12-13",
+ "_note": "Sävykoodit, nimet ja RGB/HEX luettu Tikkurilan julkisilta värisivuilta (tikkurila.com/.../colors/<nimi>-<koodi>) automaattisella verkkolukijalla 2026-12-13 (osa välimuistikopioina 2026-11..12). hex_status=from_source: arvo on Tikkurilan sivulla ilmoitettu näyttöväri. Kuullotteen todellinen sävy riippuu puun pinnasta, puulajista ja kerrosmäärästä; Tikkurila huomauttaa, että näytön väri voi poiketa maalatusta. Tuote- ja riittoisuustiedot tikkurila.com-tuotesivuilta, pakkauskoot ja hinnat Prisman verkkokaupasta (kuluttajahinta sis. ALV, ilman S-Etukorttia, sävyttämätön; sävytys erikseen). Hinnat vain esimerkkejä. status=verified_from_source: ihmisen tarkistettava ennen tarjous- tai tuotantokäyttöä. null = ei löytynyt. Ks. docs/FINISHES_ROOFING.md.",
+ "items": [
+  {
+   "id": "tikkurila-valtti-color-5050",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5050",
+   "color_name": "Mesi",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#E19846",
+   "rgb": [
+    225,
+    152,
+    70
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/mesi-5050",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5051",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5051",
+   "color_name": "Pihka",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#BA8459",
+   "rgb": [
+    186,
+    132,
+    89
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/pihka-5051",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5052",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5052",
+   "color_name": "Pouta",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#B07446",
+   "rgb": [
+    176,
+    116,
+    70
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/pouta-5052",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5053",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5053",
+   "color_name": "Vahvero",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#9E5F3B",
+   "rgb": [
+    158,
+    95,
+    59
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/vahvero-5053",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5054",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5054",
+   "color_name": "Kantarelli",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#CA834F",
+   "rgb": [
+    202,
+    131,
+    79
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/kantarelli-5054",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5055",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5055",
+   "color_name": "Mänty",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#A66344",
+   "rgb": [
+    166,
+    99,
+    68
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/manty-5055",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5056",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5056",
+   "color_name": "Kettu",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#A55D46",
+   "rgb": [
+    165,
+    93,
+    70
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/kettu-5056",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5057",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5057",
+   "color_name": "Orava",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#834E41",
+   "rgb": [
+    131,
+    78,
+    65
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/orava-5057",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5058",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5058",
+   "color_name": "Varvikko",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#7E4A42",
+   "rgb": [
+    126,
+    74,
+    66
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/varvikko-5058",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5059",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5059",
+   "color_name": "Marja",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#A85046",
+   "rgb": [
+    168,
+    80,
+    70
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/marja-5059",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5061",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5061",
+   "color_name": "Kaisla",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#D4BD9B",
+   "rgb": [
+    212,
+    189,
+    155
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/kaisla-5061",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5062",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5062",
+   "color_name": "Tuohi",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#C2B7A7",
+   "rgb": [
+    194,
+    183,
+    167
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/tuohi-5062",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5063",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5063",
+   "color_name": "Sora",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#B98E66",
+   "rgb": [
+    185,
+    142,
+    102
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/sora-5063",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5064",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5064",
+   "color_name": "Heinä",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#B48D61",
+   "rgb": [
+    180,
+    141,
+    97
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/heina-5064",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5065",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5065",
+   "color_name": "Suvi",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#8C8B73",
+   "rgb": [
+    140,
+    139,
+    115
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/suvi-5065",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5066",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5066",
+   "color_name": "Lehti",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#747959",
+   "rgb": [
+    116,
+    121,
+    89
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/lehti-5066",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5067",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5067",
+   "color_name": "Lieko",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#6A6955",
+   "rgb": [
+    106,
+    105,
+    85
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/lieko-5067",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5068",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5068",
+   "color_name": "Näre",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#98906F",
+   "rgb": [
+    152,
+    144,
+    111
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/nare-5068",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5069",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5069",
+   "color_name": "Siimes",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#685E51",
+   "rgb": [
+    104,
+    94,
+    81
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/siimes-5069",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5070",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5070",
+   "color_name": "Ruoko",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#A47143",
+   "rgb": [
+    164,
+    113,
+    67
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/ruoko-5070",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5071",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5071",
+   "color_name": "Tatti",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#906248",
+   "rgb": [
+    144,
+    98,
+    72
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/tatti-5071",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5072",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5072",
+   "color_name": "Honka",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#986246",
+   "rgb": [
+    152,
+    98,
+    70
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/honka-5072",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5073",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5073",
+   "color_name": "Petäjä",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#704D40",
+   "rgb": [
+    112,
+    77,
+    64
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/petaja-5073",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5074",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5074",
+   "color_name": "Karhu",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#634F45",
+   "rgb": [
+    99,
+    79,
+    69
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/karhu-5074",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5075",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5075",
+   "color_name": "Kihokki",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#774844",
+   "rgb": [
+    119,
+    72,
+    68
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/kihokki-5075",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5076",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5076",
+   "color_name": "Varpu",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#6A4E47",
+   "rgb": [
+    106,
+    78,
+    71
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/varpu-5076",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5077",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5077",
+   "color_name": "Kanto",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#5F4A41",
+   "rgb": [
+    95,
+    74,
+    65
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/kanto-5077",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5078",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5078",
+   "color_name": "Kataja",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#5C5B52",
+   "rgb": [
+    92,
+    91,
+    82
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/kataja-5078",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5079",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5079",
+   "color_name": "Kuusi",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#5F5F53",
+   "rgb": [
+    95,
+    95,
+    83
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/kuusi-5079",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5080",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5080",
+   "color_name": "Vasa",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#BEA98D",
+   "rgb": [
+    190,
+    169,
+    141
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/vasa-5080",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5081",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5081",
+   "color_name": "Kaste",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#A9A79C",
+   "rgb": [
+    169,
+    167,
+    156
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/kaste-5081",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5082",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5082",
+   "color_name": "Laavu",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#8F8670",
+   "rgb": [
+    143,
+    134,
+    112
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/laavu-5082",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5083",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5083",
+   "color_name": "Kivi",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#807B71",
+   "rgb": [
+    128,
+    123,
+    113
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/kivi-5083",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5084",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5084",
+   "color_name": "Kajo",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#8F9DA2",
+   "rgb": [
+    143,
+    157,
+    162
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/kajo-5084",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5085",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5085",
+   "color_name": "Ilta",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#566572",
+   "rgb": [
+    86,
+    101,
+    114
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/ilta-5085",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5086",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5086",
+   "color_name": "Yö",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#414E53",
+   "rgb": [
+    65,
+    78,
+    83
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/colors/yo-5086",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5087",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5087",
+   "color_name": "Poro",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#8A7C6F",
+   "rgb": [
+    138,
+    124,
+    111
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/poro-5087",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5088",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5088",
+   "color_name": "Turve",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#55524B",
+   "rgb": [
+    85,
+    82,
+    75
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/turve-5088",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-valtti-color-5089",
+   "manufacturer": "Tikkurila",
+   "model": "Valtti Color",
+   "category": "wall_stain",
+   "color_code": "5089",
+   "color_name": "Piki",
+   "color_card": "Valtti - Semi-transparent wood finishes (39 sävyä)",
+   "hex": "#3F3E3D",
+   "rgb": [
+    63,
+    62,
+    61
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/pro/colors/piki-5089",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla.",
+   "use": "exterior",
+   "gloss": "matt (himmeä)",
+   "coverage_m2_per_l": {
+    "min": 4,
+    "max": 12,
+    "sawn": [
+     4,
+     8
+    ],
+    "planed_or_log": [
+     8,
+     12
+    ]
+   },
+   "pack_sizes_l": [
+    0.225,
+    0.9,
+    2.7,
+    9
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Color Extra",
+     "gloss": "kiiltävä",
+     "status": "verified_from_source",
+     "note": "tuotesivu viittaa Valtti-värikarttaan",
+     "source": "https://tikkurila.com/products/valtti-color-extra"
+    },
+    {
+     "model": "Valtti Plus Color",
+     "gloss": null,
+     "status": "verified_from_source",
+     "note": "tuotesivu linkittää Valtti-kokoelmaan",
+     "source": "https://tikkurila.com/products/valtti-plus-color"
+    },
+    {
+     "model": "Valtti Akvacolor",
+     "gloss": "puolihimmeä",
+     "status": "unverified",
+     "note": "jälleenmyyjä: 'sävytetään kuultaviin puunsuojasävyihin'; Valtti-kortin kattavuutta ei vahvistettu",
+     "source": "https://www.k-rauta.fi/tuote/valtti-akvacolor-kuullote-0225l-op-savytettava/6408070073841"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/valtti-semi-transparent-wood-finishes",
+   "status": "verified_from_source",
+   "price_eur": 11.67,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_9l_untinted",
+   "price_detail": {
+    "note": "Prisma ovh (ilman S-Etukorttia), sävyttämätön; sävytys myymälässä lisämaksusta",
+    "packs": [
+     {
+      "pack_l": 0.225,
+      "price_eur": 12.5
+     },
+     {
+      "pack_l": 0.9,
+      "price_eur": 24.9
+     },
+     {
+      "pack_l": 2.7,
+      "price_eur": 53.9
+     },
+     {
+      "pack_l": 9,
+      "price_eur": 105.0
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100055816/tikkurila-kuullote-valtti-color-0225-l-ec-savytettava-himmea-100055816",
+     "https://www.prisma.fi/tuotteet/100052181/tikkurila-kuullote-valtti-color-09-l-ec-savytettava-himmea-100052181",
+     "https://www.prisma.fi/tuotteet/100052182/tikkurila-kuullote-valtti-color-27-l-ec-savytettava-himmea-100052182",
+     "https://www.prisma.fi/tuotteet/100052183/tikkurila-kuullote-valtti-color-9-l-ec-savytettava-himmea-100052183"
+    ]
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-supi-arctic-5120",
+   "manufacturer": "Tikkurila",
+   "model": "Supi Arctic Saunasuoja",
+   "category": "interior_stain",
+   "color_code": "5120",
+   "color_name": "Ivalo",
+   "color_card": "Arctic colour card (11 sävyä; yhteinen Supi Arctic ja Valtti Arctic)",
+   "hex": "#938778",
+   "rgb": [
+    147,
+    135,
+    120
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/for-everyone/colors/ivalo-5120",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla. Tikkurilan mukaan Supi Arcticin sävyt näyttävät korttia vaaleammilta ja läpikuultavammilta, koska levitetään yksi kerros.",
+   "use": "interior",
+   "gloss": "puolihimmeä",
+   "suitable_for": "saunan löylyhuone, pesuhuone ja pukuhuone (seinät ja katto); ei lauteisiin",
+   "coverage_m2_per_l": {
+    "min": 8,
+    "max": 12
+   },
+   "pack_sizes_l": [
+    0.9,
+    2.7
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Arctic",
+     "use": "exterior",
+     "status": "verified_from_source",
+     "note": "sama Arctic-kortti",
+     "source": "https://tikkurila.com/collection/arctic"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/arctic",
+   "status": "verified_from_source",
+   "price_eur": 22.19,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_2.7l",
+   "price_detail": {
+    "packs": [
+     {
+      "pack_l": 2.7,
+      "price_eur": 59.9
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100068444/tikkurila-supi-arctic-saunasuoja-27l-puolihimmea-100068444"
+    ],
+    "note": "0,9 l pakkaus näkyy Prisman tuote-URL:ssa (100065253), hintaa ei luettu"
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-supi-arctic-5121",
+   "manufacturer": "Tikkurila",
+   "model": "Supi Arctic Saunasuoja",
+   "category": "interior_stain",
+   "color_code": "5121",
+   "color_name": "Jokkmokk",
+   "color_card": "Arctic colour card (11 sävyä; yhteinen Supi Arctic ja Valtti Arctic)",
+   "hex": "#768182",
+   "rgb": [
+    118,
+    129,
+    130
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/for-everyone/colors/jokkmokk-5121",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla. Tikkurilan mukaan Supi Arcticin sävyt näyttävät korttia vaaleammilta ja läpikuultavammilta, koska levitetään yksi kerros.",
+   "use": "interior",
+   "gloss": "puolihimmeä",
+   "suitable_for": "saunan löylyhuone, pesuhuone ja pukuhuone (seinät ja katto); ei lauteisiin",
+   "coverage_m2_per_l": {
+    "min": 8,
+    "max": 12
+   },
+   "pack_sizes_l": [
+    0.9,
+    2.7
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Arctic",
+     "use": "exterior",
+     "status": "verified_from_source",
+     "note": "sama Arctic-kortti",
+     "source": "https://tikkurila.com/collection/arctic"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/arctic",
+   "status": "verified_from_source",
+   "price_eur": 22.19,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_2.7l",
+   "price_detail": {
+    "packs": [
+     {
+      "pack_l": 2.7,
+      "price_eur": 59.9
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100068444/tikkurila-supi-arctic-saunasuoja-27l-puolihimmea-100068444"
+    ],
+    "note": "0,9 l pakkaus näkyy Prisman tuote-URL:ssa (100065253), hintaa ei luettu"
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-supi-arctic-5122",
+   "manufacturer": "Tikkurila",
+   "model": "Supi Arctic Saunasuoja",
+   "category": "interior_stain",
+   "color_code": "5122",
+   "color_name": "Nuuk",
+   "color_card": "Arctic colour card (11 sävyä; yhteinen Supi Arctic ja Valtti Arctic)",
+   "hex": "#647070",
+   "rgb": [
+    100,
+    112,
+    112
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/for-everyone/colors/nuuk-5122",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla. Tikkurilan mukaan Supi Arcticin sävyt näyttävät korttia vaaleammilta ja läpikuultavammilta, koska levitetään yksi kerros.",
+   "use": "interior",
+   "gloss": "puolihimmeä",
+   "suitable_for": "saunan löylyhuone, pesuhuone ja pukuhuone (seinät ja katto); ei lauteisiin",
+   "coverage_m2_per_l": {
+    "min": 8,
+    "max": 12
+   },
+   "pack_sizes_l": [
+    0.9,
+    2.7
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Arctic",
+     "use": "exterior",
+     "status": "verified_from_source",
+     "note": "sama Arctic-kortti",
+     "source": "https://tikkurila.com/collection/arctic"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/arctic",
+   "status": "verified_from_source",
+   "price_eur": 22.19,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_2.7l",
+   "price_detail": {
+    "packs": [
+     {
+      "pack_l": 2.7,
+      "price_eur": 59.9
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100068444/tikkurila-supi-arctic-saunasuoja-27l-puolihimmea-100068444"
+    ],
+    "note": "0,9 l pakkaus näkyy Prisman tuote-URL:ssa (100065253), hintaa ei luettu"
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-supi-arctic-5123",
+   "manufacturer": "Tikkurila",
+   "model": "Supi Arctic Saunasuoja",
+   "category": "interior_stain",
+   "color_code": "5123",
+   "color_name": "Kiruna",
+   "color_card": "Arctic colour card (11 sävyä; yhteinen Supi Arctic ja Valtti Arctic)",
+   "hex": "#655F57",
+   "rgb": [
+    101,
+    95,
+    87
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/for-everyone/colors/kiruna-5123",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla. Tikkurilan mukaan Supi Arcticin sävyt näyttävät korttia vaaleammilta ja läpikuultavammilta, koska levitetään yksi kerros.",
+   "use": "interior",
+   "gloss": "puolihimmeä",
+   "suitable_for": "saunan löylyhuone, pesuhuone ja pukuhuone (seinät ja katto); ei lauteisiin",
+   "coverage_m2_per_l": {
+    "min": 8,
+    "max": 12
+   },
+   "pack_sizes_l": [
+    0.9,
+    2.7
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Arctic",
+     "use": "exterior",
+     "status": "verified_from_source",
+     "note": "sama Arctic-kortti",
+     "source": "https://tikkurila.com/collection/arctic"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/arctic",
+   "status": "verified_from_source",
+   "price_eur": 22.19,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_2.7l",
+   "price_detail": {
+    "packs": [
+     {
+      "pack_l": 2.7,
+      "price_eur": 59.9
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100068444/tikkurila-supi-arctic-saunasuoja-27l-puolihimmea-100068444"
+    ],
+    "note": "0,9 l pakkaus näkyy Prisman tuote-URL:ssa (100065253), hintaa ei luettu"
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-supi-arctic-5124",
+   "manufacturer": "Tikkurila",
+   "model": "Supi Arctic Saunasuoja",
+   "category": "interior_stain",
+   "color_code": "5124",
+   "color_name": "Kemi",
+   "color_card": "Arctic colour card (11 sävyä; yhteinen Supi Arctic ja Valtti Arctic)",
+   "hex": "#555657",
+   "rgb": [
+    85,
+    86,
+    87
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/for-everyone/colors/kemi-5124",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla. Tikkurilan mukaan Supi Arcticin sävyt näyttävät korttia vaaleammilta ja läpikuultavammilta, koska levitetään yksi kerros.",
+   "use": "interior",
+   "gloss": "puolihimmeä",
+   "suitable_for": "saunan löylyhuone, pesuhuone ja pukuhuone (seinät ja katto); ei lauteisiin",
+   "coverage_m2_per_l": {
+    "min": 8,
+    "max": 12
+   },
+   "pack_sizes_l": [
+    0.9,
+    2.7
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Arctic",
+     "use": "exterior",
+     "status": "verified_from_source",
+     "note": "sama Arctic-kortti",
+     "source": "https://tikkurila.com/collection/arctic"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/arctic",
+   "status": "verified_from_source",
+   "price_eur": 22.19,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_2.7l",
+   "price_detail": {
+    "packs": [
+     {
+      "pack_l": 2.7,
+      "price_eur": 59.9
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100068444/tikkurila-supi-arctic-saunasuoja-27l-puolihimmea-100068444"
+    ],
+    "note": "0,9 l pakkaus näkyy Prisman tuote-URL:ssa (100065253), hintaa ei luettu"
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-supi-arctic-5125",
+   "manufacturer": "Tikkurila",
+   "model": "Supi Arctic Saunasuoja",
+   "category": "interior_stain",
+   "color_code": "5125",
+   "color_name": "Oulu",
+   "color_card": "Arctic colour card (11 sävyä; yhteinen Supi Arctic ja Valtti Arctic)",
+   "hex": "#AF8258",
+   "rgb": [
+    175,
+    130,
+    88
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/for-everyone/colors/oulu-5125",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla. Tikkurilan mukaan Supi Arcticin sävyt näyttävät korttia vaaleammilta ja läpikuultavammilta, koska levitetään yksi kerros.",
+   "use": "interior",
+   "gloss": "puolihimmeä",
+   "suitable_for": "saunan löylyhuone, pesuhuone ja pukuhuone (seinät ja katto); ei lauteisiin",
+   "coverage_m2_per_l": {
+    "min": 8,
+    "max": 12
+   },
+   "pack_sizes_l": [
+    0.9,
+    2.7
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Arctic",
+     "use": "exterior",
+     "status": "verified_from_source",
+     "note": "sama Arctic-kortti",
+     "source": "https://tikkurila.com/collection/arctic"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/arctic",
+   "status": "verified_from_source",
+   "price_eur": 22.19,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_2.7l",
+   "price_detail": {
+    "packs": [
+     {
+      "pack_l": 2.7,
+      "price_eur": 59.9
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100068444/tikkurila-supi-arctic-saunasuoja-27l-puolihimmea-100068444"
+    ],
+    "note": "0,9 l pakkaus näkyy Prisman tuote-URL:ssa (100065253), hintaa ei luettu"
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-supi-arctic-5126",
+   "manufacturer": "Tikkurila",
+   "model": "Supi Arctic Saunasuoja",
+   "category": "interior_stain",
+   "color_code": "5126",
+   "color_name": "Tromsö",
+   "color_card": "Arctic colour card (11 sävyä; yhteinen Supi Arctic ja Valtti Arctic)",
+   "hex": "#948474",
+   "rgb": [
+    148,
+    132,
+    116
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/for-everyone/colors/tromso-5126",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla. Tikkurilan mukaan Supi Arcticin sävyt näyttävät korttia vaaleammilta ja läpikuultavammilta, koska levitetään yksi kerros.",
+   "use": "interior",
+   "gloss": "puolihimmeä",
+   "suitable_for": "saunan löylyhuone, pesuhuone ja pukuhuone (seinät ja katto); ei lauteisiin",
+   "coverage_m2_per_l": {
+    "min": 8,
+    "max": 12
+   },
+   "pack_sizes_l": [
+    0.9,
+    2.7
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Arctic",
+     "use": "exterior",
+     "status": "verified_from_source",
+     "note": "sama Arctic-kortti",
+     "source": "https://tikkurila.com/collection/arctic"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/arctic",
+   "status": "verified_from_source",
+   "price_eur": 22.19,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_2.7l",
+   "price_detail": {
+    "packs": [
+     {
+      "pack_l": 2.7,
+      "price_eur": 59.9
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100068444/tikkurila-supi-arctic-saunasuoja-27l-puolihimmea-100068444"
+    ],
+    "note": "0,9 l pakkaus näkyy Prisman tuote-URL:ssa (100065253), hintaa ei luettu"
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-supi-arctic-5127",
+   "manufacturer": "Tikkurila",
+   "model": "Supi Arctic Saunasuoja",
+   "category": "interior_stain",
+   "color_code": "5127",
+   "color_name": "Omsk",
+   "color_card": "Arctic colour card (11 sävyä; yhteinen Supi Arctic ja Valtti Arctic)",
+   "hex": "#836A5C",
+   "rgb": [
+    131,
+    106,
+    92
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/for-everyone/colors/omsk-5127",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla. Tikkurilan mukaan Supi Arcticin sävyt näyttävät korttia vaaleammilta ja läpikuultavammilta, koska levitetään yksi kerros.",
+   "use": "interior",
+   "gloss": "puolihimmeä",
+   "suitable_for": "saunan löylyhuone, pesuhuone ja pukuhuone (seinät ja katto); ei lauteisiin",
+   "coverage_m2_per_l": {
+    "min": 8,
+    "max": 12
+   },
+   "pack_sizes_l": [
+    0.9,
+    2.7
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Arctic",
+     "use": "exterior",
+     "status": "verified_from_source",
+     "note": "sama Arctic-kortti",
+     "source": "https://tikkurila.com/collection/arctic"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/arctic",
+   "status": "verified_from_source",
+   "price_eur": 22.19,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_2.7l",
+   "price_detail": {
+    "packs": [
+     {
+      "pack_l": 2.7,
+      "price_eur": 59.9
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100068444/tikkurila-supi-arctic-saunasuoja-27l-puolihimmea-100068444"
+    ],
+    "note": "0,9 l pakkaus näkyy Prisman tuote-URL:ssa (100065253), hintaa ei luettu"
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-supi-arctic-5128",
+   "manufacturer": "Tikkurila",
+   "model": "Supi Arctic Saunasuoja",
+   "category": "interior_stain",
+   "color_code": "5128",
+   "color_name": "Murmansk",
+   "color_card": "Arctic colour card (11 sävyä; yhteinen Supi Arctic ja Valtti Arctic)",
+   "hex": "#885D5D",
+   "rgb": [
+    136,
+    93,
+    93
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/for-everyone/colors/murmansk-5128",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla. Tikkurilan mukaan Supi Arcticin sävyt näyttävät korttia vaaleammilta ja läpikuultavammilta, koska levitetään yksi kerros.",
+   "use": "interior",
+   "gloss": "puolihimmeä",
+   "suitable_for": "saunan löylyhuone, pesuhuone ja pukuhuone (seinät ja katto); ei lauteisiin",
+   "coverage_m2_per_l": {
+    "min": 8,
+    "max": 12
+   },
+   "pack_sizes_l": [
+    0.9,
+    2.7
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Arctic",
+     "use": "exterior",
+     "status": "verified_from_source",
+     "note": "sama Arctic-kortti",
+     "source": "https://tikkurila.com/collection/arctic"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/arctic",
+   "status": "verified_from_source",
+   "price_eur": 22.19,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_2.7l",
+   "price_detail": {
+    "packs": [
+     {
+      "pack_l": 2.7,
+      "price_eur": 59.9
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100068444/tikkurila-supi-arctic-saunasuoja-27l-puolihimmea-100068444"
+    ],
+    "note": "0,9 l pakkaus näkyy Prisman tuote-URL:ssa (100065253), hintaa ei luettu"
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-supi-arctic-5129",
+   "manufacturer": "Tikkurila",
+   "model": "Supi Arctic Saunasuoja",
+   "category": "interior_stain",
+   "color_code": "5129",
+   "color_name": "Alta",
+   "color_card": "Arctic colour card (11 sävyä; yhteinen Supi Arctic ja Valtti Arctic)",
+   "hex": "#524C4D",
+   "rgb": [
+    82,
+    76,
+    77
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/for-everyone/colors/alta-5129",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla. Tikkurilan mukaan Supi Arcticin sävyt näyttävät korttia vaaleammilta ja läpikuultavammilta, koska levitetään yksi kerros.",
+   "use": "interior",
+   "gloss": "puolihimmeä",
+   "suitable_for": "saunan löylyhuone, pesuhuone ja pukuhuone (seinät ja katto); ei lauteisiin",
+   "coverage_m2_per_l": {
+    "min": 8,
+    "max": 12
+   },
+   "pack_sizes_l": [
+    0.9,
+    2.7
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Arctic",
+     "use": "exterior",
+     "status": "verified_from_source",
+     "note": "sama Arctic-kortti",
+     "source": "https://tikkurila.com/collection/arctic"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/arctic",
+   "status": "verified_from_source",
+   "price_eur": 22.19,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_2.7l",
+   "price_detail": {
+    "packs": [
+     {
+      "pack_l": 2.7,
+      "price_eur": 59.9
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100068444/tikkurila-supi-arctic-saunasuoja-27l-puolihimmea-100068444"
+    ],
+    "note": "0,9 l pakkaus näkyy Prisman tuote-URL:ssa (100065253), hintaa ei luettu"
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-supi-arctic-5130",
+   "manufacturer": "Tikkurila",
+   "model": "Supi Arctic Saunasuoja",
+   "category": "interior_stain",
+   "color_code": "5130",
+   "color_name": "Kelo Arctic",
+   "color_card": "Arctic colour card (11 sävyä; yhteinen Supi Arctic ja Valtti Arctic)",
+   "hex": "#727271",
+   "rgb": [
+    114,
+    114,
+    113
+   ],
+   "hex_status": "from_source",
+   "hex_source": "https://tikkurila.com/for-everyone/colors/kelo-arctic-5130",
+   "appearance_note": "Kuullote on läpikuultava: lopullinen sävy riippuu puulajista, pinnan karheudesta (sahattu/höylätty/hirsi), puun omasta väristä, kerrosmäärästä ja iästä. Hex on Tikkurilan näyttöväri, ei mitattu sävy hirren pinnalla. Tikkurilan mukaan Supi Arcticin sävyt näyttävät korttia vaaleammilta ja läpikuultavammilta, koska levitetään yksi kerros.",
+   "use": "interior",
+   "gloss": "puolihimmeä",
+   "suitable_for": "saunan löylyhuone, pesuhuone ja pukuhuone (seinät ja katto); ei lauteisiin",
+   "coverage_m2_per_l": {
+    "min": 8,
+    "max": 12
+   },
+   "pack_sizes_l": [
+    0.9,
+    2.7
+   ],
+   "compatible_products": [
+    {
+     "model": "Valtti Arctic",
+     "use": "exterior",
+     "status": "verified_from_source",
+     "note": "sama Arctic-kortti",
+     "source": "https://tikkurila.com/collection/arctic"
+    }
+   ],
+   "source": "https://tikkurila.com/collection/arctic",
+   "status": "verified_from_source",
+   "price_eur": 22.19,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_2.7l",
+   "price_detail": {
+    "packs": [
+     {
+      "pack_l": 2.7,
+      "price_eur": 59.9
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100068444/tikkurila-supi-arctic-saunasuoja-27l-puolihimmea-100068444"
+    ],
+    "note": "0,9 l pakkaus näkyy Prisman tuote-URL:ssa (100065253), hintaa ei luettu"
+   },
+   "checked": "2026-12-13"
+  },
+  {
+   "id": "tikkurila-supi-saunasuoja-base",
+   "manufacturer": "Tikkurila",
+   "model": "Supi Saunasuoja",
+   "category": "interior_stain",
+   "color_code": null,
+   "color_name": "Väritön / sävyttämätön (sävytettävissä)",
+   "color_card": "Interior wood stains and lacquers; Timeless Translucent",
+   "hex": null,
+   "rgb": null,
+   "hex_status": "missing",
+   "hex_source": null,
+   "appearance_note": "Sävytettävä akryylisuoja kosteisiin sisätiloihin. Sävykarttojen värejä ei kerätty tähän (Interior wood stains -kokoelmasivu ei listannut sävyjä luettaessa).",
+   "use": "interior",
+   "gloss": "puolihimmeä",
+   "suitable_for": "saunan seinät ja katto, kosteat sisätilat",
+   "coverage_m2_per_l": {
+    "min": 8,
+    "max": 12
+   },
+   "pack_sizes_l": [
+    0.9,
+    2.7,
+    9
+   ],
+   "source": "https://tikkurila.com/products/supi-saunasuoja",
+   "status": "verified_from_source",
+   "price_eur": 17.0,
+   "price_unit": "l",
+   "price_status": "public_retail_price_prisma_2026_2.7l",
+   "price_detail": {
+    "packs": [
+     {
+      "pack_l": 2.7,
+      "price_eur": 45.9
+     }
+    ],
+    "sources": [
+     "https://www.prisma.fi/tuotteet/100052674/tikkurila-saunasuoja-supi-27-l-ep-savytettavissa-puolihimmea-100052674"
+    ]
+   },
+   "checked": "2026-12-13"
+  }
+ ]
+}

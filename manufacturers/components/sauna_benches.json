@@ -1,0 +1,573 @@
+{
+  "catalog": "Saunan lauteet ja laude-elementit",
+  "catalog_version": "0.1",
+  "checked": "2026-12-13",
+  "_note": "Yleiset parametriset laudetyypit (status guideline) K-Raudan julkisten mitoitusohjeiden mukaan; RT-kortteja ei luettu (maksullisia). Valmiit laude-elementit K-Raudan valikoimasta. top_bench_height_mm lasketaan moottorissa: huonekorkeus − top_bench_to_ceiling_mm. Arvot luettu julkisista valmistaja- ja jälleenmyyjäsivuista automaattisella verkkolukijalla 2026-12-13 (osa sivuista välimuistikopioina 2026-09..12). status=verified_from_source tarkoittaa, että arvo esiintyy mainitussa lähteessä; ihmisen tulee tarkistaa ennen tuotanto- tai tarjouskäyttöä (CLAUDE.md §14). null = ei löytynyt lähteestä. Hinnat ovat kuluttajahintoja sis. ALV, muuttuvat; vain esimerkkeinä.",
+  "items": [
+    {
+      "id": "generic-straight",
+      "manufacturer": "generic",
+      "model": "Suora laude, 2 tasoa (parametrinen)",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-lauteiden-rakentaminen-ja-mitoitus",
+      "status": "guideline",
+      "price_eur": null,
+      "price_status": "not_public",
+      "checked": "2026-12-13",
+      "type": "straight",
+      "tiers": 2,
+      "top_bench_height_mm": null,
+      "parametric": true,
+      "guideline_sources": [
+        "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-lauteiden-rakentaminen-ja-mitoitus",
+        "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-mitoitus-8-kysymysta-mitoista-ja-parhaista-loylyista"
+      ],
+      "top_bench_to_ceiling_mm": 1100,
+      "top_bench_to_ceiling_range_mm": [
+        1000,
+        1200
+      ],
+      "tier_rise_range_mm": [
+        400,
+        450
+      ],
+      "step_mm": null,
+      "step_rise_range_mm": [
+        300,
+        350
+      ],
+      "depth_mm": 600,
+      "depth_range_mm": [
+        500,
+        600
+      ],
+      "seat_width_per_person_mm": 600,
+      "board_mm": [
+        "28x95 kuusi",
+        "28x90 haapa/leppä"
+      ],
+      "front_board_w_mm": 140,
+      "wood": [
+        "kuusi",
+        "haapa",
+        "tervaleppä"
+      ],
+      "wood_note": "Kestopuuta ei suositella."
+    },
+    {
+      "id": "generic-stepped",
+      "manufacturer": "generic",
+      "model": "Porraslaude: ylä- ja alalaude + askelma (parametrinen)",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-lauteiden-rakentaminen-ja-mitoitus",
+      "status": "guideline",
+      "price_eur": null,
+      "price_status": "not_public",
+      "checked": "2026-12-13",
+      "type": "stepped",
+      "tiers": 3,
+      "top_bench_height_mm": null,
+      "parametric": true,
+      "guideline_sources": [
+        "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-lauteiden-rakentaminen-ja-mitoitus",
+        "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-mitoitus-8-kysymysta-mitoista-ja-parhaista-loylyista"
+      ],
+      "top_bench_to_ceiling_mm": 1100,
+      "top_bench_to_ceiling_range_mm": [
+        1000,
+        1200
+      ],
+      "tier_rise_range_mm": [
+        400,
+        450
+      ],
+      "step_mm": null,
+      "step_rise_range_mm": [
+        300,
+        350
+      ],
+      "depth_mm": 600,
+      "depth_range_mm": [
+        500,
+        600
+      ],
+      "seat_width_per_person_mm": 600,
+      "board_mm": [
+        "28x95 kuusi",
+        "28x90 haapa/leppä"
+      ],
+      "front_board_w_mm": 140,
+      "wood": [
+        "kuusi",
+        "haapa",
+        "tervaleppä"
+      ],
+      "wood_note": "Kestopuuta ei suositella.",
+      "includes_step": true
+    },
+    {
+      "id": "generic-l_shape",
+      "manufacturer": "generic",
+      "model": "L-laude (parametrinen)",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-lauteiden-rakentaminen-ja-mitoitus",
+      "status": "guideline",
+      "price_eur": null,
+      "price_status": "not_public",
+      "checked": "2026-12-13",
+      "type": "l_shape",
+      "tiers": 2,
+      "top_bench_height_mm": null,
+      "parametric": true,
+      "guideline_sources": [
+        "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-lauteiden-rakentaminen-ja-mitoitus",
+        "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-mitoitus-8-kysymysta-mitoista-ja-parhaista-loylyista"
+      ],
+      "top_bench_to_ceiling_mm": 1100,
+      "top_bench_to_ceiling_range_mm": [
+        1000,
+        1200
+      ],
+      "tier_rise_range_mm": [
+        400,
+        450
+      ],
+      "step_mm": null,
+      "step_rise_range_mm": [
+        300,
+        350
+      ],
+      "depth_mm": 600,
+      "depth_range_mm": [
+        500,
+        600
+      ],
+      "seat_width_per_person_mm": 600,
+      "board_mm": [
+        "28x95 kuusi",
+        "28x90 haapa/leppä"
+      ],
+      "front_board_w_mm": 140,
+      "wood": [
+        "kuusi",
+        "haapa",
+        "tervaleppä"
+      ],
+      "wood_note": "Kestopuuta ei suositella.",
+      "note": "Lähde: L- ja U-lauteet vaativampia, kulmat ammattilaiselle."
+    },
+    {
+      "id": "generic-u_shape",
+      "manufacturer": "generic",
+      "model": "U-laude (parametrinen)",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-lauteiden-rakentaminen-ja-mitoitus",
+      "status": "guideline",
+      "price_eur": null,
+      "price_status": "not_public",
+      "checked": "2026-12-13",
+      "type": "u_shape",
+      "tiers": 2,
+      "top_bench_height_mm": null,
+      "parametric": true,
+      "guideline_sources": [
+        "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-lauteiden-rakentaminen-ja-mitoitus",
+        "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-mitoitus-8-kysymysta-mitoista-ja-parhaista-loylyista"
+      ],
+      "top_bench_to_ceiling_mm": 1100,
+      "top_bench_to_ceiling_range_mm": [
+        1000,
+        1200
+      ],
+      "tier_rise_range_mm": [
+        400,
+        450
+      ],
+      "step_mm": null,
+      "step_rise_range_mm": [
+        300,
+        350
+      ],
+      "depth_mm": 600,
+      "depth_range_mm": [
+        500,
+        600
+      ],
+      "seat_width_per_person_mm": 600,
+      "board_mm": [
+        "28x95 kuusi",
+        "28x90 haapa/leppä"
+      ],
+      "front_board_w_mm": 140,
+      "wood": [
+        "kuusi",
+        "haapa",
+        "tervaleppä"
+      ],
+      "wood_note": "Kestopuuta ei suositella."
+    },
+    {
+      "id": "generic-corner",
+      "manufacturer": "generic",
+      "model": "Kulmalaude (parametrinen)",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-lauteiden-rakentaminen-ja-mitoitus",
+      "status": "guideline",
+      "price_eur": null,
+      "price_status": "not_public",
+      "checked": "2026-12-13",
+      "type": "corner",
+      "tiers": 2,
+      "top_bench_height_mm": null,
+      "parametric": true,
+      "guideline_sources": [
+        "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-lauteiden-rakentaminen-ja-mitoitus",
+        "https://www.k-rauta.fi/inspiraatio-ja-ohjeet/kylpyhuoneremontti/saunan-mitoitus-8-kysymysta-mitoista-ja-parhaista-loylyista"
+      ],
+      "top_bench_to_ceiling_mm": 1100,
+      "top_bench_to_ceiling_range_mm": [
+        1000,
+        1200
+      ],
+      "tier_rise_range_mm": [
+        400,
+        450
+      ],
+      "step_mm": null,
+      "step_rise_range_mm": [
+        300,
+        350
+      ],
+      "depth_mm": 600,
+      "depth_range_mm": [
+        500,
+        600
+      ],
+      "seat_width_per_person_mm": 600,
+      "board_mm": [
+        "28x95 kuusi",
+        "28x90 haapa/leppä"
+      ],
+      "front_board_w_mm": 140,
+      "wood": [
+        "kuusi",
+        "haapa",
+        "tervaleppä"
+      ],
+      "wood_note": "Kestopuuta ei suositella."
+    },
+    {
+      "id": "generic-other-loose",
+      "manufacturer": "generic",
+      "model": "Irtolaude / jakkara (parametrinen)",
+      "category": "sauna_bench",
+      "source": null,
+      "status": "missing",
+      "price_eur": null,
+      "price_status": "not_public",
+      "checked": "2026-12-13",
+      "type": "other",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": null,
+      "step_mm": null,
+      "wood": null,
+      "parametric": true,
+      "note": "Irtolauteelle ei löytynyt julkista mitoitusohjetta; käyttäjän syöte."
+    },
+    {
+      "id": "thermory-laude-140x600x2100-leppa",
+      "manufacturer": "Thermory",
+      "model": "Laude-elementti 140x600x2100 leppä",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": 195,
+      "price_status": "public_retail_price_k-rauta_2026",
+      "checked": "2026-12-13",
+      "type": "straight",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 600,
+      "length_mm": 2100,
+      "element_height_mm": 140,
+      "step_mm": null,
+      "wood": "leppä",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    },
+    {
+      "id": "thermory-laude-140x500x2100-leppa",
+      "manufacturer": "Thermory",
+      "model": "Laude-elementti 140x500x2100 leppä",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": 185,
+      "price_status": "public_retail_price_k-rauta_2026",
+      "checked": "2026-12-13",
+      "type": "straight",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 500,
+      "length_mm": 2100,
+      "element_height_mm": 140,
+      "step_mm": null,
+      "wood": "leppä",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    },
+    {
+      "id": "thermory-laude-140x400x2100-leppa",
+      "manufacturer": "Thermory",
+      "model": "Laude-elementti 140x400x2100 leppä",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": 165,
+      "price_status": "public_retail_price_k-rauta_2026",
+      "checked": "2026-12-13",
+      "type": "straight",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 400,
+      "length_mm": 2100,
+      "element_height_mm": 140,
+      "step_mm": null,
+      "wood": "leppä",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    },
+    {
+      "id": "thermory-laude-140x600x1800-leppa",
+      "manufacturer": "Thermory",
+      "model": "Laude-elementti 140x600x1800 leppä",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": 189,
+      "price_status": "public_retail_price_k-rauta_2026",
+      "checked": "2026-12-13",
+      "type": "straight",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 600,
+      "length_mm": 1800,
+      "element_height_mm": 140,
+      "step_mm": null,
+      "wood": "leppä",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    },
+    {
+      "id": "thermory-laude-140x600x2100-lampohaapa",
+      "manufacturer": "Thermory",
+      "model": "Laude-elementti 140x600x2100 lämpökäsitelty haapa",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": 235,
+      "price_status": "public_retail_price_k-rauta_2026",
+      "checked": "2026-12-13",
+      "type": "straight",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 600,
+      "length_mm": 2100,
+      "element_height_mm": 140,
+      "step_mm": null,
+      "wood": "lämpökäsitelty haapa",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    },
+    {
+      "id": "thermory-laude-140x600x2100-haapa",
+      "manufacturer": "Thermory",
+      "model": "Laude-elementti 140x600x2100 haapa",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": 249,
+      "price_status": "public_retail_price_k-rauta_2026",
+      "checked": "2026-12-13",
+      "type": "straight",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 600,
+      "length_mm": 2100,
+      "element_height_mm": 140,
+      "step_mm": null,
+      "wood": "haapa",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    },
+    {
+      "id": "harvia-laude-90x500x2200-leppa",
+      "manufacturer": "Harvia",
+      "model": "Laude-elementti 90x500x2200 leppä",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": 219,
+      "price_status": "public_retail_price_k-rauta_2026",
+      "checked": "2026-12-13",
+      "type": "straight",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 500,
+      "length_mm": 2200,
+      "element_height_mm": 90,
+      "step_mm": null,
+      "wood": "leppä",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    },
+    {
+      "id": "harvia-laude-90x500x2200-haapa",
+      "manufacturer": "Harvia",
+      "model": "Laude-elementti 90x500x2200 haapa",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": 229,
+      "price_status": "public_retail_price_k-rauta_2026",
+      "checked": "2026-12-13",
+      "type": "straight",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 500,
+      "length_mm": 2200,
+      "element_height_mm": 90,
+      "step_mm": null,
+      "wood": "haapa",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    },
+    {
+      "id": "harvia-laude-90x500x2200-lampohaapa",
+      "manufacturer": "Harvia",
+      "model": "Laude-elementti 90x500x2200 lämpökäsitelty haapa",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": 239,
+      "price_status": "public_retail_price_k-rauta_2026",
+      "checked": "2026-12-13",
+      "type": "straight",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 500,
+      "length_mm": 2200,
+      "element_height_mm": 90,
+      "step_mm": null,
+      "wood": "lämpökäsitelty haapa",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    },
+    {
+      "id": "cello-laude-600x1910-kuusi",
+      "manufacturer": "Cello",
+      "model": "Laude-elementti 600x1910 kuusi",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": 199,
+      "price_status": "public_retail_price_k-rauta_2026",
+      "checked": "2026-12-13",
+      "type": "straight",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 600,
+      "length_mm": 1910,
+      "element_height_mm": null,
+      "step_mm": null,
+      "wood": "kuusi",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    },
+    {
+      "id": "cello-laude-525x1910-kuusi",
+      "manufacturer": "Cello",
+      "model": "Laude-elementti 525x1910 kuusi",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": 189,
+      "price_status": "public_retail_price_k-rauta_2026",
+      "checked": "2026-12-13",
+      "type": "straight",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 525,
+      "length_mm": 1910,
+      "element_height_mm": null,
+      "step_mm": null,
+      "wood": "kuusi",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    },
+    {
+      "id": "thermory-laudekulma-140x600x600-leppa",
+      "manufacturer": "Thermory",
+      "model": "Laudekulma 140x600x600 leppä",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": 179,
+      "price_status": "public_retail_price_k-rauta_2026",
+      "checked": "2026-12-13",
+      "type": "corner",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 600,
+      "length_mm": 600,
+      "element_height_mm": 140,
+      "step_mm": null,
+      "wood": "leppä",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    },
+    {
+      "id": "thermory-laudekulma-140x500x500-leppa",
+      "manufacturer": "Thermory",
+      "model": "Laudekulma 140x500x500 leppä",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": 173,
+      "price_status": "public_retail_price_k-rauta_2026",
+      "checked": "2026-12-13",
+      "type": "corner",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 500,
+      "length_mm": 500,
+      "element_height_mm": 140,
+      "step_mm": null,
+      "wood": "leppä",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    },
+    {
+      "id": "cello-laudekulma-465x860-tervaleppa",
+      "manufacturer": "Cello",
+      "model": "Laudekulma 465x860/860 tervaleppä",
+      "category": "sauna_bench",
+      "source": "https://www.k-rauta.fi/kategoria/kylpyhuone-ja-sauna/sauna/laude-elementit",
+      "status": "verified_from_source",
+      "price_eur": null,
+      "price_status": "not_found",
+      "checked": "2026-12-13",
+      "type": "corner",
+      "tiers": 1,
+      "top_bench_height_mm": null,
+      "depth_mm": 465,
+      "length_mm": 860,
+      "element_height_mm": null,
+      "step_mm": null,
+      "wood": "tervaleppä",
+      "parametric": false,
+      "dims_note": "Nimen 1. luku = elementin korkeus/paksuus (mm), 2. = syvyys, 3. = pituus (tulkinta K-Raudan nimeämisestä)."
+    }
+  ]
+}

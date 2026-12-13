@@ -6,12 +6,15 @@ Järjestys: sisäiset rivit -> yleiskulut (% sisäisistä suorista kuluista, oma
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
 from ..library import DEFAULT_DIR, load_library
 from ..validate import prepare
-from ..model import BuildingSpec, CostBreakdown, CostLine, CuttingPlan, GeneratedModel, Library, Log
+from ..components import find_component
+from ..model import (BuildingSpec, ComponentBase, CostBreakdown, CostLine, CuttingPlan, FinishProduct, GeneratedModel,
+                     Issue, Library, Log, RoofingProduct, Severity, TrimProduct)
 
 MM3_TO_M3 = 1e-9
 ITEM_ORDER = ["roof", "terrace", "floor", "foundation", "insulation", "accessories", "hvac_electrical",
@@ -33,6 +36,112 @@ EXAMPLE_ITEM_DEFAULTS = {
 # Uudet salvoslajit (D-007), joille vanhassa hinnastossa ei ole omaa riviä → nurkkasalvoksen hinta.
 CNC_PRICE_FALLBACK = {"dovetail_notch": "corner_notch", "city_notch": "corner_notch",
                       "cross_notch": "corner_notch"}   # vaihe 2: väliseinien X-liitos
+
+
+# Komponenttirivien kategoriat (CostLine.category)
+COMPONENT_COST_CATEGORY = {"windows": "windows", "doors": "doors", "trims": "trims", "chimneys": "chimney",
+                           "sauna_heaters": "sauna", "sauna_benches": "sauna",
+                           "finishes": "finishes", "roofing": "roofing"}   # schema 1.3
+# price_status-alut, joita EI merkitä esimerkkihinnaksi (muut ja puuttuva → is_example_price = True). Julkinen
+# vähittäishinta (esim. "public_retail_price_k-rauta_2026") on todellinen hinta, ei esimerkki; se ei silti ole tarjous.
+FIRM_PRICE_PREFIXES = ("verified", "list_price", "public_list_price", "public_retail_price", "quoted")
+_JM_UNITS = ("jm", "m", "eur/jm", "€/jm", "eur/m", "€/m")
+_L_UNITS = ("l", "eur/l", "€/l", "litra")
+_M2_UNITS = ("m2", "m²", "eur/m2", "€/m2", "eur/m²", "€/m²")
+_PACK_UNITS = ("kpl", "pack", "tlk", "purkki", "astia")
+
+
+def _component_line(cat: str, item: ComponentBase, qty: float, unit: str, what: str,
+                    issues: list[Issue]) -> CostLine:
+    """Tuoterivi kirjaston price_eur-hinnalla; puuttuva hinta → summa 0 + COMPONENT_PRICE_MISSING (ei keksitä)."""
+    name = f"{item.manufacturer or ''} {item.model or ''}".strip() or item.id
+    category = COMPONENT_COST_CATEGORY[cat]
+    unit_ok = True
+    pu = (item.price_unit or "").lower()
+    if cat == "trims":
+        unit_ok = pu in (_JM_UNITS if unit == "jm" else ("kpl",))
+    elif cat == "finishes":
+        unit_ok = pu in (_L_UNITS if unit == "l" else _PACK_UNITS)
+    elif cat == "roofing":
+        unit_ok = pu in _M2_UNITS
+    if item.price_eur is None or not unit_ok:
+        why = "hinta puuttuu" if item.price_eur is None else \
+            f"hinnan yksikkö '{item.price_unit}' ei vastaa määrän yksikköä {unit}"
+        issues.append(Issue(code="COMPONENT_PRICE_MISSING", severity=Severity.warning,
+                            message=f"{what}: tuotteen {item.id} {why}; rivin summa 0 € (hinta pyydettävä "
+                                    "toimittajalta).", entity_id=item.id))
+        return CostLine(category=category, description=f"{what}: {name} ({item.id}) – hinta puuttuu", quantity=qty,
+                        unit=unit, unit_price_eur=0.0, total_eur=0.0, is_example_price=False)
+    firm = (item.price_status or "").lower().startswith(FIRM_PRICE_PREFIXES)
+    return CostLine(category=category, description=f"{what}: {name} ({item.id}), hinta "
+                                                   f"{item.price_status or 'tila tuntematon'}",
+                    quantity=qty, unit=unit, unit_price_eur=float(item.price_eur), total_eur=qty * float(item.price_eur),
+                    is_example_price=not firm)
+
+
+def component_cost_lines(model: GeneratedModel, lib: Library) -> tuple[list[CostLine], list[Issue], dict[str, int]]:
+    """Mallin komponenttituotteet riveiksi (järjestys: kategoria, tuotteen id). Palauttaa myös tuotteella
+    hinnoiteltujen aukkojen määrät lajeittain ({"window": n, "door": m}) – niitä ei hinnoitella yleisellä aukkohinnalla.
+    Rivi syntyy myös, jos hinta puuttuu (määrä mukana, summa 0)."""
+    count: dict[tuple[str, str], float] = {}
+    labels = {"windows": "Ikkuna", "doors": "Ovi", "trims": "Vuorilauta", "chimneys": "Savupiippu",
+              "sauna_heaters": "Kiuas", "sauna_benches": "Laude", "finishes": "Kuullote", "roofing": "Kate"}
+    priced = {"window": 0, "door": 0}
+    kpl_trims: set[str] = set()
+    for d in model.opening_details:
+        if d.product_ref:
+            cat, item = find_component(lib, d.product_ref)
+            if item is not None and cat in ("windows", "doors"):
+                count[(cat, item.id)] = count.get((cat, item.id), 0) + 1
+                priced[d.kind.value] += 1
+        for t in d.trims:
+            if t.total_length_mm <= 0:
+                continue
+            _, tp = find_component(lib, t.trim_ref)
+            if isinstance(tp, TrimProduct) and (tp.price_unit or "").lower() == "kpl" and (tp.length_mm or 0) > 0:
+                # kappalehinta: jokainen vuorilaudan osa omista kappaleistaan (ei jatkosten optimointia, luonnos)
+                n = sum(math.ceil(p.length_mm / tp.length_mm - 1e-9) for p in t.pieces)
+                kpl_trims.add(t.trim_ref)
+                count[("trims", t.trim_ref)] = count.get(("trims", t.trim_ref), 0) + n
+            else:
+                count[("trims", t.trim_ref)] = count.get(("trims", t.trim_ref), 0) + t.total_length_mm / 1000.0
+    for f in model.fixtures:
+        if f.product_ref:
+            cat, item = find_component(lib, f.product_ref)
+            if item is not None:
+                count[(cat, item.id)] = count.get((cat, item.id), 0) + 1
+    # schema 1.3: kuullotteet (litrat tai pakkaukset) ja kate (m² hukan kanssa); määrät luonnosarvoja
+    units: dict[tuple[str, str], str] = {}
+    if model.finish is not None:
+        for sfc in model.finish.surfaces:
+            _, it = find_component(lib, sfc.product_ref)
+            if not isinstance(it, FinishProduct):
+                continue
+            key = ("finishes", it.id)
+            pu = (it.price_unit or "").lower()
+            if pu in _PACK_UNITS and it.pack_sizes_l and len(it.pack_sizes_l) == 1 and sfc.liters is not None:
+                q, u = float(math.ceil(sfc.liters / it.pack_sizes_l[0] - 1e-9)), "kpl"
+            else:
+                q, u = (sfc.liters or 0.0), "l"
+            if key in units and units[key] != u:   # pragma: no cover - sama tuote samalla yksiköllä
+                continue
+            units[key] = u
+            count[key] = count.get(key, 0) + q
+        rf = model.finish.roofing
+        if rf is not None and rf.area_m2 is not None:
+            _, it = find_component(lib, rf.product_ref)
+            if isinstance(it, RoofingProduct):
+                count[("roofing", it.id)] = count.get(("roofing", it.id), 0) + rf.area_m2
+                units[("roofing", it.id)] = "m2"
+    lines: list[CostLine] = []
+    issues: list[Issue] = []
+    order = list(COMPONENT_COST_CATEGORY)
+    for cat, pid in sorted(count, key=lambda k: (order.index(k[0]), k[1])):
+        _, item = find_component(lib, pid)
+        qty = round(count[(cat, pid)], 3)
+        unit = units.get((cat, pid)) or ("jm" if cat == "trims" and pid not in kpl_trims else "kpl")
+        lines.append(_component_line(cat, item, qty, unit, labels[cat], issues))
+    return lines, issues, priced
 
 
 class MissingPriceError(ValueError):
@@ -156,6 +265,15 @@ def calculate_costs(
             raise MissingPriceError(f"CNC-työstöhinta puuttuu: {k}.")
         lines.append(_line("cnc", desc, float(ops[k]), e, pricing))
 
+    # schema 1.2: komponenttikirjaston tuotteet (aukkotuotteet, vuorilaudat, savupiiput, kiukaat, lauteet)
+    comp_lines: list[CostLine] = []
+    comp_issues: list[Issue] = []
+    if model is not None:
+        comp_lines, comp_issues, priced = component_cost_lines(model, lib)
+        if openings_count and any(priced.values()):
+            # tuotteella hinnoitellut aukot eivät saa yleistä aukkohintaa (ei tuplalaskentaa)
+            openings_count = {k: max(0, n - priced.get(k, 0)) for k, n in openings_count.items()}
+
     # ikkunat ja ovet
     for k in sorted(openings_count or {}):
         n = (openings_count or {})[k]
@@ -165,6 +283,7 @@ def calculate_costs(
         if not e:
             raise MissingPriceError(f"Aukkotuotteen hinta puuttuu: {k}.")
         lines.append(_line("windows_doors", f"Aukko {k}", float(n), e, pricing))
+    lines += comp_lines
 
     # muut: extras-parametrin määrät; katto ja terassi myös mallista (vaihe 2)
     ex = extras or {}
@@ -208,4 +327,4 @@ def calculate_costs(
     return CostBreakdown(
         internal_lines=lines, internal_total_eur=internal, margin_pct=margin, vat_pct=vat,
         customer_total_excl_vat_eur=excl, customer_total_incl_vat_eur=incl,
-        contains_example_prices=any(l.is_example_price for l in lines))
+        contains_example_prices=any(l.is_example_price for l in lines), issues=comp_issues)

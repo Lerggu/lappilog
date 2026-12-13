@@ -15,7 +15,8 @@ issues = validate_spec(spec, library)               # list[Issue], sama esikäsi
 h = spec_hash(spec, library)                        # sha256 heksana
 ```
 
-- `spec_hash` = sha256( kanoninen spec-JSON + `"|"` + `library.version` ). Kanoninen JSON =
+- `spec_hash` = sha256( kanoninen spec-JSON + `"|"` + `library.version` [+ `"|components:"` + komponenttikirjaston
+  `version#digest16`, vain jos speksi käyttää komponentteja, ks. "Komponentit"] ). Kanoninen JSON =
   `json.dumps(spec.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.
   Moottorin versio ei sisälly hashiin; se on erikseen kentässä `engine_version`.
 - Parametrit (`LogRuleParams`, `engine/logengine/logs/params.py`) ovat valinnainen avainsana-argumentti
@@ -252,6 +253,287 @@ Rajoitus: jo olemassa olevia huoneita ja terasseja ei tarkisteta uudelleen, kun 
 terrace 120 €/m², `is_example_price = True`, kuvaukseen "ESIMERKKI-oletushinta"). Ilman `model`-argumenttia käytös on
 ennallaan.
 
+## Komponentit (schema 1.2: ikkunat, ovet, vuorilaudat, savupiiput, kiukaat, lauteet)
+
+Moduulit: `logengine/components.py` (lataus, haku), `logengine/fittings.py` (geometria ja tarkistukset, kutsutaan
+`validate.prepare`-funktion lopussa → samat issuet `validate_spec`issä ja `generate_model`issa), `costs/calc.py`
+(`component_cost_lines`), `ops.py` (työkalut). Testikirjasto: `engine/tests/fixtures/components/` (TESTIDATA).
+
+### Kirjasto
+
+`load_library()` lukee myös `manufacturers/components/{windows,doors,trims,chimneys,sauna_heaters,sauna_benches}.json`
+(`load_library(components_dir=...)` testeissä) → `Library.components: ComponentLibrary` (`version` = `windows=<catalog_version>;…`
+luetuista tiedostoista, `digest` = tuotteiden sha256, `catalogs[]`, tuotelistat kategorioittain, `load_issues[]`).
+Lataus on salliva: puuttuva tiedosto/hakemisto → tyhjä kategoria; rikkinäinen JSON → kategoria ohitetaan;
+rivi ilman id:tä tai toistuva id (kaikkien kategorioiden yli) ohitetaan; epäkelpo numero → `null`; tuntemattomat kentät
+ohitetaan. Ohitukset näkyvät `load_issues`issa ja (kun komponentteja käytetään) info-issuena `COMPONENT_LIBRARY_ISSUES`.
+Mallit (`model.py`): `WindowProduct`, `DoorProduct`, `TrimProduct`, `ChimneyProduct`, `SaunaHeaterProduct`,
+`SaunaBenchProduct` (kentät kuten tiedostosopimuksessa; kaikki valinnaisia; lisäksi `price_unit`). Moottori ei täydennä
+puuttuvia arvoja.
+
+### Speksi (schema 1.2, taaksepäin yhteensopiva)
+
+| Kenttä | Sisältö |
+|---|---|
+| `Opening.product_ref` | `windows` (ikkuna) / `doors` (ovi) -tuotteen id |
+| `Opening.trim_exterior_ref`, `trim_interior_ref` | `trims`-tuotteen id; väliseinällä sisävuorilauta molemmille puolille, ulkovuori ohitetaan (info) |
+| `Floor.fixtures[]` | `Fixture {id, kind: chimney\|sauna_heater\|sauna_bench, product_ref?, room_id?, x_mm, y_mm, rotation_deg: 0\|90\|180\|270, params{}, locked}` |
+
+Kalusteen (x_mm, y_mm) = pohjaprojektion keskipiste. Paikallinen kehys: leveys x, syvyys y, **etupuoli −y** (kiukaan
+luukku, lauteen askelmat), takapuoli +y; kierto vastapäivään (0 → etupuoli etelään, 90 → itään, 180 → pohjoiseen,
+270 → länteen). `params`: laude `length_mm, depth_mm, tiers, top_bench_height_mm, step_rise_mm, lower_depth_mm,
+ceiling_height_mm`; kiuas `ceiling_height_mm`; savupiippu `height_mm`. Savupiippu ja kiuas vaativat tuotteen, laude voi
+olla parametrinen (ilman tuotetta).
+
+**Yhteensopivuus ja hash.** Speksi, joka ei käytä 1.2-ominaisuuksia (`uses_components` = ei kalusteita eikä aukkojen
+tuote-/vuorilautaviitteitä), tuottaa bitilleen saman mallin ja `spec_hash`in kuin ennen: kanonisesta JSONista poistetaan
+tyhjät 1.2-kentät ja `schema_version` 1.2 → 1.1, `GeneratedModel.schema_version = "1.1"` ja uudet tuloskentät jätetään
+serialisoinnista pois, kun ne ovat tyhjiä (§17-golden ennallaan). Komponentteja käyttävällä speksillä `schema_version =
+"1.2"`, `component_catalog = "<version>#<digest16>"` ja komponenttikirjaston sisältö kuuluu `spec_hash`iin (API:n
+mallivälimuisti ei palauta vanhentunutta tulosta, kun tuotetietoja päivitetään). Huom. vanhan 1.1-speksin vapaamuotoinen
+`product_ref` tulkitaan nyt kirjastoviitteeksi.
+
+**Aukon koko vs. tuote (valittu käytäntö).** `Opening.width_mm/height_mm` = tuotteen nimellismitta (karmin ulkomitta);
+yläpuolen liikevara lisätään hirsien aukotuksessa kuten ennenkin (`opening_top_allowance_mm`). Ristiriita on **varoitus**
+`OPENING_PRODUCT_SIZE_MISMATCH` (toleranssi 1 mm; mittasarjatuotteella `size_range`n ulkopuolella). Automaattinen mitoitus
+vain pyynnöstä: `set_opening_product resize: true` (kiinteä koko → tuotteen mitat; mittasarja → nykyinen koko rajataan
+sarjaan) ja `add_window`/`add_door` tuotteella ilman erikseen annettua kokoa. Mitoitus läpäisee normaalit aukkotarkistukset
+(virheelliseksi muuttuva aukko → `VALIDATION_ERROR`).
+
+### Tulos (`GeneratedModel`, vain kun komponentteja käytetään)
+
+- `opening_details[]` (`OpeningDetailResult`, kelvolliset aukot, joilla tuote tai vuorilauta): `product_category`,
+  `frame` (Box3: aukon kokoinen karmi seinän keskellä, syvyys `frame_depth_mm`; puuttuessa seinän paksuus ja
+  `frame_depth_status = simulated`), `trims[]` (`OpeningTrimResult`: `side` exterior/interior, `face_normal`, `width_mm`,
+  `thickness_mm`, `pieces[]` head/sill/left/right Box3:na seinän pinnassa, `total_length_mm`). Vuorilaudan jako (luonnos):
+  ylä- ja alalauta aukon leveys + 2 × leveys, sivulaudat aukon korkeus; ovessa ei alalautaa. Ulkopuoli päätellään
+  ulkoseinien kehästä (avoimella kehällä keskipisteestä).
+- `fixtures[]` (`FixtureResult`): `footprint`, `bbox` (Box3), `height_mm`, `parts[]` (`body`, `chimney_stack`,
+  `bench_tier` + `tier`), `room_id` (annettu tai keskipisteestä päätelty), `params_used`, `notes`, `status`.
+  Kiuas: tuotteen leveys × syvyys × korkeus (puuttuessa `outer_diameter_mm`, `round`), `room_volume_m3`, `effective_room_volume_m3`, `connects_to` (lähin
+  savupiippu, puukiuas). Savupiippu: z = 0 … sääntökorkeus (ks. Säännöt; tai `params.height_mm`), `round`
+  pyöreälle, `roof_z_mm` = katon pinnan korko piipun keskikohdassa. Laude: tasot takaa eteen, ylin taso
+  `top_bench_height_mm`, alemmat `step_rise_mm` alempana, syvyydet `depth_mm` (ylin) ja `lower_depth_mm`.
+  Laudetyypit l_shape/u_shape/corner piirretään suorana (info `BENCH_SHAPE_SIMPLIFIED`).
+- Box3 = `{min: Point3, max: Point3}` maailman koordinaateissa (kaikki akselinsuuntaisia, koska seinät ja kierrot ovat).
+
+### Säännöt (`fittings.ComponentRules`, luonnosarvot – EI viranomaisvaatimuksia)
+
+| Sääntö | Arvo | Status |
+|---|---|---|
+| Kiukaan mitoitustilavuus = huoneen ala × sisäkorkeus × `log_wall_volume_factor` + lasipinta-ala × `glass_m3_per_m2` | 1,5 / 1,2 m³/m² | preliminary (kiuasvalmistajien asennusohjeiden yleinen ohje, esim. Harvia; tarkistettava tuotekohtaisesti) |
+| Sisäkorkeus: kiukaan `params.ceiling_height_mm`, muuten kerroksen matalin seinän yläpinta (info `SAUNA_CEILING_ASSUMED`) | – | simulated |
+| Lasipinnat: saunan seinillä olevat ikkunat ja `sauna_glass`-ovet (aukon keskikohta 20 mm seinäpinnasta huoneen sisällä) | – | simulated |
+| Savupiipun yläpää harjan (katon puuttuessa seinien yläpinnan) yläpuolella + lisä lappeen metriä kohden piipusta harjaan (vaakaetäisyys lähimpään harjalinjaan / cos p) | 800 mm + 100 mm/m | simulated (kirjaston piipputuotteiden `height_rules`-lähteissä mainittu "0,8 m + 0,1 m/lapemetri"; ei moottorin viranomaisväite) |
+| Puukiukaan ja savupiipun keskipisteiden suurin etäisyys | 1 500 mm | simulated |
+| Laude-oletukset (pituus, syvyydet, tasot, korkeus, nousu) | 1 800 / 600 / 400 mm, 2, 1 000 mm, 400 mm | simulated (järjestys: params → tuote → oletus) |
+
+Suojaetäisyydet ja tilavuusalueet tulevat aina tuotteesta. Hirsiseinä on palava pinta: etäisyys mitataan kalusteen
+pohjasuorakaiteesta lähimmän seinän hirsirungon pintaan kussakin suunnassa (vain seinät, joiden kohdalla kaluste on).
+`SaunaBenchProduct.step_mm` tulkitaan tasojen väliseksi nousuksi (avoin kysymys). Jos `step_mm` puuttuu, nousu on
+tuotteen `tier_rise_range_mm`-välin keskiarvo (varalla `step_rise_range_mm`; esim. [400, 450] → 425 mm) ja
+`params_used.step_rise_source` kertoo lähteen; järjestys: `params.step_rise_mm` → `step_mm` → välin keskiarvo → oletus.
+
+**Statussanasto (tuotedata).** `verified` ja `verified_from_source` = vahvistettu lähteestä (ei infoa; karmin syvyys
+`frame_depth_status = verified`, kiuas `status = verified`), `guideline` = yleinen mitoitusohje (info
+`COMPONENT_DATA_GUIDELINE`), muut (`unverified`, `missing`, puuttuva) = info `COMPONENT_DATA_UNVERIFIED`. Huom.
+`verified_from_source` tarkoittaa, että arvo esiintyy lähteessä; ihmisen tarkistus ennen tuotantoa (CLAUDE.md §14) on
+edelleen tarpeen.
+
+**Savupiippu kiukaan päällä.** Jos savupiipun keskipiste on puukiukaan pohjaprojektion sisällä, piippu tulkitaan
+kiukaan päälle asennetuksi: piipun osa ja `bbox` alkavat kiukaan yläpinnasta (`params_used.base_z_mm`, `on_heater`) eikä
+paria raportoida `FIXTURE_OVERLAP`-varoituksena. Muuten piippu alkaa lattiasta kuten ennen.
+
+### Issuet (schema 1.2)
+
+| Koodi | Taso | Ehto |
+|---|---|---|
+| `COMPONENT_UNKNOWN` | blocks_production (aukko/vuorilauta, aukko pysyy) / error (kaluste pudotetaan) | tuotetta ei kirjastossa |
+| `FIXTURE_PRODUCT_KIND_MISMATCH`, `FIXTURE_PRODUCT_REQUIRED`, `DUPLICATE_ID` | error | väärä kategoria / savupiippu tai kiuas ilman tuotetta / toistuva tai varattu id → kaluste pudotetaan |
+| `COMPONENT_DATA_MISSING` | blocks_production | tarkistukseen tai geometriaan tarvittava tuotearvo on null (mitat, suojaetäisyydet, tilavuusalue, karmin syvyys, vuorilaudan leveys/paksuus) |
+| `COMPONENT_DATA_UNVERIFIED` | info | tuotteen status ei ole `verified`, `verified_from_source` eikä `guideline` (esim. `unverified`, `missing`, puuttuu) |
+| `COMPONENT_DATA_GUIDELINE` | info | tuotteen status `guideline` (yleinen mitoitusohje, esim. parametrinen laudetyyppi), schema 1.3 |
+| `OPENING_PRODUCT_KIND_MISMATCH`, `OPENING_PRODUCT_SIZE_MISMATCH` | warning | ikkunatuote ovessa tms. / koko ≠ tuote |
+| `TRIM_REF_INVALID`, `TRIM_OUTSIDE_WALL`, `TRIM_OVERLAP` | warning | viite ei ole trims / vuorilauta yli seinän pään, yläpinnan tai lattian / kahden aukon vuorilaudat päällekkäin |
+| `TRIM_USE_MISMATCH`, `TRIM_EXTERIOR_ON_INTERIOR_WALL` | info | `use` ≠ puoli / ulkovuori väliseinällä |
+| `HEATER_NOT_IN_SAUNA` | warning | huoneen function tai nimi ei sisällä "sauna" tai kiuas ei ole huoneessa |
+| `HEATER_ROOM_VOLUME` | warning | mitoitustilavuus room_min_m3…room_max_m3 ulkopuolella |
+| `HEATER_ROOM_HEIGHT` | warning | sisäkorkeus < tuotteen `min_room_height_mm` |
+| `HEATER_CLEARANCE` | warning | etu/taka/sivu-etäisyys hirsiseinään tai etäisyys kattoon < tuotteen clearance_* |
+| `HEATER_NO_CHIMNEY`, `HEATER_CHIMNEY_FAR`, `HEATER_FLUE_MISMATCH` | warning | puukiuas ilman savupiippua / yli 1 500 mm / savuliitäntä ≠ hormi |
+| `CHIMNEY_CLEARANCE`, `CHIMNEY_HEIGHT_LOW` | warning | etäisyys hirsiseinään < clearance_combustible_mm / annettu korkeus alle luonnossäännön |
+| `CHIMNEY_HEIGHT_SIMULATED`, `SAUNA_CEILING_ASSUMED` | info | korkeussääntö simuloitu / sisäkorkeus oletettu |
+| `BENCH_OUTSIDE_ROOM`, `BENCH_HEATER_CLASH`, `BENCH_HEATER_CLEARANCE`, `BENCH_TIERS_INVALID` | warning | laude ei mahdu huoneeseen (tai rakennukseen) / päällekkäin kiukaan kanssa / kiukaan suojaetäisyyden sisällä / tasot eivät mahdu |
+| `FIXTURE_COLLIDES_WALL`, `FIXTURE_OVERLAP`, `FIXTURE_OUTSIDE_BUILDING`, `FIXTURE_ROOM_UNKNOWN`, `FIXTURE_PARAM_INVALID` | warning | kaluste seinän sisällä / kalusteet päällekkäin / ulkona / tuntematon room_id / epäkelpo parametri |
+| `BENCH_SHAPE_SIMPLIFIED`, `FIXTURE_PARAM_UNKNOWN`, `COMPONENT_LIBRARY_ISSUES` | info | |
+
+### Kustannukset
+
+`calculate_costs(..., model=)` lisää rivit (järjestys: kategoria, tuotteen id): `windows`, `doors` (kpl), `trims`
+(jm = vuorilautojen `total_length_mm`, kun `price_unit` on jm/m; `price_unit = kpl` + `length_mm` → kpl = Σ ⌈osan pituus /
+myyntipituus⌉ osittain, ei jatkosten optimointia), `chimney`, `sauna` (kiukaat, lauteet; kpl).
+Hinta = tuotteen `price_eur`; puuttuva hinta (tai vuorilaudan epäselvä yksikkö) → rivi "hinta puuttuu", määrä mukana,
+summa 0 €, `is_example_price = False` ja `CostBreakdown.issues` += `COMPONENT_PRICE_MISSING` (warning). Ei keksittyjä
+hintoja. `is_example_price = False` vain, kun `price_status` alkaa jollakin: verified, list_price, public_list_price,
+public_retail_price, quoted (julkinen vähittäishinta on todellinen hinta, ei tarjous). Laudetuotteen `length_mm` on lauteen
+pituuden oletus.
+Tuotteella hinnoitellut aukot vähennetään yleisestä `windows_doors`-rivistä (ei tuplalaskentaa).
+
+### Työkalut (`ops.py`)
+
+| Työkalu | Argumentit | Huom. |
+|---|---|---|
+| `set_opening_product` | `opening_id`, `product_ref` (pakollinen avain, null poistaa), `resize` = false | kategoria windows/doors aukon lajin mukaan |
+| `set_opening_trim` | `opening_id`, `exterior_ref?`, `interior_ref?` | puuttuva avain = ei muutosta, null poistaa |
+| `add_fixture` | `kind`, `x_mm`, `y_mm`, `product_ref?`, `room_id?`, `rotation_deg` = 0, `params?`, `floor_id?`, `id?` (oletus FX1, FX2 …) | params-avaimet kalustelajin mukaan, muuten VALIDATION_ERROR |
+| `update_fixture` | `fixture_id`, `product_ref?`, `room_id?`, `x_mm?`, `y_mm?`, `rotation_deg?`, `params?` (yhdistetään; null poistaa) | |
+| `remove_fixture` | `fixture_id` | |
+| `list_components` (compute) | `category` (myös 1.3: `finishes`, `roofing`, `wall_stain`, `interior_stain`), `type?`, `manufacturer?`, `status?`, `use?`, `min_power_kw?`, `max_power_kw?`, `room_volume_m3?`, `width_mm?`, `height_mm?`, `subcategory?`, `pitch_deg?`, `color?`, `limit` = 50 (1–200) | `ops.run_list_components(args, library)` → `{category, catalog, total, items, truncated}`; ehto, jonka arvo tuotteelta puuttuu, ei täyty. `wall_stain`/`interior_stain` = `finishes` + `subcategory`; `pitch_deg` vaatii tiedossa olevan min-kaltevuuden (puuttuva max ei rajaa pois); `color` = värikoodin tai -nimen osamerkkijono |
+
+Tuntematon tuote tai väärä kategoria → `VALIDATION_ERROR` (sijaintia ei hylätä työkalussa; sijainti- ja
+turvaetäisyystarkistukset ovat issueita). `add_window`/`add_door`/`update_opening` validoivat `product_ref`in samoin.
+Lukitukset: `Fixture.locked` (`set_lock target: "fixture"`) ja `locked_fields`-polut kuten
+`floors[F0].fixtures[FX1].params`; lukitun aukon tuote/vuorilauta on lukittu muutos. `LIMITS["fixtures"] = 50`.
+
+## Pintakäsittely ja katemateriaali (schema 1.3)
+
+Moduuli `logengine/finishes.py` (kutsutaan `validate.prepare`-funktion lopussa komponenttien jälkeen), kustannukset
+`costs/calc.py`, työkalut `ops.py`. Testikirjasto: `engine/tests/fixtures/components/{finishes,roofing}.json` (TESTIDATA).
+
+### Kirjasto
+
+- `manufacturers/components/finishes.json` → `ComponentLibrary.finishes: FinishProduct[]`; yksi rivi = yksi värisävy.
+  Kentät: `id, manufacturer, model, category` (`wall_stain` | `interior_stain`), `color_code, color_name, hex` (`#RRGGBB`
+  tai null), `hex_status, use, coverage_m2_per_l` (m²/l yhdellä kerralla), `pack_sizes_l[]`, `source, status, price_eur,
+  price_status, price_unit`.
+- `manufacturers/components/roofing.json` → `ComponentLibrary.roofing: RoofingProduct[]`. Kentät: `id, manufacturer,
+  model, category` ("roofing"), `type` (felt | metal | tile | shingle | other), `min_pitch_deg, max_pitch_deg,
+  weight_kg_m2, cover_width_mm, colors[] {code, name, hex, hex_status}`, `source, status, price_eur, price_unit,
+  price_status`.
+- Salliva lataus kuten muilla: epäkelpo `hex` → null, epäkelvot `pack_sizes_l`-alkiot pois, toistuva värikoodi
+  ohitetaan (`load_issues`). `hex` normalisoidaan isoiksi kirjaimiksi.
+- Riittoisuus voi olla luku tai lähdedatan väli `{"min", "max", "planed_or_log": [a, b], "sawn": [...]}`: tällöin
+  `coverage_range_m2_per_l` = `planed_or_log`-väli (hirsi = höylätty/hirsipinta; puuttuessa `[min, max]`),
+  `coverage_basis` = planed_or_log | min_max, ja laskennassa käytetty `coverage_m2_per_l` = välin **alaraja**
+  (varovainen: suurin litramäärä). Tulkitsematon väli → null + `load_issues`.
+- Värin `code` puuttuu, mutta `name` on → valintatunnisteeksi nimi (`code_from_name = true`; koodia ei keksitä);
+  `color_family` (esim. red/grey) välitetään tulokseen näyttövärin valintaan, kun hex puuttuu. Väri ilman koodia ja nimeä
+  ohitetaan.
+- Tiivisteeseen (`digest`) ja `version`iin 1.3-kategoriat tulevat vain, kun tiedostot ovat olemassa / ei-tyhjiä: ilman
+  niitä 1.2-kirjaston tiiviste ja komponenttispeksien `spec_hash` pysyvät ennallaan.
+
+### Speksi (schema 1.3, taaksepäin yhteensopiva)
+
+`BuildingSpec.finish: Finish | null` = `{exterior_stain_ref, interior_stain_ref, roof_material_ref, roof_color_code}`
+(kaikki valinnaisia). `uses_finish` = jokin kenttä ei-null. Ilman finishiä kanoninen JSON jättää kentän pois ja
+`schema_version` (1.2/1.3) normalisoidaan käytettyjen ominaisuuksien tasolle: finish → "1.3", komponentit → "1.2",
+muuten "1.1" (`generate.effective_schema_version`). §17-golden ja vanhojen speksien hash ovat ennallaan;
+`GeneratedModel.finish` jätetään serialisoinnista pois, kun se on null. Finishiä käyttävän speksin hashiin kuuluu
+komponenttikirjaston tunniste (kuten 1.2).
+
+### Tulos `GeneratedModel.finish: FinishResult`
+
+- `render_colors`: `{exterior_walls, interior_walls, roof}` = hex tai null (null → käyttöliittymän oletusväri).
+- `surfaces[]` (`FinishSurface`, side exterior/interior): `product_ref, color_code, color_name, hex, hex_status,
+  gross_area_m2, openings_area_m2, area_m2, coats` (2, `coats_status = simulated`), `coverage_m2_per_l, liters`
+  (= area × coats / riittoisuus; null, jos riittoisuus puuttuu), `coverage_range_m2_per_l` ja `liters_range`
+  [pienin, suurin] riittoisuusvälin mukaan, `packs[] {size_l, count}` (ehdotus `liters`ille: suurinta pakkausta,
+  jäännökselle pienin riittävä), `status = simulated`.
+  - Ulkopinta = Σ ulkoääriviivan särmä × särmän seinän yläpinnan korko + päätykolmiot ja pulpettipäädyt (katon
+    alueista `GableRegion`, ala integroituna) − ulkoseinien aukot (w × h).
+  - Sisäpinta = Σ sisäpinnan särmä × korko − väliseinien T-päät ulkoseinää vasten + väliseinien molemmat puolet
+    (pituus − liittyvien seinien puolikkaat) × väliseinän korko − aukot (ulkoseinän aukko kerran, väliseinän kahdesti).
+  - Ei mukana: nurkkaulkonemat, hirsien pyöristys/profiili, sisäkatto, päätykolmioiden sisäpinnat, X-liitosten
+    vähennykset (luonnos).
+  - §17-testirakennus: ulkopinta 70,00 + 10,39 − 7,86 = 72,53 m²; sisäpinta 92,29 − 7,86 = 84,43 m².
+- `roofing` (`RoofingResult`): `product_ref, type, color_code, color_name, color_family, hex, hex_status, roof_area_m2` (= `RoofResult.area_m2`, lappeiden
+  todellinen ala), `waste_pct` (10 %, `waste_status = simulated`), `area_m2` = lappeet × (1 + hukka), `weight_kg`
+  (jos `weight_kg_m2`), `pitch_deg` (tasakatto 0°), `min/max_pitch_deg`.
+- Säännöt `finishes.FinishRules` (LUONNOSARVOT, simulated): `coats = 2`, `roofing_waste_pct = 10`.
+
+### Issuet (schema 1.3)
+
+| Koodi | Taso | Ehto |
+|---|---|---|
+| `COMPONENT_UNKNOWN` | blocks_production | finish-viite ei ole kirjastossa (pinta ohitetaan) |
+| `FINISH_REF_INVALID` | warning | viite on väärässä kategoriassa (kuullote ≠ finishes, kate ≠ roofing); ohitetaan |
+| `FINISH_USE_MISMATCH` | info | ulkoseinälle `interior_stain` tai päinvastoin (sallitaan) |
+| `ROOF_PITCH_MATERIAL` | warning | katon kaltevuus (tasakatto 0°) tuotteen min/max-alueen ulkopuolella |
+| `ROOF_COLOR_UNKNOWN` | warning | värikoodi ei kuulu katteelle (väri ohitetaan) |
+| `ROOF_COLOR_WITHOUT_MATERIAL` | warning | värikoodi ilman katemateriaalia |
+| `ROOF_MATERIAL_NO_ROOF` | warning | kattoa ei muodostettu → katteen määrää ei lasketa |
+| `ROOF_COLOR_NOT_SELECTED`, `FINISH_COLOR_HEX_MISSING`, `FINISH_QUANTITY_SIMULATED` | info | väri valitsematta / hex puuttuu / määrät luonnosarvoja |
+| `COMPONENT_DATA_MISSING` | blocks_production | `coverage_m2_per_l`, `pack_sizes_l` (kun litrat lasketaan) tai `min_pitch_deg` puuttuu |
+| `ROOF_MAX_PITCH_UNKNOWN` | info | `max_pitch_deg` puuttuu (lähde ei ilmoita ylärajaa); yläraja tarkistettava valmistajalta |
+| `COMPONENT_DATA_UNVERIFIED` / `COMPONENT_DATA_GUIDELINE` | info | statussanaston mukaan |
+
+### Kustannukset
+
+`component_cost_lines` lisää kategoriat `finishes` ja `roofing` (rivit järjestyksessä kategoria, tuotteen id):
+kuullote `price_unit` l/€/l → määrä litroina (`CostLine.unit = "l"`, uusi yksikkö); `price_unit` kpl/pack/tlk ja tasan yksi
+pakkauskoko → ⌈litrat / koko⌉ kpl; kate `price_unit` m2/€/m² → m² hukan kanssa. Puuttuva hinta tai muu yksikkö → rivi
+"hinta puuttuu" (summa 0) + `COMPONENT_PRICE_MISSING`. Huom: yleinen katon €/m²-rivi (`items.roof`, esimerkkihinta)
+säilyy ennallaan; katemateriaalin rivi tulee sen lisäksi (avoin kysymys: tuplalaskenta, kun hinnastossa on katon
+kokonaishinta).
+
+### Työkalut
+
+| Työkalu | Argumentit | Huom. |
+|---|---|---|
+| `set_wall_finish` | `exterior_stain_ref?`, `interior_stain_ref?` | puuttuva avain = ei muutosta, null poistaa; tuntematon id tai muu kuin finishes → `VALIDATION_ERROR`; väärä alaluokka → info `FINISH_USE_MISMATCH` |
+| `set_roof_material` | `roof_material_ref` (pakollinen avain, null poistaa katteen ja värin), `color_code?` | tuntematon id/kategoria tai värikoodi → `VALIDATION_ERROR`; ilman color_codea vanha väri säilyy, jos sama koodi on uudella tuotteella; kaltevuus alueen ulkopuolella → työkalun issue `ROOF_PITCH_MATERIAL` |
+
+Kun kaikki finish-kentät poistetaan, `finish = null` ja hash palaa ennalleen. Lukitus: `locked_fields`-polut
+`finish`, `finish.roof_material_ref` jne.
+
+## Pohjamallit (`logengine/templates.py`)
+
+Muokattavat lähtöpohjat, jotka rakennetaan VAIN olemassa olevilla validoiduilla työkaluilla (`create_building`,
+`set_roof_type`, `add_interior_wall`, `create_room`, `add_door`, `add_window`, `add_terrace`, `add_fixture`,
+`ops.apply_tool` peräkkäin) → deterministinen tavallinen luonnosspeksi. Tunnisteet ovat kiinteät (W5…, R1…, D1…, O1…,
+T1, FX1 kiuas, FX2 savupiippu, FX3 laude).
+
+| id | Nimi | Kategoria | Huoneet | Säädettävät parametrit (oletus, min–max) |
+|---|---|---|---|---|
+| `rantasauna` | Pieni rantasauna | sauna | pukuhuone, löylyhuone; kiuas, piippu, laude, kuisti | width 4400 (4200–6500), depth 3000 (2600–4500), sauna_width 2100 (1800–2400), terrace_depth 1800 (0–3500) |
+| `saunamokki` | Saunamökki | cottage | tupa, pesuhuone, löylyhuone; kiuas, piippu, laude, terassi | width 7000 (6000–10000), depth 5000 (4400–7000), wet_width 2200 (1800–3200), sauna_depth 2100 (1800–3000), terrace_depth 2000 (0–3500) |
+| `saunarakennus-l` | L-muotoinen saunarakennus | sauna | oleskelu/pukuhuone (L-monikulmio), pesuhuone, löylyhuone; terassi sisänurkassa | width 8500 (7700–12000), depth 6500 (5600–10000), main_depth 3600 (3000–4500), wing_width 3000 (2500–3600), sauna_width 2100 (1800–2800), wash_width 1800 (1400–2600); roof_type gable/flat |
+| `pihasauna-pulpetti` | Pihasauna pulpettikatolla | sauna | pukuhuone, löylyhuone | width 4200 (4000–6000), depth 2600 (2400–4000), sauna_width 1900 (1700–2200), terrace_depth 0 (0–2500), korkeus 2400 (2200–3000), kaltevuus 12° (5–30), roof_type shed (korkea räystäs etelään) |
+| `aitta` | Aitta | outbuilding | aitta (ovi 800 × 1800, ikkuna 500 × 400) | width 3000 (2400–5000), depth 3000 (2400–5000), korkeus 2300 (2000–3000); profiili 134 × 210 |
+| `vierasmaja` | Vierasmaja | cottage | oleskelu, makuuhuone; terassi | width 5000 (4700–8000), depth 4000 (3400–6000), bedroom_width 2300 (2000–2600), terrace_depth 1500 |
+| `puuvaja` | Varasto / puuvaja | storage | varasto; pariovi | width 4000 (2700–7000), depth 2500 (2000–4500), door_width 1800 (1000–3000); profiili 134 × 210 |
+| `autotalli` | Autotalli (1 auto) | garage | autotalli; nosto-/pariovi leveänä aukkona (2500 × 2100), sivuovi, ikkuna | width 4200 (3600–6000), depth 6500 (5500–8000), door_width 2500 (2200–3000), korkeus 2700 (2500–3200) |
+| `tyohuonemaja` | Toimisto-/työhuonemaja | office | työhuone, 3 ikkunaa; terassi | width 4000 (3000–6000), depth 3500 (3000–5000), terrace_depth 1500 |
+
+Kaikilla lisäksi `target_wall_height_mm`, `roof_pitch_deg`, `roof_type` (gable/shed/flat; L: gable/flat) ja
+`profile_id` (kirjaston profiili; oletus 202 × 260, aitta ja puuvaja 134 × 210); saunoilla `heater_type` (wood/electric,
+oletus wood). Yksittäisen parametrin min/max on valittu niin, että muut oletuksina malli generoituu ilman error- ja
+sijoitusvaroituksia; ristiehdot (esim. pukuhuone ≥ 1 400 mm, tupa ≥ 3 000 mm, oleskelu ≥ 1 800 mm, L-siipi ≤
+päärungon syvyys ja ≥ 2 000 mm ulkonema) tarkistetaan → `VALIDATION_ERROR` (`details[0].loc` = parametri).
+
+**Kalusteet vain kirjastosta.** Löylyhuoneen mitoitustilavuus lasketaan samalla säännöllä kuin `HEATER_ROOM_VOLUME`
+(ala × matalin seinän yläpinta × 1,5 + ikkunat × 1,2). Kiuas = kirjaston järjestyksessä ensimmäinen tyypin
+(`heater_type`) kiuas, jolla mitat ja kaikki suojaetäisyydet ovat tiedossa, tilavuus osuu alueelle ja joka mahtuu nurkkaan
+suojaetäisyyksineen (sivulla laude ja seinä, edessä vastakkainen seinä); puukiukaalle valitaan teräspiippu (mitat ja
+suojaetäisyys tiedossa), ensisijaisesti saman hormihalkaisijan tuote (järjestys: sama Ø, kiukaan Ø tuntematon, eri Ø).
+Piippu sijoitetaan kiukaan päälle. Laude = `generic-straight`, jos se on kirjastossa, muuten parametrinen. Jos sähkökiuas
+ei sovi, kokeillaan puukiuasta; jos mikään ei sovi, kiuasta ei lisätä. Valinnat ja puutteet kerrotaan yhteenvedossa
+("Huom: …"). Oikealla kirjastolla (12/2026) valinnat: rantasauna ja saunamökki `harvia-legend-240-sl`, L-sauna ja
+pihasauna `iki-original-iki`, piippu `schiedel-saunapiippu-115`; sähkökiukaista mikään ei sovi oletuslöylyhuoneisiin
+(tiedossa olevat tilavuusalueet ≤ 10 m³ tai suojaetäisyydet puuttuvat).
+
+**Työkalut.** `list_templates` (compute; `category?`) → `{total, items[{id, name, description, category, defaults,
+params[{name, label, kind number|choice|profile, default, min, max, unit | choices}], preview{area_m2 (ulkomitoin),
+area_basis, rooms, width_mm, depth_mm, shape, features, terrace_m2?}}], unsupported[]}` (`ops.run_list_templates(args)`).
+`create_from_template` (mutate; `template_id`, `name?`, `width_mm?`, `depth_mm?`, `target_wall_height_mm?`,
+`roof_pitch_deg?`, `roof_type?`, `profile_id?`, `terrace_depth_mm?`, `sauna_width_mm?`, `sauna_depth_mm?`,
+`wet_width_mm?`, `wash_width_mm?`, `bedroom_width_mm?`, `main_depth_mm?`, `wing_width_mm?`, `door_width_mm?`,
+`heater_type?`): korvaa rakennuksen kuten `create_building` (säilyttää id:n, valmistajan, `locked_fields`in ja
+`finish`in); mallille kuulumaton parametri → `VALIDATION_ERROR`; lukitut kohteet → `LOCKED_FIELD` ilman vahvistusta.
+
+**Ei tuettu: grillikota.** 6-/8-kulmainen kota vaatii vinoja seiniä, viistonurkkia ja aumakaton; moottori tukee vain
+akselinsuuntaisia seiniä, joten mallia ei ole (`list_templates.unsupported`).
+
 ## Rajoitukset (vaihe 2)
 
 - Vain akselinsuuntaiset suorat seinät, yksi kerros (taso 0); X-liitos vain kahden väliseinän välillä.
@@ -262,3 +544,9 @@ ennallaan.
 - Salvosten, jatkosten ja aukkojen työstöjen mitat ovat vain paikkoja ja pituuksia; syvyyksiä ei keksitä.
 - Tilavuudesta ei vähennetä työstöjä (päätykolmion viisto huomioidaan).
 - Ei karapuita, tappeja, tiivisteitä eikä sähkövarauksia omina osinaan (vain merkintä aukon katkaisussa).
+- Pintakäsittely: pinta-alat luonnoksia (ei nurkkaulkonemia, profiilimuotoja, sisäkattoa); käsittelykerrat ja katteen
+  hukka simuloituja; katteen limitys/kiinnikkeet/listat eivät sisälly.
+- Pohjamallit: yksi kerros, akselinsuuntaiset seinät; grillikota ei tuettu; ovien kääntösuuntia ja kiukaan eteen jäävää
+  kulkutilaa ei tarkisteta.
+- Komponentit: kalusteet vain tason 0 kerroksessa; savupiipun läpivientiä katon rakenteeseen tai hormin vetoa ei
+  mallinneta; laude aina suorana porraslauteena; karmin paikka seinän syvyyssuunnassa (keskellä) on luonnos.

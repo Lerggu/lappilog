@@ -1,0 +1,79 @@
+{
+ "catalog": "TESTIDATA roofing",
+ "catalog_version": "test-1",
+ "checked": "2026-12-13",
+ "_note": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+ "items": [
+  {
+   "id": "TEST-ROOF-METAL",
+   "manufacturer": "Testi Oy",
+   "model": "Testipelti",
+   "category": "roofing",
+   "type": "metal",
+   "min_pitch_deg": 14,
+   "max_pitch_deg": 60,
+   "weight_kg_m2": 5,
+   "cover_width_mm": 1100,
+   "colors": [
+    {
+     "code": "RR29",
+     "name": "Testipunainen",
+     "hex": "#7A1F1A",
+     "hex_status": "example"
+    },
+    {
+     "code": "RR33",
+     "name": "Testimusta",
+     "hex": null,
+     "hex_status": "missing"
+    }
+   ],
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "preliminary",
+   "price_eur": 15.0,
+   "price_unit": "m2",
+   "price_status": "example"
+  },
+  {
+   "id": "TEST-ROOF-FELT",
+   "manufacturer": "Testi Oy",
+   "model": "Testihuopa",
+   "category": "roofing",
+   "type": "felt",
+   "min_pitch_deg": 1,
+   "max_pitch_deg": 20,
+   "weight_kg_m2": null,
+   "cover_width_mm": null,
+   "colors": [
+    {
+     "code": "BLK",
+     "name": "Musta",
+     "hex": "#222222",
+     "hex_status": "example"
+    }
+   ],
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "verified",
+   "price_eur": null,
+   "price_unit": null,
+   "price_status": null
+  },
+  {
+   "id": "TEST-ROOF-TILE",
+   "manufacturer": "Testi Oy",
+   "model": "Testitiili",
+   "category": "roofing",
+   "type": "tile",
+   "min_pitch_deg": null,
+   "max_pitch_deg": null,
+   "weight_kg_m2": 40,
+   "cover_width_mm": 300,
+   "colors": [],
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "missing",
+   "price_eur": 30.0,
+   "price_unit": "kpl",
+   "price_status": "example"
+  }
+ ]
+}

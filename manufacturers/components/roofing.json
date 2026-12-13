@@ -1,0 +1,2321 @@
+{
+ "catalog": "Kattomateriaalit: pelti-, huopa-, bitumilaatta- ja tiilikatteet väreineen",
+ "catalog_version": "0.1",
+ "checked": "2026-12-13",
+ "_note": "Arvot luettu julkisista valmistaja- ja jälleenmyyjälähteistä automaattisella verkkolukijalla 2026-12-13 (osa välimuistikopioina 2026-09..12). status=verified_from_source: arvo esiintyy lähteessä; ihmisen tarkistettava ennen tarjous-/tuotantokäyttöä (CLAUDE.md §14). min_pitch_deg: jos lähde antoi vain suhteen (1:n), aste laskettu atan(1/n) ja merkitty min_pitch_deg_note. weight_status=derived_*: laskettu pakkauspainosta. Värien hex: peltien RR-värit ovat likiarvoja (hex_status=approximate: RR->RAL kolmannen osapuolen vastaavuustaulukosta, RAL->sRGB Wikipediasta); huopa- ja tiilivärien hex puuttuu (missing) – käytä color_family-kenttää näyttövärin valintaan. Valmistajat huomauttavat, että painetut/näytön värit ovat suuntaa-antavia. Hinnat kuluttajahintoja sis. ALV, vain esimerkkejä; null jos yksikköä ei voitu varmistaa. Ks. docs/FINISHES_ROOFING.md.",
+ "items": [
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "ruukki-classic",
+   "manufacturer": "Ruukki",
+   "model": "Ruukki Classic (C/D/M)",
+   "type": "metal",
+   "subtype": "standing_seam",
+   "min_pitch_ratio": "1:9",
+   "min_pitch_deg": 6.3,
+   "weight_kg_m2": 6.2,
+   "cover_width_mm": 475,
+   "total_width_mm": 507,
+   "thickness_mm": 0.6,
+   "coating": "GreenCoat Pural BT matt",
+   "warranty": "Ruukki 50 Plus: tekninen 50 v, esteettinen 25 v (GreenCoat Pural BT matt)",
+   "colors": [
+    {
+     "code": "RR11",
+     "name": "Havunvihreä",
+     "color_family": "green",
+     "hex": "#354733",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 6020 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR21",
+     "name": "Vaaleanharmaa (Light Grey)",
+     "color_family": "grey",
+     "hex": "#9DA3A6",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7040 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR22",
+     "name": "Harmaa (Grey)",
+     "color_family": "grey",
+     "hex": "#7E8B92",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7000 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR23",
+     "name": "Tummanharmaa",
+     "color_family": "grey",
+     "hex": "#51565C",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7015 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR2H3",
+     "name": "Antrasiitti (Anthracite)",
+     "color_family": "grey",
+     "hex": null,
+     "hex_status": "missing"
+    },
+    {
+     "code": "RR29",
+     "name": "Punainen",
+     "color_family": "red",
+     "hex": "#703731",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 3009 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR32",
+     "name": "Tummanruskea",
+     "color_family": "brown",
+     "hex": "#3F3A3A",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8019 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR33",
+     "name": "Musta",
+     "color_family": "black",
+     "hex": "#2E3032",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR750",
+     "name": "Tiilenpunainen",
+     "color_family": "red",
+     "hex": "#8F4E35",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    }
+   ],
+   "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
+   "alt_source": {
+    "url": "https://www.ruukki.com/roofing/products/roofing-sheets/roofing-sheets-detail/classic-c",
+    "note": "kansainvälinen sivu: 0,50 mm, 5,2 kg/m², min 6°, leveys 475/505, värit RR2H3, RR22, RR23, RR29, RR33, RR887, RR41 (Hiarc Matt) – eroaa FI-esitteestä"
+   },
+   "price_note": "Taloon 14,80 € (Classic 475 M 0,6 mm), yksikkö ei näkynyt sivulla",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "ruukki-classic-silence",
+   "manufacturer": "Ruukki",
+   "model": "Ruukki Classic Silence",
+   "type": "metal",
+   "subtype": "standing_seam",
+   "min_pitch_ratio": "1:9",
+   "min_pitch_deg": 6.3,
+   "weight_kg_m2": 6.4,
+   "cover_width_mm": 475,
+   "total_width_mm": 507,
+   "thickness_mm": 0.6,
+   "coating": "GreenCoat Pural BT matt + ääntä vaimentava Silence",
+   "warranty": "Ruukki 50 Plus: tekninen 50 v, esteettinen 25 v (GreenCoat Pural BT matt)",
+   "colors": [
+    {
+     "code": "RR11",
+     "name": "Havunvihreä",
+     "color_family": "green",
+     "hex": "#354733",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 6020 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR21",
+     "name": "Vaaleanharmaa (Light Grey)",
+     "color_family": "grey",
+     "hex": "#9DA3A6",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7040 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR22",
+     "name": "Harmaa (Grey)",
+     "color_family": "grey",
+     "hex": "#7E8B92",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7000 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR23",
+     "name": "Tummanharmaa",
+     "color_family": "grey",
+     "hex": "#51565C",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7015 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR2H3",
+     "name": "Antrasiitti (Anthracite)",
+     "color_family": "grey",
+     "hex": null,
+     "hex_status": "missing"
+    },
+    {
+     "code": "RR29",
+     "name": "Punainen",
+     "color_family": "red",
+     "hex": "#703731",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 3009 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR32",
+     "name": "Tummanruskea",
+     "color_family": "brown",
+     "hex": "#3F3A3A",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8019 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR33",
+     "name": "Musta",
+     "color_family": "black",
+     "hex": "#2E3032",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR750",
+     "name": "Tiilenpunainen",
+     "color_family": "red",
+     "hex": "#8F4E35",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    }
+   ],
+   "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "ruukki-classic-lowcarbon",
+   "manufacturer": "Ruukki",
+   "model": "Ruukki Classic LowCarbon (CF/MF)",
+   "type": "metal",
+   "subtype": "standing_seam",
+   "min_pitch_ratio": "1:9",
+   "min_pitch_deg": 6.3,
+   "weight_kg_m2": 5.4,
+   "cover_width_mm": 475,
+   "total_width_mm": 507,
+   "thickness_mm": 0.5,
+   "coating": "SSAB Zero -teräs",
+   "warranty": "Ruukki 50 Plus: tekninen 50 v, esteettinen 25 v (GreenCoat Pural BT matt)",
+   "colors": [
+    {
+     "code": "RR33",
+     "name": "Musta",
+     "color_family": "black",
+     "hex": "#2E3032",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    }
+   ],
+   "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "ruukki-trendic",
+   "manufacturer": "Ruukki",
+   "model": "Ruukki Trendic (C/D/M)",
+   "type": "metal",
+   "subtype": "standing_seam",
+   "min_pitch_ratio": "1:7",
+   "min_pitch_deg": 8.1,
+   "weight_kg_m2": 5.2,
+   "weight_options": {
+    "0.5mm": 5.2,
+    "0.6mm": 6.2
+   },
+   "cover_width_mm": 475,
+   "total_width_mm": 507,
+   "thickness_mm": 0.5,
+   "coating": "Rough matt",
+   "warranty": "Ruukki 40: tekninen 40 v, esteettinen 15 v (Rough matt)",
+   "colors": [
+    {
+     "code": "RR23",
+     "name": "Tummanharmaa",
+     "color_family": "grey",
+     "hex": "#51565C",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7015 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR2H3",
+     "name": "Antrasiitti (Anthracite)",
+     "color_family": "grey",
+     "hex": null,
+     "hex_status": "missing"
+    },
+    {
+     "code": "RR29",
+     "name": "Punainen",
+     "color_family": "red",
+     "hex": "#703731",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 3009 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR32",
+     "name": "Tummanruskea",
+     "color_family": "brown",
+     "hex": "#3F3A3A",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8019 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR33",
+     "name": "Musta",
+     "color_family": "black",
+     "hex": "#2E3032",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    }
+   ],
+   "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "ruukki-tiilikainen",
+   "manufacturer": "Ruukki",
+   "model": "Ruukki Tiilikainen",
+   "type": "metal",
+   "subtype": "tile_profile",
+   "min_pitch_ratio": "1:4",
+   "min_pitch_deg": 14.0,
+   "weight_kg_m2": 4.9,
+   "weight_options": {
+    "0.5mm": 4.9,
+    "0.6mm": 5.9
+   },
+   "cover_width_mm": 1100,
+   "total_width_mm": 1174,
+   "profile_height_mm": 54,
+   "thickness_mm": 0.5,
+   "coating": "Pural BT matt (Ruukki 50 Plus) tai Rough matt (Ruukki 40)",
+   "warranty": "Ruukki 50 Plus: tekninen 50 v, esteettinen 25 v (GreenCoat Pural BT matt); Ruukki 40: tekninen 40 v, esteettinen 15 v (Rough matt)",
+   "colors": [
+    {
+     "code": "RR11",
+     "name": "Havunvihreä",
+     "color_family": "green",
+     "hex": "#354733",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 6020 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR23",
+     "name": "Tummanharmaa",
+     "color_family": "grey",
+     "hex": "#51565C",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7015 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR2H3",
+     "name": "Antrasiitti (Anthracite)",
+     "color_family": "grey",
+     "hex": null,
+     "hex_status": "missing"
+    },
+    {
+     "code": "RR29",
+     "name": "Punainen",
+     "color_family": "red",
+     "hex": "#703731",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 3009 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR32",
+     "name": "Tummanruskea",
+     "color_family": "brown",
+     "hex": "#3F3A3A",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8019 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR33",
+     "name": "Musta",
+     "color_family": "black",
+     "hex": "#2E3032",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR750",
+     "name": "Tiilenpunainen",
+     "color_family": "red",
+     "hex": "#8F4E35",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    }
+   ],
+   "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
+   "price_note": "Netrauta 23,55 € (0,5 mm Rough matta), yksikkö ei näkynyt sivulla",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "ruukki-pohjalainen",
+   "manufacturer": "Ruukki",
+   "model": "Ruukki Pohjalainen",
+   "type": "metal",
+   "subtype": "tile_profile",
+   "min_pitch_ratio": "1:5",
+   "min_pitch_deg": 11.3,
+   "min_pitch_note": "1:7 tiivistenauhalla",
+   "weight_kg_m2": 4.5,
+   "weight_options": {
+    "0.5mm": 4.5,
+    "0.6mm": 5.4
+   },
+   "cover_width_mm": 1090,
+   "total_width_mm": 1124,
+   "profile_height_mm": 17,
+   "thickness_mm": 0.5,
+   "coating": "Pural BT matt tai Rough matt",
+   "warranty": "Ruukki 50 Plus: tekninen 50 v, esteettinen 25 v (GreenCoat Pural BT matt); Ruukki 40: tekninen 40 v, esteettinen 15 v (Rough matt)",
+   "colors": [
+    {
+     "code": "RR11",
+     "name": "Havunvihreä",
+     "color_family": "green",
+     "hex": "#354733",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 6020 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR23",
+     "name": "Tummanharmaa",
+     "color_family": "grey",
+     "hex": "#51565C",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7015 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR2H3",
+     "name": "Antrasiitti (Anthracite)",
+     "color_family": "grey",
+     "hex": null,
+     "hex_status": "missing"
+    },
+    {
+     "code": "RR29",
+     "name": "Punainen",
+     "color_family": "red",
+     "hex": "#703731",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 3009 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR32",
+     "name": "Tummanruskea",
+     "color_family": "brown",
+     "hex": "#3F3A3A",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8019 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR33",
+     "name": "Musta",
+     "color_family": "black",
+     "hex": "#2E3032",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR750",
+     "name": "Tiilenpunainen",
+     "color_family": "red",
+     "hex": "#8F4E35",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    }
+   ],
+   "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "ruukki-t20",
+   "manufacturer": "Ruukki",
+   "model": "Ruukki T20 / T20S (poimulevy)",
+   "type": "metal",
+   "subtype": "corrugated",
+   "min_pitch_ratio": "1:5",
+   "min_pitch_deg": 11.3,
+   "min_pitch_note": "1:7 tiivisteellä",
+   "weight_kg_m2": 4.6,
+   "weight_options": {
+    "0.5mm": 4.6,
+    "0.6mm": 5.5
+   },
+   "cover_width_mm": 1070,
+   "total_width_mm": 1108,
+   "profile_height_mm": 18,
+   "length_range_mm": [
+    650,
+    12000
+   ],
+   "thickness_mm": 0.5,
+   "coating": "Ruukki 50 Plus / 40 / 30",
+   "warranty": "Ruukki 50 Plus: tekninen 50 v, esteettinen 25 v (GreenCoat Pural BT matt); Ruukki 40: tekninen 40 v, esteettinen 15 v (Rough matt); Ruukki 30: tekninen 30 v, esteettinen 10 v (polyesteri)",
+   "colors": [
+    {
+     "code": "RR11",
+     "name": "Havunvihreä",
+     "color_family": "green",
+     "hex": "#354733",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 6020 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR20",
+     "name": "Valkoinen",
+     "color_family": "white",
+     "hex": "#F4F8F4",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9003 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR21",
+     "name": "Vaaleanharmaa (Light Grey)",
+     "color_family": "grey",
+     "hex": "#9DA3A6",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7040 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR22",
+     "name": "Harmaa (Grey)",
+     "color_family": "grey",
+     "hex": "#7E8B92",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7000 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR23",
+     "name": "Tummanharmaa",
+     "color_family": "grey",
+     "hex": "#51565C",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7015 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR2H3",
+     "name": "Antrasiitti (Anthracite)",
+     "color_family": "grey",
+     "hex": null,
+     "hex_status": "missing"
+    },
+    {
+     "code": "RR29",
+     "name": "Punainen",
+     "color_family": "red",
+     "hex": "#703731",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 3009 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR32",
+     "name": "Tummanruskea",
+     "color_family": "brown",
+     "hex": "#3F3A3A",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8019 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR33",
+     "name": "Musta",
+     "color_family": "black",
+     "hex": "#2E3032",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR750",
+     "name": "Tiilenpunainen",
+     "color_family": "red",
+     "hex": "#8F4E35",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR946",
+     "name": "Hopea (Silver)",
+     "color_family": "silver",
+     "hex": null,
+     "hex_status": "missing"
+    }
+   ],
+   "colors_status": "unverified",
+   "colors_note": "esitteen yleinen poimulevyjen värilista; värien saatavuutta pinnoiteluokittain ei eritelty",
+   "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "ruukki-s18",
+   "manufacturer": "Ruukki",
+   "model": "Ruukki S18 (poimulevy)",
+   "type": "metal",
+   "subtype": "corrugated",
+   "min_pitch_ratio": "1:5",
+   "min_pitch_deg": 11.3,
+   "min_pitch_note": "1:7 tiivisteellä",
+   "weight_kg_m2": 4.5,
+   "weight_options": {
+    "0.5mm": 4.5,
+    "0.6mm": 5.4
+   },
+   "cover_width_mm": 1100,
+   "total_width_mm": 1142,
+   "profile_height_mm": 18,
+   "length_range_mm": [
+    600,
+    9000
+   ],
+   "thickness_mm": 0.5,
+   "coating": "Ruukki 50 Plus / 40 / 30",
+   "warranty": "Ruukki 50 Plus: tekninen 50 v, esteettinen 25 v (GreenCoat Pural BT matt); Ruukki 40: tekninen 40 v, esteettinen 15 v (Rough matt); Ruukki 30: tekninen 30 v, esteettinen 10 v (polyesteri)",
+   "colors": [
+    {
+     "code": "RR11",
+     "name": "Havunvihreä",
+     "color_family": "green",
+     "hex": "#354733",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 6020 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR20",
+     "name": "Valkoinen",
+     "color_family": "white",
+     "hex": "#F4F8F4",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9003 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR21",
+     "name": "Vaaleanharmaa (Light Grey)",
+     "color_family": "grey",
+     "hex": "#9DA3A6",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7040 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR22",
+     "name": "Harmaa (Grey)",
+     "color_family": "grey",
+     "hex": "#7E8B92",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7000 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR23",
+     "name": "Tummanharmaa",
+     "color_family": "grey",
+     "hex": "#51565C",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7015 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR2H3",
+     "name": "Antrasiitti (Anthracite)",
+     "color_family": "grey",
+     "hex": null,
+     "hex_status": "missing"
+    },
+    {
+     "code": "RR29",
+     "name": "Punainen",
+     "color_family": "red",
+     "hex": "#703731",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 3009 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR32",
+     "name": "Tummanruskea",
+     "color_family": "brown",
+     "hex": "#3F3A3A",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8019 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR33",
+     "name": "Musta",
+     "color_family": "black",
+     "hex": "#2E3032",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR750",
+     "name": "Tiilenpunainen",
+     "color_family": "red",
+     "hex": "#8F4E35",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR946",
+     "name": "Hopea (Silver)",
+     "color_family": "silver",
+     "hex": null,
+     "hex_status": "missing"
+    }
+   ],
+   "colors_status": "unverified",
+   "colors_note": "esitteen yleinen poimulevyjen värilista",
+   "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "ruukki-monterrey",
+   "manufacturer": "Ruukki",
+   "model": "Ruukki Monterrey",
+   "type": "metal",
+   "subtype": "tile_profile",
+   "min_pitch_ratio": null,
+   "min_pitch_deg": 8,
+   "min_pitch_note": "'suggestive value', tarkista paikalliset määräykset",
+   "weight_kg_m2": 4.7,
+   "cover_width_mm": 1100,
+   "total_width_mm": 1180,
+   "thickness_mm": 0.5,
+   "coating": "Ruukki 50 Plus / 40 / 30 (pinnoitenimiä ei sivulla)",
+   "warranty": null,
+   "colors": [
+    {
+     "code": "RR2H3",
+     "name": "Antrasiitti (Anthracite)",
+     "color_family": "grey",
+     "hex": null,
+     "hex_status": "missing"
+    },
+    {
+     "code": "RR23",
+     "name": "Tummanharmaa",
+     "color_family": "grey",
+     "hex": "#51565C",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7015 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR29",
+     "name": "Punainen",
+     "color_family": "red",
+     "hex": "#703731",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 3009 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR32",
+     "name": "Tummanruskea",
+     "color_family": "brown",
+     "hex": "#3F3A3A",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8019 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR33",
+     "name": "Musta",
+     "color_family": "black",
+     "hex": "#2E3032",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR750",
+     "name": "Tiilenpunainen",
+     "color_family": "red",
+     "hex": "#8F4E35",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR887",
+     "name": "Suklaanruskea (Chocolate Brown)",
+     "color_family": "brown",
+     "hex": null,
+     "hex_status": "missing"
+    }
+   ],
+   "source": "https://www.ruukki.com/redirects/to-monterrey",
+   "market_note": "kansainvälinen tuotesivu; saatavuus Suomessa vahvistamatta (ei FI-esitteessä 2025)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "ruukki-hyygge",
+   "manufacturer": "Ruukki",
+   "model": "Ruukki Hyygge (modulaarinen kate)",
+   "type": "metal",
+   "subtype": "modular_tile",
+   "min_pitch_ratio": null,
+   "min_pitch_deg": 25,
+   "weight_kg_m2": 2.35,
+   "weight_note": "sivun ilmoitus '0.6 mm / 2.35 kg' per m² – epätavallisen pieni teräkselle, tarkistettava",
+   "cover_width_mm": 1178,
+   "total_width_mm": 1200,
+   "profile_height_mm": 26,
+   "thickness_mm": 0.6,
+   "coating": "GreenCoat Pural BT Matt / GreenCoat Crown BT",
+   "warranty": null,
+   "colors": [
+    {
+     "code": "RR2H3",
+     "name": "Antrasiitti (Anthracite)",
+     "color_family": "grey",
+     "hex": null,
+     "hex_status": "missing"
+    },
+    {
+     "code": "RR22",
+     "name": "Harmaa (Grey)",
+     "color_family": "grey",
+     "hex": "#7E8B92",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7000 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR23",
+     "name": "Tummanharmaa",
+     "color_family": "grey",
+     "hex": "#51565C",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7015 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR33",
+     "name": "Musta",
+     "color_family": "black",
+     "hex": "#2E3032",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    }
+   ],
+   "source": "https://www.ruukki.com/redirects/to-hyygge",
+   "market_note": "kansainvälinen tuotesivu; saatavuus Suomessa vahvistamatta"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "weckman-terasaateli-premium",
+   "manufacturer": "Weckman",
+   "model": "Weckman Teräsaateli Premium Matta 0,6 mm (tiilikuvio)",
+   "type": "metal",
+   "subtype": "tile_profile",
+   "min_pitch_ratio": "1:4",
+   "min_pitch_deg": 14.0,
+   "weight_kg_m2": null,
+   "cover_width_mm": 1025,
+   "total_width_mm": 1110,
+   "thickness_mm": 0.6,
+   "coating": null,
+   "warranty": "25 vuotta (jälleenmyyjän sivu)",
+   "length_range_mm": [
+    450,
+    7000
+   ],
+   "colors": [
+    {
+     "code": "RR23",
+     "name": "Tummanharmaa",
+     "color_family": "grey",
+     "hex": "#51565C",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7015 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR29",
+     "name": "Punainen",
+     "color_family": "red",
+     "hex": "#703731",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 3009 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR32",
+     "name": "Tummanruskea",
+     "color_family": "brown",
+     "hex": "#3F3A3A",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8019 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR33",
+     "name": "Musta",
+     "color_family": "black",
+     "hex": "#2E3032",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    }
+   ],
+   "source": "https://www.taloon.com/peltikatto-weckman-terasaateli-premium-matta-0-6-mm-tiilikuvio-eri-vareja",
+   "price_note": "Taloon 26,10 €/kpl (tarjous, norm. 34,70 €/kpl); kappaleen pituutta ei sidottu hintaan, joten €/m² jätetty nulliksi",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "vesivek-teras-tapio",
+   "manufacturer": "Vesivek",
+   "model": "Teräs-Tapio",
+   "type": "metal",
+   "subtype": "tile_profile",
+   "min_pitch_ratio": "1:6",
+   "min_pitch_deg": 9.5,
+   "weight_kg_m2": null,
+   "cover_width_mm": null,
+   "thickness_mm": 0.51,
+   "coating": "SSAB GreenCoat Pural BT Satin",
+   "warranty": "pinnoite 25 v, puhkiruostumattomuus 50 v, asennus 5 v",
+   "colors": [
+    {
+     "code": "RR23",
+     "name": "Tummanharmaa",
+     "color_family": "grey",
+     "hex": "#51565C",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7015 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR32",
+     "name": "Tummanruskea",
+     "color_family": "brown",
+     "hex": "#3F3A3A",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8019 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR29",
+     "name": "Punainen",
+     "color_family": "red",
+     "hex": "#703731",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 3009 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR33",
+     "name": "Musta",
+     "color_family": "black",
+     "hex": "#2E3032",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR750",
+     "name": "Tiilenpunainen",
+     "color_family": "red",
+     "hex": "#8F4E35",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)",
+     "note": "tilauksesta"
+    },
+    {
+     "code": "RR11",
+     "name": "Havunvihreä",
+     "color_family": "green",
+     "hex": "#354733",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 6020 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)",
+     "note": "tilauksesta"
+    }
+   ],
+   "source": "https://www.vesivek.fi/app/uploads/2025/07/terastapio-tuotekortti-2025.pdf",
+   "supply_note": "Vesivek myy asennettuna",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "vesivek-suora-seppo",
+   "manufacturer": "Vesivek",
+   "model": "Suora-Seppo",
+   "type": "metal",
+   "subtype": "straight_profile",
+   "min_pitch_ratio": "1:7",
+   "min_pitch_deg": 8.1,
+   "weight_kg_m2": null,
+   "cover_width_mm": null,
+   "cover_width_note": "tuotekortissa nimeämätön luku 1100 – ei vahvistettu peittäväksi leveydeksi",
+   "thickness_mm": 0.51,
+   "coating": "SSAB GreenCoat Pural BT Satin",
+   "warranty": "pinnoite 25 v, tekninen 50 v, asennus 5 v",
+   "colors": [
+    {
+     "code": "RR32",
+     "name": "Tummanruskea",
+     "color_family": "brown",
+     "hex": "#3F3A3A",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8019 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR33",
+     "name": "Musta",
+     "color_family": "black",
+     "hex": "#2E3032",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 9004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR23",
+     "name": "Tummanharmaa",
+     "color_family": "grey",
+     "hex": "#51565C",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 7015 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR29",
+     "name": "Punainen",
+     "color_family": "red",
+     "hex": "#703731",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 3009 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)"
+    },
+    {
+     "code": "RR11",
+     "name": "Havunvihreä",
+     "color_family": "green",
+     "hex": "#354733",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 6020 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)",
+     "note": "tilauksesta"
+    },
+    {
+     "code": "RR750",
+     "name": "Tiilenpunainen",
+     "color_family": "red",
+     "hex": "#8F4E35",
+     "hex_status": "approximate",
+     "hex_method": "RR->RAL 8004 (hextoral.com, 'approximately matching') -> RAL sRGB (en.wikipedia List of RAL colours)",
+     "note": "tilauksesta"
+    }
+   ],
+   "colors_status": "unverified",
+   "colors_note": "koodi–nimi-parit luettu sekavasta taulukkoasettelusta",
+   "source": "https://www.vesivek.fi/app/uploads/2025/07/suoraseppo-tuotekortti-2025.pdf",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": 13.63,
+   "price_unit": "m2",
+   "price_status": "derived_from_public_pack_price_netrauta_2026",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "katepal-classic-kl",
+   "manufacturer": "Katepal",
+   "model": "Katepal Classic KL",
+   "type": "shingle",
+   "min_pitch_ratio": "1:5",
+   "min_pitch_deg": 12,
+   "min_pitch_note": "esite: 12° (1:5)",
+   "weight_kg_m2": 8.0,
+   "weight_status": "derived_from_pack (pakkauspaino / m² pakkauksessa)",
+   "cover_width_mm": null,
+   "shingle_size_m": "1 x 0.32",
+   "pcs_per_pack": 22,
+   "pack_kg": 24,
+   "pack_m2": 3,
+   "colors": [
+    {
+     "code": null,
+     "name": "Punainen",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": null,
+     "name": "Vihreä",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "green"
+    },
+    {
+     "code": null,
+     "name": "Ruskea",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    },
+    {
+     "code": null,
+     "name": "Harmaa",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": null,
+     "name": "Musta",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    }
+   ],
+   "coating": "värillinen kivirouhe",
+   "warranty": null,
+   "source": "https://kivikatus24.ee/wp-content/uploads/2025/01/Esite-katemallisto-2022_PDF.pdf",
+   "price_detail": {
+    "pack_price_eur": 40.9,
+    "pack_m2": 3,
+    "source": "https://www.netrauta.fi/kattohuopa-katepal-classic-kl-musta-3m2-pkt"
+   }
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": 17.2,
+   "price_unit": "m2",
+   "price_status": "derived_from_public_pack_price_netrauta_2026",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "katepal-rocky",
+   "manufacturer": "Katepal",
+   "model": "Katepal Rocky",
+   "type": "shingle",
+   "min_pitch_ratio": "1:5",
+   "min_pitch_deg": 12,
+   "min_pitch_note": "esite: 12° (1:5)",
+   "weight_kg_m2": 8.3,
+   "weight_status": "derived_from_pack (pakkauspaino / m² pakkauksessa)",
+   "cover_width_mm": null,
+   "shingle_size_m": "1 x 0.32",
+   "pcs_per_pack": 22,
+   "pack_kg": 25,
+   "pack_m2": 3,
+   "colors": [
+    {
+     "code": null,
+     "name": "Graniitinpunainen",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": null,
+     "name": "Kaarnanruskea",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    },
+    {
+     "code": null,
+     "name": "Mahonki",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": null
+    },
+    {
+     "code": null,
+     "name": "Terrakotta",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": null
+    },
+    {
+     "code": null,
+     "name": "Grafiitinharmaa",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": null,
+     "name": "Aavikonruskea",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    },
+    {
+     "code": null,
+     "name": "Kuparinruskea",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    },
+    {
+     "code": null,
+     "name": "Satamansininen",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": null
+    },
+    {
+     "code": null,
+     "name": "Musta",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    }
+   ],
+   "coating": "värillinen kivirouhe",
+   "warranty": null,
+   "source": "https://kivikatus24.ee/wp-content/uploads/2025/01/Esite-katemallisto-2022_PDF.pdf",
+   "price_detail": {
+    "pack_price_eur": 51.6,
+    "pack_m2": 3,
+    "source": "https://www.netrauta.fi/kattohuopa-katepal-rocky-musta-3m2-pkt"
+   }
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "katepal-jazzy",
+   "manufacturer": "Katepal",
+   "model": "Katepal Jazzy",
+   "type": "shingle",
+   "min_pitch_ratio": "1:5",
+   "min_pitch_deg": 12,
+   "min_pitch_note": "esite: 12° (1:5)",
+   "weight_kg_m2": 8.3,
+   "weight_status": "derived_from_pack (pakkauspaino / m² pakkauksessa)",
+   "cover_width_mm": null,
+   "shingle_size_m": "1 x 0.32",
+   "pcs_per_pack": 22,
+   "pack_kg": 25,
+   "pack_m2": 3,
+   "colors": [
+    {
+     "code": null,
+     "name": "Punainen",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": null,
+     "name": "Ruskea",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    },
+    {
+     "code": null,
+     "name": "Harmaa",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": null,
+     "name": "Kupari",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "copper"
+    }
+   ],
+   "coating": "värillinen kivirouhe",
+   "warranty": null,
+   "source": "https://kivikatus24.ee/wp-content/uploads/2025/01/Esite-katemallisto-2022_PDF.pdf"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "katepal-3t",
+   "manufacturer": "Katepal",
+   "model": "Katepal 3T",
+   "type": "shingle",
+   "min_pitch_ratio": "1:5",
+   "min_pitch_deg": 12,
+   "min_pitch_note": "esite: 12° (1:5)",
+   "weight_kg_m2": 10.4,
+   "weight_status": "derived_from_pack (pakkauspaino / m² pakkauksessa)",
+   "cover_width_mm": null,
+   "shingle_size_m": "1 x 0.32",
+   "pcs_per_pack": 17,
+   "pack_kg": 25,
+   "pack_m2": 2.4,
+   "colors": [
+    {
+     "code": null,
+     "name": "Musta",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": null,
+     "name": "Ruskea",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    }
+   ],
+   "coating": "värillinen kivirouhe",
+   "warranty": null,
+   "source": "https://kivikatus24.ee/wp-content/uploads/2025/01/Esite-katemallisto-2022_PDF.pdf"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "katepal-katrilli",
+   "manufacturer": "Katepal",
+   "model": "Katepal Katrilli",
+   "type": "shingle",
+   "min_pitch_ratio": "1:5",
+   "min_pitch_deg": 12,
+   "min_pitch_note": "esite: 12° (1:5)",
+   "weight_kg_m2": 8.3,
+   "weight_status": "derived_from_pack (pakkauspaino / m² pakkauksessa)",
+   "cover_width_mm": null,
+   "shingle_size_m": "1 x 0.32",
+   "pcs_per_pack": 22,
+   "pack_kg": 25,
+   "pack_m2": 3,
+   "colors": [
+    {
+     "code": null,
+     "name": "Ruskeanpunainen",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": null,
+     "name": "Sammaleenvihreä",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "green"
+    },
+    {
+     "code": null,
+     "name": "Kaarnanruskea",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    }
+   ],
+   "coating": "värillinen kivirouhe",
+   "warranty": null,
+   "source": "https://kivikatus24.ee/wp-content/uploads/2025/01/Esite-katemallisto-2022_PDF.pdf"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "katepal-ambient",
+   "manufacturer": "Katepal",
+   "model": "Katepal Ambient",
+   "type": "shingle",
+   "min_pitch_ratio": "1:5",
+   "min_pitch_deg": 12,
+   "min_pitch_note": "esite: 12° (1:5)",
+   "weight_kg_m2": 11.5,
+   "weight_status": "derived_from_pack (pakkauspaino / m² pakkauksessa)",
+   "cover_width_mm": null,
+   "shingle_size_m": "1 x 0.34",
+   "pcs_per_pack": 20,
+   "pack_kg": 25,
+   "pack_m2": 2.18,
+   "colors": [
+    {
+     "code": null,
+     "name": "Ruskea",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    },
+    {
+     "code": null,
+     "name": "Kuparinruskea",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    },
+    {
+     "code": null,
+     "name": "Harmaa",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    }
+   ],
+   "coating": "värillinen kivirouhe",
+   "warranty": null,
+   "source": "https://kivikatus24.ee/wp-content/uploads/2025/01/Esite-katemallisto-2022_PDF.pdf"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "katepal-forte",
+   "manufacturer": "Katepal",
+   "model": "Katepal Forte",
+   "type": "shingle",
+   "min_pitch_ratio": "1:5",
+   "min_pitch_deg": 12,
+   "min_pitch_note": "esite: 12° (1:5)",
+   "weight_kg_m2": 10.0,
+   "weight_status": "derived_from_pack (pakkauspaino / m² pakkauksessa)",
+   "cover_width_mm": null,
+   "shingle_size_m": "1 x 0.35",
+   "pcs_per_pack": 17,
+   "pack_kg": 25,
+   "pack_m2": 2.5,
+   "colors": [
+    {
+     "code": null,
+     "name": "Havana",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": null
+    },
+    {
+     "code": null,
+     "name": "Etna",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": null
+    },
+    {
+     "code": null,
+     "name": "Tibet",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": null
+    }
+   ],
+   "coating": "värillinen kivirouhe",
+   "warranty": null,
+   "source": "https://kivikatus24.ee/wp-content/uploads/2025/01/Esite-katemallisto-2022_PDF.pdf"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "katepal-toptite-6",
+   "manufacturer": "Katepal",
+   "model": "Katepal TopTite 6° (tiivissaumakate)",
+   "type": "felt",
+   "subtype": "roll_seam",
+   "min_pitch_ratio": "1:10",
+   "min_pitch_deg": 6,
+   "weight_kg_m2": 3.8,
+   "roll_size_m": "8 x 1",
+   "useful_m2_per_roll": 7.2,
+   "cover_width_mm": null,
+   "colors": [
+    {
+     "code": null,
+     "name": "Musta",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": null,
+     "name": "Punainen",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": null,
+     "name": "Harmaa",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": null,
+     "name": "Ruskea",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    },
+    {
+     "code": null,
+     "name": "Vihreä",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "green"
+    }
+   ],
+   "colors_status": "unverified",
+   "colors_note": "värit listattu esitteessä, vastaavuus epäselvä",
+   "coating": "kivirouhe",
+   "warranty": "15 v tuotetakuu edellyttää aluskatetta koko katolle (esite)",
+   "source": "https://kivikatus24.ee/wp-content/uploads/2025/01/Esite-katemallisto-2022_PDF.pdf"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "icopal-planopro",
+   "manufacturer": "Icopal (BMI)",
+   "model": "Icopal PlanoPro kattolaatta",
+   "type": "shingle",
+   "min_pitch_ratio": "1:5",
+   "min_pitch_deg": 11,
+   "weight_kg_m2": 7.7,
+   "weight_status": "derived_from_pack (n. 23 kg / 3 m²)",
+   "shingle_size_m": "1 x 0.32",
+   "pcs_per_pack": 22,
+   "pack_m2": 3,
+   "cover_width_mm": null,
+   "colors": [
+    {
+     "code": null,
+     "name": "Vihreä",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "green"
+    },
+    {
+     "code": null,
+     "name": "Musta",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": null,
+     "name": "Harmaa",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": null,
+     "name": "Tiilenpunainen",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": null,
+     "name": "Ruskea",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    }
+   ],
+   "coating": null,
+   "warranty": null,
+   "source": "https://www.k-rauta.fi/tuote/kattolaatta-icopal-planopro-3m/31912764"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "kerabit-k-plus",
+   "manufacturer": "Kerabit",
+   "model": "Kerabit K+ kattolaatta",
+   "type": "shingle",
+   "min_pitch_ratio": "1:5",
+   "min_pitch_deg": 11.3,
+   "weight_kg_m2": 7.3,
+   "weight_status": "derived_from_pack (22 kg / 3 m²)",
+   "shingle_size_mm": [
+    1000,
+    317
+   ],
+   "pack_m2": 3,
+   "cover_width_mm": null,
+   "colors": [
+    {
+     "code": null,
+     "name": "Musta",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": null,
+     "name": "Punainen",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": null,
+     "name": "Harmaa",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    }
+   ],
+   "colors_status": "unverified",
+   "colors_note": "värit päätelty K-Raudan ja Taloonin tuote-URL:ista",
+   "coating": null,
+   "warranty": null,
+   "source": "https://www.k-rauta.fi/tuote/kattolaatta-kerabit-k-3mpkt/31918339",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "kerabit-s-plus",
+   "manufacturer": "Kerabit",
+   "model": "Kerabit S+ kattolaatta",
+   "type": "shingle",
+   "min_pitch_ratio": "1:5",
+   "min_pitch_deg": 11.3,
+   "weight_kg_m2": 7.3,
+   "weight_status": "derived_from_pack (22 kg / 3 m²)",
+   "shingle_size_mm": [
+    1000,
+    317
+   ],
+   "pack_m2": 3,
+   "cover_width_mm": null,
+   "colors": [],
+   "colors_status": "missing",
+   "coating": null,
+   "warranty": null,
+   "source": "https://www.k-rauta.fi/tuote/kattolaatta-kerabit-s-3mpkt/31918605",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": 26.6,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "kerabit-10-plus",
+   "manufacturer": "Kerabit",
+   "model": "Kerabit 10+ tiivissaumakate",
+   "type": "felt",
+   "subtype": "roll_seam",
+   "min_pitch_ratio": "1:10",
+   "min_pitch_deg": 5.7,
+   "pitch_note": "sivu: 'kaltevuuden on oltava 1:2 - 1:10'",
+   "weight_kg_m2": 4.0,
+   "weight_status": "derived (rulla 32 kg / 8 m²)",
+   "roll_size_m": "8 x 1",
+   "cover_width_mm": null,
+   "colors": [
+    {
+     "code": null,
+     "name": "Ruskea",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    },
+    {
+     "code": null,
+     "name": "Musta",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": null,
+     "name": "Harmaa",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": null,
+     "name": "Vihreä",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "green"
+    },
+    {
+     "code": null,
+     "name": "Punainen",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    }
+   ],
+   "coating": null,
+   "warranty": null,
+   "source": "https://www.k-rauta.fi/tuote/tiivissaumakate-kerabit-10-ruskea-1x8m/6417547554837",
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": 49.98,
+   "price_unit": "m2",
+   "price_status": "derived_from_public_unit_price_k-rauta_2026 (4,90 €/kpl × 10,2 kpl/m²; myymäläkohtainen alin hinta)",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "bmi-ormax-protector-plus",
+   "manufacturer": "BMI (Monier)",
+   "model": "Ormax Protector+ betonikattotiili",
+   "type": "tile",
+   "subtype": "concrete",
+   "min_pitch_ratio": "1:4",
+   "min_pitch_deg": 14,
+   "min_pitch_note": "1:5 (11,3°) aluskatteella umpilaudoituksella",
+   "weight_kg_m2": 42,
+   "tiles_per_m2": 10.2,
+   "tile_size_mm": [
+    330,
+    420
+   ],
+   "cover_width_mm": 298,
+   "batten_spacing_mm": [
+    312,
+    340
+   ],
+   "colors": [
+    {
+     "code": null,
+     "name": "Musta",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": null,
+     "name": "Tupapunainen",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": null,
+     "name": "Tummanharmaa",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": null,
+     "name": "Savitiilenpunainen",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": null,
+     "name": "Ruskea",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    }
+   ],
+   "coating": null,
+   "warranty": "30 vuotta",
+   "source": "https://www.k-rauta.fi/tuote/kattotiili-ormax-protector-musta/6415920388604"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "benders-palema",
+   "manufacturer": "Benders (BMI)",
+   "model": "Benders Palema (2-kupig betonitiili)",
+   "type": "tile",
+   "subtype": "concrete",
+   "min_pitch_deg": 14,
+   "weight_kg_m2": 36,
+   "tiles_per_m2": 8.9,
+   "tile_size_mm": [
+    330,
+    420
+   ],
+   "cover_width_mm": 300,
+   "warranty": "30 v, kun koko katto alkuperäisillä tarvikkeilla, muuten vähintään 10 v",
+   "coating": "Benderit / Candor / Brilliant / Struktur / käsittelemätön",
+   "colors": [
+    {
+     "code": "0200 20",
+     "name": "Svart (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": "0200 26",
+     "name": "Röd (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": "0200 24",
+     "name": "Tegelröd (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": "0200 22",
+     "name": "Brun (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    },
+    {
+     "code": "0200 48",
+     "name": "Mörkgrå (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": "0200 28",
+     "name": "Mellangrå (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": "0200 23",
+     "name": "Grön (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "green"
+    },
+    {
+     "code": "0200 80",
+     "name": "Svart (Candor)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": "0200 84",
+     "name": "Tegelröd (Candor)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": "0200 51",
+     "name": "Skiffer (Brilliant)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": "0200 19",
+     "name": "Antik Tegelröd/svart (obehandlad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    }
+   ],
+   "colors_note": "valikoima: koko lista Benders-esitteessä (Ruotsi)",
+   "source": "https://benders.se/globalassets/c4-assets/document/TakHuvud-Sverige-2026-LU.pdf",
+   "market_note": "Ruotsin esite 2026; Suomessa myynnissä (Taloon/Netrauta), suomalaisia sävynimiä ei kerätty"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "benders-exklusiv",
+   "manufacturer": "Benders (BMI)",
+   "model": "Benders Exklusiv (1-kupig betonitiili)",
+   "type": "tile",
+   "subtype": "concrete",
+   "min_pitch_deg": 14,
+   "weight_kg_m2": 42,
+   "tiles_per_m2": 10.7,
+   "tile_size_mm": [
+    280,
+    420
+   ],
+   "cover_width_mm": 250,
+   "warranty": "30 v, kun koko katto alkuperäisillä tarvikkeilla, muuten vähintään 10 v",
+   "coating": "Benderit / Candor / Brilliant / käsittelemätön",
+   "colors": [
+    {
+     "code": "0100 20",
+     "name": "Svart (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": "0100 48",
+     "name": "Mörkgrå (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": "0100 22",
+     "name": "Brun (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    },
+    {
+     "code": "0100 24",
+     "name": "Tegelröd (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": "0100 26",
+     "name": "Röd (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": "0100 51",
+     "name": "Skiffer (Brilliant)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    }
+   ],
+   "source": "https://benders.se/globalassets/c4-assets/document/TakHuvud-Sverige-2026-LU.pdf"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "benders-carisma",
+   "manufacturer": "Benders (BMI)",
+   "model": "Benders Carisma (tasainen betonitiili)",
+   "type": "tile",
+   "subtype": "concrete",
+   "min_pitch_deg": 18,
+   "weight_kg_m2": 52,
+   "tiles_per_m2": 11.5,
+   "tile_size_mm": [
+    280,
+    420
+   ],
+   "cover_width_mm": 250,
+   "warranty": "30 v, kun koko katto alkuperäisillä tarvikkeilla, muuten vähintään 10 v",
+   "coating": "Benderit / Candor / Brilliant / käsittelemätön",
+   "colors": [
+    {
+     "code": "C000 21",
+     "name": "Granit (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": "C000 24",
+     "name": "Tegelröd (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": "C000 28",
+     "name": "Mellangrå (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": "C000 20",
+     "name": "Svart (Benderit)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": "C000 80",
+     "name": "Svart (Candor)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": "C000 51",
+     "name": "Skiffer (Brilliant)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": "C000 01",
+     "name": "Grafit (obehandlad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    }
+   ],
+   "source": "https://benders.se/globalassets/c4-assets/document/TakHuvud-Sverige-2026-LU.pdf"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "benders-hansa",
+   "manufacturer": "Benders (Meyer-Holsen)",
+   "model": "Benders Hansa (savitiili)",
+   "type": "tile",
+   "subtype": "clay",
+   "min_pitch_deg": 14,
+   "weight_kg_m2": 41,
+   "tiles_per_m2": 14.0,
+   "tile_size_mm": [
+    264,
+    425
+   ],
+   "cover_width_mm": 211,
+   "warranty": "40 v täysi + 20 v jälkitoimitus (Meyer-Holsen); takuutodistus tilattava oston yhteydessä",
+   "coating": "natur / reducerad / engoberad / glaserad",
+   "colors": [
+    {
+     "code": "H100 24",
+     "name": "Naturröd (Natur)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": "H100 12",
+     "name": "Naturbunt (Natur)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": "H100 20",
+     "name": "Skiffersvart (Engoberad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": "H100 21",
+     "name": "Djupgrå (Engoberad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": "H100 22",
+     "name": "Brasilbrun (Engoberad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    },
+    {
+     "code": "H100 26",
+     "name": "Gammalröd (Engoberad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": "H100 80",
+     "name": "Grafit (Engoberad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    }
+   ],
+   "source": "https://benders.se/globalassets/c4-assets/document/TakHuvud-Sverige-2026-LU.pdf"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "benders-tvilling",
+   "manufacturer": "Benders (Meyer-Holsen)",
+   "model": "Benders Tvilling (2-kupig savitiili)",
+   "type": "tile",
+   "subtype": "clay",
+   "min_pitch_deg": 14,
+   "weight_kg_m2": 44,
+   "tiles_per_m2": 10.0,
+   "tile_size_mm": [
+    398,
+    365
+   ],
+   "cover_width_mm": 346,
+   "warranty": "40 v täysi + 20 v jälkitoimitus (Meyer-Holsen); takuutodistus tilattava oston yhteydessä",
+   "coating": "natur / engoberad / kristallengoberad / glaserad",
+   "colors": [
+    {
+     "code": "H200 24",
+     "name": "Naturröd (Natur)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": "H200 21",
+     "name": "Djupgrå (Engoberad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": "H200 23",
+     "name": "Terrabrun (Engoberad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "brown"
+    },
+    {
+     "code": "H200 28",
+     "name": "Lavaröd (Engoberad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "red"
+    },
+    {
+     "code": "H200 81",
+     "name": "Nattsvart (Kristallengoberad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    }
+   ],
+   "source": "https://benders.se/globalassets/c4-assets/document/TakHuvud-Sverige-2026-LU.pdf"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "verified_from_source",
+   "checked": "2026-12-13",
+   "id": "benders-piano",
+   "manufacturer": "Benders (Meyer-Holsen)",
+   "model": "Benders Piano (tasainen savitiili)",
+   "type": "tile",
+   "subtype": "clay",
+   "min_pitch_deg": 14,
+   "weight_kg_m2": 46,
+   "tiles_per_m2": 15.0,
+   "tile_size_mm": [
+    240,
+    410
+   ],
+   "cover_width_mm": 204,
+   "warranty": "40 v täysi + 20 v jälkitoimitus (Meyer-Holsen); takuutodistus tilattava oston yhteydessä",
+   "coating": "engoberad / kristallengoberad / reducerad / glaserad",
+   "colors": [
+    {
+     "code": "H000 20",
+     "name": "Skiffersvart (Engoberad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": "H000 21",
+     "name": "Djupgrå (Engoberad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": "H000 37",
+     "name": "Kvartsgrå (Engoberad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "grey"
+    },
+    {
+     "code": "H000 88",
+     "name": "Basaltsvart (Kristallengoberad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "black"
+    },
+    {
+     "code": "H000 96",
+     "name": "Pärlvit (Marcatoglaserad)",
+     "hex": null,
+     "hex_status": "missing",
+     "color_family": "white"
+    }
+   ],
+   "source": "https://benders.se/globalassets/c4-assets/document/TakHuvud-Sverige-2026-LU.pdf"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "missing",
+   "checked": "2026-12-13",
+   "id": "pisko-missing",
+   "manufacturer": "Pisko",
+   "model": "Pisko peltikatteet",
+   "type": "metal",
+   "min_pitch_deg": null,
+   "weight_kg_m2": null,
+   "cover_width_mm": null,
+   "colors": [],
+   "source": null,
+   "note": "Julkista teknistä tietoa ei löytynyt haulla 2026-12-13; täydennä valmistajalta"
+  },
+  {
+   "category": "roofing",
+   "max_pitch_deg": null,
+   "price_eur": null,
+   "price_unit": "m2",
+   "price_status": "missing",
+   "status": "missing",
+   "checked": "2026-12-13",
+   "id": "kattoassa-areco-missing",
+   "manufacturer": "Kattoässä / Areco",
+   "model": "Kattoässä / Areco peltikatteet",
+   "type": "metal",
+   "min_pitch_deg": null,
+   "weight_kg_m2": null,
+   "cover_width_mm": null,
+   "colors": [],
+   "source": null,
+   "note": "Julkista teknistä tietoa ei löytynyt haulla 2026-12-13; täydennä valmistajalta"
+  }
+ ]
+}

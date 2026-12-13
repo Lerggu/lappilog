@@ -42,10 +42,14 @@ def test_registry_kinds_and_schemas():
                        "remove_opening", "set_roof_type", "set_roof_pitch", "add_terrace", "set_corner_type",
                        "set_lock",
                        # vaihe 2
-                       "add_interior_wall", "remove_wall", "set_roof_overhang", "update_terrace", "remove_terrace"}
+                       "add_interior_wall", "remove_wall", "set_roof_overhang", "update_terrace", "remove_terrace",
+                       # schema 1.2: komponentit
+                       "set_opening_product", "set_opening_trim", "add_fixture", "update_fixture", "remove_fixture",
+                       # schema 1.3: pintakäsittely, kate ja pohjamallit
+                       "set_wall_finish", "set_roof_material", "create_from_template"}
     expected_compute = {"regenerate_geometry", "generate_logs", "validate_design", "calculate_materials",
                         "optimize_raw_material", "calculate_costs", "generate_quotation", "generate_drawings",
-                        "create_purchase_order_draft"}
+                        "create_purchase_order_draft", "list_components", "list_templates"}
     assert {n for n, t in TOOLS.items() if t.kind == "mutate"} == expected_mutate
     assert {n for n, t in TOOLS.items() if t.kind == "compute"} == expected_compute
     assert {n for n, t in TOOLS.items() if t.kind == "blocked"} == {"generate_production_plan",

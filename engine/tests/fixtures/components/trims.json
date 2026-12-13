@@ -1,0 +1,68 @@
+{
+ "catalog": "TESTIDATA trims",
+ "catalog_version": "test-1",
+ "checked": "2026-12-13",
+ "_note": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+ "items": [
+  {
+   "manufacturer": "Testi Oy",
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "preliminary",
+   "price_eur": 3.5,
+   "price_status": "example",
+   "id": "TEST-TRIM-EXT",
+   "model": "Ulkovuori 22x120",
+   "category": "trims",
+   "use": "exterior",
+   "width_mm": 120,
+   "thickness_mm": 22,
+   "profile": "suora",
+   "wood": "kuusi",
+   "price_unit": "jm"
+  },
+  {
+   "manufacturer": "Testi Oy",
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "preliminary",
+   "price_eur": 2.0,
+   "price_status": null,
+   "id": "TEST-TRIM-INT",
+   "model": "Sisävuori 12x70",
+   "category": "trims",
+   "use": "interior",
+   "width_mm": 70,
+   "thickness_mm": 12,
+   "profile": "pyöristetty",
+   "wood": "mänty",
+   "price_unit": null
+  },
+  {
+   "manufacturer": "Testi Oy",
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "preliminary",
+   "price_eur": null,
+   "price_status": null,
+   "id": "TEST-TRIM-NOWIDTH",
+   "model": "Vuori ilman mittoja",
+   "category": "trims",
+   "use": null,
+   "width_mm": null,
+   "thickness_mm": null
+  },
+  {
+   "manufacturer": "Testi Oy",
+   "source": "TESTIDATA – ei oikea tuote eikä valmistajatieto (engine/tests/fixtures/components)",
+   "status": "preliminary",
+   "price_eur": 5.0,
+   "price_status": "public_retail_price_testi_2026",
+   "id": "TEST-TRIM-KPL",
+   "model": "Peitelista 12x42 kpl",
+   "category": "trims",
+   "use": "interior",
+   "width_mm": 42,
+   "thickness_mm": 12,
+   "length_mm": 2200,
+   "price_unit": "kpl"
+  }
+ ]
+}

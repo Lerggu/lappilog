@@ -22,6 +22,7 @@ from .common import (error_result, is_locked, normalize_result, schema_props, st
                      summarize_result, tool_index, validate_args)
 from .config import AISettings
 from .context import ORIENT_FI, annotate_orientations, profile_width, wall_length
+from . import sim_components
 from .layout import plan_rooms
 
 log = logging.getLogger("app.ai.simulator")
@@ -40,6 +41,10 @@ HELP = (
     "- siirrä ikkunaa O1 300 mm oikealle\n"
     "- vaihda ulkoseinien profiiliksi 240 × 260\n"
     "- vaihda nurkat citynurkiksi / lohenpyrstönurkka / ristinurkka / jiirinurkka / lyhytnurkka\n"
+    "- lisää puukiuas saunaan / valitse kiuas 10 m³ saunaan / lisää savupiippu kiukaan viereen / lisää lauteet saunaan kaksi tasoa\n"
+    "- vaihda ikkuna O1 Pihlan 12x12 / vuorilaudat ikkunoihin / poista kiuas\n"
+    "- maalaa seinät Valtti Color Mesi / peltikatto mustana / tiilikatto / huopakatto\n"
+    "- näytä saunamallit / aloita rantasauna-mallista / tee aitta (pohjamalli tyhjään suunnitelmaan)\n"
     "- laske materiaalit / optimoi katkaisu / paljonko maksaa / tee tarjous / pinta-alat / tarkista suunnitelma"
 )
 
@@ -239,6 +244,7 @@ class Simulator:
         self.walls = [dict(w) for w in self.ctx.get("walls") or []]
         annotate_orientations(self.walls)
         self.raw = ""
+        self.pre_calls: list[dict] = []   # hakutyökalukutsut (list_components), jotka tehtiin suunnittelun aikana
 
     # ------------------------------------------------------------ apurit
     def has(self, tool: str, *args: str) -> bool:
@@ -323,8 +329,15 @@ class Simulator:
             return Plan(reply=STRUCTURAL_REPLY)
         sm = SHAPE_RE.search(t)
         shape = sm.group(1).upper() if sm else None
+        if not AREA_RE.search(t) and not re.search(r"makuuhuone|terass|väliseinä", t):
+            tp = sim_components.try_template(self, t, min_score=2)    # "tee aitta 3 x 3,5 m" = pohjamalli mitoin
+            if tp is not None:
+                return tp
         if _is_create(t, shape):
             return self.plan_create(t, shape)
+        ck = sim_components.handles(t)
+        if ck:
+            return sim_components.plan(self, t, ck)
         if corner_type_in(t) or (re.search(r"\bnurk", t) and OVERHANG_RE.search(t)):
             return self.plan_corner(t)
         if re.search(r"välisein|sisäsein", t) and re.search(r"\b(lisää|lisaa|tee|uusi|laita|rakenna)\b", t) \
@@ -355,6 +368,9 @@ class Simulator:
             return self.simple("calculate_costs", "kustannuslaskenta")
         if re.search(r"tarkista|validoi|tarkasta|onko .*kunnossa", t):
             return self.simple("validate_design", "suunnitelman tarkistus")
+        tp = sim_components.try_template(self, t)
+        if tp is not None:
+            return tp
         return Plan(reply=HELP)
 
     def simple(self, tool: str, label: str) -> Plan:
@@ -1097,9 +1113,9 @@ class Simulator:
     def run(self, message: str) -> tuple[str, list[dict], list[dict]]:
         plan = self.plan(message)
         if plan.reply:
-            return f"{PREFIX}\n\n{plan.reply}", [], []
+            return f"{PREFIX}\n\n{plan.reply}", list(self.pre_calls), []
         lines: list[str] = []
-        calls: list[dict] = []
+        calls: list[dict] = list(self.pre_calls)
         pending: list[dict] = []
         failed = False
         for i, step in enumerate(plan.steps):
@@ -1129,7 +1145,7 @@ class Simulator:
             else:
                 lines.append(f"- {step.note or step.name} epäonnistui: {summary}")
             if plan.stop_on_error:
-                if any(c["ok"] for c in calls):
+                if any(c["ok"] for c in calls[len(self.pre_calls):]):
                     lines.append("Aiemmat vaiheet tehtiin; voit kumota ne kumoa-toiminnolla.")
                 if i + 1 < len(plan.steps):
                     lines.append(f"Loput {len(plan.steps) - i - 1} vaihetta jätettiin tekemättä.")

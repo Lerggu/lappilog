@@ -19,6 +19,8 @@ from .geometry import (Topology, WallGeom, WallLayout, analyze_topology, build_w
                        fmt_mm)
 from .geometry.polygons import exterior_loop
 from .geometry.roof import GableRegion, RoofComputation, compute_roof
+from .fittings import FittingsResult, compute_fittings
+from .finishes import FinishOutput, compute_finish
 from .logs.corners import CORNER_RULES
 from .logs.params import DEFAULT_PARAMS, LogRuleParams
 from .model import (BuildingSpec, DataStatus, Floor, Issue, Library, Opening, Severity)
@@ -50,6 +52,8 @@ class Prepared:
     floors: list[FloorPrep]
     issues: list[Issue]
     roof: Optional[RoofComputation] = None
+    fittings: Optional["FittingsResult"] = None   # schema 1.2: aukkotuotteet, vuorilaudat ja kalusteet
+    finish: Optional["FinishOutput"] = None       # schema 1.3: pintakäsittely ja kate
 
 
 def _issue(issues: list[Issue], code: str, sev: Severity, msg: str, entity: str | None = None) -> None:
@@ -250,7 +254,13 @@ def prepare(spec: BuildingSpec, lib: Library, params: LogRuleParams = DEFAULT_PA
                    f"Kattoa ({spec.roof.type.value}) ei muodostettu ulkoseinien perusteella (ks. muut katon "
                    "varoitukset); katon pinta-ala ja kustannukset puuttuvat laskelmista.", spec.id)
 
-    return Prepared(floors, issues, roof_comp)
+    # Komponentit (schema 1.2): vain jos speksi käyttää niitä (muuten ei issueita eikä tuloksia).
+    fit = compute_fittings(spec, lib, floors, roof_comp.result if roof_comp is not None else None)
+    issues += fit.issues
+    # Pintakäsittely ja kate (schema 1.3): vain jos speksi käyttää finish-kenttää.
+    fin = compute_finish(spec, lib, floors, roof_comp.result if roof_comp is not None else None)
+    issues += fin.issues
+    return Prepared(floors, issues, roof_comp, fit, fin)
 
 
 def validate_spec(spec: BuildingSpec, library: Library) -> list[Issue]:
