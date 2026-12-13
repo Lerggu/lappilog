@@ -2099,6 +2099,17 @@
   "header.ifc_title": "IFC4-Modell für BIM-Viewer (Entwurf, keine Fertigungsdatei)",
   "header.permit_pdf": "Genehmigungspläne PDF",
   "header.permit_file": "genehmigungsplaene.pdf",
-  "header.permit_title": "Vorläufiger Genehmigungsplansatz (A3, kein Baugenehmigungsdokument)"
+  "header.permit_title": "Vorläufiger Genehmigungsplansatz (A3, kein Baugenehmigungsdokument)",
+  "cfg.tpl.pihasauna-panoraama": "Gartensauna mit Panoramafenster",
+  "cfg.tpl.pihasauna-tupa": "Gartensauna mit Stube und Sommerküche",
+  "cfg.tpl.hirsihuvila-parvi": "Blockhausvilla mit hohem First",
+  "cfg.tpl.minisauna": "Minisauna",
+  "cfg.tpl.saunamokki-tupakeittio": "Saunahaus mit Wohnküche",
+  "cfg.tpl.vapaa-ajan-asunto-3mh": "Ferienhaus, 3 Schlafzimmer",
+  "cfg.param.panorama_width_mm": "Breite des Panoramafensters",
+  "cfg.param.bath_depth_mm": "Badtiefe",
+  "cfg.feature.panoraamaikkuna": "Panoramafenster",
+  "cfg.feature.kylpyhuone": "Badezimmer",
+  "cfg.feature.parvivaraus": "Platz für Empore"
  }
 }

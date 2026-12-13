@@ -628,6 +628,8 @@ class CreateFromTemplateArgs(_A):
     size: Optional[Literal["S", "M", "L", "XL", "XXL"]] = Field(
         None, description="Kokovariantti (mallit, joilla variants): asettaa leveyden ja syvyyden, ellei niitä anneta")
     own_entrance: Optional[Literal["no", "yes"]] = Field(None, description="Pesu-/kylpytuvan oma sisäänkäynti ulkoa")
+    panorama_width_mm: Optional[float] = Field(None, ge=500, le=6000, description="Panoraamaikkunan leveys, mm")
+    bath_depth_mm: Optional[float] = Field(None, ge=500, le=10000, description="Kylpyhuoneen sisäsyvyys, mm")
 
 
 def _describe_template_limits() -> None:

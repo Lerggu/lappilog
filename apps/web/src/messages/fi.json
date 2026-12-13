@@ -2099,6 +2099,17 @@
   "header.ifc_title": "IFC4-malli BIM-katselimeen (luonnos, ei valmistustiedosto)",
   "header.permit_pdf": "Lupapiirustukset PDF",
   "header.permit_file": "lupapiirustukset.pdf",
-  "header.permit_title": "Alustava lupapiirustussarja (A3, ei rakennuslupa-asiakirja)"
+  "header.permit_title": "Alustava lupapiirustussarja (A3, ei rakennuslupa-asiakirja)",
+  "cfg.tpl.pihasauna-panoraama": "Pihasauna panoraamaikkunalla",
+  "cfg.tpl.pihasauna-tupa": "Pihasauna tuvalla ja kesäkeittiöllä",
+  "cfg.tpl.hirsihuvila-parvi": "Hirsihuvila korkealla harjalla",
+  "cfg.tpl.minisauna": "Minisauna",
+  "cfg.tpl.saunamokki-tupakeittio": "Saunamökki tupakeittiöllä",
+  "cfg.tpl.vapaa-ajan-asunto-3mh": "Vapaa-ajan asunto, 3 mh",
+  "cfg.param.panorama_width_mm": "Panoraamaikkunan leveys",
+  "cfg.param.bath_depth_mm": "Kylpyhuoneen syvyys",
+  "cfg.feature.panoraamaikkuna": "panoraamaikkuna",
+  "cfg.feature.kylpyhuone": "kylpyhuone",
+  "cfg.feature.parvivaraus": "parvivaraus"
  }
 }

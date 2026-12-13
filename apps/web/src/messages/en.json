@@ -2099,6 +2099,17 @@
   "header.ifc_title": "IFC4 model for BIM viewers (draft, not a manufacturing file)",
   "header.permit_pdf": "Permit drawings PDF",
   "header.permit_file": "permit-drawings.pdf",
-  "header.permit_title": "Preliminary permit drawing set (A3, not a building permit document)"
+  "header.permit_title": "Preliminary permit drawing set (A3, not a building permit document)",
+  "cfg.tpl.pihasauna-panoraama": "Yard sauna with panoramic window",
+  "cfg.tpl.pihasauna-tupa": "Yard sauna with lounge and summer kitchen",
+  "cfg.tpl.hirsihuvila-parvi": "Log villa with high ridge",
+  "cfg.tpl.minisauna": "Mini sauna",
+  "cfg.tpl.saunamokki-tupakeittio": "Sauna cabin with kitchen-living room",
+  "cfg.tpl.vapaa-ajan-asunto-3mh": "Holiday home, 3 bedrooms",
+  "cfg.param.panorama_width_mm": "Panoramic window width",
+  "cfg.param.bath_depth_mm": "Bathroom depth",
+  "cfg.feature.panoraamaikkuna": "panoramic window",
+  "cfg.feature.kylpyhuone": "bathroom",
+  "cfg.feature.parvivaraus": "loft space reserved"
  }
 }

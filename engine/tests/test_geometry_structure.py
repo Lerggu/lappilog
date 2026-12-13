@@ -481,7 +481,7 @@ def test_columns_cost_category():
 def test_templates_have_default_structure():
     from logengine.templates import TEMPLATES
     want = {"rantasauna": "purlins", "aitta": "purlins", "autotalli": "trusses", "katos": "trusses",
-            "konehalli": "trusses"}
+            "konehalli": "trusses", "vapaa-ajan-asunto-3mh": "trusses"}
     for tid in TEMPLATES:
         s = template(tid)
         assert s.roof.structure is not None, tid

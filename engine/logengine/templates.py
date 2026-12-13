@@ -843,6 +843,255 @@ V_LOKKA = _variants("Tervas Lokka", "oletus: runkosyvyys ei julkinen, luonnosole
                     [("S", 8.3, 2400), ("M", 15.8, 3600), ("L", 18.7, 3600), ("XL", 28.4, 4400), ("XXL", 29.9, 4400)])
 
 
+# ------------------------------------------------------------------ vertailumallisto 2 (Smartia, Salvos; 2026-12-13)
+# Omat parametriset mallit, jotka vastaavat kokoluokaltaan ja tilaohjelmaltaan julkisia Smartia- (smartia.fi) ja
+# Salvos-malleja (salvos.fi), haettu 2026-12-13. Valmistajien nimet vain `reference`-kentässä ja kokovariantin
+# `reference_model`-kentässä. Seinät aina VAARA-profiileja (vertailumallien omat seinärakenteet eivät koske näitä).
+# Runkosyvyydet, huonejako, aukot ja kattokulmat ovat omia luonnosoletuksia (OPEN_QUESTIONS OQ-TPL-004…).
+
+REF_SMARTIA = "smartia.fi, haettu 2026-12-13"
+REF_SALVOS = "salvos.fi, haettu 2026-12-13"
+
+
+def _named_variants(depth_source: str, rows: list[tuple[str, str, float, float]]) -> tuple[SizeVariant, ...]:
+    """(koko, vertailumallin nimi, vertailuala m², syvyys mm) → kokovariantit; leveys kuten `_variants`."""
+    out = []
+    for sid, model, area, depth in rows:
+        width = math.floor(area * 1e6 / depth / 100.0 + 0.5) * 100.0
+        out.append(SizeVariant(sid, width, depth, model, area, depth_source))
+    return tuple(out)
+
+
+P_PANORAMA = _num("panorama_width_mm", "Löylyhuoneen panoraamaikkunan leveys (etuseinä)", 1400, 800, 1800)
+P_BATH_DEPTH = _num("bath_depth_mm", "Kylpyhuoneen sisäsyvyys", 2000, 1600, 2800)
+
+
+def _yard_sauna_panorama(p: dict, b: Builder) -> None:
+    """Pulpettikattoinen pihasauna (vertailu: Smartia Aava 8–13). Länsi→itä: pikkutupa/pukuhuone (jos leveys riittää
+    ≥ 1 300 mm) ja löylyhuone. Korkea räystäs etusivulla. Löylyhuoneen etuseinässä leveä panoraamaikkuna lauteen
+    yläpuolella (place_window bench_window: alareuna ylin laude + luonnosväli). Kiuas luoteisnurkassa, laude itäseinällä."""
+    _create(b, p, ridge="x")
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    sw, ti = float(p["sauna_width_mm"]), b.ti
+    if (X1 - X0) - sw - ti >= 1300:
+        rooms = {rid: (a, c) for rid, a, c in _slices(b, p, [("R1", "Pikkutupa", "oleskelu", None, 1300),
+                                                                ("R2", "Löylyhuone", "sauna", sw, 1700)])}
+        (t0, t1), (s0, s1) = rooms["R1"], rooms["R2"]
+        b.door("D1", "x", y0, (t0 + t1) / 2, 800, DOOR_H)
+        b.door("D2", "y", s0 - ti / 2, Y1 - 300 - 350, 700, DOOR_H)
+        b.window("O1", "y", x0, (Y0 + Y1) / 2, 600, 600, 1200)
+        sid = "R2"
+    else:
+        b.rect_room("R1", "Löylyhuone", "sauna", X0, Y0, X1, Y1)
+        s0, s1 = X0, X1
+        b.door("D1", "x", y0, X0 + 300 + 350, 700, DOOR_H)
+        sid = "R1"
+    # 300 mm nurkista (OPENING_NEAR_JOINT); yksihuoneisessa etuseinällä myös ovi (300 + 700 + 300 mm)
+    pw = min(float(p["panorama_width_mm"]), s1 - s0 - (600 if sid == "R2" else 1600))
+    _require(pw >= 800, "Löylyhuone on liian kapea panoraamaikkunalle (vähintään 800 mm + 300 mm molemmin puolin): "
+                        "kasvata löylyhuonetta (sauna_width_mm).", "sauna_width_mm")
+    ph = 500.0
+    _front_terrace(b, p)
+    furnish_sauna(b, sid, (s0, Y0, s1, Y1), heater_back="n", bench_wall="e", heater_type=str(p["heater_type"]),
+                  glass_m2=pw * ph / 1e6)
+    if any(f.kind.value == "sauna_bench" for f in b.spec.floors[0].fixtures):
+        b.tool("place_window", {"id": "O9", "wall_id": b.wall("x", y0, (s0 + s1) / 2).id, "room_id": sid,
+                                "bench_window": True, "width_mm": pw, "height_mm": ph})
+    else:   # pragma: no cover - laudetta ei ole
+        b.window("O9", "x", y0, (s0 + s1) / 2, pw, ph, 1500)
+
+
+def _yard_sauna_lounge(p: dict, b: Builder) -> None:
+    """Pihasauna tuvalla / kesäkeittiöllä (vertailu: Smartia Aava 15–29, Saaga). Länsi→itä: tupa ja kesäkeittiö,
+    pesuhuone, löylyhuone; ovet tupa → pesu → löyly. Pesuhuoneelle valinnainen oma sisäänkäynti."""
+    _create(b, p, ridge="x")
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    ti = b.ti
+    rooms = {rid: (a, c) for rid, a, c in _slices(b, p, [
+        ("R1", "Tupa ja kesäkeittiö", "oleskelu", None, 1800),
+        ("R2", "Pesuhuone", "pesuhuone", float(p["wash_width_mm"]), 1400),
+        ("R3", "Löylyhuone", "sauna", float(p["sauna_width_mm"]), 1700)])}
+    (t0, t1), (k0, k1), (s0, s1) = rooms["R1"], rooms["R2"], rooms["R3"]
+    b.door("D1", "x", y0, (t0 + t1) / 2, 900, DOOR_H)
+    b.door("D2", "y", t1 + ti / 2, Y1 - 300 - 400, 800, DOOR_H)
+    b.door("D3", "y", s0 - ti / 2, Y1 - 300 - 350, 700, DOOR_H)
+    b.window("O1", "y", x0, (Y0 + Y1) / 2, 1000, 1000, 900)
+    b.window("O2", "x", y1, (t0 + t1) / 2, 1000, 1000, 900)
+    if p.get("own_entrance") == "yes":
+        b.door("D5", "x", y0, (k0 + k1) / 2, 800, DOOR_H)
+    else:
+        b.window("O3", "x", y1, (k0 + k1) / 2, 600, 600, 1300)
+    _front_terrace(b, p)
+    _sauna_end(b, p, "R3", s0, s1)
+
+
+def _mini_sauna(p: dict, b: Builder) -> None:
+    """Minisauna (vertailu: Salvos Veisto 6–11 m²). Pienimmässä koossa vain löylyhuone, isommissa pukuhuone
+    (länsi, ulko-ovi etusivulla) ja löylyhuone (itä). Harjakatto oletuksena; kuisti (terassi) valinnainen."""
+    _create(b, p, ridge="x")
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    sw, ti = float(p["sauna_width_mm"]), b.ti
+    if (X1 - X0) - sw - ti >= 1300:
+        _yard_sauna_dressing_rooms(b, p, sw)
+        return
+    _require(X1 - X0 >= 1700 and Y1 - Y0 >= 1700, "Löylyhuoneen sisämitat alle 1 700 mm.", "width_mm")
+    b.rect_room("R1", "Löylyhuone", "sauna", X0, Y0, X1, Y1)
+    b.door("D1", "x", y0, X0 + 300 + 350, 700, DOOR_H)
+    b.window("O1", "y", x0, Y0 + 300 + 250, 500, 500, 1200)
+    _front_terrace(b, p)
+    furnish_sauna(b, "R1", (X0, Y0, X1, Y1), heater_back="n", bench_wall="e", heater_type=str(p["heater_type"]),
+                  glass_m2=0.25)
+
+
+def _yard_sauna_dressing_rooms(b: Builder, p: dict, sw: float) -> None:
+    """Pukuhuone + löylyhuone (laudeikkuna) valmiiseen runkoon (kuten `_yard_sauna_dressing`)."""
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    ti = b.ti
+    rooms = {rid: (a, c) for rid, a, c in _slices(b, p, [("R1", "Pukuhuone", "pukuhuone", None, 1300),
+                                                            ("R2", "Löylyhuone", "sauna", sw, 1700)])}
+    (k0, k1), (s0, s1) = rooms["R1"], rooms["R2"]
+    b.door("D1", "x", y0, (k0 + k1) / 2, 700, DOOR_H)
+    b.door("D2", "y", s0 - ti / 2, Y1 - 300 - 350, 700, DOOR_H)
+    b.window("O1", "y", x0, (Y0 + Y1) / 2, 600, 600, 1200)
+    _front_terrace(b, p)
+    _sauna_end(b, p, "R2", s0, s1)
+
+
+def _cottage_kitchen_sauna(p: dict, b: Builder) -> None:
+    """Saunamökki tupakeittiöllä (vertailu: Salvos Haka 29, Luppo 29/32/46). Länsi→itä: [makuuhuone, jos leveys riittää]
+    tupakeittiö, märkätilat (kylpyhuone ja WC etelässä, löylyhuone pohjoisessa). Vertailumallien erillinen WC ja
+    eteinen on yhdistetty luonnoksessa kylpyhuoneeseen ja tupakeittiöön (OQ-TPL-007)."""
+    _create(b, p, ridge="x")
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    ww, sd, ti = float(p["wet_width_mm"]), float(p["sauna_depth_mm"]), b.ti
+    bw = float(p["bedroom_width_mm"])
+    has_bed = (X1 - X0) - ww - bw - 2 * ti >= 2800     # makuuhuone vain, jos tupakeittiö jää ≥ 2 800 mm
+    if not has_bed:
+        bw = 0.0
+        b.notes.append("makuuhuonetta ei lisätty: leveys ei riitä (tupakeittiö vähintään 2 800 mm)")
+    xs = X1 - ww - ti / 2                       # märkätilojen väliseinän keskilinja
+    xb = X0 + bw + ti / 2                       # makuuhuoneen väliseinän keskilinja
+    t0 = xb + ti / 2 if has_bed else X0
+    t1 = xs - ti / 2
+    ys = Y1 - sd - ti / 2
+    _require(t1 - t0 >= 2800, f"Tupakeittiön sisäleveys olisi {t1 - t0:.0f} mm (vähintään 2 800 mm): kasvata leveyttä "
+                              "(width_mm) tai kavenna märkätiloja tai makuuhuonetta.", "width_mm")
+    _require(ys - ti / 2 - Y0 >= 1400, "Kylpyhuoneen sisäsyvyys alle 1 400 mm: kasvata syvyyttä (depth_mm) tai "
+                                       "pienennä löylyhuonetta (sauna_depth_mm).", "sauna_depth_mm")
+    if has_bed:
+        b.interior_wall("W5", xb, y0, xb, y1)
+    b.interior_wall("W6", xs, y0, xs, y1)
+    b.interior_wall("W7", xs, ys, x1, ys)
+    if has_bed:
+        b.rect_room("R4", "Makuuhuone", "makuuhuone", X0, Y0, xb - ti / 2, Y1)
+    b.rect_room("R1", "Tupakeittiö", "oleskelu", t0, Y0, t1, Y1)
+    b.rect_room("R2", "Kylpyhuone ja WC", "pesuhuone", xs + ti / 2, Y0, X1, ys - ti / 2)
+    b.rect_room("R3", "Löylyhuone", "sauna", xs + ti / 2, ys + ti / 2, X1, Y1)
+    b.door("D1", "x", y0, t0 + 300 + 450 + 50, 900, 2000)
+    b.door("D2", "y", xs, (Y0 + ys - ti / 2) / 2, 800, 2000)
+    b.door("D3", "x", ys, (xs + ti / 2 + X1) / 2, 700, 1900)
+    if has_bed:
+        b.door("D4", "y", xb, Y1 - 300 - 400, 800, 2000)
+        b.window("O4", "y", x0, (Y0 + Y1) / 2, 1000, 1000, 1000)
+    else:
+        b.window("O4", "y", x0, (Y0 + Y1) / 2, 1200, 1200, 900)
+    b.window("O1", "x", y0, (t0 + 1100 + t1) / 2, min(1500.0, t1 - t0 - 1100 - 700), 1200, 900)
+    b.window("O2", "x", y1, (t0 + t1) / 2, 1000, 1000, 1000)
+    b.window("O3", "y", x1, (Y0 + ys - ti / 2) / 2, 600, 600, 1400)
+    _front_terrace(b, p)
+    furnish_sauna(b, "R3", (xs + ti / 2, ys + ti / 2, X1, Y1), heater_back="n", bench_wall="e",
+                  heater_type=str(p["heater_type"]), glass_m2=1.0 * 0.4)
+    if any(f.kind.value == "sauna_bench" for f in b.spec.floors[0].fixtures):
+        b.tool("place_window", {"id": "O9", "wall_id": b.wall("y", x1, (ys + Y1) / 2).id, "room_id": "R3",
+                                "bench_window": True, "width_mm": 1000.0, "height_mm": 400.0})
+
+
+def _villa_grid(p: dict, b: Builder, *, west_bedrooms: int) -> None:
+    """Hirsihuvila / vapaa-ajan asunto: [länsisarake: 0–2 makuuhuonetta] olohuone ja keittiö (koko syvyys),
+    itäsarake: kylpyhuone etelässä ja makuuhuone pohjoisessa. Harja x-suunnassa."""
+    _create(b, p, ridge="x")
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    bw, bd, ti = float(p["bedroom_width_mm"]), float(p["bath_depth_mm"]), b.ti
+    xe = X1 - bw - ti / 2                       # itäsarakkeen väliseinä
+    xw = X0 + bw + ti / 2                       # länsisarakkeen väliseinä
+    l0 = xw + ti / 2 if west_bedrooms else X0
+    l1 = xe - ti / 2
+    yb = Y0 + bd + ti / 2                       # kylpyhuoneen ja makuuhuoneen väliseinä (itä)
+    ym = (Y0 + Y1) / 2                          # länsisarakkeen makuuhuoneiden väliseinä
+    _require(l1 - l0 >= 3000, f"Olohuoneen ja keittiön sisäleveys olisi {l1 - l0:.0f} mm (vähintään 3 000 mm): "
+                              "kasvata leveyttä (width_mm) tai kavenna makuuhuoneita (bedroom_width_mm).", "width_mm")
+    _require(Y1 - yb - ti / 2 >= 2200, "Itäpään makuuhuoneen sisäsyvyys alle 2 200 mm: kasvata syvyyttä (depth_mm) tai "
+                                       "pienennä kylpyhuonetta (bath_depth_mm).", "bath_depth_mm")
+    if west_bedrooms:
+        b.interior_wall("W5", xw, y0, xw, y1)
+    b.interior_wall("W6", xe, y0, xe, y1)
+    b.interior_wall("W7", xe, yb, x1, yb)
+    if west_bedrooms == 2:
+        _require(ym - ti / 2 - Y0 >= 2200, "Länsipään makuuhuoneiden sisäsyvyys alle 2 200 mm: kasvata syvyyttä "
+                                           "(depth_mm).", "depth_mm")
+        b.interior_wall("W8", x0, ym, xw, ym)
+    b.rect_room("R1", "Olohuone ja keittiö", "oleskelu", l0, Y0, l1, Y1)
+    b.rect_room("R2", "Kylpyhuone", "pesuhuone", xe + ti / 2, Y0, X1, yb - ti / 2)
+    b.rect_room("R3", "Makuuhuone", "makuuhuone", xe + ti / 2, yb + ti / 2, X1, Y1)
+    if west_bedrooms == 1:
+        b.rect_room("R4", "Makuuhuone 2", "makuuhuone", X0, Y0, xw - ti / 2, Y1)
+    elif west_bedrooms == 2:
+        b.rect_room("R4", "Makuuhuone 2", "makuuhuone", X0, Y0, xw - ti / 2, ym - ti / 2)
+        b.rect_room("R5", "Makuuhuone 3", "makuuhuone", X0, ym + ti / 2, xw - ti / 2, Y1)
+    b.door("D1", "x", y0, l0 + 300 + 450 + 50, 900, 2000)
+    b.door("D2", "y", xe, (Y0 + yb - ti / 2) / 2, 800, 2000)
+    b.door("D3", "y", xe, Y1 - 300 - 400, 800, 2000)
+    b.window("O1", "x", y0, (l0 + 1100 + l1) / 2, min(2400.0, l1 - l0 - 1100 - 700), 1200, 900)
+    b.window("O3", "x", y1, (l0 + l1) / 2, 1200, 1200, 900)
+    b.window("O4", "y", x1, (Y0 + yb - ti / 2) / 2, 600, 600, 1400)
+    b.window("O5", "y", x1, (yb + ti / 2 + Y1) / 2, 1000, 1000, 1000)
+    if west_bedrooms == 1:
+        b.door("D4", "y", xw, Y1 - 300 - 400, 800, 2000)
+        b.window("O6", "y", x0, (Y0 + Y1) / 2, 1000, 1000, 1000)
+    elif west_bedrooms == 2:
+        b.door("D4", "y", xw, (Y0 + ym - ti / 2) / 2, 800, 2000)
+        b.door("D5", "y", xw, (ym + ti / 2 + Y1) / 2, 800, 2000)
+        b.window("O6", "y", x0, (Y0 + ym - ti / 2) / 2, 1000, 1000, 1000)
+        b.window("O7", "y", x0, (ym + ti / 2 + Y1) / 2, 1000, 1000, 1000)
+    else:
+        b.window("O6", "y", x0, (Y0 + Y1) / 2, 1200, 1200, 900)
+    _front_terrace(b, p)
+
+
+def _villa_loft(p: dict, b: Builder) -> None:
+    """Hirsihuvila korkealla harjalla (vertailu: Smartia Suvanto 50/89, Saana 66, Suvanto 100). Moottori ei tue
+    parvea (yksi kerros), joten parvi on vain tilavaraus korkean harjan alla (OQ-TPL-006). XL: toinen makuuhuone
+    länsipäädyssä."""
+    _villa_grid(p, b, west_bedrooms=1 if p.get("size") in ("L", "XL") else 0)
+
+
+def _leisure_home(p: dict, b: Builder) -> None:
+    """Vapaa-ajan asunto, kolme makuuhuonetta (vertailu: Salvos Vuolu 73, Vaarna 82/90/91)."""
+    _villa_grid(p, b, west_bedrooms=2)
+
+
+V_PANORAMA = _named_variants(
+    "oletus: runkosyvyys ei julkinen; L-koon syvyys ≈ rakennusala 13,0 m² / katetun terassin leveys 4 906 mm (lähde)",
+    [("S", "Smartia Aava 8", 8.0, 2600), ("M", "Smartia Aava 10 pukuhuoneella", 10.0, 2600),
+     ("L", "Smartia Aava 13/4C", 13.0, 2600)])
+V_LOUNGE = _named_variants("oletus: runkosyvyys ei julkinen, luonnosoletus",
+                           [("S", "Smartia Aava 15 / Aava 16", 15.5, 2600), ("M", "Smartia Aava 17", 17.5, 2800),
+                            ("L", "Smartia Aava 20 / Saaga", 20.0, 3000), ("XL", "Smartia Aava 25", 24.5, 3200),
+                            ("XXL", "Smartia Aava 29 / Saaga", 29.5, 3600)])
+V_VILLA = _named_variants("oletus: runkosyvyys ei julkinen, luonnosoletus",
+                          [("S", "Smartia Suvanto 50", 32.0, 5000), ("M", "Smartia Saana 66", 42.6, 5600),
+                           ("L", "Smartia Suvanto 89", 55.5, 6200), ("XL", "Smartia Suvanto 100", 62.5, 6600)])
+V_MINI = _named_variants("oletus: runkosyvyys ei julkinen, luonnosoletus",
+                         [("S", "Salvos Veisto (6 m², vain sauna)", 6.0, 2400), ("M", "Salvos Veisto (9 m²)", 9.0, 2400),
+                          ("L", "Salvos Veisto (11 m²)", 11.0, 2600)])
+V_KITCHEN = _named_variants("oletus: runkosyvyys ei julkinen, luonnosoletus; ala = kerrosala",
+                            [("S", "Salvos Haka 29 / Luppo 29", 29.0, 4400), ("M", "Salvos Luppo 32", 32.0, 4000),
+                             ("L", "Salvos Luppo 46", 43.0, 5000)])
+V_LEISURE = _named_variants("oletus: runkosyvyys ei julkinen; ala oletettu mallinimen luvusta (kerrosala ei julkinen)",
+                            [("S", "Salvos Vuolu 73", 73.0, 7200), ("M", "Salvos Vaarna 82", 82.0, 7600),
+                             ("L", "Salvos Vaarna 90 / 91", 90.0, 8000)])
+
+
 def _vdef(vs: tuple[SizeVariant, ...], sid: str) -> SizeVariant:
     return next(v for v in vs if v.id == sid)
 
@@ -1037,6 +1286,116 @@ TEMPLATES: dict[str, Template] = {t.id: t for t in [
         reference="Vastaa kokoluokaltaan Tervas Lokka -aittasarjaa (S 8,3 / M 15,8 / L 18,7 / XL 28,4 / XXL 29,9 m²; "
                   f"isommissa erillinen makuuhuone), {REF_BROCHURE}, {REF_SRC}. Runkosyvyys oletettu.",
         variants=V_LOKKA),
+    # Vertailumallisto 2 (2026-12-13): Smartia (smartia.fi) ja Salvos (salvos.fi) -kokoluokkia vastaavat omat mallit.
+    Template(
+        "pihasauna-panoraama", "Pihasauna panoraamaikkunalla ja pikkutuvalla",
+        "Pulpettikattoinen pihasauna: löylyhuone (kiuas, laude) ja leveä panoraamaikkuna etuseinässä lauteen "
+        "yläpuolella; isommissa koissa pikkutupa/pukuhuone. Korkea räystäs etusivulla. Terassi valinnainen (kattamaton "
+        "taso; katettua terassia ei mallinneta). Kokovariantit S–L (johdetut luonnosmitat).", "sauna",
+        (P_SIZE(V_PANORAMA, "L"),
+         _num("width_mm", "Leveys (ulkomitta)", _vdef(V_PANORAMA, "L").width_mm, 3000, 6000),
+         _num("depth_mm", "Syvyys (ulkomitta)", _vdef(V_PANORAMA, "L").depth_mm, 2400, 3200),
+         _num("sauna_width_mm", "Löylyhuoneen sisäleveys", 2000, 1700, 2400), P_PANORAMA,
+         P_TERRACE(0, hi=2500), P_HEIGHT(2300, 2200, 2800), P_PITCH(9, 5, 25), P_ROOF("shed", ("shed", "gable")),
+         P_PROFILE_SMALL, P_HEATER),
+        ("Pikkutupa", "Löylyhuone"), _yard_sauna_panorama,
+        features=("kiuas", "savupiippu", "laude", "panoraamaikkuna"), roof_structure="rafters",
+        reference="Vastaa kokoluokaltaan Smartia Aava -pihasaunoja (Aava 8: 8 m², Aava 10 pukuhuoneella: 10 m², "
+                  "Aava 13/4C: rakennusala 13,0 m², huoneistoala 12,0 m², löylyhuone 5,9 m² + pieni tupa, leveä "
+                  "panoraamaikkuna, huonekorkeus 2 480 etuseinä / 2 090 takaseinä, katettu terassi 4 906 × 2 000 mm "
+                  f"lisävarusteena), {REF_SMARTIA}. Runkosyvyys ja kattokulma oletettuja (luonnos).",
+        variants=V_PANORAMA),
+    Template(
+        "pihasauna-tupa", "Pihasauna tuvalla ja kesäkeittiöllä",
+        "Pihasauna, jossa tupa ja kesäkeittiö, pesuhuone ja löylyhuone (kiuas, laude, laudeikkuna); terassi "
+        "etusivulla. Pesuhuoneelle valinnainen oma sisäänkäynti. Keittiökalusteita ei mallinneta. Kokovariantit S–XXL "
+        "(johdetut luonnosmitat).", "sauna",
+        (P_SIZE(V_LOUNGE, "L"),
+         _num("width_mm", "Leveys (ulkomitta)", _vdef(V_LOUNGE, "L").width_mm, 6000, 10000),
+         _num("depth_mm", "Syvyys (ulkomitta)", _vdef(V_LOUNGE, "L").depth_mm, 2600, 4000),
+         _num("sauna_width_mm", "Löylyhuoneen sisäleveys", 2000, 1800, 2600),
+         _num("wash_width_mm", "Pesuhuoneen sisäleveys", 1500, 1400, 2400),
+         P_OWN_ENTRANCE, P_TERRACE(1500, hi=3000), P_HEIGHT(2400, 2200, 2800), P_PITCH(25, 10, 40),
+         P_ROOF("gable", ("gable", "shed")), P_PROFILE_SMALL, P_HEATER),
+        ("Tupa ja kesäkeittiö", "Pesuhuone", "Löylyhuone"), _yard_sauna_lounge,
+        features=("kiuas", "savupiippu", "laude", "laudeikkuna", "terassi"), roof_structure="rafters",
+        reference="Vastaa kokoluokaltaan Smartia Aava 15–29 -pihasaunoja (Aava 15: 15,5 / Aava 16 pihasauna + tupa "
+                  "tai kesäkeittiö: 15,5 / Aava 17: 17,5 / Aava 20 / Aava 25: 24,5 / Aava 29: 29,5 m² kerrosala) ja "
+                  f"Saaga-pihasaunoja (20–29,8 m²), {REF_SMARTIA}. Runkosyvyys oletettu.",
+        variants=V_LOUNGE),
+    Template(
+        "hirsihuvila-parvi", "Hirsihuvila korkealla harjalla (parvivaraus)",
+        "Hirsihuvila: olohuone ja keittiö, kylpyhuone ja makuuhuone; isommissa koissa toinen makuuhuone. Jyrkkä "
+        "harjakatto varaa tilan parvelle, mutta parvea ei mallinneta (moottori tukee yhtä kerrosta). Terassi "
+        "etusivulla. Kokovariantit S–XL (johdetut luonnosmitat).", "cottage",
+        (P_SIZE(V_VILLA, "M"),
+         _num("width_mm", "Leveys (ulkomitta)", _vdef(V_VILLA, "M").width_mm, 6200, 11000),
+         _num("depth_mm", "Syvyys (ulkomitta)", _vdef(V_VILLA, "M").depth_mm, 4800, 7200),
+         _num("bedroom_width_mm", "Makuuhuoneen sisäleveys", 2600, 2200, 3600), P_BATH_DEPTH,
+         P_TERRACE(2000, hi=3500), P_HEIGHT(2700, 2400, 3200), P_PITCH(38, 25, 45), P_ROOF("gable", ("gable",)),
+         P_PROFILE),
+        ("Olohuone ja keittiö", "Kylpyhuone", "Makuuhuone"), _villa_loft,
+        features=("kylpyhuone", "makuuhuone", "parvivaraus", "terassi"), roof_structure="rafters",
+        reference="Vastaa kokoluokaltaan Smartian hirsihuviloita Suvanto 50 parvella (32 m²), Saana 66 parvella "
+                  "(42,6 m²), Suvanto 89 parvella (55,5 m²) ja Suvanto 100 (62,5 m²; parvesta ei tietoa), "
+                  f"{REF_SMARTIA}. Runkosyvyys, huonejako ja kattokulma oletettuja; parvea ei mallinneta.",
+        variants=V_VILLA),
+    Template(
+        "minisauna", "Minisauna",
+        "Pieni pihasauna: pienimmässä koossa pelkkä löylyhuone, isommissa pukuhuone ja löylyhuone (laudeikkuna). "
+        "Harjakatto oletuksena, kuisti (terassi) valinnainen. Vertailumallit on markkinoitu lupavapaiksi; ohjelma ei "
+        "arvioi luvantarvetta, vaan se tarkistetaan kunnan rakennusvalvonnasta. Kokovariantit S–L (johdetut "
+        "luonnosmitat).", "sauna",
+        (P_SIZE(V_MINI, "M"),
+         _num("width_mm", "Leveys (ulkomitta)", _vdef(V_MINI, "M").width_mm, 2400, 5000),
+         _num("depth_mm", "Syvyys (ulkomitta)", _vdef(V_MINI, "M").depth_mm, 2200, 3200),
+         _num("sauna_width_mm", "Löylyhuoneen sisäleveys", 1900, 1700, 2200), P_TERRACE(0, hi=2000),
+         P_HEIGHT(2300, 2200, 2700), P_PITCH(25, 10, 40), P_ROOF("gable", ("gable", "shed")), P_PROFILE_SMALL,
+         P_HEATER),
+        ("Pukuhuone", "Löylyhuone"), _mini_sauna, features=("kiuas", "savupiippu", "laude", "pukuhuone"),
+        roof_structure="rafters",
+        reference="Vastaa kokoluokaltaan Salvos Veisto -minisaunoja (6 m² vain sauna; 9–11 m² sauna ja pukuhuone; "
+                  f"osassa kuisti; harjakatto; valmistajan mukaan lupavapaita), {REF_SALVOS}. Runkosyvyys oletettu.",
+        variants=V_MINI),
+    Template(
+        "saunamokki-tupakeittio", "Saunamökki tupakeittiöllä ja kylpyhuoneella",
+        "Saunamökki: tupakeittiö, kylpyhuone ja WC (yhdistetty luonnoksessa), löylyhuone (kiuas, laude, laudeikkuna); "
+        "isommissa koissa (M, L) myös makuuhuone. Terassi etusivulla. Keittiökalusteita ei mallinneta. Kokovariantit S–L "
+        "(johdetut luonnosmitat).", "cottage",
+        (P_SIZE(V_KITCHEN, "M"),
+         _num("width_mm", "Leveys (ulkomitta)", _vdef(V_KITCHEN, "M").width_mm, 6000, 11000),
+         _num("depth_mm", "Syvyys (ulkomitta)", _vdef(V_KITCHEN, "M").depth_mm, 3800, 6000),
+         _num("wet_width_mm", "Märkätilojen (kylpyhuone + löylyhuone) sisäleveys", 2200, 1800, 2800),
+         _num("sauna_depth_mm", "Löylyhuoneen sisäsyvyys", 1900, 1800, 2200),
+         _num("bedroom_width_mm", "Makuuhuoneen sisäleveys (jos leveys riittää)", 2400, 2200, 3200),
+         P_TERRACE(1500, hi=3000), P_HEIGHT(2600, 2400, 2800), P_PITCH(27, 15, 40), P_ROOF("gable", ("gable", "shed")),
+         P_PROFILE_SMALL, P_HEATER),
+        ("Makuuhuone", "Tupakeittiö", "Kylpyhuone ja WC", "Löylyhuone"), _cottage_kitchen_sauna,
+        features=("kiuas", "savupiippu", "laude", "laudeikkuna", "terassi"), roof_structure="rafters",
+        reference="Vastaa kokoluokaltaan Salvos-saunamökkejä Haka 29 (kerrosala 29 / kokonaisala 35 m²: tupakeittiö, "
+                  "sauna, wc), Luppo 29 (29 / 38 m²: tupakeittiö, sauna, kph, wc), Luppo 32 (32 / 41 m²: tupakeittiö, "
+                  f"makuuhuone, sauna) ja Luppo 46 (43 m²: tupakeittiö, mh, kph, eteinen, sauna), {REF_SALVOS}. "
+                  "Kokonaisalan ja kerrosalan ero tulkittu terassiksi/kuistiksi; runkosyvyys oletettu.",
+        variants=V_KITCHEN),
+    Template(
+        "vapaa-ajan-asunto-3mh", "Vapaa-ajan asunto, kolme makuuhuonetta",
+        "Vapaa-ajan asunto tai pihamökki: olohuone ja keittiö, kolme makuuhuonetta ja kylpyhuone; terassi tai "
+        "veranta etusivulla (kattamaton taso). Keittiökalusteita ei mallinneta. Kokovariantit S–L (johdetut "
+        "luonnosmitat).", "cottage",
+        (P_SIZE(V_LEISURE, "M"),
+         _num("width_mm", "Leveys (ulkomitta)", _vdef(V_LEISURE, "M").width_mm, 9700, 12000),
+         _num("depth_mm", "Syvyys (ulkomitta)", _vdef(V_LEISURE, "M").depth_mm, 6600, 8400),
+         _num("bedroom_width_mm", "Makuuhuoneiden sisäleveys", 3000, 2600, 3500),
+         _num("bath_depth_mm", "Kylpyhuoneen sisäsyvyys", 2200, 1800, 2800),
+         P_TERRACE(2500, hi=3500), P_HEIGHT(2700, 2400, 3000), P_PITCH(27, 15, 40), P_ROOF("gable", ("gable", "shed")),
+         P_PROFILE),
+        ("Olohuone ja keittiö", "Kylpyhuone", "Makuuhuone", "Makuuhuone 2", "Makuuhuone 3"), _leisure_home,
+        features=("kylpyhuone", "makuuhuone", "terassi"), roof_structure="trusses",
+        reference="Vastaa kokoluokaltaan Salvos-pihamökkejä ja -vapaa-ajan asuntoja Vuolu 73 (oh/k, 3 mh, kph), "
+                  "Vaarna 82 (oh, k, 3 mh, kph, et, terassi; kokonaisala 115 m²), Vaarna 90 (+ veranta; 107 m²) ja "
+                  f"Vaarna 91 (+ wc, terassi; 134 m²), {REF_SALVOS}. Kerrosala ei julkinen: ala oletettu mallinimen "
+                  "luvusta; runkosyvyys ja huonejako oletettuja.",
+        variants=V_LEISURE),
 ]}
 
 UNSUPPORTED_TEMPLATES = [

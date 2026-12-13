@@ -2099,6 +2099,17 @@
   "header.ifc_title": "IFC4-modell för BIM-visare (utkast, ingen tillverkningsfil)",
   "header.permit_pdf": "Bygglovsritningar PDF",
   "header.permit_file": "bygglovsritningar.pdf",
-  "header.permit_title": "Preliminär ritningsuppsättning (A3, inte en bygglovshandling)"
+  "header.permit_title": "Preliminär ritningsuppsättning (A3, inte en bygglovshandling)",
+  "cfg.tpl.pihasauna-panoraama": "Gårdsbastu med panoramafönster",
+  "cfg.tpl.pihasauna-tupa": "Gårdsbastu med stuga och sommarkök",
+  "cfg.tpl.hirsihuvila-parvi": "Timmervilla med hög takås",
+  "cfg.tpl.minisauna": "Minibastu",
+  "cfg.tpl.saunamokki-tupakeittio": "Bastustuga med stugkök",
+  "cfg.tpl.vapaa-ajan-asunto-3mh": "Fritidsbostad, 3 sovrum",
+  "cfg.param.panorama_width_mm": "Panoramafönstrets bredd",
+  "cfg.param.bath_depth_mm": "Badrummets djup",
+  "cfg.feature.panoraamaikkuna": "panoramafönster",
+  "cfg.feature.kylpyhuone": "badrum",
+  "cfg.feature.parvivaraus": "plats för loft"
  }
 }

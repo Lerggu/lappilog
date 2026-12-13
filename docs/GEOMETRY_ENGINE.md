@@ -751,7 +751,7 @@ area_basis, rooms, width_mm, depth_mm, shape, features, terrace_m2?}}], unsuppor
 `create_from_template` (mutate; `template_id`, `name?`, `width_mm?`, `depth_mm?`, `target_wall_height_mm?`,
 `roof_pitch_deg?`, `roof_type?`, `profile_id?`, `terrace_depth_mm?`, `sauna_width_mm?`, `sauna_depth_mm?`,
 `wet_width_mm?`, `wash_width_mm?`, `bedroom_width_mm?`, `main_depth_mm?`, `wing_width_mm?`, `door_width_mm?`,
-`door_height_mm?`, `heater_type?`, `size?`, `own_entrance?`): korvaa rakennuksen kuten `create_building` (säilyttää id:n, valmistajan, `locked_fields`in ja
+`door_height_mm?`, `heater_type?`, `size?`, `own_entrance?`, `panorama_width_mm?`, `bath_depth_mm?`): korvaa rakennuksen kuten `create_building` (säilyttää id:n, valmistajan, `locked_fields`in ja
 `finish`in); mallille kuulumaton parametri → `VALIDATION_ERROR`; lukitut kohteet → `LOCKED_FIELD` ilman vahvistusta.
 
 **Moduulimitoitus (katos, varasto, konehalli).** Vieskan Elementin hallien ja katosten tapaan leveys ja syvyys
@@ -798,6 +798,29 @@ takanurkassa, laude itäseinällä ja **laudeikkuna** `O9` (1000 × 400) itäsei
 työkalulla. `own_entrance = yes` lisää saunaosalle oman ulko-oven. Katettu terassi/kuisti ei ole mallinnettavissa
 (katto ei jatku terassin yli) → terassi on kattamaton taso ja rajoitus mainitaan kuvauksessa (OQ-TPL-002). Smart-
 malleja ei tehty (valmistaja selvittämättä).
+
+### Vertailumallisto 2: Smartia ja Salvos (2026-12-13)
+
+Kuusi omaa parametrista mallia, jotka vastaavat kokoluokaltaan ja tilaohjelmaltaan Smartian (smartia.fi) ja Salvoksen
+(salvos.fi) julkisia malleja. Valmistajien ja mallien nimet vain `reference`-kentässä ja kokovariantin
+`reference_model`-kentässä; nimissä ja kuvauksissa ei tavaramerkkejä. Seinät aina VAARA-profiileja. Kokovariantit
+(`size`, `_named_variants`: kuten `_variants`, mutta vertailumallin nimi kokoluokittain) ovat johdettuja luonnosmittoja
+(`status: preliminary`); kaikkien runkosyvyys on **oletus** (OQ-TPL-004, -005).
+
+| id | Nimi | Huoneet | Kokoluokat → ulkomitat (mm), vertailuala m² | Muut parametrit |
+|---|---|---|---|---|
+| `pihasauna-panoraama` | Pihasauna panoraamaikkunalla ja pikkutuvalla | pikkutupa (jos ≥ 1 300 mm) + löylyhuone; S: vain löylyhuone | S 3100 × 2600 (8,0 Aava 8) · M 3800 × 2600 (10,0 Aava 10) · **L** 5000 × 2600 (13,0 Aava 13/4C) | width 3000–6000, depth 2400–3200, sauna_width 2000 (1700–2400), `panorama_width_mm` 1400 (800–1800; rajataan löylyhuoneeseen 300 mm nurkista, yksihuoneisessa myös oven tila), terrace 0 (0–2500), korkeus 2300, kaltevuus 9° (5–25), **pulpetti** (korkea räystäs edessä) / harja; 134 × 210 |
+| `pihasauna-tupa` | Pihasauna tuvalla ja kesäkeittiöllä | tupa ja kesäkeittiö, pesuhuone, löylyhuone (laudeikkuna) | S 6000 × 2600 (15,5) · M 6300 × 2800 (17,5) · **L** 6700 × 3000 (20) · XL 7700 × 3200 (24,5) · XXL 8200 × 3600 (29,5) | width 6000–10000, depth 2600–4000, sauna_width 2000, wash_width 1500 (1400–2400), `own_entrance`, terrace 1500 (0–3000); 134 × 210 |
+| `hirsihuvila-parvi` | Hirsihuvila korkealla harjalla (parvivaraus) | olohuone ja keittiö, kylpyhuone, makuuhuone; L/XL: makuuhuone 2 länsipäädyssä | S 6400 × 5000 (32) · **M** 7600 × 5600 (42,6) · L 9000 × 6200 (55,5) · XL 9500 × 6600 (62,5) | width 6200–11000, depth 4800–7200, bedroom_width 2600 (2200–3600), `bath_depth_mm` 2000 (1600–2800), terrace 2000, korkeus 2700, kaltevuus 38° (25–45), vain harjakatto; 202 × 260. Parvea ei mallinneta (OQ-TPL-006) |
+| `minisauna` | Minisauna | pukuhuone (jos ≥ 1 300 mm) + löylyhuone (laudeikkuna); S: vain löylyhuone | S 2500 × 2400 (6) · **M** 3800 × 2400 (9) · L 4200 × 2600 (11) | width 2400–5000, depth 2200–3200, sauna_width 1900 (1700–2200), terrace 0 (0–2000), harja / pulpetti; 134 × 210. Ei lupavapausväitettä (OQ-TPL-008) |
+| `saunamokki-tupakeittio` | Saunamökki tupakeittiöllä ja kylpyhuoneella | [makuuhuone, jos tupakeittiölle jää ≥ 2 800 mm] tupakeittiö, kylpyhuone ja WC (etelä), löylyhuone (pohjoinen, laudeikkuna) | S 6600 × 4400 (29) · **M** 8000 × 4000 (32) · L 8600 × 5000 (43) | width 6000–11000, depth 3800–6000, wet_width 2200 (1800–2800), sauna_depth 1900 (1800–2200), bedroom_width 2400 (2200–3200), terrace 1500; 134 × 210 |
+| `vapaa-ajan-asunto-3mh` | Vapaa-ajan asunto, kolme makuuhuonetta | olohuone ja keittiö, kylpyhuone, makuuhuone (itä), makuuhuoneet 2 ja 3 (länsi) | S 10100 × 7200 (73) · **M** 10800 × 7600 (82) · L 11300 × 8000 (90) | width 9700–12000, depth 6600–8400, bedroom_width 3000 (2600–3500), `bath_depth_mm` 2200 (1800–2800), terrace 2500 (0–3500), kaltevuus 27°; 202 × 260; **ristikot** |
+
+Panoraamaikkuna on `O9` löylyhuoneen etuseinällä (W1), sijoitettu `place_window(bench_window=true)`-työkalulla (alareuna
+ylin laude + 200 mm, kiuas luoteisnurkassa). Uudet `create_from_template`-parametrit: `panorama_width_mm`,
+`bath_depth_mm`. Testit: `tests/test_geometry_templates_ref2.py` (kaikki kokoluokat ilman virheitä ja
+sijoitusvaroituksia, determinismi, nimet ilman tavaramerkkejä, kokoluokkien huonejako, virheelliset parametrit) sekä
+yleiset parametrirajatestit (`test_geometry_templates.py`).
 
 ### Saunan lauteet ja ikkunat (`logengine/sauna.py`, `ops.py`)
 
