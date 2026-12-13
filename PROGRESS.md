@@ -18,3 +18,10 @@
 - Kielet fi/en (sv, de luonnoksina, 1 621 avainta), maaprofiilit FI/SE/NO/DE/AT/EE, ALV (FI vahvistettu), white label -brändäys, upotettava suunnittelija liideineen, markkinapaikan perusta.
 - QA (docs/QA_PHASE5.md): 0 kriittistä/korkeaa, 4 keskitasoa; kaikki korjattu paitsi omistajapäätöksiä vaativat (OQ-I-006…009).
 - Testit: engine 854, API 638, web vitest 187, e2e vihreä. CI ja Staging vihreät.
+
+## 2026-12-13 – Konfiguraattori, rakenteet, tontti, mallisto ja dokumentit
+- Kuluttajakonfiguraattori /rakenna jatkuvalla hinnalla, katto sivuun ja leikkausnäkymä, staging demo-kirjautumisella (D-017).
+- Kantavat rakenteet (ristikot KPR, parrut, orret, pilarit, palkit), lumikuorma ja NR-säännöt, Puumestan hinnat (D-018, D-019).
+- Tontti ja sijoittelu, asemapiirros (D-020). Tervaksen mallistoa vastaavat 6 pohjamallia, muokattava sauna (lauteet, ikkunat).
+- Dokumentit (§10): IFC4-vienti ja alustavat lupapiirustukset (D-021, docs/DOCUMENTS.md).
+- Testit: engine 1236, API 758, web vitest 234, e2e vihreä.
