@@ -37,6 +37,8 @@ class AISettings:
     fallbacks: bool = True             # palvelinpuolen varamalli kieltäytymistilanteessa
     channel: str = "customer"          # customer | internal (ks. policy.py); palvelin päättää roolista (services/chat.py),
     #                                    ei ympäristömuuttujaa eikä viestiä (SEC-005)
+    lang: str = "fi"                   # vaihe 5: käyttäjän kieli (fi/sv/en/de); palvelin asettaa (services/chat.py)
+    country: Any = None                # vaihe 5: {"code","name","currency"} projektin sijaintimaasta (ei rakennusmääräyksiä)
     history_max_messages: int = 20
     history_max_chars: int = 24000
     message_max_chars: int = 4000

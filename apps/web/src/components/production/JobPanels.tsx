@@ -1,4 +1,5 @@
 "use client";
+import { numLocale } from "@/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { downloadExport } from "@/lib/api";
 import {
@@ -14,8 +15,8 @@ import type {
 } from "@/types";
 import { Badge, ErrorLine, Field, Notice, Pager, btn, btnPrimary, errMsg, inp, usePaged } from "../sales/common";
 
-const fmtM3 = (n: number | null | undefined) => (n == null ? "–" : n.toLocaleString("fi-FI", { maximumFractionDigits: 3 }));
-const Draft = ({ text = STAMP }: { text?: string }) => <span data-testid="draft-stamp" className="inline-block border-2 border-red-600 text-red-700 font-bold rounded px-2 py-0.5 uppercase text-[11px]">{text}</span>;
+const fmtM3 = (n: number | null | undefined) => (n == null ? "–" : n.toLocaleString(numLocale(), { maximumFractionDigits: 3 }));
+const Draft = ({ text = STAMP() }: { text?: string }) => <span data-testid="draft-stamp" className="inline-block border-2 border-red-600 text-red-700 font-bold rounded px-2 py-0.5 uppercase text-[11px]">{text}</span>;
 
 // ---------------------------------------------------------------- tarrat
 export function LabelsPanel({ job }: { job: ProductionJob }) {
@@ -108,8 +109,8 @@ export function StockPanel({ job, rights, onChanged }: { job: ProductionJob; rig
       <div className="border rounded p-2 space-y-1 bg-slate-50" data-testid="reservations">
         <h4 className="font-medium text-sm">Varaus ja otto</h4>
         {stock?.reservations.length ? <ul className="text-xs">{stock.reservations.map((r, i) => <li key={i}>Erä {r.item_id.slice(0, 8)}: {r.quantity} kpl – {{ reserved: "varattu", issued: "otettu", released: "purettu" }[r.status]}</li>)}</ul> : <p className="text-xs text-slate-500">Ei varauksia.</p>}
-        {stock?.issued_at && <p className="text-xs">Otettu {new Date(stock.issued_at).toLocaleString("fi-FI")}</p>}
-        {stock?.offcuts_returned_at && <p className="text-xs">Ylijäämä palautettu {new Date(stock.offcuts_returned_at).toLocaleString("fi-FI")}</p>}
+        {stock?.issued_at && <p className="text-xs">Otettu {new Date(stock.issued_at).toLocaleString(numLocale())}</p>}
+        {stock?.offcuts_returned_at && <p className="text-xs">Ylijäämä palautettu {new Date(stock.offcuts_returned_at).toLocaleString(numLocale())}</p>}
         {rights.edit ? (
           <div className="flex flex-wrap gap-2">
             <button className={btn} data-testid="stock-reserve" onClick={() => void act("reserve", "Varastopätkät varattu.")}>Varaa varastosta</button>
@@ -128,7 +129,7 @@ function InspectionResult({ r }: { r: Inspection }) {
   return (
     <div className="border rounded p-2 text-sm space-y-1" data-testid="inspection" data-status={r.status}>
       <div className="flex items-center gap-2"><b>{STEP_FI[r.step]}{r.log_number != null ? ` · hirsi ${r.log_number}` : ""}</b><Badge status={r.status === "passed" ? "completed" : r.status === "failed" ? "cancelled" : "pending"} label={INSPECTION_FI[r.status]} testId="inspection-status" /></div>
-      {r.tolerance_missing && <p className="text-xs bg-sky-50 border border-sky-300 rounded px-2 py-1" data-testid="tolerance-missing">{TOLERANCE_MISSING_TEXT}</p>}
+      {r.tolerance_missing && <p className="text-xs bg-sky-50 border border-sky-300 rounded px-2 py-1" data-testid="tolerance-missing">{TOLERANCE_MISSING_TEXT()}</p>}
       <ul className="text-xs">{r.items.map((i) => <li key={i.code}>{i.label}: {i.result === "not_measured" ? "ei mitattu" : i.result === "tolerance_missing" ? "toleranssi puuttuu" : i.result === "pass" ? "OK" : "POIKKEAA"}{i.measured_mm != null ? ` (mitattu ${i.measured_mm} mm${i.expected_mm != null ? `, tavoite ${i.expected_mm} mm` : ""}${i.deviation_mm != null ? `, poikkeama ${i.deviation_mm} mm` : ""})` : ""}{i.message ? ` – ${i.message}` : ""}</li>)}</ul>
     </div>
   );
@@ -285,7 +286,7 @@ export function PackingPanel({ job, rights, onChanged }: { job: ProductionJob; r
 
       <div className="space-y-1" data-testid="exports">
         <h4 className="font-medium text-sm">Luonnosviennit</h4>
-        <p className="text-xs text-slate-600"><b className="text-red-700">{STAMP}</b>: tiedostoissa on leima. Eivät ole konekohtaisia valmistustiedostoja.</p>
+        <p className="text-xs text-slate-600"><b className="text-red-700">{STAMP()}</b>: tiedostoissa on leima. Eivät ole konekohtaisia valmistustiedostoja.</p>
         <div className="flex flex-wrap gap-2">{EXPORT_KINDS.map((k) => <button key={k} className={btn} data-testid={`export-${k}`} onClick={() => void dl(jobExportUrl(job.id, k), `${job.number}-${k}`)}>{k.toUpperCase().replace(".", " .")}</button>)}</div>
       </div>
     </section>

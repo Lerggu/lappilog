@@ -19,10 +19,10 @@ describe("roolireititys (GET /api/org)", () => {
   });
   it("tuotantorooli → tuotantonäkymä, ei suunnittelua", () => {
     expect(surfaceFor({ kind: "manufacturer", role: "production" })).toBe("production");
-    expect(SECTIONS.production.map(([k]) => k)).toEqual(["production"]);
+    expect(SECTIONS.production.map(([k]) => k)).toEqual(["production", "settings"]);
   });
   it("valikot rooleittain", () => {
-    expect(SECTIONS.staff.map(([k]) => k)).toEqual(["design", "requests", "orders", "production", "claims", "resellers", "customers"]);
+    expect(SECTIONS.staff.map(([k]) => k)).toEqual(["design", "requests", "orders", "production", "claims", "resellers", "customers", "settings"]);
     expect(SECTIONS.reseller.map(([k]) => k)).toContain("summary");
     expect(SECTIONS.portal.map(([k]) => k)).not.toContain("design");
     expect(SECTIONS.portal.map(([k]) => k)).not.toContain("resellers");

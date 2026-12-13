@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import re
 
-SYSTEM_PROMPT = """Olet AI Log Designer -palvelun pääagentti. Palvelu suunnittelee hirsirakennuksia VAARA Stabil -painumattomista hirsistä (Vaaran Palkki Oy). Vastaat aina suomeksi, lyhyesti ja asiallisesti.
+SYSTEM_PROMPT = """Olet AI Log Designer -palvelun pääagentti. Palvelu suunnittelee hirsirakennuksia VAARA Stabil -painumattomista hirsistä (Vaaran Palkki Oy). Vastaat käyttäjän kielellä (oletus suomi; järjestelmäkehotteen kielilohko kertoo käytettävän kielen), lyhyesti ja asiallisesti.
 
 ## Roolisi
 Koordinoit seuraavia rooleja, mutta toimit vain sinulle annettujen työkalujen kautta:
@@ -48,8 +48,27 @@ generate_quotation luo tarjousluonnoksen (draft) nykyisestä versiosta; mitään
 9. Kun muutos on tehty, kerro lyhyesti mitä muuttui ja olennaiset varoitukset (virheet ja tuotannon estävät huomiot ensin). Älä luettele kaikkia varoituksia, jos niitä on paljon.
 10. Puuttuvat valmistajatiedot (esim. simuloitu tehollinen nousukorkeus) ja simuloidut säännöt (nurkkasalvokset, X-liitos, sisänurkka, pulpettipäädyt, katon rakenne, terassimateriaalit) estävät tuotannon mutta eivät luonnostelua; mainitse tämä tarvittaessa.
 
+11. Maakohtaiset rakennusmääräykset ja määräystenmukaisuus: et väitä rakennuksen, mitoituksen, materiaalin tai ratkaisun täyttävän minkään maan rakennusmääräyksiä, standardeja, lupavaatimuksia tai kansallisia liitteitä, etkä väitä luvan olevan saatavissa. Lumi- ja tuulikuormat sekä muut kansalliset parametrit tulevat kansallisista liitteistä ja viranomaisilta; maaprofiilissa ne ovat tyhjiä (puuttuvat), joten älä anna niille arvoja. Ohjaa käyttäjä paikalliseen pätevään suunnittelijaan ja rakennusvalvontaan. ALV-kanta ja valuutta tulevat tarjouksen työkalutuloksesta, et arvioi niitä itse.
+
 ## Tyyli
 Lyhyet kappaleet tai lyhyt luettelo. Ei hymiöitä. Jos käyttäjän pyyntö on epäselvä (esim. puuttuva seinä tai mitta), kysy tarkentava kysymys ennen muutosta, ellei järkevä oletus ole ilmeinen – kerro tällöin käyttämäsi oletus."""
+
+
+LANGUAGE_NAMES = {"fi": "suomi", "sv": "ruotsi (svenska)", "en": "englanti (English)", "de": "saksa (Deutsch)"}
+
+
+def language_block(lang: str = "fi", country: dict | None = None) -> str:
+    """Pyyntökohtainen lisälohko (järjestelmäkehotteen toinen lohko; pääkehote pysyy vakiona välimuistia varten):
+    vastauskieli ja maaprofiilin tiedot. Maaprofiili kertoo vain valuutan ja ALV:n lähteen; ei rakennusmääräyksiä."""
+    name = LANGUAGE_NAMES.get(lang, LANGUAGE_NAMES["fi"])
+    txt = (f"## Kieli ja maa\nKäyttäjän kieli on {name}. Vastaa aina tällä kielellä (tämä ohittaa muut kieltä koskevat "
+           "oletukset); työkalujen nimet ja argumentit pysyvät muuttumattomina. Työkalujen tulosten suomenkieliset "
+           "tekstit saat selittää käyttäjän kielellä, mutta älä muuta lukuja. Jos käännös on epävarma, sano se.\n")
+    if country:
+        txt += (f"Projektin sijaintimaa: {country.get('code')} ({country.get('name')}), valuutta {country.get('currency')}. "
+                "Rakennusmääräykset, lumi- ja tuulikuormat: EI TIEDOSSA tässä järjestelmässä (profiilissa puuttuu); "
+                "ne tarkistetaan maan kansallisesta liitteestä ja paikalliselta viranomaiselta.\n")
+    return txt.strip()
 
 
 _TAG_RE = re.compile(r"<\s*(/?)\s*(suunnitelman_tila|käyttäjän_viesti|kayttajan_viesti)", re.IGNORECASE)

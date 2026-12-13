@@ -34,7 +34,7 @@ describe("tarjouslaskennan näyttö", () => {
     expect(checkTotals(d).consistent).toBe(false);
   });
   it("ESIMERKKIHINTA-leima näkyy aina esimerkkihinnoilla", () => {
-    expect(exampleNotice({ contains_example_prices: true, example_price_notice: null })).toBe(EXAMPLE_PRICE_FALLBACK);
+    expect(exampleNotice({ contains_example_prices: true, example_price_notice: null })).toBe(EXAMPLE_PRICE_FALLBACK());
     expect(exampleNotice({ contains_example_prices: true, example_price_notice: "ESIMERKKIHINTA – EI SITOVA" })).toContain("ESIMERKKIHINTA");
     expect(exampleNotice({ contains_example_prices: false, example_price_notice: "x" })).toBeNull();
   });

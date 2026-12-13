@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from logengine.countries import get_country
+
 from ..auth import Ctx
 from ..config import get_settings
 from ..db.models import AIConversation, AuditLog
@@ -76,11 +78,17 @@ def chat(db: Session, ctx: Ctx, project_id: str, message: str) -> dict[str, Any]
         context = build_context(spec_d, model_d)
     else:  # pragma: no cover
         context = {"spec": spec_d, "issues": model_d["issues"]}
+    site_country = project.country or ctx.org.country
+    cprof = get_country(site_country)
+    country_info = ({"code": cprof["code"], "name": cprof["name"].get(ctx.lang) or cprof["name"]["en"],
+                     "currency": cprof["currency"]} if cprof else None)
     context = {**context, "project": {"id": str(project.id), "name": project.name,
-                                      "version": project.current_version}, "role": ctx.role}
+                                      "version": project.current_version}, "role": ctx.role,
+               # vaihe 5: kieli ja maa; rakennusmääräyksiä ei mallinneta (ei määräystenmukaisuusväitteitä)
+               "locale": {"language": ctx.lang, "country": site_country, "building_regulations": "not_modelled"}}
     s = get_settings()
     channel = channel_for(ctx)
-    settings: dict[str, Any] = {"channel": channel}
+    settings: dict[str, Any] = {"channel": channel, "lang": ctx.lang, "country": country_info}
     if s.ANTHROPIC_MODEL:
         settings["model"] = s.ANTHROPIC_MODEL
 

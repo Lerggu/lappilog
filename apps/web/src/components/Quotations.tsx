@@ -1,4 +1,5 @@
 "use client";
+import { numLocale } from "@/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import { ApiError, downloadExport } from "@/lib/api";
@@ -26,7 +27,7 @@ const PAGE_SIZE = 50;
 const MAX_PAGE = 200;
 
 function AiWarn({ show }: { show: boolean }) {
-  return show ? <span className="ml-2 text-[11px] text-orange-800 bg-orange-100 border border-orange-300 rounded px-1" data-testid="ai-authored-warning">{AI_TEXT_WARNING}</span> : null;
+  return show ? <span className="ml-2 text-[11px] text-orange-800 bg-orange-100 border border-orange-300 rounded px-1" data-testid="ai-authored-warning">{AI_TEXT_WARNING()}</span> : null;
 }
 
 const emptyLine = (): ManualLineInput => ({ category: "other", description: "", quantity: 1, unit: "kpl", unit_cost_eur: 0 });
@@ -294,12 +295,12 @@ export default function Quotations() {
                 <dt className="text-slate-500">Asiakas</dt><dd>{d.customer_name || "–"}{internal && <AiWarn show={isAiAuthored(d, "customer_name")} />}</dd>
                 {d.notes && <><dt className="text-slate-500">Huomiot</dt><dd className="whitespace-pre-line">{d.notes}{internal && <AiWarn show={isAiAuthored(d, "notes")} />}</dd></>}
                 {d.terms && <><dt className="text-slate-500">Ehdot</dt><dd className="whitespace-pre-line">{d.terms}{internal && <AiWarn show={isAiAuthored(d, "terms")} />}</dd></>}
-                <dt className="text-slate-500">Voimassa</dt><dd>{sel.valid_until ? new Date(sel.valid_until).toLocaleDateString("fi-FI") : "–"}{left != null && sel.status !== "expired" && left >= 0 ? ` (${left} pv jäljellä)` : ""}</dd>
+                <dt className="text-slate-500">Voimassa</dt><dd>{sel.valid_until ? new Date(sel.valid_until).toLocaleDateString(numLocale()) : "–"}{left != null && sel.status !== "expired" && left >= 0 ? ` (${left} pv jäljellä)` : ""}</dd>
                 <dt className="text-slate-500">Toimitussisältö</dt>
                 <dd>{d.delivery_scope ? <>{d.delivery_scope.label}{d.delivery_scope.includes?.length ? <span className="block text-xs text-slate-600">Sisältää: {d.delivery_scope.includes.join(", ")}</span> : null}{d.delivery_scope.excludes?.length ? <span className="block text-xs text-slate-600">Ei sisällä: {d.delivery_scope.excludes.join(", ")}</span> : null}</> : <span className="text-orange-700">Ei määritelty</span>}</dd>
               </dl>
               {internal && d.warnings && d.warnings.length > 0 && (
-                <ul className="text-xs text-orange-800 list-disc pl-4" data-testid="quotation-warnings">{d.warnings.map((w) => <li key={w}>{w === "AI_AUTHORED_TEXT" ? AI_TEXT_WARNING : w}</li>)}</ul>
+                <ul className="text-xs text-orange-800 list-disc pl-4" data-testid="quotation-warnings">{d.warnings.map((w) => <li key={w}>{w === "AI_AUTHORED_TEXT" ? AI_TEXT_WARNING() : w}</li>)}</ul>
               )}
               <table className="w-full text-sm border-collapse" data-testid="quotation-lines">
                 <thead><tr className="text-left text-xs text-slate-500 border-b">

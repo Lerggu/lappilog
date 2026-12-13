@@ -61,6 +61,7 @@ def spec_of(pv: ProjectVersion) -> BuildingSpec:
 def project_json(p: Project, status: Optional[str] = None) -> dict[str, Any]:
     return {"id": str(p.id), "name": p.name, "manufacturer": p.manufacturer, "status": status,
             "current_version": p.current_version, "customer_id": str(p.customer_id) if p.customer_id else None,
+            "country": p.country,
             "created_at": p.created_at.isoformat() if p.created_at else None,
             "updated_at": p.updated_at.isoformat() if p.updated_at else None}
 
@@ -325,7 +326,7 @@ def _compute(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion, spec: 
         return (f"Tarkistus: {sev['error']} virhettä, {sev['warning']} varoitusta, "
                 f"{sev['blocks_production']} tuotannon estävää. Tuotanto {'estetty' if model.production_blocked else 'sallittu'}."), \
             {"issue_counts": sev, "production_blocked": model.production_blocked, "issues": issues_json(model)}
-    price = eng.pricing(db, ctx.org_id, spec.manufacturer)
+    price = eng.pricing(db, ctx.org_id, spec.manufacturer, project.country or ctx.org.country)
     if name in ("calculate_materials", "optimize_raw_material"):
         m = eng.materials_for(spec, model, price, params=eng.cutting_params(a.model_dump()))
         s = _materials_summary(m)

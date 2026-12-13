@@ -146,3 +146,26 @@ def recompute(lines: list[dict], general_margin_pct: Decimal, vat_pct: Decimal) 
 
 def eur(cents: Optional[int]) -> Optional[float]:
     return None if cents is None else float(Decimal(cents) / 100)
+
+
+# ------------------------------------------------------------------ näyttövaluutta (vaihe 5)
+
+FX_RATE_Q = Decimal("0.000001")
+
+
+def fx_convert(cents: int, rate: Decimal) -> int:
+    """FX_ROUND_HALF_UP: EUR-sentit × käsin syötetty kurssi (näyttövaluutan yksikköä / 1 EUR), pyöristys
+    ROUND_HALF_UP kokonaisiin pienimpiin yksiköihin (2 desimaalia kaikilla tuetuilla valuutoilla EUR/SEK/NOK)."""
+    return int((Decimal(cents) * rate).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def display_totals(t: dict[str, Any], currency: str, rate: Decimal, source: Optional[str]) -> dict[str, Any]:
+    """Informatiivinen muunnos tarjouksen summista. EUR on tarjouksen valuutta; kurssi on aina käsin syötetty
+    (ei ulkoista kurssirajapintaa). Brutto = netto + ALV muunnettuina, jotta yhteenlasku täsmää."""
+    vb = [{"vat_pct": b["vat_pct"], "net_minor": fx_convert(b["net_cents"], rate),
+           "vat_minor": fx_convert(b["vat_cents"], rate)} for b in t["vat_breakdown"]]
+    net = fx_convert(t["net_cents"], rate)
+    vat = sum(b["vat_minor"] for b in vb)
+    return {"currency": currency, "fx_rate": format(rate.quantize(FX_RATE_Q).normalize(), "f"), "fx_source": source,
+            "fx_rate_entered_manually": True, "rounding": "FX_ROUND_HALF_UP", "indicative": True,
+            "totals": {"net_minor": net, "vat_minor": vat, "gross_minor": net + vat, "vat_breakdown": vb}}

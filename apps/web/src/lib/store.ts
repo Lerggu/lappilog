@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/i18n";
 import { create } from "zustand";
 import { ApiError, FORCE_MOCK, realBackend, setToken, type Backend } from "./api";
 import { mockBackend } from "./mock";
@@ -209,7 +210,7 @@ export const useStore = create<State>((set, get) => {
       const { projectId, backend } = get();
       if (!projectId) return false;
       if (opts?.lockedEntity?.locked && !args.confirm_locked) {
-        set({ pendingLock: { tool, args, message: "Tämä ominaisuus on lukittu. Haluatko varmasti muuttaa sitä?" } });
+        set({ pendingLock: { tool, args, message: t("lock.confirm") } });
         return false;
       }
       set({ busy: true, error: null });

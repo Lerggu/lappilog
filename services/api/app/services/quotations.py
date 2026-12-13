@@ -139,6 +139,8 @@ def _warnings(data: dict) -> list[str]:
         w.append("NO_CUSTOMER_NAME")
     if data.get("ai_authored_fields"):
         w.append("AI_AUTHORED_TEXT")
+    if data.get("vat_source") == "country_profile" and data.get("vat_status") != "verified":
+        w.append("VAT_RATE_PROVISIONAL")        # maaprofiilin ALV-kantaa ei ole tarkistettu lähteestä (vaihe 5)
     return w
 
 
@@ -154,6 +156,9 @@ def _disclaimers(data: dict, spec_status: str) -> list[str]:
                f"Suunnitelman status tarjouksen laatimishetkellä: {spec_status}.")
     out.append("Tarjous koskee suunnitelman versiota " + str(data["project_version"]) + "; suunnitelman muutos "
                "mitätöi tarjouksen.")
+    if data.get("vat_source") == "country_profile" and data.get("vat_status") != "verified":
+        out.append(f"ALV-kanta ({data['vat_pct']} %) on maaprofiilin esiasetus, jota ei ole tarkistettu lähteestä; "
+                   "verokohtelu vahvistetaan ennen sitovaa tarjousta.")
     return out
 
 
@@ -161,6 +166,8 @@ def _recalc(data: dict) -> None:
     """Laskee rivit ja summat uudelleen datan sisällä (yksi totuuden lähde: rivit)."""
     lines, tot = qc.recompute(data["lines"], qc.D(data["general_margin_pct"]), qc.D(data["vat_pct"]))
     data["lines"], data["totals"] = lines, tot
+    fx = data.get("fx")
+    data["display"] = (qc.display_totals(tot, fx["currency"], qc.D(fx["rate"]), fx.get("source")) if fx else None)
     data["contains_example_prices"] = any(l["is_example_price"] for l in lines)
     data["warnings"] = _warnings(data)
     data["disclaimers"] = _disclaimers(data, data["design_status"])
@@ -193,6 +200,31 @@ def _columns(q: Quotation, data: dict) -> None:
     q.updated_at = _now()
 
 
+def resolve_vat(country: Optional[str], explicit: Optional[Decimal], price_list_vat: Any) -> tuple[Decimal, str, Optional[str]]:
+    """Tarjouksen ALV-kanta (vaihe 5): annettu arvo > maaprofiilin vakiokanta > hinnaston ALV.
+    Palauttaa (kanta, lähde `request|country_profile|price_list`, profiilin status). Maaprofiilin kanta on
+    `provisional`, kunnes se on tarkistettu lähteestä (manufacturers/countries/country_profiles.json)."""
+    from logengine.countries import get_country, standard_vat_pct
+    if explicit is not None:
+        return explicit, "request", None
+    prof = standard_vat_pct(country)
+    if prof is not None:
+        return prof, "country_profile", (get_country(country) or {}).get("vat", {}).get("status")
+    return qc.D(price_list_vat), "price_list", None
+
+
+def resolve_fx(display_currency: Optional[str], fx_rate: Optional[Decimal], fx_source: Optional[str]) -> Optional[dict]:
+    """Näyttövaluutta vain käsin syötetyllä kurssilla (ei ulkoista kurssirajapintaa). EUR/ei valintaa → ei muunnosta."""
+    if display_currency in (None, "EUR"):
+        if fx_rate is not None:
+            raise ApiError(422, "VALIDATION_ERROR", "fx_rate vaatii näyttövaluutan (SEK tai NOK).")
+        return None
+    if fx_rate is None:
+        raise ApiError(422, "FX_RATE_REQUIRED", f"Näyttövaluutta {display_currency} vaatii käsin syötetyn kurssin (fx_rate): "
+                                                "järjestelmä ei hae valuuttakursseja.")
+    return {"currency": display_currency, "rate": format(fx_rate, "f"), "source": fx_source}
+
+
 def _scope(v) -> Optional[dict]:
     return None if v is None else (v.model_dump(mode="json") if hasattr(v, "model_dump") else dict(v))
 
@@ -204,7 +236,8 @@ def create_quotation(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion
                      extras: Optional[dict] = None, manual_lines: Optional[list] = None,
                      supersedes_id: Optional[uuid.UUID] = None,
                      ai_authored_fields: Optional[list[str]] = None,
-                     customer_org_id: Optional[uuid.UUID] = None) -> Quotation:
+                     customer_org_id: Optional[uuid.UUID] = None, display_currency: Optional[str] = None,
+                     fx_rate: Optional[Decimal] = None, fx_source: Optional[str] = None) -> Quotation:
     from sqlalchemy import func
     from .portal import resolve_customer_org
     from .projects import _insert_numbered
@@ -231,11 +264,15 @@ def create_quotation(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion
     for i, ml in enumerate(manual_lines or [], start=1):
         lines.append(qc.manual_line(i, ml.model_dump(mode="python") if hasattr(ml, "model_dump") else ml))
     valid_until = (_now() + timedelta(days=valid_days)).date().isoformat()
+    country = project.country or ctx.org.country
+    vat, vat_source, vat_status = resolve_vat(country, vat_pct, costs["vat_pct"])
+    fx = resolve_fx(display_currency, fx_rate, fx_source)
     data: dict[str, Any] = {
-        "schema_version": 2, "currency": "EUR", "customer_name": customer_name, "notes": notes,
+        "schema_version": 2, "currency": "EUR", "country": country, "vat_source": vat_source, "vat_status": vat_status,
+        "fx": fx, "language": ctx.lang, "customer_name": customer_name, "notes": notes,
         "internal_notes": internal_notes, "terms": terms, "delivery_scope": _scope(delivery_scope),
         "valid_until": valid_until, "valid_days": valid_days,
-        "vat_pct": qc.pct_str(vat_pct if vat_pct is not None else qc.D(costs["vat_pct"])),
+        "vat_pct": qc.pct_str(vat),
         "general_margin_pct": qc.pct_str(margin_pct if margin_pct is not None else qc.D(costs["margin_pct"])),
         "lines": lines, "spec_hash": model.spec_hash, "project_version": pv.version,
         "design_status": spec.status.value, "production_blocked": model.production_blocked,
@@ -283,6 +320,15 @@ def update_quotation(db: Session, ctx: Ctx, project: Project, q: Quotation, upd:
         data["delivery_scope"] = _scope(upd["delivery_scope"])
     if "vat_pct" in upd and upd["vat_pct"] is not None:
         data["vat_pct"] = qc.pct_str(upd["vat_pct"])
+        data["vat_source"], data["vat_status"] = "request", None
+    if "display_currency" in upd or "fx_rate" in upd or "fx_source" in upd:
+        cur_fx = data.get("fx") or {}
+        dc = upd["display_currency"] if "display_currency" in upd else cur_fx.get("currency")
+        rate = upd["fx_rate"] if "fx_rate" in upd else (Decimal(cur_fx["rate"]) if cur_fx.get("rate") else None)
+        src = upd["fx_source"] if "fx_source" in upd else cur_fx.get("source")
+        if dc in (None, "EUR"):
+            rate = None if "display_currency" in upd else rate     # display_currency null/EUR tyhjentää muunnoksen
+        data["fx"] = resolve_fx(dc, rate, src)
     if "margin_pct" in upd and upd["margin_pct"] is not None:
         data["general_margin_pct"] = qc.pct_str(upd["margin_pct"])
     if upd.get("valid_until") is not None:
@@ -383,6 +429,7 @@ def customer_data(data: dict) -> dict:
     # kategoriasummat asiakashinnasta (ilman sisäistä kustannusta); yleiskulut esitetään omana rivinään
     return {
         "schema_version": data.get("schema_version", 1), "currency": data.get("currency", "EUR"),
+        "country": data.get("country"), "vat_source": data.get("vat_source"), "display": data.get("display"),
         "customer_name": data.get("customer_name"), "notes": data.get("notes"), "terms": data.get("terms"),
         "delivery_scope": data.get("delivery_scope"), "valid_until": data.get("valid_until"),
         "vat_pct": data.get("vat_pct"), "lines": [_line_customer(l) for l in data.get("lines", [])],

@@ -1,4 +1,5 @@
 "use client";
+import { numLocale } from "@/i18n";
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { useProduct } from "@/lib/componentData";
@@ -64,7 +65,7 @@ export function FixturesSection() {
       </ul>
       {picking === "sauna_heater" && (
         <ProductPicker title="Valitse kiuas" categories={["sauna_heaters"]} roomVolume={volume} onPick={(it) => start("sauna_heater", it)} onClose={() => setPicking(null)} pickLabel="Valitse kiuas"
-          footer={<span className="text-xs text-slate-600">{volume != null ? `Huoneen mitoitustilavuus ${volume.toLocaleString("fi-FI")} m³ (${fromHeater ? "moottorin laskema" : "arvio: ala × korkeus × 1,5, ei lasipintoja"}).` : "Huoneen tilavuutta ei tiedetä: anna se käsin."}</span>} />
+          footer={<span className="text-xs text-slate-600">{volume != null ? `Huoneen mitoitustilavuus ${volume.toLocaleString(numLocale())} m³ (${fromHeater ? "moottorin laskema" : "arvio: ala × korkeus × 1,5, ei lasipintoja"}).` : "Huoneen tilavuutta ei tiedetä: anna se käsin."}</span>} />
       )}
       {picking === "chimney" && <ProductPicker title="Valitse savupiippu" categories={["chimneys"]} onPick={(it) => start("chimney", it)} onClose={() => setPicking(null)} />}
       {picking === "sauna_bench" && (
@@ -150,7 +151,7 @@ function TrimRow({ o, side }: { o: Opening; side: "exterior" | "interior" }) {
         </span>
       </div>
       {ref ? (product ? <ProductSummary item={product} compact /> : <span className="text-xs">{ref}</span>) : <span className="text-xs text-slate-500">Ei vuorilautaa.</span>}
-      {detail && <div className="text-[11px] text-slate-500">Lautaa yhteensä {(detail.total_length_mm / 1000).toLocaleString("fi-FI", { maximumFractionDigits: 2 })} jm · leveys {detail.width_mm ?? "–"} mm</div>}
+      {detail && <div className="text-[11px] text-slate-500">Lautaa yhteensä {(detail.total_length_mm / 1000).toLocaleString(numLocale(), { maximumFractionDigits: 2 })} jm · leveys {detail.width_mm ?? "–"} mm</div>}
       {picking && <ProductPicker title={side === "exterior" ? "Valitse ulkovuorilauta" : "Valitse sisävuorilauta"} categories={["trims"]} base={{ use: side }} onClose={() => setPicking(false)}
         onPick={(it) => { setPicking(false); set(it.id); }} />}
     </div>

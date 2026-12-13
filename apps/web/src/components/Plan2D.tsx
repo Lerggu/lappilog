@@ -1,4 +1,5 @@
 "use client";
+import { t as tr } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import {
@@ -66,9 +67,9 @@ export default function Plan2D() {
     const w = spec.floors.flatMap((f) => f.walls).find((x) => x.id === id);
     const ext = w?.kind === "exterior";
     ask({
-    title: `Poista seinä ${id}?`,
+    title: tr("right.remove_wall_q", { id }),
     message: removeWallMessage(id, ext),
-    confirmLabel: "Poista seinä", danger: true,
+    confirmLabel: tr("right.remove_wall"), danger: true,
     onConfirm: () => { const c = removeWall(id, true, ext); void runTool(c.tool, c.args, { lockedEntity: w }); },
   }); };
 
@@ -161,7 +162,7 @@ export default function Plan2D() {
               </text>
               {sel && (
                 <text x={cx} y={-cy + font * 1.6} fontSize={font * 0.85} textAnchor="middle" fill="#92400e" pointerEvents="none">
-                  {o.width_mm} mm · siirtymä {Math.round(live.offset_mm)} mm
+                  {o.width_mm} mm · {tr("plan.offset")} {Math.round(live.offset_mm)} mm
                 </text>
               )}
             </g>
@@ -189,16 +190,16 @@ export default function Plan2D() {
         )}
       </svg>
       <div className="absolute right-2 top-2 flex flex-col items-end gap-1 text-xs">
-        <label className="bg-white/90 border rounded px-2 py-1 flex items-center gap-1"><input type="checkbox" checked={showRoof} onChange={(e) => setShowRoof(e.target.checked)} />Katon ääriviiva</label>
+        <label className="bg-white/90 border rounded px-2 py-1 flex items-center gap-1"><input type="checkbox" checked={showRoof} onChange={(e) => setShowRoof(e.target.checked)} />{tr("plan.roof_outline")}</label>
         {canEdit && (
           <button data-testid="draw-wall" disabled={busy} onClick={() => { setDrawing((d) => !d); setFirst(null); setCursor(null); }}
             className={`border rounded px-2 py-1 disabled:opacity-40 ${drawing ? "bg-emerald-700 text-white" : "bg-white/90"}`}>
-            {drawing ? "Peruuta piirto (Esc)" : "Piirrä väliseinä"}
+            {drawing ? tr("plan.cancel_draw") : tr("plan.draw_wall")}
           </button>
         )}
         {canEdit && selWall && (
           <button data-testid="remove-wall" disabled={busy} onClick={() => askRemove(selWall.id)} className="border border-red-300 text-red-700 bg-white/90 rounded px-2 py-1 disabled:opacity-40">
-            Poista seinä {selWall.id}
+            {tr("plan.remove_wall", { id: selWall.id })}
           </button>
         )}
       </div>
@@ -211,11 +212,11 @@ export default function Plan2D() {
       )}
       {drawing && (
         <div className="absolute left-1/2 -translate-x-1/2 top-2 text-xs bg-emerald-50 border border-emerald-400 rounded px-2 py-1" data-testid="draw-hint">
-          {first ? "Napauta väliseinän toinen päätepiste (akselinsuuntainen, kiinnittyy seiniin)" : "Napauta väliseinän ensimmäinen päätepiste"}
+          {first ? tr("plan.tap_second") : tr("plan.tap_first")}
         </div>
       )}
       <div className="absolute left-2 bottom-2 text-xs bg-white/90 rounded px-2 py-1 border">
-        Vedä aukkoa seinää pitkin tai kalustetta pohjassa siirtääksesi (katkoviiva = suojaetäisyys){mock ? " (vaatii palvelimen)" : ""}. Mitat mm.
+        {tr("plan.drag_hint")}{mock ? ` (${tr("plan.needs_server")})` : ""}. {tr("plan.dims_mm")}
       </div>
     </div>
   );

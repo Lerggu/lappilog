@@ -1,4 +1,6 @@
 "use client";
+import { numLocale } from "@/i18n";
+import { t as tr } from "@/i18n";
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { useTemplates } from "@/lib/componentData";
@@ -50,7 +52,7 @@ function TemplateCard({ t }: { t: TemplateInfo }) {
       </div>
       <p className="text-xs text-slate-600 line-clamp-3">{t.description}</p>
       <dl className="text-xs grid grid-cols-[auto_1fr] gap-x-2">
-        <dt className="text-slate-500">Ala</dt><dd>{pv.area_m2.toLocaleString("fi-FI")} m² <span className="text-slate-400">({pv.width_mm / 1000} × {pv.depth_mm / 1000} m{pv.shape !== "rectangle" ? `, ${pv.shape}-muoto` : ""}{pv.terrace_m2 ? `, terassi ${pv.terrace_m2} m²` : ""})</span></dd>
+        <dt className="text-slate-500">Ala</dt><dd>{pv.area_m2.toLocaleString(numLocale())} m² <span className="text-slate-400">({pv.width_mm / 1000} × {pv.depth_mm / 1000} m{pv.shape !== "rectangle" ? `, ${pv.shape}-muoto` : ""}{pv.terrace_m2 ? `, terassi ${pv.terrace_m2} m²` : ""})</span></dd>
         <dt className="text-slate-500">Huoneet</dt><dd>{pv.rooms.join(", ")}</dd>
         <dt className="text-slate-500">Varusteet</dt><dd>{pv.features.length ? pv.features.join(", ") : "ei kalusteita"}</dd>
       </dl>
@@ -65,7 +67,7 @@ function TemplateCard({ t }: { t: TemplateInfo }) {
           ))}
           <button type="submit" disabled={bad || busy || !canCreate} data-testid="template-create" className="w-full bg-emerald-700 text-white rounded py-1 text-sm disabled:opacity-40">Luo projekti mallista</button>
           {!canCreate && <p className="text-xs text-amber-800">{mock ? "Vaatii palvelimen." : "Katselijan oikeuksilla ei voi luoda projektia."}</p>}
-          <p className="text-[10px] text-slate-500">Kiuas, piippu ja laude valitaan komponenttikirjastosta; valinnat ja puutteet kerrotaan muutoshistoriassa. Kaikki on muokattavissa jälkikäteen.</p>
+          <p className="text-[10px] text-slate-500">{tr("tpl.note")}</p>
         </form>
       )}
     </div>
@@ -98,15 +100,15 @@ export default function TemplatesTab() {
         {data?.unsupported.map((u) => (
           <div key={u.id} className="border rounded p-2 bg-slate-50 opacity-80" data-template-unsupported={u.id}>
             <div className="font-medium text-sm">{u.name}</div>
-            <div className="text-xs text-amber-800">Ei vielä tuettu</div>
+            <div className="text-xs text-amber-800">{tr("tpl.unsupported")}</div>
             <p className="text-xs text-slate-600">{u.reason}</p>
           </div>
         ))}
       </div>
       <div className="border-t pt-2 space-y-1">
-        <p className="text-xs text-slate-500">Muut lähtökohdat</p>
+        <p className="text-xs text-slate-500">{tr("tpl.other")}</p>
         <button disabled={!canCreate || busy} onClick={() => createProject("Testirakennus §17", "test_building")} className="block w-full text-left px-2 py-1 border rounded disabled:opacity-40 hover:bg-slate-50 text-xs">Testirakennus §17 (6 × 8 m)</button>
-        <button disabled={!canCreate || busy} onClick={() => createProject("Tyhjä projekti", "empty")} className="block w-full text-left px-2 py-1 border rounded disabled:opacity-40 hover:bg-slate-50 text-xs">Tyhjä projekti</button>
+        <button disabled={!canCreate || busy} onClick={() => createProject(tr("tpl.empty_project"), "empty")} className="block w-full text-left px-2 py-1 border rounded disabled:opacity-40 hover:bg-slate-50 text-xs">{tr("tpl.empty_project")}</button>
       </div>
       {browse && <ProductPicker title="Tuoteselain" categories={["sauna_heaters", "chimneys", "sauna_benches", "windows", "doors", "trims", "roofing"]} onClose={() => setBrowse(false)} />}
     </div>

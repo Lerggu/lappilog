@@ -1,41 +1,39 @@
 /** Tarjousnäkymän puhtaat apufunktiot (testattu). Raha on kokonaislukusentteinä; prosentit ja määrät voivat olla merkkijonoja. */
+import { tmap, fmtMoney, fmtMoneyMinor, fmtNumber, t } from "@/i18n";
 import type { Quotation, QuotationAction, QuotationData, QuotationStatus, Role } from "@/types";
 
-export const EXAMPLE_PRICE_FALLBACK = "ESIMERKKIHINTA – EI SITOVA";
+export const EXAMPLE_PRICE_FALLBACK = () => t("quote.example_fallback");
 
 export function fmtCents(c: number | null | undefined): string {
   if (c == null || !Number.isFinite(c)) return "–";
-  return (c / 100).toLocaleString("fi-FI", { style: "currency", currency: "EUR" });
+  return fmtMoneyMinor(c, "EUR");
 }
 
 /** €-arvo (luku tai merkkijono, esim. "1234.50") muotoiltuna; null → "–". */
 export function fmtEurAny(v: number | string | null | undefined): string {
   if (v == null || v === "") return "–";
   const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) ? n.toLocaleString("fi-FI", { style: "currency", currency: "EUR" }) : "–";
+  return Number.isFinite(n) ? fmtMoney(n, "EUR") : "–";
 }
 
 export function fmtPct(v: number | string | null | undefined): string {
   if (v == null || v === "") return "–";
   const n = Number(v);
-  return Number.isFinite(n) ? `${n.toLocaleString("fi-FI", { maximumFractionDigits: 2 })} %` : "–";
+  return Number.isFinite(n) ? `${fmtNumber(n, { maximumFractionDigits: 2 })} %` : "–";
 }
 
 export function fmtQty(v: number | string): string {
   const n = Number(v);
-  return Number.isFinite(n) ? n.toLocaleString("fi-FI", { maximumFractionDigits: 3 }) : String(v);
+  return Number.isFinite(n) ? fmtNumber(n, { maximumFractionDigits: 3 }) : String(v);
 }
 
-export const STATUS_FI: Record<QuotationStatus, { label: string; cls: string }> = {
-  draft: { label: "Luonnos", cls: "bg-slate-200 text-slate-800" },
-  reviewed: { label: "Tarkastettu", cls: "bg-sky-100 text-sky-900" },
-  sent: { label: "Lähetetty (merkitty)", cls: "bg-indigo-100 text-indigo-900" },
-  accepted: { label: "Hyväksytty", cls: "bg-emerald-100 text-emerald-900" },
-  rejected: { label: "Hylätty", cls: "bg-red-100 text-red-900" },
-  expired: { label: "Vanhentunut", cls: "bg-orange-100 text-orange-900" },
-  stale: { label: "Vanhentunut malli (stale)", cls: "bg-orange-100 text-orange-900" },
-  superseded: { label: "Korvattu uudella", cls: "bg-slate-100 text-slate-500" },
+const STATUS_CLS: Record<QuotationStatus, string> = {
+  draft: "bg-slate-200 text-slate-800", reviewed: "bg-sky-100 text-sky-900", sent: "bg-indigo-100 text-indigo-900", accepted: "bg-emerald-100 text-emerald-900",
+  rejected: "bg-red-100 text-red-900", expired: "bg-orange-100 text-orange-900", stale: "bg-orange-100 text-orange-900", superseded: "bg-slate-100 text-slate-500",
 };
+/** Tarjouksen tila: otsikko nykyisellä kielellä (qstatus.*) ja luokka. */
+export const STATUS_FI: Record<QuotationStatus, { label: string; cls: string }> = Object.defineProperties({} as Record<QuotationStatus, { label: string; cls: string }>,
+  Object.fromEntries((Object.keys(STATUS_CLS) as QuotationStatus[]).map((k) => [k, { enumerable: true, get: () => ({ label: t(`qstatus.${k}`), cls: STATUS_CLS[k] }) }])));
 
 /** Sallitut tilanapit roolin ja tilan mukaan (docs/API.md P3: kaikki siirtymät vain owner). */
 export function allowedActions(role: Role | null, status: QuotationStatus): QuotationAction[] {
@@ -46,12 +44,10 @@ export function allowedActions(role: Role | null, status: QuotationStatus): Quot
   return out;
 }
 
-export const AI_TEXT_WARNING = "AI:n kirjoittama teksti – tarkasta";
+export const AI_TEXT_WARNING = () => t("quote.ai_warning");
 export const isAiAuthored = (d: Pick<QuotationData, "ai_authored_fields">, field: string) => !!d.ai_authored_fields?.includes(field);
 
-export const ACTION_FI: Record<QuotationAction, string> = {
-  review: "Merkitse tarkastetuksi", send: "Merkitse lähetetyksi", accept: "Hyväksy", reject: "Hylkää",
-};
+export const ACTION_FI: Record<QuotationAction, string> = tmap("qaction");
 
 export const canEditDraft = (role: Role | null, status: QuotationStatus) => role !== "viewer" && role !== null && status === "draft";
 export const needsRevision = (status: QuotationStatus) => status === "stale" || status === "expired";
@@ -68,15 +64,13 @@ export function checkTotals(d: QuotationData): TotalsCheck {
 }
 
 export function exampleNotice(q: Pick<Quotation, "contains_example_prices" | "example_price_notice">): string | null {
-  return q.contains_example_prices ? (q.example_price_notice || EXAMPLE_PRICE_FALLBACK) : null;
+  return q.contains_example_prices ? (q.example_price_notice || EXAMPLE_PRICE_FALLBACK()) : null;
 }
 
 /** Lomakkeen toimitussisältö -> API:n delivery_scope. Tyhjä koodi = ei toimitussisältöä (ei oletettua valikoimaa). */
-export const SCOPE_OPTIONS = [
-  { code: "log_package", label: "Hirsipaketti" },
-  { code: "weathertight", label: "Sääsuojattu runko" },
-  { code: "turnkey", label: "Avaimet käteen" },
-] as const;
+const SCOPE_CODES = ["log_package", "weathertight", "turnkey"] as const;
+export const SCOPE_OPTIONS: readonly { code: (typeof SCOPE_CODES)[number]; label: string }[] = SCOPE_CODES.map((code) =>
+  Object.defineProperty({ code } as { code: (typeof SCOPE_CODES)[number]; label: string }, "label", { enumerable: true, get: () => t(`scope.${code}`) }));
 
 export function scopeFromForm(code: string, includes: string, excludes: string): { code: string; label: string; includes: string[]; excludes: string[] } | undefined {
   if (!code) return undefined;
@@ -85,12 +79,9 @@ export function scopeFromForm(code: string, includes: string, excludes: string):
   return { code, label, includes: lines(includes), excludes: lines(excludes) };
 }
 
-export const CATEGORY_OPTIONS: [string, string][] = [
-  ["raw_material", "Raaka-aine"], ["planing", "Höyläys"], ["cross_cutting", "Katkaisu"], ["cnc", "CNC"], ["openings", "Aukot"],
-  ["windows", "Ikkunat"], ["doors", "Ovet"], ["roof", "Katto"], ["floor", "Lattia"], ["foundation", "Perustukset"], ["insulation", "Eristeet"],
-  ["accessories", "Tarvikkeet"], ["hvac_electrical", "LVI/sähkövaraukset"], ["labour", "Työ"], ["packaging", "Pakkaus"], ["transport", "Kuljetus"],
-  ["terrace", "Terassi"], ["overhead", "Yleiskulut"], ["other", "Muu"],
-];
+const CATEGORY_CODES = ["raw_material", "planing", "cross_cutting", "cnc", "openings", "windows", "doors", "roof", "floor", "foundation", "insulation", "accessories", "hvac_electrical", "labour", "packaging", "transport", "terrace", "overhead", "other"];
+/** [koodi, otsikko]; otsikko luetaan nykyisellä kielellä (cat.*). */
+export const CATEGORY_OPTIONS: [string, string][] = CATEGORY_CODES.map((c) => Object.defineProperty([c, ""] as [string, string], "1", { enumerable: true, get: () => t(`cat.${c}`) }));
 
 /** Voimassaolo: jäljellä olevat päivät (negatiivinen = päättynyt) tai null. */
 export function daysLeft(validUntil: string | null | undefined, now = new Date()): number | null {

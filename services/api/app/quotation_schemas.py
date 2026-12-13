@@ -17,6 +17,7 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
 Pct = Annotated[Decimal, Field(ge=0, le=1000, max_digits=7, decimal_places=2)]
 LinePct = Annotated[Decimal, Field(ge=0, le=300, max_digits=7, decimal_places=2)]   # rivin kate ≤ 300 %
 VatPct = Annotated[Decimal, Field(ge=0, le=100, max_digits=6, decimal_places=2)]
+FxRate = Annotated[Decimal, Field(gt=0, le=100_000, max_digits=14, decimal_places=6)]
 Qty = Annotated[Decimal, Field(gt=0, le=100_000, max_digits=14, decimal_places=4)]
 Money = Annotated[Decimal, Field(ge=0, le=10_000_000, max_digits=14, decimal_places=4)]
 Category = Literal[CATEGORIES]  # type: ignore[valid-type]
@@ -61,6 +62,11 @@ class QuotationCreate(In):
     delivery_scope: Optional[DeliveryScope] = None
     vat_pct: Optional[VatPct] = None         # None = hinnaston ALV (esimerkkihinnastossa 25,5)
     margin_pct: Optional[Pct] = None         # yleinen kate; None = hinnaston kate
+    display_currency: Optional[Literal["EUR", "SEK", "NOK"]] = Field(
+        None, description="Näyttövaluutta (vaihe 5). Tarjous lasketaan aina EUR:na; SEK/NOK vaatii käsin syötetyn fx_rate-kurssin.")
+    fx_rate: Optional[FxRate] = Field(None, description="Näyttövaluutan yksikköä per 1 EUR (käsin syötetty, ei ulkoista kurssia)")
+    fx_source: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]] = Field(
+        None, description="Kurssin lähde/päiväys vapaana tekstinä (esim. 'ECB 2026-12-12')")
     extras: Optional[dict[str, Any]] = None
     manual_lines: list[ManualLine] = Field(default_factory=list, max_length=50)
     supersedes_id: Optional[uuid.UUID] = None
@@ -86,6 +92,9 @@ class QuotationPatch(In):
     valid_days: Optional[int] = Field(None, ge=1, le=365)
     vat_pct: Optional[VatPct] = None
     margin_pct: Optional[Pct] = None
+    display_currency: Optional[Literal["EUR", "SEK", "NOK"]] = None
+    fx_rate: Optional[FxRate] = None
+    fx_source: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]] = None
     line_margins: Optional[dict[Annotated[str, StringConstraints(pattern=r"^[EM][0-9]{1,4}$")], Optional[LinePct]]] = None
     manual_lines: Optional[list[ManualLine]] = Field(None, max_length=50)
 

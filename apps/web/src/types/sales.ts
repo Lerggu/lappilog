@@ -2,7 +2,11 @@
 export type OrgKind = "manufacturer" | "customer" | "reseller";
 export type MemberRole = "owner" | "designer" | "viewer" | "customer" | "production";
 
-export interface OrgInfo { id: string; name: string; kind: OrgKind; accepts_quote_requests: boolean; role: MemberRole }
+export interface OrgInfo {
+  id: string; name: string; kind: OrgKind; accepts_quote_requests: boolean; role: MemberRole;
+  /** Vaihe 5 (GET /api/org): organisaation maa (ISO 3166-1 alpha-2), näyttövaluutta (ISO 4217, null = maan oletus), oletuskieli ja slug. */
+  country?: string | null; display_currency?: string | null; language?: string | null; slug?: string | null;
+}
 
 export type InviteStatus = "pending" | "accepted" | "expired" | "revoked";
 export interface Invitation {

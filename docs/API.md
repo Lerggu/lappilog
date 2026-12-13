@@ -482,3 +482,37 @@ Kaikki lataukset: `Content-Disposition: attachment`, `X-Project-Version`, `Cache
 | GET | /api/claims/{id} | kaikki | yksityiskohta + `events[]`; ei omaa → 404 |
 | POST | /api/claims/{id}/start | E | open → in_progress (`{internal_notes?}`) |
 | POST | /api/claims/{id}/resolve, /reject | E | `{note (pakollinen, näkyy asiakkaalle), internal_notes?}`; open\|in_progress → resolved/rejected |
+
+## Vaihe 5 – kielet, maat, white label, markkinapaikka
+Yleiset: kielikoodit `fi|sv|en|de`. Kieli: `?lang=` > `user.language` > `Accept-Language` > `org.language` > `fi`. Virheet: `detail.message` käännettynä,
+`detail.lang`, otsake `Content-Language`. PDF-reiteille (`report`, tarjous, tarrat, kokoonpano) `?lang=`. Uudet virhekoodit: `COUNTRY_NOT_SUPPORTED`,
+`LANGUAGE_NOT_SUPPORTED`, `COUNTRY_NOT_SERVED`, `FX_RATE_REQUIRED`, `ORIGIN_NOT_ALLOWED`, `EMBED_DISABLED`, `EMBED_SESSION_INVALID`, `EMBED_SESSION_EXPIRED`, `EMBED_SESSION_LOCKED`, `EMBED_LIMIT`,
+`CONSENT_REQUIRED`, `SLUG_TAKEN`, `DOMAIN_TAKEN`, `LOGO_INVALID`. Käännökset ovat luonnoksia (`draft_translation`).
+
+Kirjautuminen: `PATCH /api/auth/me {language?, name?}`; `GET /api/auth/me` sisältää `user.language`, `organization.{country,language,kind}`, `lang`.
+Projekti: `country` (ProjectIn/Patch, JSON-vastaus). Tarjous: `display_currency?`, `fx_rate?`, `fx_source?`; `data.{country,vat_source,vat_status,fx,language}`, `display`.
+
+Omistaja/suunnittelija (autentikoitu):
+| Reitti | Kuvaus |
+|---|---|
+| `GET/PATCH /api/org/locale` | `{language,country,display_currency}` |
+| `GET/PATCH /api/org/branding` | `{slug,brand_name,primary_color,secondary_color,accent_color,logo_url,custom_domain,custom_domain_verified,email_signature,published}` |
+| `POST/DELETE /api/org/branding/logo` | JSON `{content_type, data_base64}`; max 200 000 t |
+| `GET/PATCH /api/org/embed` | `{enabled,allowed_origins}` → `{slug,enabled,allowed_origins,csp_frame_ancestors,cors_allowed_origins}` |
+| `GET/PATCH /api/org/marketplace-profile` | `{listed,description,website,ships_to_countries,languages}` |
+| `GET /api/org/referrals` | kirjatut ohjaukset (`commission_pct` null) |
+| `GET /api/leads`, `GET/PATCH /api/leads/{id}` | embed-liidit (tila, muistiinpano) |
+| `GET /api/manufacturers?country=XX` | valmistajat: `id,name,country,slug,ships_to_countries,languages` |
+
+Julkiset (ei kirjautumista, IP-rajoitettu, CORS `*` GET):
+| Reitti | Vastaus |
+|---|---|
+| `GET /api/i18n` | `{default,languages:[{code,name,translation_status}]}` |
+| `GET /api/countries[/{code}]` | `{internal_currency:"EUR",countries:[…]}`; ALV `status/checked_on/source`, lumi/tuuli null + huomautus |
+| `GET /api/branding?domain=\|slug=` ja `GET /api/public/orgs/{slug}/branding` | `{slug,name,logo_url,colors{primary,secondary,accent},language,country,embed_enabled}` (vain julkaistu) |
+| `GET /api/public/orgs/{slug}/logo`, `…/embed` | logo; embed-konfiguraatio (`csp_frame_ancestors`) |
+| `GET /api/public/manufacturers[/{slug}]` | hakemisto; `X-Total-Count`; `country,language,q,accepts_quote_requests,limit≤100,offset` |
+| `POST /api/public/embed/{slug}/sessions` | `{session_token,header:"X-Embed-Session",language,version,spec,model,issues,limits}`; Origin oltava sallittu |
+| `GET …/session`, `GET …/session/tools`, `POST …/session/tools/{name}` | tila / sallitut työkalut / työkalukutsu (otsake `X-Embed-Session`) |
+| `POST …/session/quote-request` | `{name,email,phone?,message?,consent:true}` → liidi; sessio lukitaan; ei sisäisiä kustannuksia |
+Relatiivinen `logo_url` vaatii API-base-etuliitteen frontendissä. Yksityiskohdat: `docs/PHASE5.md`.

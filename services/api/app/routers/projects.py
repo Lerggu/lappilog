@@ -6,16 +6,18 @@ from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Body, Depends, Path, Query
 from logengine.ops import ToolError
-from pydantic import Field
+from pydantic import Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import intl_validation as iv
 from ..auth import Ctx, get_ctx, require_editor, require_owner
 from ..db import get_db
 from ..db.models import Customer, Order, Project, ProjectVersion, PurchaseOrder, Quotation, ToolEvent
 from ..errors import ApiError, not_found
 from ..services import chat as chat_svc
 from ..services import engine as eng
+from ..services import intl as isvc
 from ..services import projects as svc
 from ..services.audit import audit
 from ..validation import In, Name
@@ -29,11 +31,24 @@ class ProjectIn(In):
     from_template: Optional[str] = Field(None, max_length=60, description="Pohjamallin id (GET /api/templates)")
     template_params: Optional[dict[str, Any]] = Field(None, description="create_from_template-työkalun parametrit")
     customer_id: Optional[uuid.UUID] = None
+    country: Optional[str] = Field(None, min_length=2, max_length=2, description="Tontin sijaintimaa (ISO 3166-1 alpha-2); "
+                                   "oletus organisaation maa. Tarjouksen ALV ja valuutta tulevat maaprofiilista.")
+
+    @field_validator("country")
+    @classmethod
+    def _c(cls, v):
+        return iv.check_country(v)
 
 
 class ProjectPatch(In):
     name: Optional[Name] = None
     customer_id: Optional[uuid.UUID] = None
+    country: Optional[str] = Field(None, min_length=2, max_length=2)
+
+    @field_validator("country")
+    @classmethod
+    def _c(cls, v):
+        return iv.check_country(v)
 
 
 class ChatIn(In):
@@ -55,7 +70,7 @@ def list_projects(ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
     rows = db.execute(select(Project, ProjectVersion.status)
                       .join(ProjectVersion, (ProjectVersion.project_id == Project.id)
                             & (ProjectVersion.version == Project.current_version))
-                      .where(Project.organization_id == ctx.org_id)
+                      .where(Project.organization_id == ctx.org_id, Project.source == "app")
                       .order_by(Project.updated_at.desc(), Project.id)).all()
     return [svc.project_json(p, st) for p, st in rows]
 
@@ -63,16 +78,19 @@ def list_projects(ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
 @router.post("/projects", status_code=201)
 def create_project(body: ProjectIn, ctx: Ctx = Depends(require_editor), db: Session = Depends(get_db)):
     _customer_ok(db, ctx, body.customer_id)
+    country = isvc.require_country(body.country)
     if body.from_template is None:
         if body.template_params:
             raise ApiError(422, "VALIDATION_ERROR", "template_params vaatii from_template-kentän.")
         p, pv = svc.create_project(db, ctx, body.name, body.template, body.customer_id)
+        p.country = country
     else:
         if "template" in body.model_fields_set and body.template != "empty":
             raise ApiError(422, "VALIDATION_ERROR", "from_template ei yhdisty template-arvoon "
                                                     f"'{body.template}'; jätä template pois tai käytä 'empty'.")
         # Uusi projekti tyhjästä + create_from_template samassa transaktiossa (ei ylikirjoita mitään olemassa olevaa).
         p, _ = svc.create_project(db, ctx, body.name, "empty", body.customer_id)
+        p.country = country
         try:
             svc.run_tool(db, ctx, str(p.id), "create_from_template",
                          {"name": body.name, **(body.template_params or {}), "template_id": body.from_template}, source="ui")
@@ -106,6 +124,8 @@ def patch_project(project_id: str, body: ProjectPatch, ctx: Ctx = Depends(requir
         p.customer_id = body.customer_id
     if body.name is not None:
         p.name = body.name
+    if "country" in upd:
+        p.country = isvc.require_country(body.country)       # null = takaisin organisaation maahan
     audit(db, ctx, "project.update", "project", str(p.id), {k: str(v) for k, v in upd.items()})
     db.commit()
     db.refresh(p)
@@ -138,7 +158,7 @@ def get_materials(project_id: str, kerf_mm: Optional[float] = Query(None, ge=0, 
     model = eng.model_for(spec)
     params = eng.cutting_params({"kerf_mm": kerf_mm, "end_allowance_mm": end_allowance_mm,
                                  "stock_length_mm": stock_length_mm})
-    m = eng.materials_for(spec, model, eng.pricing(db, ctx.org_id, spec.manufacturer), params=params)
+    m = eng.materials_for(spec, model, eng.pricing(db, ctx.org_id, spec.manufacturer, p.country or ctx.org.country), params=params)
     if not ctx.can_see_internal:      # luottamusraja (P1): vain asiakashinta
         m = {**m, "costs": None if m["costs"] is None else svc._costs_summary(m["costs"], internal=False)}
     return {**m, "version": p.current_version}

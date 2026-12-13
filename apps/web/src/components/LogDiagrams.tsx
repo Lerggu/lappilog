@@ -1,4 +1,5 @@
 "use client";
+import { fmtNumber, t } from "@/i18n";
 import { useMemo, useState } from "react";
 import { downloadExport } from "@/lib/api";
 import { useStore } from "@/lib/store";
@@ -23,7 +24,7 @@ export default function LogDiagrams() {
         const font = Math.max(60, Math.min(vw, vh) / 30);
         return (
           <figure key={w.id} className="border rounded p-2">
-            <figcaption className="text-sm font-medium mb-1">Hirsikaavio – seinä {w.id}</figcaption>
+            <figcaption className="text-sm font-medium mb-1">{t("diag.caption", { id: w.id })}</figcaption>
             <svg viewBox={`${ex.minX - pad} 0 ${vw} ${vh}`} className="w-full h-auto bg-slate-50">
               {logs.map((l) => {
                 const poly = logElevationPolygon(l);
@@ -57,14 +58,14 @@ export default function LogDiagrams() {
         </div>
         <table className="text-sm w-full border-collapse">
           <thead><tr className="text-left bg-slate-100">
-            {["Nro", "Tunnus", "Seinä", "Kerta", "Pituus mm", "Tilavuus"].map((h) => <th key={h} className="px-2 py-1 border-b">{h}</th>)}
+            {["no", "id", "wall", "course", "length", "volume"].map((h) => <th key={h} className="px-2 py-1 border-b">{t(`diag.th_${h}`)}</th>)}
           </tr></thead>
           <tbody>
             {sorted.map((l) => (
               <tr key={l.id} onClick={() => select({ kind: "log", id: l.id })}
                 className={`cursor-pointer hover:bg-amber-50 ${selection?.kind === "log" && selection.id === l.id ? "bg-amber-100" : ""}`}>
                 <td className="px-2 py-0.5">{l.number}</td><td className="px-2">{l.id}</td><td className="px-2">{l.wall_id}</td>
-                <td className="px-2">{l.course + 1}</td><td className="px-2">{l.length_mm.toLocaleString("fi-FI")}</td>
+                <td className="px-2">{l.course + 1}</td><td className="px-2">{fmtNumber(l.length_mm)}</td>
                 <td className="px-2">{fmtM3(l.volume_m3)}</td>
               </tr>
             ))}

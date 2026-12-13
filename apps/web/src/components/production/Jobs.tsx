@@ -73,12 +73,12 @@ function ActionDialog({ job, action, onClose, onDone }: { job: ProductionJob; ac
       {action === "release" && (
         <Field label={job.species ? "Puulaji" : "Puulaji (pakollinen, jos työlle ei ole valittu)"}>
           <select aria-label="Puulaji" data-testid="release-species" className={inp} value={species} onChange={(e) => setSpecies(e.target.value)}>
-            <option value="">(ei valintaa)</option>{JOB_SPECIES_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            <option value="">(ei valintaa)</option>{JOB_SPECIES_OPTIONS().map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </Field>)}
       {needAck && (
         <div role="alert" className="border border-amber-400 bg-amber-50 rounded p-2 text-sm space-y-1" data-testid="tolerance-ack">
-          <p><b>{TOLERANCES_ACK_TEXT}.</b> Työn voi merkitä valmiiksi vain kuittaamalla tämän; kuittaus kirjataan auditiin.</p>
+          <p><b>{TOLERANCES_ACK_TEXT()}.</b> Työn voi merkitä valmiiksi vain kuittaamalla tämän; kuittaus kirjataan auditiin.</p>
           <label className="flex items-center gap-1"><input type="checkbox" data-testid="tolerance-ack-check" checked={ack} onChange={(e) => setAck(e.target.checked)} />Kuittaan, että toleranssit puuttuvat</label>
         </div>)}
       {(needNote || action === "release") && <Field label={needNote ? "Syy (pakollinen, ≥ 3 merkkiä)" : "Huomautus (valinnainen)"}><textarea aria-label="Huomautus" className={inp} rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>}
@@ -184,7 +184,7 @@ function NewJob({ onCreated }: { onCreated: (j: ProductionJob) => void }) {
         <option value="">(valitse tilaus)</option>{orders.map((o) => <option key={o.id} value={o.id}>{o.number} · {o.status_label} · {o.customer_name ?? "–"}</option>)}
       </select>
       <select aria-label="Työn puulaji" data-testid="job-species-select" className={inp} value={species} onChange={(e) => setSpecies(e.target.value)}>
-        <option value="">(puulaji valitaan vapautuksessa)</option>{JOB_SPECIES_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        <option value="">(puulaji valitaan vapautuksessa)</option>{JOB_SPECIES_OPTIONS().map(([k, l]) => <option key={k} value={k}>{l}</option>)}
       </select>
       <input aria-label="Työn huomautus" className={inp} placeholder="Huomautus (valinnainen)" value={note} onChange={(e) => setNote(e.target.value)} />
       <ErrorLine msg={err} />

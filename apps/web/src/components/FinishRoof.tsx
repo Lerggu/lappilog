@@ -1,4 +1,5 @@
 "use client";
+import { numLocale } from "@/i18n";
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { useComponents, useProduct } from "@/lib/componentData";
@@ -52,10 +53,10 @@ function StainBlock({ side }: { side: "exterior" | "interior" }) {
             <ColorTile hex={surf.hex} status={surf.hex_status} code={surf.color_code} name={surf.color_name} selected />
             <span>{surf.color_code} {surf.color_name}<span className="block text-slate-500">{product ? `${product.manufacturer} ${product.model}` : surf.product_ref}</span></span>
           </div>
-          <div>{SIDE_LABEL[side]} {surf.area_m2.toLocaleString("fi-FI")} m² · {surf.coats} kerrosta (oletus)</div>
+          <div>{SIDE_LABEL[side]} {surf.area_m2.toLocaleString(numLocale())} m² · {surf.coats} kerrosta (oletus)</div>
           <div data-testid={`stain-liters-${side}`}>
-            {surf.liters == null ? "Litramäärää ei voi laskea (riittoisuus puuttuu)" : `${surf.liters.toLocaleString("fi-FI")} l`}
-            {surf.liters_range && ` (vaihteluväli ${surf.liters_range.map((x) => x.toLocaleString("fi-FI")).join("–")} l)`}
+            {surf.liters == null ? "Litramäärää ei voi laskea (riittoisuus puuttuu)" : `${surf.liters.toLocaleString(numLocale())} l`}
+            {surf.liters_range && ` (vaihteluväli ${surf.liters_range.map((x) => x.toLocaleString(numLocale())).join("–")} l)`}
           </div>
           <div>Pakkausehdotus: {packsLabel(surf.packs)}</div>
           {product && <div className="text-slate-600">{priceLabel(product)} (sävyttämätön, sävytys erikseen)</div>}
@@ -133,9 +134,9 @@ export function RoofMaterialSection() {
         <dl className="grid grid-cols-2 gap-x-2 text-xs" data-testid="roof-summary">
           <dt>Väri</dt><dd className="text-right">{r.color_code ? `${r.color_code} ${r.color_name ?? ""}` : "ei valittu"}{r.color_family && r.hex == null ? ` (${FAMILY_LABEL[r.color_family] ?? r.color_family})` : ""}</dd>
           <dt>Tyyppi</dt><dd className="text-right">{ROOF_TYPE_LABEL[r.type ?? ""] ?? "–"}</dd>
-          <dt>Lappeiden ala</dt><dd className="text-right">{r.roof_area_m2 == null ? "–" : `${r.roof_area_m2.toLocaleString("fi-FI")} m²`}</dd>
-          <dt>Katetta (hukka {r.waste_pct} %)</dt><dd className="text-right" data-testid="roofing-area">{r.area_m2 == null ? "–" : `${r.area_m2.toLocaleString("fi-FI")} m²`}</dd>
-          <dt>Paino</dt><dd className="text-right">{r.weight_kg == null ? "–" : `${r.weight_kg.toLocaleString("fi-FI")} kg`}</dd>
+          <dt>Lappeiden ala</dt><dd className="text-right">{r.roof_area_m2 == null ? "–" : `${r.roof_area_m2.toLocaleString(numLocale())} m²`}</dd>
+          <dt>Katetta (hukka {r.waste_pct} %)</dt><dd className="text-right" data-testid="roofing-area">{r.area_m2 == null ? "–" : `${r.area_m2.toLocaleString(numLocale())} m²`}</dd>
+          <dt>Paino</dt><dd className="text-right">{r.weight_kg == null ? "–" : `${r.weight_kg.toLocaleString(numLocale())} kg`}</dd>
           <dt>Sallittu kaltevuus</dt><dd className="text-right">{r.min_pitch_deg == null ? "ei tiedossa" : `${r.min_pitch_deg}°${r.max_pitch_deg == null ? "–" : `–${r.max_pitch_deg}°`}`} (katto {pitch}°)</dd>
           <dt>Status</dt><dd className="text-right"><StatusBadge status={product?.status} /></dd>
         </dl>

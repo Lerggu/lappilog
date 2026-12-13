@@ -1,4 +1,5 @@
 "use client";
+import { fmtDateIso, t } from "@/i18n";
 import { DESIGN_STATUS_FI, fmtMm } from "@/lib/geometry";
 
 /** Vaakamittaviiva (SVG-koordinaatit): viiva x1..x2 korolla y, päätyviivat ja teksti. */
@@ -45,14 +46,14 @@ export function TitleBlock({ project, view, version, status, scale, date = new D
     <table className="w-full text-xs border-collapse border mt-1" data-testid="title-block">
       <tbody>
         <tr>
-          <td className="border px-1"><span className="text-slate-500">Projekti</span><br /><b>{project}</b></td>
-          <td className="border px-1"><span className="text-slate-500">Piirustus</span><br /><b>{view}</b></td>
-          <td className="border px-1"><span className="text-slate-500">Versio</span><br />{version != null ? `v${version}` : "–"}</td>
-          <td className="border px-1"><span className="text-slate-500">Päiväys</span><br />{date.toLocaleDateString("fi-FI")}</td>
-          <td className="border px-1"><span className="text-slate-500">Tarkastusstatus</span><br />{DESIGN_STATUS_FI[status] ?? status}</td>
-          <td className="border px-1"><span className="text-slate-500">Mittakaava</span><br />1:{scale} (A3)</td>
+          <td className="border px-1"><span className="text-slate-500">{t("draw.project")}</span><br /><b>{project}</b></td>
+          <td className="border px-1"><span className="text-slate-500">{t("draw.drawing")}</span><br /><b>{view}</b></td>
+          <td className="border px-1"><span className="text-slate-500">{t("draw.version")}</span><br />{version != null ? `v${version}` : "–"}</td>
+          <td className="border px-1"><span className="text-slate-500">{t("draw.date")}</span><br />{fmtDateIso(date)}</td>
+          <td className="border px-1"><span className="text-slate-500">{t("draw.status")}</span><br />{DESIGN_STATUS_FI[status] ?? status}</td>
+          <td className="border px-1"><span className="text-slate-500">{t("draw.scale")}</span><br />1:{scale} (A3)</td>
         </tr>
-        <tr><td colSpan={6} className="border px-1 text-red-800 font-medium">LUONNOS – ei tuotantoon. Mitat mm; tehollinen nousukorkeus simuloitu.</td></tr>
+        <tr><td colSpan={6} className="border px-1 text-red-800 font-medium">{t("draw.draft")}</td></tr>
       </tbody>
     </table>
   );

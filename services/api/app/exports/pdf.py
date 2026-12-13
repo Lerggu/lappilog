@@ -22,6 +22,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from ..i18n import pdf_text
+
 STAMP_DESIGN = "LUONNOS – ei tuotantoon"
 STAMP_PO = "LUONNOS – ei lähetetty"
 STATUS_FI = {"draft": "luonnos", "preliminary": "alustava", "in_review": "tarkastus kesken",
@@ -103,9 +105,11 @@ def _table(rows: list[list], widths: list[float], *, font_size: float = 7.5, hea
 # ------------------------------------------------------------------ nimiö
 
 class _Frame:
-    def __init__(self, title: str, project: str, version: int, status: str, stamp: str, extra: str = ""):
+    def __init__(self, title: str, project: str, version: int, status: str, stamp: str, extra: str = "",
+                 lang: str = "fi"):
         self.title, self.project, self.version, self.status, self.stamp, self.extra = \
             title, project, version, status, stamp, extra
+        self.L = pdf_text(lang)
         self.date = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     def __call__(self, c, doc):
@@ -123,8 +127,10 @@ class _Frame:
         c.setLineWidth(0.6)
         c.rect(x0, y0, w, h)
         cols = [0, 0.34, 0.42, 0.64, 0.90, 1.0]
-        labels = ["Projekti", "Versio", "Päiväys", "Status", "Sivu"]
-        values = [self.project, str(self.version), self.date, STATUS_FI.get(self.status, self.status),
+        L = self.L
+        labels = [L("frame.project"), L("frame.version"), L("frame.date"), L("frame.status"), L("frame.page")]
+        st = L("status." + self.status)
+        values = [self.project, str(self.version), self.date, self.status if st == "status." + self.status else st,
                   str(doc.page)]
         for i in range(5):
             cx = x0 + cols[i] * w
@@ -140,10 +146,10 @@ class _Frame:
         c.restoreState()
 
 
-def _doc(buf: io.BytesIO, title: str) -> SimpleDocTemplate:
+def _doc(buf: io.BytesIO, title: str, lang: str = "fi") -> SimpleDocTemplate:
     return SimpleDocTemplate(buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=15 * mm,
                              bottomMargin=28 * mm, title=T(title), author="AI Log Designer",
-                             subject=T(STAMP_DESIGN))
+                             subject=T(pdf_text(lang)("stamp.design")))
 
 
 # ------------------------------------------------------------------ pohjapiirustus
@@ -152,8 +158,10 @@ def _wall_thickness(lib: Library) -> dict[str, float]:
     return {p.id: float(p.width_mm) for p in lib.profiles}
 
 
-def plan_drawing(spec: BuildingSpec, lib: Library, max_w_mm: float = 180, max_h_mm: float = 150) -> tuple[Drawing, int]:
+def plan_drawing(spec: BuildingSpec, lib: Library, max_w_mm: float = 180, max_h_mm: float = 150,
+                 lang: str = "fi") -> tuple[Drawing, int]:
     """2D-pohja speksistä mittakaavassa 1:N. Palauttaa (Drawing, N)."""
+    GL = pdf_text(lang)
     th = _wall_thickness(lib)
     floor = spec.floors[0] if spec.floors else None
     walls = floor.walls if floor else []
@@ -168,7 +176,7 @@ def plan_drawing(spec: BuildingSpec, lib: Library, max_w_mm: float = 180, max_h_
         ys += [p.y for p in tr.polygon]
     if not xs:
         d = Drawing(max_w_mm * mm, 30 * mm)
-        d.add(String(5, 40, T("Ei seiniä piirrettäväksi."), fontName=FONT, fontSize=9))
+        d.add(String(5, 40, T(GL("plan.no_walls")), fontName=FONT, fontSize=9))
         return d, 100
     bx0, bx1, by0, by1 = min(xs), max(xs), min(ys), max(ys)
     margin = 26.0  # paperi-mm mitoille ja tunnisteille
@@ -192,7 +200,7 @@ def plan_drawing(spec: BuildingSpec, lib: Library, max_w_mm: float = 180, max_h_
                       fillColor=colors.HexColor("#f6efe2")))
         cx = sum(p.x for p in tr.polygon) / len(tr.polygon)
         cy = sum(p.y for p in tr.polygon) / len(tr.polygon)
-        d.add(String(X(cx), Y(cy), T(f"Terassi {tr.id}"), fontName=FONT, fontSize=6, textAnchor="middle"))
+        d.add(String(X(cx), Y(cy), T(GL("plan.terrace", id=tr.id)), fontName=FONT, fontSize=6, textAnchor="middle"))
 
     # seinät
     for w in walls:
@@ -292,7 +300,7 @@ def plan_drawing(spec: BuildingSpec, lib: Library, max_w_mm: float = 180, max_h_
     ax, ay = Wp * mm - 8 * mm, Hp * mm - 14 * mm
     d.add(Polygon([ax, ay + 8 * mm, ax - 2 * mm, ay, ax + 2 * mm, ay], fillColor=colors.black, strokeColor=None))
     d.add(String(ax, ay + 9 * mm, "N", fontName=FONT_B, fontSize=8, textAnchor="middle"))
-    d.add(String(2 * mm, 2 * mm, T(f"Mittakaava 1:{N} (A4) · mitat mm · ulkomitat seinien ulkopintoihin"),
+    d.add(String(2 * mm, 2 * mm, T(GL("plan.scale", n=N)),
                  fontName=FONT, fontSize=6.5))
     return d, N
 
@@ -300,39 +308,45 @@ def plan_drawing(spec: BuildingSpec, lib: Library, max_w_mm: float = 180, max_h_
 # ------------------------------------------------------------------ suunnitelmaraportti
 
 def report_pdf(*, project_name: str, version: int, spec: BuildingSpec, model: GeneratedModel, lib: Library,
-               materials: dict[str, Any], internal: bool = False) -> bytes:
-    """`internal=False` (oletus, SEC-038): vain asiakashinta; sisäinen kustannus, rivit ja kate vain valmistajan owner/designer."""
+               materials: dict[str, Any], internal: bool = False, lang: str = "fi") -> bytes:
+    """`internal=False` (oletus, SEC-038): vain asiakashinta; sisäinen kustannus, rivit ja kate vain valmistajan owner/designer.
+    `lang` (vaihe 5): fi/sv/en/de; staattiset tekstit sanastosta (app/i18n/pdf_glossary.json), dynaaminen sisältö sellaisenaan."""
     S = _styles()
+    L = pdf_text(lang)
+    stamp = L("stamp.design")
     buf = io.BytesIO()
-    frame = _Frame("AI Log Designer – suunnitelmaraportti", project_name, version, spec.status.value, STAMP_DESIGN,
-                   "tuotanto estetty" if model.production_blocked else "")
-    doc = _doc(buf, f"{project_name} – suunnitelmaraportti v{version}")
-    story: list = [P(f"Suunnitelmaraportti: {project_name}", S["h1"]),
-                   P(f"Versio {version} · spec-hash {model.spec_hash[:12]} · kirjasto {model.library_version} · "
-                     f"moottori {model.engine_version}", S["small"]),
-                   P(STAMP_DESIGN + ". AI ei korvaa pätevää suunnittelijaa; rakennelaskenta ja hyväksynnät "
-                     "tehdään erikseen (CLAUDE.md §14).", S["warn"]), Spacer(1, 4)]
+    frame = _Frame(L("report.frame_title"), project_name, version, spec.status.value, stamp,
+                   L("report.production_blocked_extra") if model.production_blocked else "", lang=lang)
+    doc = _doc(buf, L("report.doc_title", project=project_name, version=version), lang)
+    story: list = [P(L("report.h1", project=project_name), S["h1"]),
+                   P(L("report.meta", version=version, hash=model.spec_hash[:12], lib=model.library_version,
+                       engine=model.engine_version), S["small"]),
+                   P(stamp + ". " + L("report.disclaimer"), S["warn"]),
+                   P(L("country_note"), S["small"]), Spacer(1, 4)]
 
     # yhteenveto
     profs = sorted({w.profile_id for f in spec.floors for w in f.walls})
     plan = materials["cutting_plan"]
     nom = sum(l.volume_m3 for l in model.logs)
-    summary = [["Tieto", "Arvo"],
-               ["Tavoiteseinäkorkeus", f"{fmt(spec.target_wall_height_mm)} mm"],
-               ["Hirsiprofiilit", ", ".join(profs) or "–"],
-               ["Katto", f"{spec.roof.type.value}, {fmt(spec.roof.pitch_deg, 1)}°, harja {spec.roof.ridge_axis}"],
-               ["Nurkkatyyppi", f"{CORNER_NAMES_FI[spec.corner_type]} ({spec.corner_type.value}, simuloitu)"],
-               ["Hirsiä / liitoksia", f"{len(model.logs)} / {len(model.joints)}"],
-               ["Nimellinen valmis tilavuus", f"{fmt(nom, 3)} m³"],
-               ["Ostettavat aihiot", f"{len(plan['bars'])} kpl, {fmt(plan['purchased_volume_m3'], 3)} m³"],
-               ["Tuotanto", "ESTETTY (vahvistamattomia tietoja)" if model.production_blocked else "ei estetty"]]
-    story += [P("Yhteenveto", S["h2"]), _table([[T(c) for c in r] for r in summary], [55 * mm, 125 * mm],
-                                               font_size=8)]
+    summary = [L("report.sum.head"),
+               [L("report.sum.wall_height"), f"{fmt(spec.target_wall_height_mm)} mm"],
+               [L("report.sum.profiles"), ", ".join(profs) or "–"],
+               [L("report.sum.roof"), L("report.sum.roof_value", type=spec.roof.type.value,
+                                        pitch=fmt(spec.roof.pitch_deg, 1), axis=spec.roof.ridge_axis)],
+               [L("report.sum.corner"), L("report.sum.corner_value", name=CORNER_NAMES_FI[spec.corner_type],
+                                          code=spec.corner_type.value)],
+               [L("report.sum.logs"), f"{len(model.logs)} / {len(model.joints)}"],
+               [L("report.sum.nominal"), f"{fmt(nom, 3)} m³"],
+               [L("report.sum.bars"), L("report.sum.bars_value", n=len(plan["bars"]), vol=fmt(plan["purchased_volume_m3"], 3))],
+               [L("report.sum.production"), L("report.sum.production_blocked") if model.production_blocked
+                else L("report.sum.production_ok")]]
+    story += [P(L("report.h_summary"), S["h2"]), _table([[T(c) for c in r] for r in summary], [55 * mm, 125 * mm],
+                                                        font_size=8)]
 
     # pohja
-    drawing, N = plan_drawing(spec, lib)
-    story += [P("Pohjapiirustus (alustava, suorakaideprofiilit)", S["h2"]), drawing]
-    walls_rows = [["Seinä", "Tyyppi", "Profiili", "Pituus (keskilinja)", "Kertoja", "Yläpinta z", "Nousukorkeus"]]
+    drawing, N = plan_drawing(spec, lib, lang=lang)
+    story += [P(L("report.h_plan"), S["h2"]), drawing]
+    walls_rows = [L("report.walls.head")]
     for wr in model.walls:
         w = next((w for f in spec.floors for w in f.walls if w.id == wr.wall_id), None)
         walls_rows.append([wr.wall_id, w.kind.value if w else "", w.profile_id if w else "", f"{fmt(wr.length_mm)} mm",
@@ -340,10 +354,10 @@ def report_pdf(*, project_name: str, version: int, spec: BuildingSpec, model: Ge
                            f"{fmt(wr.effective_course_height_mm)} mm ({wr.effective_course_height_status.value})"])
     story += [Spacer(1, 4), _table(walls_rows, [14 * mm, 18 * mm, 38 * mm, 28 * mm, 14 * mm, 22 * mm, 46 * mm],
                                    align_right_from=3)]
-    op_rows = [["Aukko", "Laji", "Seinä", "Etäisyys alusta", "Leveys", "Korkeus", "Alareuna"]]
+    op_rows = [L("report.openings.head")]
     for f in spec.floors:
         for o in f.openings:
-            op_rows.append([o.id, "ikkuna" if o.kind == OpeningKind.window else "ovi", o.wall_id,
+            op_rows.append([o.id, L("report.opening.window") if o.kind == OpeningKind.window else L("report.opening.door"), o.wall_id,
                             f"{fmt(o.offset_mm)} mm", f"{fmt(o.width_mm)} mm", f"{fmt(o.height_mm)} mm",
                             f"{fmt(o.sill_mm)} mm"])
     if len(op_rows) > 1:
@@ -351,80 +365,79 @@ def report_pdf(*, project_name: str, version: int, spec: BuildingSpec, model: Ge
                                        align_right_from=3)]
 
     # hirsiluettelo
-    rows = [["Nro", "Tunnus", "Seinä", "Kerta", "Profiili", "Pituus mm", "Korkeus mm", "m³", "Työstöt"]]
+    rows = [L("report.logs.head")]
     for l in model.logs:
         rows.append([str(l.number), l.id, l.wall_id, str(l.course), l.profile_id.replace("vaara-stabil-", ""),
                      fmt(l.length_mm), fmt(l.height_mm), f"{l.volume_m3:.4f}".replace(".", ","),
                      ", ".join(sorted({m.kind.value for m in l.machining}))])
-    story += [P(f"Hirsiluettelo ({len(model.logs)} hirttä)", S["h2"]),
+    story += [P(L("report.logs.h", n=len(model.logs)), S["h2"]),
               _table(rows, [10 * mm, 30 * mm, 11 * mm, 10 * mm, 17 * mm, 17 * mm, 17 * mm, 15 * mm, 53 * mm],
                      font_size=6.5, align_right_from=5)]
 
     # katkaisusuunnitelma
     bal = materials["material_balance"]
-    cut = [["Suure", "m³"],
-           ["Ostettava aihiotilavuus", f"{plan['purchased_volume_m3']:.3f}"],
-           ["Kappaleet aihion poikkileikkauksella", f"{bal['pieces_raw_m3']:.3f}"],
-           ["  – josta höyläys (aihio → valmis profiili)", f"{bal['planing_loss_m3']:.3f}"],
-           ["Terät ja päätyvarat", f"{bal['kerf_and_allowances_m3']:.3f}"],
-           ["Hyödynnettävä ylijäämä", f"{bal['reusable_offcuts_m3']:.3f}"],
-           ["Ei-hyödynnettävä jäännös", f"{bal['non_reusable_offcuts_m3']:.3f}"],
-           ["Valmis nimellistilavuus", f"{plan['nominal_volume_m3']:.3f}"],
-           ["Tasevirhe", f"{bal['balance_residual_m3']:.2e}"]]
-    story += [P("Katkaisusuunnitelma ja materiaalitase", S["h2"]),
-              P(f"Aihioita {len(plan['bars'])} kpl (naiivi ratkaisu {plan['baseline_bars']} kpl). "
-                f"Terä {fmt(plan['params']['kerf_mm'], 1)} mm, päätyvara {fmt(plan['params']['end_allowance_mm'], 1)} mm."
-                + (f" Säästö {fmt(plan['savings_eur'])} € ({fmt(plan['savings_pct'], 1)} %) ESIMERKKIHINNOIN."
+    cut = [L("report.cut.head"),
+           [L("report.cut.purchased"), f"{plan['purchased_volume_m3']:.3f}"],
+           [L("report.cut.pieces_raw"), f"{bal['pieces_raw_m3']:.3f}"],
+           [L("report.cut.planing"), f"{bal['planing_loss_m3']:.3f}"],
+           [L("report.cut.kerf"), f"{bal['kerf_and_allowances_m3']:.3f}"],
+           [L("report.cut.reusable"), f"{bal['reusable_offcuts_m3']:.3f}"],
+           [L("report.cut.non_reusable"), f"{bal['non_reusable_offcuts_m3']:.3f}"],
+           [L("report.cut.nominal"), f"{plan['nominal_volume_m3']:.3f}"],
+           [L("report.cut.residual"), f"{bal['balance_residual_m3']:.2e}"]]
+    story += [P(L("report.cut.h"), S["h2"]),
+              P(L("report.cut.text", n=len(plan["bars"]), baseline=plan["baseline_bars"],
+                  kerf=fmt(plan["params"]["kerf_mm"], 1), end=fmt(plan["params"]["end_allowance_mm"], 1))
+                + (L("report.cut.savings", eur=fmt(plan["savings_eur"]), pct=fmt(plan["savings_pct"], 1))
                    if internal and plan.get("savings_eur") is not None else ""), S["body"]),
               _table([[T(c) for c in r] for r in cut], [100 * mm, 30 * mm], font_size=8, align_right_from=1)]
-    bar_rows = [["Nro", "Raaka-aine", "Profiili", "Kpl", "Käytetty mm", "Jäännös mm", "Hyödynnettävä"]]
+    bar_rows = [L("report.bars.head")]
     for bi, b in enumerate(plan["bars"], start=1):
         used = sum(p["length_mm"] for p in b["pieces"])
         bar_rows.append([str(bi), b["raw_material_id"].replace("vaara-raw-", ""),
                          b["profile_id"].replace("vaara-stabil-", ""), str(len(b["pieces"])), fmt(used),
-                         fmt(b["offcut_mm"]), "kyllä" if b["offcut_reusable"] else "ei"])
+                         fmt(b["offcut_mm"]), L("yes") if b["offcut_reusable"] else L("no")])
     story += [Spacer(1, 4), _table(bar_rows, [12 * mm, 30 * mm, 30 * mm, 12 * mm, 28 * mm, 26 * mm, 26 * mm],
                                    font_size=6.5, align_right_from=3)]
 
     # kustannukset
     costs = materials.get("costs")
-    story.append(P("Kustannukset", S["h2"]))
+    story.append(P(L("report.costs.h"), S["h2"]))
     if costs is None:
-        story.append(P(materials.get("cost_error") or "Kustannuksia ei voitu laskea.", S["warn"]))
+        story.append(P(materials.get("cost_error") or L("report.costs.failed"), S["warn"]))
     else:
         if costs["contains_example_prices"]:
-            story.append(P("ESIMERKKIHINNAT – ei Vaaran hinnasto. Rivit, joissa merkintä ESIMERKKIHINTA, eivät ole "
-                           "todellisia hintoja.", S["warn"]))
+            story.append(P(L("report.costs.example_warn"), S["warn"]))
         if internal:
-            rows = [["Luokka", "Kuvaus", "Määrä", "Yks.", "€/yks.", "Yhteensä €", "Huom."]]
+            rows = [L("report.costs.head")]
             for l in costs["internal_lines"]:
                 rows.append([l["category"], l["description"], fmt(l["quantity"], 2), l["unit"],
                              fmt(l["unit_price_eur"], 2), fmt(l["total_eur"], 2),
-                             "ESIMERKKIHINTA" if l["is_example_price"] else ""])
-            rows += [["", "Sisäinen kustannus yhteensä", "", "", "", fmt(costs["internal_total_eur"], 2), ""],
-                     ["", f"Asiakashinta alv 0 % (kate {fmt(costs['margin_pct'], 1)} %)", "", "", "",
+                             L("example_note") if l["is_example_price"] else ""])
+            rows += [["", L("report.costs.internal_total"), "", "", "", fmt(costs["internal_total_eur"], 2), ""],
+                     ["", L("report.costs.customer_excl_margin", margin=fmt(costs["margin_pct"], 1)), "", "", "",
                       fmt(costs["customer_total_excl_vat_eur"], 2), ""],
-                     ["", f"Asiakashinta sis. alv {fmt(costs['vat_pct'], 1)} %", "", "", "",
+                     ["", L("report.costs.customer_incl", vat=fmt(costs["vat_pct"], 1)), "", "", "",
                       fmt(costs["customer_total_incl_vat_eur"], 2), ""]]
         else:      # luottamusraja (D-011): vain asiakashinta
-            rows = [["Luokka", "Kuvaus", "Määrä", "Yks.", "€/yks.", "Yhteensä €", "Huom."],
-                    ["", "Asiakashinta alv 0 %", "", "", "", fmt(costs["customer_total_excl_vat_eur"], 2), ""],
-                    ["", f"Asiakashinta sis. alv {fmt(costs['vat_pct'], 1)} %", "", "", "",
+            rows = [L("report.costs.head"),
+                    ["", L("report.costs.customer_excl"), "", "", "", fmt(costs["customer_total_excl_vat_eur"], 2), ""],
+                    ["", L("report.costs.customer_incl", vat=fmt(costs["vat_pct"], 1)), "", "", "",
                      fmt(costs["customer_total_incl_vat_eur"], 2), ""]]
         story.append(_table([[T(c) for c in r] for r in rows],
                             [22 * mm, 58 * mm, 16 * mm, 10 * mm, 18 * mm, 24 * mm, 32 * mm], font_size=6.8,
                             align_right_from=2))
 
     # huomiot
-    story.append(P(f"Huomiot ({len(model.issues)})", S["h2"]))
+    story.append(P(L("report.issues.h", n=len(model.issues)), S["h2"]))
     order = {"error": 0, "blocks_production": 1, "warning": 2, "info": 3}
-    rows = [[P("Taso", S["small"]), P("Koodi", S["small"]), P("Kuvaus", S["small"])]]
+    rows = [[P(h, S["small"]) for h in L("report.issues.head")]]
     for i in sorted(model.issues, key=lambda i: (order.get(i.severity.value, 9), i.code)):
-        rows.append([P(SEV_FI.get(i.severity.value, i.severity.value), S["small"]), P(i.code, S["small"]),
+        rows.append([P(L("sev." + i.severity.value), S["small"]), P(i.code, S["small"]),
                      P(i.message + (f" [{i.entity_id}]" if i.entity_id else ""), S["small"])])
     story.append(_table(rows, [22 * mm, 52 * mm, 106 * mm], font_size=7))
-    story.append(KeepTogether([Spacer(1, 6), P("Tarkastusstatus: " + STATUS_FI.get(spec.status.value, spec.status.value)
-                                               + ". " + STAMP_DESIGN + ".", S["warn"])]))
+    story.append(KeepTogether([Spacer(1, 6), P(L("report.status_line", status=L("status." + spec.status.value),
+                                                                 stamp=stamp), S["warn"])]))
     doc.build(story, onFirstPage=frame, onLaterPages=frame)
     return buf.getvalue()
 

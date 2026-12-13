@@ -1,5 +1,6 @@
 /** Nurkkatyypit käyttöliittymää varten (docs/LOG_RULES.md "Nurkkatyypit", D-007).
  *  Kuvaukset noudattavat lähteitä; mitat ovat simuloituja eikä Vaara ole vahvistanut yhtäkään tyyppiä. */
+import { t } from "@/i18n";
 import type { CornerType } from "@/types";
 
 export interface CornerOption {
@@ -9,18 +10,13 @@ export interface CornerOption {
   overhang: boolean;
 }
 
-export const CORNER_OPTIONS: CornerOption[] = [
-  { id: "cross", label: "Ristinurkka (pitkänurkka)", overhang: true,
-    description: "Perinteinen: hirsien päät jatkuvat nurkan yli (ulkonema)." },
-  { id: "short", label: "Lyhytnurkka", overhang: false,
-    description: "Päät eivät jatku nurkan yli; voidaan suojata nurkkalaudoin." },
-  { id: "miter", label: "Jiirinurkka", overhang: false,
-    description: "Tasanurkka 45° jiirillä; ulkonurkka usein listoitetaan." },
-  { id: "dovetail", label: "Lohenpyrstönurkka", overhang: false,
-    description: "Tasanurkka lohenpyrstösalvoksella; päätypuu jää näkyviin." },
-  { id: "city", label: "Citynurkka", overhang: false,
-    description: "Moderni tasanurkka, liitos piilossa rakenteen sisällä." },
+const CORNER_DEFS: { id: CornerType; overhang: boolean }[] = [
+  { id: "cross", overhang: true }, { id: "short", overhang: false }, { id: "miter", overhang: false }, { id: "dovetail", overhang: false }, { id: "city", overhang: false },
 ];
+/** Nurkkatyypit; otsikko ja kuvaus luetaan nykyisellä kielellä (corner.<id>.label / .desc). */
+export const CORNER_OPTIONS: CornerOption[] = CORNER_DEFS.map((d) => Object.defineProperties({ id: d.id, overhang: d.overhang } as CornerOption, {
+  label: { enumerable: true, get: () => t(`corner.${d.id}.label`) }, description: { enumerable: true, get: () => t(`corner.${d.id}.desc`) },
+}));
 
 export const cornerLabel = (id: CornerType): string => CORNER_OPTIONS.find((o) => o.id === id)?.label ?? id;
 

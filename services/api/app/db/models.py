@@ -10,7 +10,7 @@ from datetime import date, datetime
 from typing import Any, Optional
 
 from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Identity, Index, Integer,
-                        Numeric, String, Text, UniqueConstraint, func, text)
+                        LargeBinary, Numeric, String, Text, UniqueConstraint, func, text)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -40,7 +40,16 @@ def _user_fk(nullable: bool = True) -> Mapped[Optional[uuid.UUID]]:
 
 class Organization(Base):
     __tablename__ = "organizations"
-    __table_args__ = (CheckConstraint("kind in ('manufacturer','customer','reseller')", name="ck_organizations_kind"),)
+    __table_args__ = (CheckConstraint("kind in ('manufacturer','customer','reseller')", name="ck_organizations_kind"),
+                      CheckConstraint("language in ('fi','sv','en','de')", name="ck_organizations_language"),
+                      CheckConstraint("country ~ '^[A-Z]{2}$'", name="ck_organizations_country"),
+                      CheckConstraint("display_currency is null or display_currency in ('EUR','SEK','NOK')",
+                                      name="ck_organizations_display_currency"),
+                      CheckConstraint("slug is null or slug ~ '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$'",
+                                      name="ck_organizations_slug"),
+                      Index("uq_organizations_slug", "slug", unique=True, postgresql_where=text("slug is not null")),
+                      Index("uq_organizations_custom_domain", "custom_domain", unique=True,
+                            postgresql_where=text("custom_domain is not null")))
     id: Mapped[uuid.UUID] = _pk()
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     # manufacturer = valmistaja/myyjä (sisäinen AI-kanava owner/designer-rooleille), customer = asiakasorganisaatio
@@ -48,11 +57,20 @@ class Organization(Base):
     # vaihe 3: valmistaja ottaa vastaan tarjouspyyntöjä kuluttajilta (reseller-sopimus ohittaa tämän)
     accepts_quote_requests: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
                                                          server_default="false")
+    # vaihe 5: kieli (fi/sv/en/de), sijaintimaa (ISO 3166-1 alpha-2; maaprofiili), näyttövaluutta (null = maan valuutta),
+    # julkinen tunnus (slug) ja oma verkkotunnus (ei DNS-automaatiota; haku verkkotunnuksella vain kun domain_verified)
+    language: Mapped[str] = mapped_column(String(5), nullable=False, default="fi", server_default="fi")
+    country: Mapped[str] = mapped_column(String(2), nullable=False, default="FI", server_default="FI")
+    display_currency: Mapped[Optional[str]] = mapped_column(String(3))
+    slug: Mapped[Optional[str]] = mapped_column(String(63))
+    custom_domain: Mapped[Optional[str]] = mapped_column(String(253))
+    custom_domain_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     created_at: Mapped[datetime] = _created()
 
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (CheckConstraint("language is null or language in ('fi','sv','en','de')", name="ck_users_language"),)
     id: Mapped[uuid.UUID] = _pk()
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -60,6 +78,7 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     # SEC-035: kutsulla luodun tilin sähköpostia ei ole varmennettu (kutsuja valitsee salasanan); muut true
     email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    language: Mapped[Optional[str]] = mapped_column(String(5))      # vaihe 5: null = automaattinen (Accept-Language)
     created_at: Mapped[datetime] = _created()
 
 
@@ -89,6 +108,8 @@ class Customer(Base):
 
 class Project(Base):
     __tablename__ = "projects"
+    __table_args__ = (CheckConstraint("country is null or country ~ '^[A-Z]{2}$'", name="ck_projects_country"),
+                      CheckConstraint("source in ('app','embed')", name="ck_projects_source"))
     id: Mapped[uuid.UUID] = _pk()
     organization_id: Mapped[uuid.UUID] = _org_fk()
     customer_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
@@ -97,6 +118,9 @@ class Project(Base):
     manufacturer: Mapped[str] = mapped_column(String(50), nullable=False, default="vaara", server_default="vaara")
     current_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_by: Mapped[Optional[uuid.UUID]] = _user_fk()
+    # vaihe 5: tontin sijaintimaa (null = organisaation maa) ja alkuperä (app | embed = upotetun suunnittelijan luonnos)
+    country: Mapped[Optional[str]] = mapped_column(String(2))
+    source: Mapped[str] = mapped_column(String(10), nullable=False, default="app", server_default="app")
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
                                                  onupdate=func.now(), nullable=False)
@@ -853,4 +877,115 @@ class ClaimEvent(Base):
     to_status: Mapped[str] = mapped_column(String(20), nullable=False)
     note: Mapped[Optional[str]] = mapped_column(Text)               # näkyy asiakkaalle
     user_id: Mapped[Optional[uuid.UUID]] = _user_fk()
+    created_at: Mapped[datetime] = _created()
+
+
+# ------------------------------------------------------------------ vaihe 5: white label, upotus, markkinapaikka
+
+class OrgBranding(Base):
+    """Organisaation brändäys (white label). Julkinen vain kun `published`; sähköpostiallekirjoitus ei koskaan julkinen."""
+    __tablename__ = "org_branding"
+    organization_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organizations.id",
+                                                       ondelete="CASCADE"), primary_key=True)
+    brand_name: Mapped[Optional[str]] = mapped_column(String(100))
+    logo_url: Mapped[Optional[str]] = mapped_column(String(500))          # https-osoite (ulkoinen); tai ladattu kuva alla
+    logo_data: Mapped[Optional[bytes]] = mapped_column(LargeBinary)       # ladattu kuva (png/jpeg/webp, max 200 kt)
+    logo_content_type: Mapped[Optional[str]] = mapped_column(String(30))
+    logo_sha256: Mapped[Optional[str]] = mapped_column(String(64))
+    primary_color: Mapped[Optional[str]] = mapped_column(String(7))       # #RRGGBB
+    secondary_color: Mapped[Optional[str]] = mapped_column(String(7))
+    accent_color: Mapped[Optional[str]] = mapped_column(String(7))
+    email_signature: Mapped[Optional[str]] = mapped_column(Text)          # vain sisäinen käyttö, ei julkisessa rajapinnassa
+    published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    updated_at: Mapped[datetime] = _created()
+
+
+class OrgEmbedSettings(Base):
+    """Upotettavan suunnittelijan asetukset: sallitut origin-osoitteet (CORS + CSP frame-ancestors)."""
+    __tablename__ = "org_embed_settings"
+    organization_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organizations.id",
+                                                       ondelete="CASCADE"), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    allowed_origins: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    updated_at: Mapped[datetime] = _created()
+
+
+class EmbedSession(Base):
+    """Anonyymi luonnossessio. Token vain SHA-256-tiivisteenä; projekti kuuluu valmistajan organisaatiolle (source=embed)."""
+    __tablename__ = "embed_sessions"
+    __table_args__ = (Index("ix_embed_sessions_org_created", "organization_id", "created_at"),
+                      Index("ix_embed_sessions_expires", "expires_at"),
+                      UniqueConstraint("token_hash"))
+    id: Mapped[uuid.UUID] = _pk()
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"),
+                                                  nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    origin: Mapped[str] = mapped_column(String(300), nullable=False)
+    ip_hash: Mapped[Optional[str]] = mapped_column(String(64))
+    language: Mapped[str] = mapped_column(String(5), nullable=False, default="fi", server_default="fi")
+    tool_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    created_at: Mapped[datetime] = _created()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    locked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))   # lukittu liidin lähetyksen jälkeen
+
+
+class EmbedLead(Base):
+    """Tarjouspyyntö upotetusta suunnittelijasta (liidi valmistajalle). Ei hintoja eikä kustannuksia (D-011)."""
+    __tablename__ = "embed_leads"
+    __table_args__ = (Index("ix_embed_leads_queue", "organization_id", "status", "created_at"),
+                      UniqueConstraint("session_id"),
+                      CheckConstraint("status in ('new','in_progress','closed')", name="ck_embed_leads_status"))
+    id: Mapped[uuid.UUID] = _pk()
+    organization_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                            ForeignKey("embed_sessions.id", ondelete="SET NULL"))
+    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                            ForeignKey("projects.id", ondelete="SET NULL"))
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    spec_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    contact_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    contact_email: Mapped[str] = mapped_column(String(320), nullable=False)
+    contact_phone: Mapped[Optional[str]] = mapped_column(String(50))
+    message: Mapped[Optional[str]] = mapped_column(Text)
+    country: Mapped[Optional[str]] = mapped_column(String(2))
+    language: Mapped[str] = mapped_column(String(5), nullable=False, default="fi", server_default="fi")
+    consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="new", server_default="new")
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class ManufacturerProfile(Base):
+    """Julkinen valmistajaprofiili (markkinapaikan hakemisto). Näkyy vain kun listed = true (opt-in)."""
+    __tablename__ = "manufacturer_profiles"
+    __table_args__ = (Index("ix_manufacturer_profiles_listed", "listed", postgresql_where=text("listed")),)
+    organization_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organizations.id",
+                                                       ondelete="CASCADE"), primary_key=True)
+    listed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    website: Mapped[Optional[str]] = mapped_column(String(300))
+    ships_to_countries: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    languages: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    updated_at: Mapped[datetime] = _created()
+
+
+class MarketplaceReferral(Base):
+    """Markkinapaikka-/upotusvälitysten kirjaus. EI maksuja eikä provisioveloitusta: commission_pct on aina null,
+    kunnes omistaja päättää hinnoittelusta (OPEN_QUESTIONS.md)."""
+    __tablename__ = "marketplace_referrals"
+    __table_args__ = (Index("ix_marketplace_referrals_mfr", "manufacturer_org_id", "created_at"),
+                      CheckConstraint("source in ('marketplace','embed')", name="ck_marketplace_referrals_source"))
+    id: Mapped[uuid.UUID] = _pk()
+    manufacturer_org_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organizations.id",
+                                                           ondelete="CASCADE"), nullable=False)
+    requester_org_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                                  ForeignKey("organizations.id", ondelete="SET NULL"))
+    quote_request_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                                  ForeignKey("quote_requests.id", ondelete="SET NULL"))
+    lead_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                         ForeignKey("embed_leads.id", ondelete="SET NULL"))
+    source: Mapped[str] = mapped_column(String(20), nullable=False)
+    country: Mapped[Optional[str]] = mapped_column(String(2))
+    commission_pct: Mapped[Optional[float]] = mapped_column(Numeric(5, 2))     # aina null (ei veloitusta)
     created_at: Mapped[datetime] = _created()

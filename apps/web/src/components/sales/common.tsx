@@ -1,10 +1,11 @@
 "use client";
+import { t } from "@/i18n";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "@/lib/api";
 import { PAGE, type Paged } from "@/lib/sales";
 import { hasMore } from "@/lib/salesLogic";
 
-export const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : e instanceof Error ? e.message : "Tuntematon virhe");
+export const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : e instanceof Error ? e.message : t("err.unknown"));
 
 /** Sivutettu lista X-Total-Count-otsikolla: ensimmäinen sivu + "Lataa lisää". */
 export function usePaged<T>(fetcher: (offset: number) => Promise<Paged<T>>, deps: unknown[]) {
@@ -31,8 +32,8 @@ export function usePaged<T>(fetcher: (offset: number) => Promise<Paged<T>>, deps
 export function Pager({ p }: { p: { items: unknown[]; total: number | null; hasMore: boolean; loading: boolean; more: () => void } }) {
   return (
     <div className="flex items-center gap-2 text-xs text-slate-600 py-1" data-testid="pager">
-      <span data-testid="pager-count">{p.items.length}{p.total != null ? ` / ${p.total}` : ""} kpl</span>
-      {p.hasMore && <button className="underline" disabled={p.loading} onClick={p.more} data-testid="load-more">Lataa lisää</button>}
+      <span data-testid="pager-count">{p.items.length}{p.total != null ? ` / ${p.total}` : ""} {t("common.pcs")}</span>
+      {p.hasMore && <button className="underline" disabled={p.loading} onClick={p.more} data-testid="load-more">{t("common.load_more")}</button>}
     </div>
   );
 }
@@ -50,7 +51,7 @@ export function Modal({ title, children, onClose, testId }: { title: string; chi
       <div className="bg-white rounded p-4 w-full max-w-md space-y-3 max-h-[90vh] overflow-auto">
         <h2 className="font-semibold">{title}</h2>
         {children}
-        <div className="flex justify-end"><button className="text-xs underline" onClick={onClose}>Sulje</button></div>
+        <div className="flex justify-end"><button className="text-xs underline" onClick={onClose}>{t("common.close")}</button></div>
       </div>
     </div>
   );
@@ -67,7 +68,7 @@ export const Badge = ({ status, label, testId }: { status: string; label: string
   <span data-testid={testId} data-status={status} className={`text-xs rounded px-1.5 py-0.5 ${TONES[status] ?? "bg-slate-200"}`}>{label}</span>;
 
 /** SEC-035: kutsulla luodun tilin sähköpostia ei ole varmennettu. */
-export const UnverifiedMark = ({ text = "Sähköpostia ei vahvistettu" }: { text?: string }) =>
+export const UnverifiedMark = ({ text = t("invite.unverified") }: { text?: string }) =>
   <span data-testid="email-unverified" className="ml-1 text-[10px] rounded px-1 py-px bg-orange-100 text-orange-900 border border-orange-300 whitespace-nowrap">{text}</span>;
 
 export const inp = "border rounded px-1.5 py-0.5 text-sm w-full";

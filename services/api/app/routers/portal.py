@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from fastapi.responses import Response as RawResponse
@@ -156,8 +156,9 @@ def portal_quotation(project_id: str, quotation_id: str, ctx: Ctx = Depends(get_
 
 
 @router.get("/api/portal/projects/{project_id}/quotations/{quotation_id}/pdf")
-def portal_quotation_pdf(project_id: str, quotation_id: str, ctx: Ctx = Depends(get_ctx),
-                         db: Session = Depends(get_db)):
+def portal_quotation_pdf(project_id: str, quotation_id: str,
+                         lang: Optional[Literal["fi", "sv", "en", "de"]] = Query(None, description="Dokumentin kieli (oletus: käyttäjän kieli, vaihe 5)"),
+                         ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
     a = ps.portal_access(db, ctx, project_id)
     q = _load_visible(db, a, quotation_id)
     customer = db.scalar(select(Customer.name).where(Customer.id == a.project.customer_id,
@@ -165,7 +166,7 @@ def portal_quotation_pdf(project_id: str, quotation_id: str, ctx: Ctx = Depends(
         if a.project.customer_id else None
     with heavy_compute():
         body = quotation_pdf(view=qs.view_json(q, "customer", qs.current_hash(db, a.project)),
-                             project_name=a.project.name, customer_label=customer)
+                             project_name=a.project.name, customer_label=customer, lang=ctx.lang)
     audit(db, a.owner_ctx, "quotation.pdf", "quotation", str(q.id),
           {"variant": "customer", "number": q.number, "bytes": len(body), "actor_org_id": str(ctx.org_id)})
     db.commit()

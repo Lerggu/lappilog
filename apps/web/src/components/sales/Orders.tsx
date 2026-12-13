@@ -99,7 +99,7 @@ function PurchasePanel({ order, owner, designer, reload }: { order: Order; owner
   return (
     <section className="space-y-1 border rounded p-2 bg-slate-50" data-testid="purchase-panel">
       <h4 className="font-medium text-sm">Hankintaluonnos (Vaara)</h4>
-      <p className="text-xs text-slate-600">{SENT_MARK_NOTICE}</p>
+      <p className="text-xs text-slate-600">{SENT_MARK_NOTICE()}</p>
       <ErrorLine msg={err} />{info && <Notice testId="po-info">{info}</Notice>}
       {!poId && designer && (
         <div className="flex gap-2 items-end"><Field label="Toimitusosoite (valinnainen)"><input aria-label="Hankinnan toimitusosoite" className={inp} value={addr} onChange={(e) => setAddr(e.target.value)} /></Field>

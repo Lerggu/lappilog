@@ -24,3 +24,14 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* White label: brändin pääväri korvaa oletuksena käytetyn emerald-700:n; päävalikko käyttää toissijaista väriä.
+   Arvot tulevat vain validoiduista hex-väreistä (lib/brand.ts → components/Brand.tsx). */
+html[data-brand] {
+  --color-emerald-700: var(--brand-primary);
+  --color-emerald-800: color-mix(in srgb, var(--brand-primary) 82%, black);
+  --color-emerald-600: color-mix(in srgb, var(--brand-primary) 88%, white);
+}
+.brand-nav { background-color: var(--brand-secondary, #1e293b); color: var(--brand-on-secondary, #ffffff); }
+.brand-btn { background-color: var(--brand-primary, #047857); color: var(--brand-on-primary, #ffffff); }
+html[data-brand] .bg-emerald-700, html[data-brand] .bg-emerald-600 { color: var(--brand-on-primary); }

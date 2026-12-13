@@ -114,3 +114,11 @@ Auditointi (`audit_logs`): `production_job.{create,release,release.refused,hold,
 `production.{scan,labels_pdf,export,packing_plan,load_plan,link_shipments}`, `manufacturing_files.refused`, `machine.{create,update}`,
 `approval.{structural,manufacturing,revoke}`, `validation.{run,approve}`, `inventory.{receive,scrap,reserve,release_reservation,issue,return_offcuts}`,
 `quality.{inspection,deviation,deviation.*}`, `claim.{create,start,resolve,reject}`.
+
+## Vaihe 5 – migraatio 0008 (kielet, maat, white label, markkinapaikka)
+Sarakkeet: `users.language` (fi|sv|en|de, oletus fi); `organizations.{language,country,display_currency,slug,custom_domain,custom_domain_verified}`
+(osittaiset uniikki-indeksit slug/custom_domain, check-rajoitteet); `projects.{country,source}` (`source` app|embed).
+Uudet taulut: `org_branding` (nimi, logo bytea + tyyppi, värit, allekirjoitus, published), `org_embed_settings` (enabled, allowed_origins),
+`embed_sessions` (token_hash SHA-256, origin, ip, project_id, lukitus, vanhenee), `embed_leads` (PII: nimi, sähköposti, puhelin, viesti, suostumus),
+`manufacturer_profiles` (listed, kuvaus, verkkosivu, ships_to_countries, languages), `marketplace_referrals` (commission_pct aina null).
+Downgrade poistaa taulut ja `projects`-rivit, joiden `source='embed'`. Testit: `tests/test_phase5.py` (migraatio ylös/alas) ja `test_models_match_migrations`.

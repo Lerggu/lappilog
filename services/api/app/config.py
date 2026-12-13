@@ -62,6 +62,18 @@ class Settings(BaseSettings):
     MAX_INSPECTIONS_PER_JOB: int = 5_000             # tarkastusrivit / työ
     MAX_DEVIATIONS_PER_JOB: int = 500                # poikkeamarivit / työ
 
+    # Vaihe 5 (julkiset rajapinnat, upotettu suunnittelija). Rajoittimet ovat prosessikohtaisia (muistissa), kiintiöt kannasta.
+    PUBLIC_REQUESTS_PER_MINUTE_PER_IP: int = 120      # julkiset GET-reitit (brändäys, hakemisto) per IP, 0 = ei rajaa
+    EMBED_SESSION_TTL_MINUTES: int = 240              # anonyymin luonnossession voimassaolo
+    EMBED_SESSIONS_PER_HOUR_PER_IP: int = 10          # uudet sessiot per IP per tunti, 0 = ei rajaa
+    EMBED_SESSIONS_PER_DAY_PER_ORG: int = 500         # uudet sessiot per organisaatio / UTC-vuorokausi (kannasta), 0 = ei rajaa
+    EMBED_TOOL_CALLS_PER_SESSION: int = 300           # työkalukutsut / sessio, 0 = ei rajaa
+    EMBED_TOOL_CALLS_PER_MINUTE_PER_SESSION: int = 60
+    EMBED_LEADS_PER_HOUR_PER_IP: int = 5              # liidit (tarjouspyynnöt) per IP per tunti
+    EMBED_MAX_LEADS_PER_DAY_PER_ORG: int = 200        # liidit per organisaatio / vuorokausi, 0 = ei rajaa
+    LOGO_MAX_BYTES: int = 200_000                     # ladatun logon enimmäiskoko (purettuna)
+    PUBLIC_LIST_MAX_LIMIT: int = 100                  # valmistajahakemiston sivukoko enintään
+
     @model_validator(mode="after")
     def _defaults(self):
         dev = self.APP_ENV in ("dev", "test")

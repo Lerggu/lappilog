@@ -207,6 +207,41 @@ def check_comment_rate(user_id: str, thread_key: str) -> None:
             comment_window.hit(key, 60)
 
 
+public_window = SlidingWindow()
+embed_session_window = SlidingWindow()
+embed_tool_window = SlidingWindow()
+embed_lead_window = SlidingWindow()
+
+
+def _check(window: SlidingWindow, key: str, lim: int, secs: int, message: str, code: str = "RATE_LIMITED") -> None:
+    if lim <= 0:
+        return
+    if window.count(key, secs) >= lim:
+        raise too_many(message, window.retry_after(key, secs), code=code)
+    window.hit(key, secs)
+
+
+def check_public_rate(ip: str) -> None:
+    """Julkiset (kirjautumattomat) GET-reitit per IP (vaihe 5)."""
+    _check(public_window, "pub:" + ip, get_settings().PUBLIC_REQUESTS_PER_MINUTE_PER_IP, 60,
+           "Liian monta pyyntöä. Yritä hetken kuluttua uudelleen.")
+
+
+def check_embed_session_rate(ip: str) -> None:
+    lim = get_settings().EMBED_SESSIONS_PER_HOUR_PER_IP
+    _check(embed_session_window, "es:" + ip, lim, 3600, f"Sessioita voi luoda enintään {lim} tunnissa.")
+
+
+def check_embed_tool_rate(session_id: str) -> None:
+    lim = get_settings().EMBED_TOOL_CALLS_PER_MINUTE_PER_SESSION
+    _check(embed_tool_window, "et:" + session_id, lim, 60, f"Enintään {lim} muutosta minuutissa.")
+
+
+def check_embed_lead_rate(ip: str) -> None:
+    lim = get_settings().EMBED_LEADS_PER_HOUR_PER_IP
+    _check(embed_lead_window, "el:" + ip, lim, 3600, f"Tarjouspyyntöjä voi lähettää enintään {lim} tunnissa.")
+
+
 def reset_all() -> None:
     """Testeille: tyhjentää rajoittimien tilan."""
     login_limiter.reset()
@@ -215,3 +250,7 @@ def reset_all() -> None:
     quote_request_window.clear()
     invite_accept_failures.clear()
     comment_window.clear()
+    public_window.clear()
+    embed_session_window.clear()
+    embed_tool_window.clear()
+    embed_lead_window.clear()

@@ -39,7 +39,7 @@ function InviteForm({ org, surface, onCreated }: { org: OrgInfo; surface: Surfac
   return (
     <div className="border rounded p-3 space-y-2 bg-slate-50" data-testid="invite-form">
       <h3 className="font-medium text-sm">Kutsu {purpose === "reseller" ? "jälleenmyyjä" : purpose === "production" ? "tuotantokäyttäjä" : "asiakas"}</h3>
-      <p className="text-xs text-slate-600">{NO_EMAIL_NOTICE}</p>
+      <p className="text-xs text-slate-600">{NO_EMAIL_NOTICE()}</p>
       <div className="grid grid-cols-2 gap-2">
         {canReseller && surface === "staff" && <Field label="Kutsun tarkoitus"><select aria-label="Kutsun tarkoitus" className={inp} value={purpose} onChange={(e) => setPurpose(e.target.value as "customer" | "reseller" | "production")}>
           <option value="customer">Asiakas</option><option value="reseller">Jälleenmyyjä</option><option value="production">Tuotantokäyttäjä (skannaus, tarkastus, vastaanotto)</option></select></Field>}

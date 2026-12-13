@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/i18n";
 import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import {
@@ -43,8 +44,8 @@ export default function Section() {
           <>
             <label>Suunta{" "}
               <select aria-label="Leikkaussuunta" value={axis} onChange={(e) => { setAxis(e.target.value as Axis); setPosX(null); }} className="border rounded px-1">
-                <option value="x">Pohjois–etelä-suuntaan katsoen (leikkaus y-asemassa, vaaka x)</option>
-                <option value="y">Itä–länsi-suuntaan katsoen (leikkaus x-asemassa, vaaka y)</option>
+                <option value="x">{t("sec.ns")}</option>
+                <option value="y">{t("sec.ew")}</option>
               </select>
             </label>
             <label className="flex items-center gap-1">Asema
@@ -140,7 +141,7 @@ function VerticalSection({ spec, model, axis, c, walls, openings, byWall, width 
           <line key={`r${i}`} x1={s[0][0]} y1={ty(s[0][1])} x2={s[1][0]} y2={ty(s[1][1])} stroke="#7f1d1d" strokeWidth={font * 0.35} strokeLinecap="round" data-roof-cut="1" />
         ))}
         <DimH x1={h0} x2={h1} y={dimY} font={font} label={`Rakennus ${fmtMm(h1 - h0)}`} testId="section-width" />
-        <DimV x={roofMaxH + font * 2} y1={ty(0)} y2={ty(wallTop)} font={font} label={`Seinä ${fmtMm(wallTop)}`} testId="section-wall-height" />
+        <DimV x={roofMaxH + font * 2} y1={ty(0)} y2={ty(wallTop)} font={font} label={`${t("right.wall")} ${fmtMm(wallTop)}`} testId="section-wall-height" />
         {ridgeAtCut > wallTop + 1 && <DimV x={roofMaxH + font * 4.5} y1={ty(0)} y2={ty(ridgeAtCut)} font={font} label={`Katto ${fmtMm(ridgeAtCut)}`} testId="section-roof-height" />}
       </svg>
       <MiniPlan spec={spec} walls={walls} line={axis === "x" ? { x1: bb.minX - 600, y1: c, x2: bb.maxX + 600, y2: c } : { x1: c, y1: bb.minY - 600, x2: c, y2: bb.maxY + 600 }} width={width} />
@@ -181,7 +182,7 @@ function HorizontalSection({ spec, model, z, walls, openings, width }: SectionPr
       })}
       {lines.map((l) => <line key={l.id} x1={l.start.x} y1={-l.start.y} x2={l.end.x} y2={-l.end.y} stroke="#78350f" strokeWidth={font * 0.1} strokeDasharray={`${font} ${font * 0.5}`} />)}
       <DimH x1={bb.minX} x2={bb.maxX} y={-bb.minY + font * 4} font={font} label={`Leveys ${fmtMm(bb.maxX - bb.minX)} (keskilinjat)`} testId="hsection-width" />
-      <text x={vx + font} y={vy + font * 2} fontSize={font * 1.2} fill="#334155">Taso z = {Math.round(z)} mm – {cutWalls.length} seinää leikkautuu</text>
+      <text x={vx + font} y={vy + font * 2} fontSize={font * 1.2} fill="#334155">{t("sec.plane", { z: Math.round(z), n: cutWalls.length })}</text>
     </svg>
   );
 }

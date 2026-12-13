@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..auth import Ctx
-from ..db.models import (Customer, Order, OrderEvent, Organization, Project, ProjectShare, ProjectVersion,
+from ..db.models import (Customer, ManufacturerProfile, MarketplaceReferral, Order, OrderEvent, Organization, Project, ProjectShare, ProjectVersion,
                          PurchaseOrder, Quotation, QuoteRequest, ResellerAgreement, Shipment, ToolEvent)
 from ..errors import ApiError, forbidden, not_found
 from . import engine as eng
@@ -50,7 +50,7 @@ def commission_cents(net_cents: int, pct: Decimal) -> int:
 def manager_ctx(user_ctx: Ctx, org: Organization) -> Ctx:
     """Toimija (esim. asiakas) toisen organisaation resurssin kontekstissa: audit ja numerointi kirjautuvat omistajalle,
     mutta rooli on `customer` (ei muokkaus- eikä sisäisiä oikeuksia)."""
-    return Ctx(user=user_ctx.user, org=org, role="customer")
+    return Ctx(user=user_ctx.user, org=org, role="customer", lang=user_ctx.lang)
 
 
 # ------------------------------------------------------------------ tarjouspyynnöt
@@ -59,10 +59,12 @@ QR_STATUS_FI = {"new": "uusi", "in_progress": "käsittelyssä", "quoted": "tarjo
 QR_CLOSE_REASONS = ("accepted", "rejected", "declined", "withdrawn", "other")
 
 
-def copy_project_snapshot(db: Session, mctx: Ctx, src: Project, src_pv: ProjectVersion) -> tuple[Project, ProjectVersion]:
-    """Kopio lähdeprojektin nykyversiosta valmistajan organisaatioon (tilannevedos, versio 1). Alkuperäinen ei avaudu."""
+def copy_project_snapshot(db: Session, mctx: Ctx, src: Project, src_pv: ProjectVersion,
+                          country: Optional[str] = None) -> tuple[Project, ProjectVersion]:
+    """Kopio lähdeprojektin nykyversiosta valmistajan organisaatioon (tilannevedos, versio 1). Alkuperäinen ei avaudu.
+    `country` = tontin sijaintimaa (vaihe 5): kopio perii sen, jotta tarjouksen ALV ja valuutta tulevat oikeasta maasta."""
     p = Project(id=uuid.uuid4(), organization_id=mctx.org_id, name=src.name, manufacturer=src.manufacturer,
-                created_by=None, current_version=1)
+                created_by=None, current_version=1, country=country or src.country)
     spec = BuildingSpec.model_validate(src_pv.spec).model_copy(update={"id": str(p.id)})
     db.add(p)
     db.flush()
@@ -118,6 +120,8 @@ def create_quote_request(db: Session, ctx: Ctx, project_id: uuid.UUID, manufactu
                 raise not_found("Valmistajaa")          # ei paljasteta, ettei valmistaja ota vastaan pyyntöjä
             customer_id = None
         src = own
+        site_country = src.country or ctx.org.country
+        _check_country_served(db, m_org, site_country)
         pv0 = psvc.version_row(db, src)
         dup = _open_duplicate(db, ctx.org_id, m_org.id, src.id)
         if dup is not None:
@@ -125,7 +129,7 @@ def create_quote_request(db: Session, ctx: Ctx, project_id: uuid.UUID, manufactu
                            details={"quote_request_id": str(dup)})
         check_quote_request_rate(str(ctx.user_id))
         mctx = manager_ctx(ctx, m_org)
-        copy, cpv = copy_project_snapshot(db, mctx, src, pv0)
+        copy, cpv = copy_project_snapshot(db, mctx, src, pv0, site_country)
         _upsert_share(db, copy, ctx.org_id, ctx.user_id)
         target, version, spec_hash = copy, 1, cpv.spec_hash
     else:
@@ -160,7 +164,29 @@ def create_quote_request(db: Session, ctx: Ctx, project_id: uuid.UUID, manufactu
     audit(db, mctx, "quote_request.create", "quote_request", str(qr.id),
           {"number": qr.number, "project_id": str(target.id), "actor_org_id": str(ctx.org_id),
            "reseller": reseller_org_id is not None, "version": version})
+    _record_marketplace_referral(db, m_org, ctx, qr, target.country)
     return qr
+
+
+def _check_country_served(db: Session, m_org: Organization, country: Optional[str]) -> None:
+    """Vaihe 5: jos valmistaja on ilmoittanut toimitusmaansa, tontin maan on oltava listalla (422 COUNTRY_NOT_SERVED).
+    Tyhjä lista = ei ilmoitettu → ei rajausta (taaksepäin yhteensopiva)."""
+    mp = db.get(ManufacturerProfile, m_org.id)
+    ships = list(mp.ships_to_countries) if mp else []
+    if country and ships and country not in ships:
+        raise ApiError(422, "COUNTRY_NOT_SERVED", f"Valmistaja ei ilmoita toimittavansa maahan {country}.",
+                       details={"country": country, "ships_to_countries": ships})
+
+
+def _record_marketplace_referral(db: Session, m_org: Organization, ctx: Ctx, qr: QuoteRequest,
+                                 country: Optional[str]) -> None:
+    """Markkinapaikkakirjaus (vain kirjaus, EI maksua eikä provisiota): kun pyyntö kohdistuu hakemistoon listattuun
+    valmistajaan. commission_pct jää null."""
+    mp = db.get(ManufacturerProfile, m_org.id)
+    if mp is None or not mp.listed:
+        return
+    db.add(MarketplaceReferral(manufacturer_org_id=m_org.id, requester_org_id=ctx.org_id, quote_request_id=qr.id,
+                               source="marketplace", country=country or ctx.org.country))
 
 
 def _open_duplicate(db: Session, requester_org: uuid.UUID, manufacturer_org: uuid.UUID,
@@ -287,18 +313,25 @@ def quote_request_detail(db: Session, ctx: Ctx, qr: QuoteRequest) -> dict[str, A
     return quote_request_json(qr, "requester", names, pname, quotes.get(qr.quotation_id))
 
 
-def list_manufacturers(db: Session, ctx: Ctx, limit: int, offset: int):
-    """Valmistajat, joille kutsuja voi lähettää tarjouspyynnön: avoimesti vastaanottavat + jälleenmyyjän sopimukset."""
+def list_manufacturers(db: Session, ctx: Ctx, limit: int, offset: int, country: Optional[str] = None):
+    """Valmistajat, joille kutsuja voi lähettää tarjouspyynnön: avoimesti vastaanottavat + jälleenmyyjän sopimukset.
+    Vaihe 5: `country` suodattaa valmistajat, jotka ilmoittavat toimittavansa kyseiseen maahan (ships_to_countries)."""
     ok = Organization.accepts_quote_requests.is_(True)
     if ctx.is_reseller:
         ag = select(ResellerAgreement.manufacturer_org_id).where(ResellerAgreement.reseller_org_id == ctx.org_id,
                                                                ResellerAgreement.active.is_(True))
         ok = ok | Organization.id.in_(ag)
-    cond = (Organization.kind == "manufacturer", ok)
+    cond = [Organization.kind == "manufacturer", ok]
+    if country:
+        cond.append(Organization.id.in_(select(ManufacturerProfile.organization_id).where(
+            ManufacturerProfile.ships_to_countries.contains([country.upper()]))))
     total = db.scalar(select(func.count()).select_from(Organization).where(*cond)) or 0
-    rows = db.execute(select(Organization.id, Organization.name).where(*cond).order_by(Organization.name, Organization.id)
-                      .limit(limit).offset(offset)).all()
-    return [{"id": str(i), "name": n} for i, n in rows], total
+    rows = db.execute(select(Organization.id, Organization.name, Organization.country, Organization.slug,
+                             ManufacturerProfile.ships_to_countries, ManufacturerProfile.languages)
+                      .outerjoin(ManufacturerProfile, ManufacturerProfile.organization_id == Organization.id)
+                      .where(*cond).order_by(Organization.name, Organization.id).limit(limit).offset(offset)).all()
+    return [{"id": str(i), "name": n, "country": c, "slug": sl, "ships_to_countries": list(st or []),
+             "languages": list(lg or [])} for i, n, c, sl, st, lg in rows], total
 
 
 # ------------------------------------------------------------------ tilaukset

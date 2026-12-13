@@ -1,4 +1,5 @@
 import { formatApiError } from "./errors";
+import { getLocale, t } from "@/i18n";
 import type {
   Page, Quotation, QuotationAction, QuotationCreateBody, QuotationPatchBody, QuotationVariant,
   ChatResponse, Library, Materials, Project, ProjectDetail, ToolName, ToolResult, VersionEntry,
@@ -21,6 +22,12 @@ export class ApiError extends Error {
   get isStale() { return this.code === "STALE"; }
 }
 
+/** Accept-Language: valittu kieli ensin, sitten en ja fi varalle (palvelin voi lokalisoida viestit ja PDF:t). */
+export function acceptLanguage(): string {
+  const l = getLocale();
+  return [l, "en;q=0.5", "fi;q=0.3"].filter((v, i, a) => a.findIndex((x) => x.split(";")[0] === v.split(";")[0]) === i).join(", ");
+}
+
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
   return window.localStorage.getItem(TOKEN_KEY);
@@ -32,7 +39,7 @@ export function setToken(t: string | null) {
 
 async function parseError(res: Response): Promise<ApiError> {
   let code = `HTTP_${res.status}`;
-  let message = `Palvelinvirhe (${res.status})`;
+  let message = `${t("err.server_prefix")} (${res.status})`;
   let detail: unknown;
   try {
     const body = await res.json();
@@ -47,16 +54,19 @@ async function parseError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, code, formatApiError(res.status, code, message, detail), detail);
 }
 
-export async function requestFull<T>(method: string, path: string, body?: unknown): Promise<{ data: T; total: number | null }> {
-  const headers: Record<string, string> = {};
+/** anonymous: ei Bearer-tunnusta (julkiset reitit); headers: lisäotsakkeet (esim. X-Embed-Session). */
+export interface RequestOpts { anonymous?: boolean; headers?: Record<string, string> }
+
+export async function requestFull<T>(method: string, path: string, body?: unknown, opts?: RequestOpts): Promise<{ data: T; total: number | null }> {
+  const headers: Record<string, string> = { "Accept-Language": acceptLanguage(), ...(opts?.headers ?? {}) };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const tok = getToken();
+  const tok = opts?.anonymous ? null : getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
-    throw new ApiError(0, "NETWORK", "Palvelimeen ei saatu yhteyttä");
+    throw new ApiError(0, "NETWORK", t("err.network"));
   }
   if (!res.ok) throw await parseError(res);
   const th = res.headers.get("X-Total-Count");
@@ -65,8 +75,8 @@ export async function requestFull<T>(method: string, path: string, body?: unknow
   return { data: (await res.json()) as T, total };
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  return (await requestFull<T>(method, path, body)).data;
+export async function request<T>(method: string, path: string, body?: unknown, opts?: RequestOpts): Promise<T> {
+  return (await requestFull<T>(method, path, body, opts)).data;
 }
 
 export type ExportKind = "logs.csv" | "cutting.csv" | "report.pdf" | "model.json" | "purchase-order-draft.pdf";
@@ -156,9 +166,9 @@ export async function downloadExport(url: string, filename: string): Promise<voi
   const tok = getToken();
   let res: Response;
   try {
-    res = await fetch(url, { headers: tok ? { Authorization: `Bearer ${tok}` } : {} });
+    res = await fetch(url, { headers: { "Accept-Language": acceptLanguage(), ...(tok ? { Authorization: `Bearer ${tok}` } : {}) } });
   } catch {
-    throw new ApiError(0, "NETWORK", "Palvelimeen ei saatu yhteyttä");
+    throw new ApiError(0, "NETWORK", t("err.network"));
   }
   if (!res.ok) throw await parseError(res);
   const blob = await res.blob();

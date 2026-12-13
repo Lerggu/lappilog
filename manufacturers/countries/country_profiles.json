@@ -1,0 +1,342 @@
+{
+  "_meta": {
+    "schema_version": 1,
+    "description": "Maaprofiilit (vaihe 5, docs/PHASE5.md). Konfiguroitavia oletuksia, EI määräystenmukaisuusväitteitä (CLAUDE.md §8, §14). Puuttuva arvo = null + status 'missing'.",
+    "status_values": {
+      "verified": "arvo tarkistettu lähteestä (checked_on asetettu)",
+      "provisional": "arvo tunnettu yleistietona mutta EI tarkistettu lähteestä; omistajan/kirjanpitäjän vahvistettava",
+      "missing": "arvo puuttuu (null)"
+    },
+    "checked_on": null,
+    "check_note": "VAT-kantoja ei voitu tarkistaa lähteistä 2026-12-13: kehitysympäristön verkkoyhteys esti viranomaissivustot eikä hakutyökalua ollut käytettävissä. Siksi status 'provisional' ja checked_on null. Tarkista lähteistä ennen tuotantokäyttöä.",
+    "formats_note": "Luku- ja päivämäärämuodot ovat yleisiä alueellisia käytäntöjä (CLDR-tyyppiset), status 'provisional'."
+  },
+  "countries": {
+    "FI": {
+      "code": "FI",
+      "name": {
+        "fi": "Suomi",
+        "sv": "Finland",
+        "en": "Finland",
+        "de": "Finnland"
+      },
+      "currency": "EUR",
+      "default_language": "fi",
+      "ui_languages_available": [
+        "fi",
+        "sv"
+      ],
+      "vat": {
+        "standard_pct": "25.5",
+        "status": "verified",
+        "reduced_rates": null,
+        "reduced_rates_status": "missing",
+        "source": {
+          "publisher": "Verohallinto",
+          "url": "https://vero.fi/en/businesses-and-corporations/taxes-and-charges/vat/rates-of-vat/",
+          "eu_overview": "https://taxation-customs.ec.europa.eu/taxation/vat/vat-rates_en",
+          "checked_on": "2026-12-13",
+          "verified_note": "Verohallinto: yleinen verokanta 25,5 % 1.9.2024 alkaen."
+        },
+        "note": "Vakiokanta. Rakennus-, rajat ylittävän myynnin ja käännetyn verovelvollisuuden erityissäännöt eivät ole mukana: tarkista kirjanpitäjältä."
+      },
+      "formats": {
+        "decimal_separator": ",",
+        "thousands_separator": "nbsp",
+        "date_format": "d.M.yyyy",
+        "status": "provisional"
+      },
+      "units": {
+        "internal": "mm",
+        "display_length": "mm",
+        "display_area": "m2",
+        "display_volume": "m3"
+      },
+      "snow_load": {
+        "value": null,
+        "status": "missing",
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+      },
+      "wind_load": {
+        "value": null,
+        "status": "missing",
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-4 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+      },
+      "building_regulations": {
+        "status": "missing",
+        "note": "Maakohtaisia rakennusmääräyksiä ei ole mallinnettu. Ohjelma ei väitä määräystenmukaisuutta; paikallinen pätevä suunnittelija ja viranomainen vastaavat (CLAUDE.md §14)."
+      }
+    },
+    "SE": {
+      "code": "SE",
+      "name": {
+        "fi": "Ruotsi",
+        "sv": "Sverige",
+        "en": "Sweden",
+        "de": "Schweden"
+      },
+      "currency": "SEK",
+      "default_language": "sv",
+      "ui_languages_available": [
+        "sv"
+      ],
+      "vat": {
+        "standard_pct": "25",
+        "status": "provisional",
+        "reduced_rates": null,
+        "reduced_rates_status": "missing",
+        "source": {
+          "publisher": "Skatteverket",
+          "url": "https://www.skatteverket.se",
+          "eu_overview": "https://taxation-customs.ec.europa.eu/taxation/vat/vat-rates_en",
+          "checked_on": "2026-12-13",
+          "secondary_url": "https://taxfoundation.org/data/all/eu/value-added-tax-vat-rates-europe/",
+          "verified_note": "Vahvistettu toissijaisesta lähteestä (Tax Foundation, tilanne 1/2026); viranomaislähde tarkistettava ennen laskutusta."
+        },
+        "note": "Vakiokanta. Rakennus-, rajat ylittävän myynnin ja käännetyn verovelvollisuuden erityissäännöt eivät ole mukana: tarkista kirjanpitäjältä."
+      },
+      "formats": {
+        "decimal_separator": ",",
+        "thousands_separator": "nbsp",
+        "date_format": "yyyy-MM-dd",
+        "status": "provisional"
+      },
+      "units": {
+        "internal": "mm",
+        "display_length": "mm",
+        "display_area": "m2",
+        "display_volume": "m3"
+      },
+      "snow_load": {
+        "value": null,
+        "status": "missing",
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+      },
+      "wind_load": {
+        "value": null,
+        "status": "missing",
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-4 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+      },
+      "building_regulations": {
+        "status": "missing",
+        "note": "Maakohtaisia rakennusmääräyksiä ei ole mallinnettu. Ohjelma ei väitä määräystenmukaisuutta; paikallinen pätevä suunnittelija ja viranomainen vastaavat (CLAUDE.md §14)."
+      }
+    },
+    "NO": {
+      "code": "NO",
+      "name": {
+        "fi": "Norja",
+        "sv": "Norge",
+        "en": "Norway",
+        "de": "Norwegen"
+      },
+      "currency": "NOK",
+      "default_language": "en",
+      "ui_languages_available": [],
+      "vat": {
+        "standard_pct": "25",
+        "status": "provisional",
+        "reduced_rates": null,
+        "reduced_rates_status": "missing",
+        "source": {
+          "publisher": "Skatteetaten",
+          "url": "https://www.skatteetaten.no",
+          "eu_overview": "https://taxation-customs.ec.europa.eu/taxation/vat/vat-rates_en",
+          "checked_on": "2026-12-13",
+          "secondary_url": "https://taxfoundation.org/data/all/eu/value-added-tax-vat-rates-europe/",
+          "verified_note": "Vahvistettu toissijaisesta lähteestä (Tax Foundation, tilanne 1/2026); viranomaislähde tarkistettava ennen laskutusta."
+        },
+        "note": "Vakiokanta. Rakennus-, rajat ylittävän myynnin ja käännetyn verovelvollisuuden erityissäännöt eivät ole mukana: tarkista kirjanpitäjältä."
+      },
+      "formats": {
+        "decimal_separator": ",",
+        "thousands_separator": "nbsp",
+        "date_format": "dd.MM.yyyy",
+        "status": "provisional"
+      },
+      "units": {
+        "internal": "mm",
+        "display_length": "mm",
+        "display_area": "m2",
+        "display_volume": "m3"
+      },
+      "snow_load": {
+        "value": null,
+        "status": "missing",
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+      },
+      "wind_load": {
+        "value": null,
+        "status": "missing",
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-4 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+      },
+      "building_regulations": {
+        "status": "missing",
+        "note": "Maakohtaisia rakennusmääräyksiä ei ole mallinnettu. Ohjelma ei väitä määräystenmukaisuutta; paikallinen pätevä suunnittelija ja viranomainen vastaavat (CLAUDE.md §14)."
+      }
+    },
+    "DE": {
+      "code": "DE",
+      "name": {
+        "fi": "Saksa",
+        "sv": "Tyskland",
+        "en": "Germany",
+        "de": "Deutschland"
+      },
+      "currency": "EUR",
+      "default_language": "de",
+      "ui_languages_available": [
+        "de"
+      ],
+      "vat": {
+        "standard_pct": "19",
+        "status": "provisional",
+        "reduced_rates": null,
+        "reduced_rates_status": "missing",
+        "source": {
+          "publisher": "Bundesministerium der Finanzen",
+          "url": "https://www.bundesfinanzministerium.de",
+          "eu_overview": "https://taxation-customs.ec.europa.eu/taxation/vat/vat-rates_en",
+          "checked_on": "2026-12-13",
+          "secondary_url": "https://taxfoundation.org/data/all/eu/value-added-tax-vat-rates-europe/",
+          "verified_note": "Vahvistettu toissijaisesta lähteestä (Tax Foundation, tilanne 1/2026); viranomaislähde tarkistettava ennen laskutusta."
+        },
+        "note": "Vakiokanta. Rakennus-, rajat ylittävän myynnin ja käännetyn verovelvollisuuden erityissäännöt eivät ole mukana: tarkista kirjanpitäjältä."
+      },
+      "formats": {
+        "decimal_separator": ",",
+        "thousands_separator": ".",
+        "date_format": "dd.MM.yyyy",
+        "status": "provisional"
+      },
+      "units": {
+        "internal": "mm",
+        "display_length": "mm",
+        "display_area": "m2",
+        "display_volume": "m3"
+      },
+      "snow_load": {
+        "value": null,
+        "status": "missing",
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+      },
+      "wind_load": {
+        "value": null,
+        "status": "missing",
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-4 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+      },
+      "building_regulations": {
+        "status": "missing",
+        "note": "Maakohtaisia rakennusmääräyksiä ei ole mallinnettu. Ohjelma ei väitä määräystenmukaisuutta; paikallinen pätevä suunnittelija ja viranomainen vastaavat (CLAUDE.md §14)."
+      }
+    },
+    "AT": {
+      "code": "AT",
+      "name": {
+        "fi": "Itävalta",
+        "sv": "Österrike",
+        "en": "Austria",
+        "de": "Österreich"
+      },
+      "currency": "EUR",
+      "default_language": "de",
+      "ui_languages_available": [
+        "de"
+      ],
+      "vat": {
+        "standard_pct": "20",
+        "status": "provisional",
+        "reduced_rates": null,
+        "reduced_rates_status": "missing",
+        "source": {
+          "publisher": "Bundesministerium für Finanzen",
+          "url": "https://www.bmf.gv.at",
+          "eu_overview": "https://taxation-customs.ec.europa.eu/taxation/vat/vat-rates_en",
+          "checked_on": "2026-12-13",
+          "secondary_url": "https://taxfoundation.org/data/all/eu/value-added-tax-vat-rates-europe/",
+          "verified_note": "Vahvistettu toissijaisesta lähteestä (Tax Foundation, tilanne 1/2026); viranomaislähde tarkistettava ennen laskutusta."
+        },
+        "note": "Vakiokanta. Rakennus-, rajat ylittävän myynnin ja käännetyn verovelvollisuuden erityissäännöt eivät ole mukana: tarkista kirjanpitäjältä."
+      },
+      "formats": {
+        "decimal_separator": ",",
+        "thousands_separator": ".",
+        "date_format": "dd.MM.yyyy",
+        "status": "provisional"
+      },
+      "units": {
+        "internal": "mm",
+        "display_length": "mm",
+        "display_area": "m2",
+        "display_volume": "m3"
+      },
+      "snow_load": {
+        "value": null,
+        "status": "missing",
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+      },
+      "wind_load": {
+        "value": null,
+        "status": "missing",
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-4 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+      },
+      "building_regulations": {
+        "status": "missing",
+        "note": "Maakohtaisia rakennusmääräyksiä ei ole mallinnettu. Ohjelma ei väitä määräystenmukaisuutta; paikallinen pätevä suunnittelija ja viranomainen vastaavat (CLAUDE.md §14)."
+      }
+    },
+    "EE": {
+      "code": "EE",
+      "name": {
+        "fi": "Viro",
+        "sv": "Estland",
+        "en": "Estonia",
+        "de": "Estland"
+      },
+      "currency": "EUR",
+      "default_language": "en",
+      "ui_languages_available": [],
+      "vat": {
+        "standard_pct": "24",
+        "status": "provisional",
+        "reduced_rates": null,
+        "reduced_rates_status": "missing",
+        "source": {
+          "publisher": "Maksu- ja Tolliamet (EMTA)",
+          "url": "https://www.emta.ee",
+          "eu_overview": "https://taxation-customs.ec.europa.eu/taxation/vat/vat-rates_en",
+          "checked_on": "2026-12-13",
+          "secondary_url": "https://taxfoundation.org/data/all/eu/value-added-tax-vat-rates-europe/",
+          "verified_note": "Vahvistettu toissijaisesta lähteestä (Tax Foundation, tilanne 1/2026); viranomaislähde tarkistettava ennen laskutusta."
+        },
+        "note": "Vakiokanta. Rakennus-, rajat ylittävän myynnin ja käännetyn verovelvollisuuden erityissäännöt eivät ole mukana: tarkista kirjanpitäjältä."
+      },
+      "formats": {
+        "decimal_separator": ",",
+        "thousands_separator": "nbsp",
+        "date_format": "dd.MM.yyyy",
+        "status": "provisional"
+      },
+      "units": {
+        "internal": "mm",
+        "display_length": "mm",
+        "display_area": "m2",
+        "display_volume": "m3"
+      },
+      "snow_load": {
+        "value": null,
+        "status": "missing",
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+      },
+      "wind_load": {
+        "value": null,
+        "status": "missing",
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-4 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+      },
+      "building_regulations": {
+        "status": "missing",
+        "note": "Maakohtaisia rakennusmääräyksiä ei ole mallinnettu. Ohjelma ei väitä määräystenmukaisuutta; paikallinen pätevä suunnittelija ja viranomainen vastaavat (CLAUDE.md §14)."
+      }
+    }
+  }
+}

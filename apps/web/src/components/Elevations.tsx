@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/i18n";
 import { useMemo } from "react";
 import { useStore } from "@/lib/store";
 import {
@@ -33,7 +34,7 @@ export default function Elevations() {
         const dimY1 = ty(0) + font * 2.5, dimY2 = ty(0) + font * 5.5;
         return (
           <figure key={w.id} className="border rounded p-2" data-testid="elevation" data-wall={w.id}>
-            <figcaption className="text-sm font-medium mb-1">Seinä {w.id} – julkisivu (seinän alusta loppuun, katsottuna ulkopuolelta)</figcaption>
+            <figcaption className="text-sm font-medium mb-1">{t("elev.caption", { id: w.id })}</figcaption>
             <svg viewBox={`${rMinX - padL} 0 ${vw} ${vh}`} className="w-full h-auto bg-slate-50">
               <line x1={rMinX - padL} y1={ty(0)} x2={rMaxX + padR} y2={ty(0)} stroke="#6b7280" strokeWidth={font * 0.12} />
               {roofPlanes.map((p) => (
@@ -57,14 +58,14 @@ export default function Elevations() {
               ))}
               {/* mittaviivat: aukkojen leveydet (rivi 1), kokonaispituus (rivi 2), korkeudet oikealla */}
               {wallOpenings.map((o) => <DimH key={`dw-${o.id}`} x1={o.offset_mm} x2={o.offset_mm + o.width_mm} y={dimY1} font={font} testId="opening-width" />)}
-              <DimH x1={ex.minX} x2={ex.maxX} y={dimY2} font={font} label={`Seinä ${fmtMm(wallLength(w))} · hirsien ${fmtMm(ex.maxX - ex.minX)}`} testId="overall-length" />
-              <DimV x={rMaxX + font * 2} y1={ty(0)} y2={ty(ex.maxZ)} font={font} label={`Seinä ${fmtMm(ex.maxZ)}`} testId="wall-height" />
+              <DimH x1={ex.minX} x2={ex.maxX} y={dimY2} font={font} label={t("elev.length", { wall: fmtMm(wallLength(w)), logs: fmtMm(ex.maxX - ex.minX) })} testId="overall-length" />
+              <DimV x={rMaxX + font * 2} y1={ty(0)} y2={ty(ex.maxZ)} font={font} label={`${t("right.wall")} ${fmtMm(ex.maxZ)}`} testId="wall-height" />
               {topZ > ex.maxZ + 1 && <DimV x={rMaxX + font * 4.5} y1={ty(0)} y2={ty(topZ)} font={font} label={`Harja ${fmtMm(topZ)}`} testId="total-height" />}
               {wallOpenings.map((o) => (
                 <DimV key={`dh-${o.id}`} x={o.offset_mm + o.width_mm + font * 1.1} y1={ty(o.sill_mm)} y2={ty(o.sill_mm + o.height_mm)} font={font * 0.8} testId="opening-height" />
               ))}
             </svg>
-            <TitleBlock project={projectName} view={`Julkisivu, seinä ${w.id}`} version={version} status={spec.status} scale={scale} />
+            <TitleBlock project={projectName} view={t("elev.title", { id: w.id })} version={version} status={spec.status} scale={scale} />
           </figure>
         );
       })}

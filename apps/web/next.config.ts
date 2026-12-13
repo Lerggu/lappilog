@@ -1,37 +1,18 @@
 import type { NextConfig } from "next";
+import { apiOriginOf, buildCsp } from "./src/lib/csp";
 
 // Turvaotsikot (docs/SECURITY_REVIEW.md SEC-013). CSP on yhteensopiva Next.js:n (inline-käynnistysskriptit ilman
 // nonceja → 'unsafe-inline' skripteille) ja React Three Fiberin kanssa (WebGL, blob:/data:-tekstuurit).
 // connect-src sallii vain oman originin ja API:n (NEXT_PUBLIC_API_URL, luetaan build-aikana).
 const isDev = process.env.NODE_ENV !== "production";
-const apiOrigin = (() => {
-  try {
-    return new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").origin;
-  } catch {
-    return "";
-  }
-})();
+const apiOrigin = apiOriginOf(process.env.NEXT_PUBLIC_API_URL);
 
-const csp = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin}${isDev ? " ws: wss:" : ""}`.trim(),
-  "worker-src 'self' blob:",
-  "media-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  // vain kun API on HTTPS:ssä (paikallinen tuotantobuild http-API:lla toimii edelleen)
-  ...(!isDev && apiOrigin.startsWith("https:") ? ["upgrade-insecure-requests"] : []),
-].join("; ");
+const csp = buildCsp({ apiOrigin, isDev });
 
-const securityHeaders = [
-  { key: "Content-Security-Policy", value: csp },
-  { key: "X-Frame-Options", value: "DENY" },
+// Kaikilla muilla reiteillä: upotus kielletty (CSP frame-ancestors 'none' + X-Frame-Options DENY).
+// /embed/[slug]: staattinen oletus on sama 'none' (fail closed) ilman X-Frame-Options-otsikkoa; organisaatiokohtainen
+// allowlist asetetaan src/proxy.ts:ssä pyyntöhetkellä (docs/PHASE5.md "Upotus ja frame-ancestors").
+const commonHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=(self), payment=()" },
@@ -55,7 +36,11 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/((?!embed/|embed$).*)", headers: [{ key: "Content-Security-Policy", value: csp }, { key: "X-Frame-Options", value: "DENY" }, ...commonHeaders] },
+      { source: "/embed/:path*", headers: [{ key: "Content-Security-Policy", value: csp }, ...commonHeaders] },
+      { source: "/embed", headers: [{ key: "Content-Security-Policy", value: csp }, { key: "X-Frame-Options", value: "DENY" }, ...commonHeaders] },
+    ];
   },
 };
 

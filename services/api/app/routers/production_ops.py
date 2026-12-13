@@ -320,6 +320,7 @@ def _attach(body: bytes, ctype: str, filename: str, version: int) -> RawResponse
 @router.get("/jobs/{job_id}/labels.pdf")
 def labels_pdf(job_id: str, layout: Literal["a4", "roll"] = "a4", offset: int = Query(0, ge=0, le=100_000),
                limit: Optional[int] = Query(None, ge=1, le=ppdf.MAX_LABELS_PER_PDF),
+               lang: Optional[Literal["fi", "sv", "en", "de"]] = Query(None, description="Dokumentin kieli (oletus: käyttäjän kieli, vaihe 5)"),
                ctx: Ctx = Depends(require_production_staff), db: Session = Depends(get_db)):
     """QR-tarrat PDF:nä (a4: 3×8 / sivu, roll: 60×35 mm / tarra). QR = `{PUBLIC_BASE_URL}/q/<token>` – ei henkilötietoja.
     Luonnostilassa (työ ei vapautettu) jokaisessa tarrassa leima "LUONNOS – ei valmistukseen".
@@ -337,7 +338,7 @@ def labels_pdf(job_id: str, layout: Literal["a4", "roll"] = "a4", offset: int = 
     draft = j.status not in ("released", "in_progress", "completed")
     with heavy_compute():
         pdf = ppdf.labels_pdf(job_number=j.number, project_name=p.name, version=j.version, labels=data,
-                              base_url=get_settings().PUBLIC_BASE_URL, draft=draft, layout=layout)
+                              base_url=get_settings().PUBLIC_BASE_URL, draft=draft, layout=layout, lang=ctx.lang)
     audit(db, ctx, "production.labels_pdf", "production_job", str(j.id),
           {"layout": layout, "labels": len(data), "offset": offset, "total": total, "draft": draft})
     db.commit()
@@ -347,13 +348,16 @@ def labels_pdf(job_id: str, layout: Literal["a4", "roll"] = "a4", offset: int = 
 
 
 @router.get("/jobs/{job_id}/assembly-instructions.pdf")
-def assembly_pdf(job_id: str, ctx: Ctx = Depends(require_production_staff), db: Session = Depends(get_db)):
+def assembly_pdf(job_id: str,
+                 lang: Optional[Literal["fi", "sv", "en", "de"]] = Query(None, description="Dokumentin kieli (oletus: käyttäjän kieli, vaihe 5)"),
+                 ctx: Ctx = Depends(require_production_staff), db: Session = Depends(get_db)):
     """Kokoonpano-ohje: asennusjärjestys kerroksittain ja hirsikerroittain (hirsinumerot, seinät, kerrat). Leima: LUONNOS – ei valmistukseen."""
     j = prod.load_job(db, ctx, job_id)
     p = db.get(Project, j.project_id)
     spec, _ = prod.job_logs(db, j)
     pdf = ppdf.assembly_pdf(project_name=p.name, version=j.version, status=spec.status.value, job_number=j.number,
-                            sequence=lg.assembly_data(db, j), draft=j.status not in ("released", "in_progress", "completed"))
+                            sequence=lg.assembly_data(db, j), draft=j.status not in ("released", "in_progress", "completed"),
+                            lang=ctx.lang)
     return _attach(pdf, "application/pdf", f"{_safe(j.number)}-kokoonpano.pdf", j.version)
 
 

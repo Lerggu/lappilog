@@ -1,4 +1,5 @@
 /** Työkalukutsujen argumenttien rakentajat. Argumenttien nimet noudattavat docs/API.md:tä ja GET /api/tools -skeemoja. */
+import { t } from "@/i18n";
 import type { CornerType, ToolName } from "@/types";
 
 export interface ToolCall { tool: ToolName; args: Record<string, unknown> }
@@ -32,8 +33,7 @@ export const addInteriorWall = (start: { x: number; y: number }, end: { x: numbe
   ({ tool: "add_interior_wall", args: profile_id ? { start, end, profile_id } : { start, end } });
 
 export const removeWallMessage = (id: string, exterior: boolean): string =>
-  `Seinä ${id} ja sen aukot poistetaan. Muutos on kumottavissa (Kumoa).` +
-  (exterior ? " Ulkoseinän poisto muuttaa rakennuksen muodon vapaaksi ja voi poistaa katon." : "");
+  t("tools.remove_wall", { id }) + (exterior ? ` ${t("tools.remove_wall_ext")}` : "");
 
 export const removeWall = (wall_id: string, remove_openings = true, allow_exterior = false): ToolCall =>
   ({ tool: "remove_wall", args: allow_exterior ? { wall_id, remove_openings, allow_exterior: true } : { wall_id, remove_openings } });
@@ -80,12 +80,12 @@ export function validateNewBuilding(f: NewBuildingForm): string | null {
   if (f.width_mm < 2000 || f.width_mm > 30000) return "Kokonaisleveyden on oltava 2 000–30 000 mm.";
   if (f.depth_mm < 2000 || f.depth_mm > 30000) return "Kokonaissyvyyden on oltava 2 000–30 000 mm.";
   if (f.shape !== "rectangle") {
-    if (!f.main_depth_mm || !f.wing_width_mm) return "Anna päärungon syvyys ja siiven leveys.";
-    if (f.main_depth_mm < 1500 || f.wing_width_mm < 1500) return "Päärungon syvyyden ja siiven leveyden on oltava vähintään 1 500 mm.";
+    if (!f.main_depth_mm || !f.wing_width_mm) return t("tools.v_main");
+    if (f.main_depth_mm < 1500 || f.wing_width_mm < 1500) return t("tools.v_min");
     const along = f.wing_direction === "north" || f.wing_direction === "south" ? f.depth_mm : f.width_mm;
-    if (f.main_depth_mm >= along) return "Päärungon syvyyden on oltava pienempi kuin kokonaismitta siipien suunnassa (siipi ulkonee erotuksen verran).";
+    if (f.main_depth_mm >= along) return t("tools.v_along");
   }
-  if (f.roof_pitch_deg <= 0 || f.roof_pitch_deg >= 60) return "Kattokaltevuuden on oltava välillä 0–60°.";
+  if (f.roof_pitch_deg <= 0 || f.roof_pitch_deg >= 60) return t("tools.v_pitch");
   return null;
 }
 

@@ -24,7 +24,7 @@ function ValidationCard({ v, rights, onChanged, setErr }: { v: ProductionValidat
       </div>
       <ul className="text-xs space-y-0.5" data-testid="validation-checks">{v.checks.map((c, i) => (
         <li key={`${c.code}-${i}`} data-testid="check-row" data-status={c.status}><span className={`inline-block rounded px-1 mr-1 ${CHECK_TONE[c.status]}`}>{CHECK_STATUS_FI[c.status]}</span><code className="text-[10px]">{c.code}</code> {c.message}
-          {c.code === "MACHINE_KIND" && c.status === "failed" && <div className="ml-1 mt-0.5 text-red-900 bg-red-50 border border-red-200 rounded px-1.5 py-0.5" data-testid="machine-kind-explain">{MACHINE_KIND_EXPLAIN}</div>}</li>))}</ul>
+          {c.code === "MACHINE_KIND" && c.status === "failed" && <div className="ml-1 mt-0.5 text-red-900 bg-red-50 border border-red-200 rounded px-1.5 py-0.5" data-testid="machine-kind-explain">{MACHINE_KIND_EXPLAIN()}</div>}</li>))}</ul>
       {manual && <p className="text-xs text-slate-600">Käsin kuitattavat tarkistukset (esim. törmäystarkastus, jota ei ole toteutettu): ihminen kuittaa ne hyväksynnässä.</p>}
       {canApprove && (
         <div className="flex items-center gap-2 flex-wrap">

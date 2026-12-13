@@ -6,7 +6,9 @@ import hashlib
 import json
 import re
 
-from fastapi import APIRouter, Depends
+from typing import Literal, Optional
+
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -35,7 +37,9 @@ def _safe(name: str) -> str:
 
 
 @router.get("/{kind}")
-def export(project_id: str, kind: str, ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
+def export(project_id: str, kind: str,
+           lang: Optional[Literal["fi", "sv", "en", "de"]] = Query(None, description="Dokumentin kieli (oletus: käyttäjän kieli, vaihe 5)"),
+           ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
     if kind not in KINDS:
         raise not_found("Vientimuotoa")
     p = svc.get_project(db, ctx, project_id)
@@ -52,14 +56,14 @@ def export(project_id: str, kind: str, ctx: Ctx = Depends(get_ctx), db: Session 
                 lg.pop("cost_eur", None)
         body = json.dumps(dump, ensure_ascii=False, indent=1).encode("utf-8")
     else:
-        mats = eng.materials_for(spec, model, eng.pricing(db, ctx.org_id, spec.manufacturer))
+        mats = eng.materials_for(spec, model, eng.pricing(db, ctx.org_id, spec.manufacturer, p.country or ctx.org.country))
         if kind == "cutting.csv":
             body = cutting_csv(mats["cutting_plan"])
         elif kind == "report.pdf":
             with heavy_compute():
                 # SEC-038: sisäinen kustannus/kate vain valmistajan owner/designer (Ctx.can_see_internal, D-011)
                 body = report_pdf(project_name=p.name, version=pv.version, spec=spec, model=model, lib=lib,
-                                  materials=mats, internal=ctx.can_see_internal)
+                                  materials=mats, internal=ctx.can_see_internal, lang=ctx.lang)
         else:
             po = db.scalar(select(PurchaseOrder).where(PurchaseOrder.project_id == p.id,
                                                        PurchaseOrder.organization_id == ctx.org_id,

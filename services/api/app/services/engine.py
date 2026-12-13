@@ -14,6 +14,7 @@ from collections import OrderedDict
 from functools import lru_cache
 from typing import Any, Optional
 
+from logengine.countries import standard_vat_pct
 from logengine.costs import MissingPriceError, bar_prices, calculate_costs, load_pricing
 from logengine.generate import generate_model, spec_hash
 from logengine.library import DEFAULT_DIR, load_library
@@ -87,13 +88,18 @@ def file_pricing(manufacturer: str) -> dict:
     return load_pricing(manufacturer)
 
 
-def pricing(db: Session, org_id: Optional[uuid.UUID], manufacturer: str) -> dict:
-    """Hinnasto: organisaation oma (uusin) → yleinen tietokannassa (uusin) → manufacturers/<id>/pricing.json."""
+def pricing(db: Session, org_id: Optional[uuid.UUID], manufacturer: str, country: Optional[str] = None) -> dict:
+    """Hinnasto: organisaation oma (uusin) → yleinen tietokannassa (uusin) → manufacturers/<id>/pricing.json.
+    Vaihe 5: `country` annettaessa ALV-kanta on maaprofiilin vakiokanta (jos profiili tuntee sen), muuten hinnaston."""
     q = (select(PriceList).where(PriceList.manufacturer == manufacturer,
                                  or_(PriceList.organization_id == org_id, PriceList.organization_id.is_(None)))
          .order_by(PriceList.organization_id.is_(None), PriceList.created_at.desc()))
     pl = db.scalars(q).first()
-    return pl.data if pl is not None else file_pricing(manufacturer)
+    data = pl.data if pl is not None else file_pricing(manufacturer)
+    vat = standard_vat_pct(country) if country else None
+    if vat is not None:
+        data = {**data, "vat_pct": float(vat)}
+    return data
 
 
 def _hash(obj: Any) -> str:

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import hashlib
+from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import Field
+from pydantic import Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -11,6 +12,7 @@ from ..auth import Ctx, authenticate, create_token, get_ctx
 from ..db import get_db
 from ..db.models import AuditLog
 from ..errors import ApiError
+from ..i18n import resolve_language
 from ..ratelimit import login_limiter
 from ..services.audit import audit
 from ..validation import In
@@ -23,10 +25,14 @@ class LoginIn(In):
     password: str = Field(min_length=1, max_length=500)
 
 
-def _me(user, org, role) -> dict:
+def _me(user, org, role, lang: Optional[str] = None) -> dict:
+    """`user.language` = käyttäjän oma asetus (null = automaattinen); `lang` = tämän pyynnön tehokas kieli
+    (käyttäjä > Accept-Language > organisaatio > fi); `organization.country/language` vaihe 5."""
     return {"user": {"id": str(user.id), "email": user.email, "name": user.display_name,
-                     "email_verified": bool(user.email_verified)},
-            "organization": {"id": str(org.id), "name": org.name}, "role": role}
+                     "email_verified": bool(user.email_verified), "language": user.language},
+            "organization": {"id": str(org.id), "name": org.name, "country": org.country, "language": org.language,
+                             "kind": org.kind},
+            "role": role, "lang": lang or resolve_language(user_lang=user.language, org_lang=org.language)}
 
 
 def _client_ip(request: Request) -> str:
@@ -64,9 +70,32 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     ctx = Ctx(user=user, org=org, role=role)
     audit(db, ctx, "auth.login", "user", str(user.id), {"ip": ip})
     db.commit()
-    return {"token": create_token(user.id, org.id), "token_type": "bearer", **_me(user, org, role)}
+    lang = resolve_language(user_lang=user.language, accept_language=request.headers.get("accept-language"),
+                            org_lang=org.language)
+    return {"token": create_token(user.id, org.id), "token_type": "bearer", **_me(user, org, role, lang)}
 
 
 @router.get("/me")
 def me(ctx: Ctx = Depends(get_ctx)):
-    return _me(ctx.user, ctx.org, ctx.role)
+    return _me(ctx.user, ctx.org, ctx.role, ctx.lang)
+
+
+class MePatch(In):
+    """Osittainen päivitys. `language: null` = automaattinen (Accept-Language / organisaation kieli)."""
+    language: Optional[Literal["fi", "sv", "en", "de"]] = None
+    name: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]] = None
+
+
+@router.patch("/me")
+def patch_me(body: MePatch, request: Request, ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
+    from ..db.models import User
+    user = db.get(User, ctx.user_id)
+    if "language" in body.model_fields_set:
+        user.language = body.language
+    if body.name is not None:
+        user.display_name = body.name
+    audit(db, ctx, "user.update_profile", "user", str(user.id), {"fields": sorted(body.model_fields_set)})
+    db.commit()
+    lang = resolve_language(user_lang=user.language, accept_language=request.headers.get("accept-language"),
+                            org_lang=ctx.org.language)
+    return _me(user, ctx.org, ctx.role, lang)

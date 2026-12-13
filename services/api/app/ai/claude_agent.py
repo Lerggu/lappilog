@@ -16,7 +16,7 @@ from . import policy
 from .common import (compact_result_json, error_result, is_locked, normalize_result, sanitize_history,
                      stored_history, summarize_result, tool_index, validate_args)
 from .config import FALLBACK_BETA, AISettings
-from .prompts import SYSTEM_PROMPT, render_user_turn
+from .prompts import SYSTEM_PROMPT, language_block, render_user_turn
 
 log = logging.getLogger("app.ai.claude")
 
@@ -65,7 +65,8 @@ def run_claude(message: str, history: list[dict], context: dict, executor: Any, 
     client = cfg.client if cfg.client is not None else anthropic.Anthropic()  # avain: ANTHROPIC_API_KEY
     api_tools = policy.filter_tools(executor.list_tools(), cfg.channel)
     tools_by_name = tool_index(api_tools)
-    system = [{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}]
+    system = [{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
+              {"type": "text", "text": language_block(cfg.lang, cfg.country), "cache_control": {"type": "ephemeral"}}]
 
     prior = sanitize_history(history, cfg.history_max_messages, cfg.history_max_chars, cfg.message_max_chars)
     messages: list[dict] = prior + [{"role": "user", "content": render_user_turn(message, context)}]

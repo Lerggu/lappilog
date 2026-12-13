@@ -1,4 +1,6 @@
 "use client";
+import { regionName, setCountry, t } from "@/i18n";
+import { LanguageSwitcher } from "@/i18n/react";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, FORCE_MOCK, realBackend, setToken, getToken } from "@/lib/api";
 import { getOrg } from "@/lib/sales";
@@ -14,6 +16,10 @@ import Customers from "./Customers";
 import Portal from "./Portal";
 import ProductionApp from "../production/ProductionApp";
 import Claims from "../production/Claims";
+import { fetchBrand } from "@/lib/phase5";
+import SettingsView from "./Settings";
+import Marketplace from "./Marketplace";
+import { BrandLogo, applyBrand, useBrand } from "../Brand";
 
 type Phase = { k: "loading" } | { k: "login" } | { k: "legacy" } | { k: "error"; msg: string } | { k: "ready"; org: OrgInfo };
 
@@ -28,25 +34,36 @@ export function LoginForm({ onDone }: { onDone: () => void }) {
         e.preventDefault(); setBusy(true); setErr(null);
         realBackend.login(email, pw).then(({ token }) => { setToken(token); onDone(); }).catch((x) => setErr(errMsg(x))).finally(() => setBusy(false));
       }}>
-        <h1 className="font-semibold">AI Log Designer – kirjaudu</h1>
-        <input aria-label="Sähköposti" className="w-full border rounded px-2 py-1" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Sähköposti" autoComplete="username" />
-        <input aria-label="Salasana" className="w-full border rounded px-2 py-1" type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Salasana" autoComplete="current-password" />
+        <div className="flex items-center justify-between"><h1 className="font-semibold">{t("app.title")} – {t("login.signin_lc")}</h1><LanguageSwitcher /></div>
+        <input aria-label={t("login.email")} className="w-full border rounded px-2 py-1" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("login.email")} autoComplete="username" />
+        <input aria-label={t("login.password")} className="w-full border rounded px-2 py-1" type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={t("login.password")} autoComplete="current-password" />
         <ErrorLine msg={err} />
-        <button disabled={busy} className="w-full bg-emerald-700 text-white rounded py-1 disabled:opacity-50">Kirjaudu</button>
-        <p className="text-xs text-slate-500">Asiakkaat ja jälleenmyyjät saavat tunnuksen kutsulinkillä; itserekisteröintiä ei ole.</p>
+        <button disabled={busy} className="w-full bg-emerald-700 text-white rounded py-1 disabled:opacity-50">{t("login.signin")}</button>
+        <p className="text-xs text-slate-500">{t("login.invite_only")}</p>
       </form>
     </div>
   );
 }
 
+// Kielen vaihto muodostaa puun uudelleen (i18n/react.tsx): näkymä ja organisaatio säilytetään moduulitasolla, jotta käyttäjä pysyy samassa näkymässä.
+let keptSection: SectionKey | null = null;
+let keptOrg: OrgInfo | null = null;
+const keepSection = (k: SectionKey | null) => { keptSection = k; };
+const keepOrg = (o: OrgInfo | null) => { keptOrg = o; };
+
 export default function Root() {
-  const [phase, setPhase] = useState<Phase>({ k: "loading" });
-  const [section, setSection] = useState<SectionKey | null>(null);
+  const [phase, setPhase] = useState<Phase>(() => (keptOrg ? { k: "ready", org: keptOrg } : { k: "loading" }));
+  const [section, setSectionState] = useState<SectionKey | null>(() => keptSection);
+  const setSection = (k: SectionKey | null) => { keepSection(k); setSectionState(k); };
+  const brand = useBrand();
   const resolve = useCallback(async () => {
     if (FORCE_MOCK) { setPhase({ k: "legacy" }); return; }
     try {
       const org = await getOrg();
+      keepOrg(org);
       setPhase({ k: "ready", org });
+      setCountry(org.country ?? null);
+      if (org.slug) fetchBrand({ slug: org.slug }).then((b) => { if (b) applyBrand(b); }).catch(() => { /* ei julkaistua brändiä */ });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) setPhase({ k: "login" });
       else if (e instanceof ApiError && e.status === 0) setPhase({ k: "legacy" }); // palvelin ei tavoitettavissa → esittelytila
@@ -54,14 +71,14 @@ export default function Root() {
     }
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- org haetaan kerran käynnistyessä
-  useEffect(() => { void resolve(); }, [resolve]);
+  useEffect(() => { if (!keptOrg) void resolve(); }, [resolve]);
 
-  const logout = () => { setToken(null); window.location.reload(); };
+  const logout = () => { setToken(null); keepOrg(null); keepSection(null); window.location.reload(); };
 
-  if (phase.k === "loading") return <div className="p-6 text-slate-500">Ladataan…</div>;
+  if (phase.k === "loading") return <div className="p-6 text-slate-500">{t("common.loading")}</div>;
   if (phase.k === "legacy") return <div className="h-dvh"><AppShell /></div>;
   if (phase.k === "login") return <LoginForm onDone={() => { setPhase({ k: "loading" }); void resolve(); }} />;
-  if (phase.k === "error") return <div className="p-6 space-y-2"><ErrorLine msg={phase.msg} /><button className="underline text-sm" onClick={() => { setPhase({ k: "loading" }); void resolve(); }}>Yritä uudelleen</button>{getToken() && <button className="underline text-sm ml-3" onClick={logout}>Kirjaudu ulos</button>}</div>;
+  if (phase.k === "error") return <div className="p-6 space-y-2"><ErrorLine msg={phase.msg} /><button className="underline text-sm" onClick={() => { setPhase({ k: "loading" }); void resolve(); }}>{t("common.retry")}</button>{getToken() && <button className="underline text-sm ml-3" onClick={logout}>{t("common.signout")}</button>}</div>;
 
   const org = phase.org;
   const surface = surfaceFor(org)!;
@@ -79,14 +96,15 @@ export default function Root() {
 
   return (
     <div className="h-dvh flex flex-col text-slate-900" data-testid="app-root" data-surface={surface}>
-      <nav className="flex flex-wrap items-center gap-1 px-3 py-1 border-b bg-slate-800 text-white text-sm" aria-label="Päävalikko">
-        <b className="mr-3">AI Log Designer</b>
+      <nav className="brand-nav flex flex-wrap items-center gap-1 px-3 py-1 border-b bg-slate-800 text-white text-sm" aria-label={t("nav.main")}>
+        <BrandLogo className="h-5 mr-1" /><b className="mr-3" data-testid="brand-name">{brand?.name ?? t("app.title")}</b>
         {sections.map(([k, l]) => (
           <button key={k} data-testid={`nav-${k}`} aria-current={cur === k ? "page" : undefined} onClick={() => setSection(k)}
             className={`px-2 py-0.5 rounded ${cur === k ? "bg-white text-slate-900 font-medium" : "hover:bg-slate-700"}`}>{l}</button>
         ))}
-        <span className="ml-auto text-xs text-slate-300" data-testid="org-badge">{org.name} · {KIND_FI[org.kind]} · {ROLE_FI[org.role]}</span>
-        <button className="px-2 py-0.5 rounded border border-slate-500 hover:bg-slate-700 text-xs" onClick={logout}>Kirjaudu ulos</button>
+        <span className="ml-auto text-xs opacity-80" data-testid="org-badge">{org.name} · {KIND_FI[org.kind]} · {ROLE_FI[org.role]}{org.country ? ` · ${regionName(org.country)}` : ""}{org.display_currency ? ` · ${org.display_currency}` : ""}</span>
+        <LanguageSwitcher />
+        <button className="px-2 py-0.5 rounded border border-slate-500 hover:bg-slate-700 text-xs" onClick={logout}>{t("common.signout")}</button>
       </nav>
       <div className="flex-1 min-h-0 overflow-auto">
         {cur === "design" && <div className="h-full min-h-0"><AppShell /></div>}
@@ -98,6 +116,8 @@ export default function Root() {
         {cur === "portal" && <Portal org={org} />}
         {cur === "production" && <ProductionApp org={org} />}
         {cur === "claims" && <Claims org={org} />}
+        {cur === "settings" && <SettingsView org={org} />}
+        {cur === "marketplace" && <Marketplace org={org} onOpenRequests={() => setSection("requests")} />}
       </div>
     </div>
   );

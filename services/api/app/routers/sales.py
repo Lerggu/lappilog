@@ -161,7 +161,9 @@ def add_comment(project_id: str, body: CommentIn, ctx: Ctx = Depends(require_edi
 @router.get("/api/org")
 def get_org(ctx: Ctx = Depends(get_ctx)):
     return {"id": str(ctx.org_id), "name": ctx.org.name, "kind": ctx.org_kind,
-            "accepts_quote_requests": bool(getattr(ctx.org, "accepts_quote_requests", False)), "role": ctx.role}
+            "accepts_quote_requests": bool(getattr(ctx.org, "accepts_quote_requests", False)), "role": ctx.role,
+            "language": ctx.org.language, "country": ctx.org.country, "display_currency": ctx.org.display_currency,
+            "slug": ctx.org.slug}
 
 
 class OrgSettingsIn(In):
@@ -179,12 +181,15 @@ def patch_org_settings(body: OrgSettingsIn, ctx: Ctx = Depends(require_manufactu
 
 
 @router.get("/api/manufacturers")
-def list_manufacturers(response: Response, limit: int = Limit, offset: int = Offset, ctx: Ctx = Depends(get_ctx),
-                       db: Session = Depends(get_db)):
-    """Valmistajat, joille voi lähettää tarjouspyynnön (avoimesti vastaanottavat; jälleenmyyjälle myös sopimusvalmistajat)."""
+def list_manufacturers(response: Response, limit: int = Limit, offset: int = Offset,
+                       country: Optional[str] = Query(None, min_length=2, max_length=2, pattern="^[A-Za-z]{2}$",
+                                                      description="Vaihe 5: vain valmistajat, jotka toimittavat tähän maahan"),
+                       ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
+    """Valmistajat, joille voi lähettää tarjouspyynnön (avoimesti vastaanottavat; jälleenmyyjälle myös sopimusvalmistajat).
+    `country` (vaihe 5) suodattaa toimitusmaan mukaan."""
     if ctx.is_manufacturer:
         raise forbidden("Toiminto on tarkoitettu asiakas- ja jälleenmyyjäorganisaatioille.")
-    rows, total = ss.list_manufacturers(db, ctx, limit, offset)
+    rows, total = ss.list_manufacturers(db, ctx, limit, offset, country)
     _total(response, total)
     return rows
 

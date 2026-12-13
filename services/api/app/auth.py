@@ -16,6 +16,7 @@ from .config import get_settings
 from .db import get_db
 from .db.models import Membership, Organization, User
 from .errors import ApiError, forbidden
+from .i18n import resolve_language
 
 _ph = PasswordHasher()
 _DUMMY_HASH = _ph.hash("ei-kenenkaan-salasana")
@@ -44,6 +45,7 @@ class Ctx:
     user: User
     org: Organization
     role: str
+    lang: str = "fi"     # vaihe 5: pyynnön kieli (käyttäjän asetus > Accept-Language > organisaatio > fi)
 
     @property
     def user_id(self) -> uuid.UUID:
@@ -117,7 +119,10 @@ def get_ctx(request: Request, db: Session = Depends(get_db)) -> Ctx:
                      .where(User.id == uid, Organization.id == oid)).first()
     if row is None or not row[0].is_active:
         raise _unauth("Istunto ei ole enää voimassa.")
-    return Ctx(user=row[0], org=row[1], role=row[2].role)
+    lang = resolve_language(explicit=request.query_params.get("lang"), user_lang=row[0].language,
+                            accept_language=request.headers.get("accept-language"), org_lang=row[1].language)
+    request.state.lang = lang
+    return Ctx(user=row[0], org=row[1], role=row[2].role, lang=lang)
 
 
 def require_editor(ctx: Ctx = Depends(get_ctx)) -> Ctx:

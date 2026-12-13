@@ -1,4 +1,5 @@
 /** Puhtaat geometria-apufunktiot (ei React-riippuvuuksia). Mitat mm. Käyttöliittymä ei keksi geometriaa: kaikki johdetaan speksistä ja mallista. */
+import { fmtMoney, fmtNumber, tmap } from "@/i18n";
 import type { BuildingSpec, GeneratedModel, Library, Log, Opening, Wall } from "@/types";
 
 export const allWalls = (spec: BuildingSpec): Wall[] => spec.floors.flatMap((f) => f.walls);
@@ -135,13 +136,13 @@ export function logColor(l: Log, mode: "wall" | "course", wallIds: string[]): st
 }
 
 export function fmtMm(v: number): string {
-  return `${Math.round(v).toLocaleString("fi-FI")} mm`;
+  return `${fmtNumber(Math.round(v))} mm`;
 }
 export function fmtM3(v: number | null | undefined): string {
-  return v == null ? "–" : `${v.toLocaleString("fi-FI", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} m³`;
+  return v == null ? "–" : `${fmtNumber(v, { minimumFractionDigits: 3, maximumFractionDigits: 3 })} m³`;
 }
 export function fmtEur(v: number | null | undefined): string {
-  return v == null ? "–" : v.toLocaleString("fi-FI", { style: "currency", currency: "EUR" });
+  return v == null ? "–" : fmtMoney(v, "EUR");
 }
 
 export function logsToCsvRows(logs: Log[]): string[][] {
@@ -152,15 +153,7 @@ export function modelWallIds(model: GeneratedModel): string[] {
   return model.walls.map((w) => w.wall_id);
 }
 
-export const DESIGN_STATUS_FI: Record<string, string> = {
-  draft: "Luonnos",
-  preliminary: "Alustava",
-  in_review: "Tarkastus kesken",
-  structural_approved: "Rakennesuunnittelijan hyväksymä",
-  manufacturing_approved: "Valmistusteknisesti hyväksytty",
-  customer_approved: "Asiakkaan hyväksymä",
-  released_to_production: "Tuotantoon vapautettu",
-};
+export const DESIGN_STATUS_FI: Record<string, string> = tmap("design");
 
 export interface BarSegment { kind: "piece" | "waste" | "offcut"; from: number; to: number; label?: string; reusable?: boolean }
 
@@ -324,8 +317,8 @@ export function footprintLabel(spec: BuildingSpec): string {
   return `${f.shape}-muoto`;
 }
 
-export const ROOF_TYPE_FI: Record<string, string> = { gable: "Harjakatto", shed: "Pulpettikatto", flat: "Tasakatto" };
-export const ROOF_LINE_FI: Record<string, string> = { ridge: "Harja", valley: "Laakso", eave: "Räystäs", verge: "Päätyräystäs" };
+export const ROOF_TYPE_FI: Record<string, string> = tmap("rooftype");
+export const ROOF_LINE_FI: Record<string, string> = tmap("roofline");
 
 export function roofLineTotals(lines: { kind: string; length_mm: number }[]): Record<string, number> {
   const t: Record<string, number> = {};
@@ -353,7 +346,7 @@ export function isRectPolygon(poly: P2[]): boolean {
 }
 
 export function fmtM2(v: number | null | undefined): string {
-  return v == null ? "–" : `${v.toLocaleString("fi-FI", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m²`;
+  return v == null ? "–" : `${fmtNumber(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m²`;
 }
 
 /** Pohjakuvan rajat: seinät, terassit ja katon ääriviivat (räystäät). */

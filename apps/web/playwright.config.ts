@@ -10,6 +10,7 @@ export default defineConfig({
     baseURL: process.env.E2E_WEB_URL ?? "http://localhost:3000",
     viewport: { width: 1600, height: 950 },
     acceptDownloads: true,
+    locale: "fi-FI", // oletuskieli; kielen vaihdon testit vaihtavat käyttöliittymästä
     actionTimeout: 20_000,
     navigationTimeout: 30_000,
     launchOptions: {

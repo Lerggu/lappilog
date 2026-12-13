@@ -1,4 +1,5 @@
 /** Komponenttikirjaston (docs/COMPONENTS.md, FINISHES_ROOFING.md) apufunktiot: puhtaita ja testattuja. Arvoja ei keksitä: puuttuva tieto näytetään puuttuvana. */
+import { fmtNumber } from "@/i18n";
 
 export type ComponentCategory =
   | "windows" | "doors" | "trims" | "chimneys" | "sauna_heaters" | "sauna_benches" | "finishes" | "roofing"
@@ -63,7 +64,7 @@ export const STATUS_HINT: Record<StatusKind, string> = {
   missing: "Lähdettä ei löytynyt: mitat tulevat käyttäjältä.",
 };
 
-const nf = (n: number, d = 2) => n.toLocaleString("fi-FI", { maximumFractionDigits: d });
+const nf = (n: number, d = 2) => fmtNumber(n, { maximumFractionDigits: d });
 
 /** Julkinen vähittäishinta tai "hinta puuttuu". price_unit on lähteen yksikkö (l, m2, kpl, jm). */
 export function priceLabel(it: Pick<ComponentItem, "price_eur" | "price_unit">): string {

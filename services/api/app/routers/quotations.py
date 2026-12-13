@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import re
 import uuid
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Body, Depends, Query
 from fastapi.responses import Response
@@ -76,7 +76,8 @@ def create_quotation(project_id: str, body: QuotationCreate = Body(default_facto
                             internal_notes=body.internal_notes, valid_days=body.valid_days, terms=body.terms,
                             delivery_scope=body.delivery_scope, vat_pct=body.vat_pct, margin_pct=body.margin_pct,
                             extras=body.extras, manual_lines=body.manual_lines, supersedes_id=body.supersedes_id,
-                            customer_org_id=body.customer_org_id)
+                            customer_org_id=body.customer_org_id, display_currency=body.display_currency,
+                            fx_rate=body.fx_rate, fx_source=body.fx_source)
     db.commit()
     db.refresh(q)
     return qs.view_json(q, qs.resolve_variant(ctx, None), qs.current_hash(db, p))
@@ -160,6 +161,7 @@ def _safe(name: str) -> str:
 
 @router.get("/{quotation_id}/pdf")
 def quotation_pdf_export(project_id: str, quotation_id: str, variant: Optional[str] = Query(None),
+                         lang: Optional[Literal["fi", "sv", "en", "de"]] = Query(None, description="Dokumentin kieli (oletus: käyttäjän kieli, vaihe 5)"),
                          ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
     v = qs.resolve_variant(ctx, variant)
     p = svc.get_project(db, ctx, project_id)
@@ -169,7 +171,8 @@ def quotation_pdf_export(project_id: str, quotation_id: str, variant: Optional[s
     customer = db.scalar(select(Customer.name).where(Customer.id == p.customer_id,
                                                      Customer.organization_id == ctx.org_id)) if p.customer_id else None
     with heavy_compute():
-        body = quotation_pdf(view=qs.view_json(q, v, qs.current_hash(db, p)), project_name=p.name, customer_label=customer)
+        body = quotation_pdf(view=qs.view_json(q, v, qs.current_hash(db, p)), project_name=p.name, customer_label=customer,
+                             lang=ctx.lang)
     kind = f"quotation-{v}.pdf"
     filename = f"{_safe(p.name)}_{q.number}_{v}.pdf"
     sha = hashlib.sha256(body).hexdigest()

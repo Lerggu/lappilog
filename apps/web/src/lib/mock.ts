@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { Backend } from "./api";
 import { ApiError } from "./api";
 import type { BuildingSpec, ChatResponse, GeneratedModel, Library, Materials, Project } from "@/types";
@@ -8,9 +9,8 @@ import libraryFx from "@/fixtures/library_vaara.json";
 import { realFixture } from "@/fixtures/real";
 import lBuilding from "@/fixtures/l_building.json";
 
-export const MOCK_NOTICE = "Esittelytila – ei palvelinta";
-export const MOCK_EDIT_MESSAGE =
-  "Muutokset vaativat palvelimen: esittelytilassa geometriaa ei lasketa uudelleen eikä sitä keksitä käyttöliittymässä.";
+export const MOCK_NOTICE = () => t("mock.notice");
+export const MOCK_EDIT_MESSAGE = () => t("mock.edit");
 
 interface Bundle { spec: BuildingSpec; model: GeneratedModel; materials: Materials | null; real: boolean }
 
@@ -46,11 +46,11 @@ function bundle(id = "mock-1"): Bundle {
 
 const project = (b: Bundle, id = "mock-1"): Project => ({
   id,
-  name: id === "mock-l" ? "L-mökki (esittely)" : b.real ? "Testirakennus §17 (esittely)" : "Pieni esimerkkirakennus (esittely)",
+  name: id === "mock-l" ? t("mock.l_cabin") : b.real ? t("mock.test_building") : t("mock.small"),
   status: b.spec.status,
 });
 
-const noServer = () => new ApiError(503, "MOCK_NO_SERVER", MOCK_EDIT_MESSAGE);
+const noServer = () => new ApiError(503, "MOCK_NO_SERVER", MOCK_EDIT_MESSAGE());
 
 export const mockBackend: Backend = {
   mock: true,
@@ -62,7 +62,7 @@ export const mockBackend: Backend = {
   async getModel(id) { return bundle(id).model; },
   async getMaterials(id) {
     const m = bundle(id).materials;
-    if (!m) throw new ApiError(404, "MOCK_NO_MATERIALS", "Esittelyfixturessa ei ole materiaalitietoja");
+    if (!m) throw new ApiError(404, "MOCK_NO_MATERIALS", t("mock.no_materials"));
     return m;
   },
   async getVersions() { return [{ version: 1, summary: "Esittelyfixture", current: true }]; },
@@ -77,7 +77,7 @@ export const mockBackend: Backend = {
   async callTool() { throw noServer(); },
   async chat(): Promise<ChatResponse> {
     const b = bundle();
-    return { reply: MOCK_EDIT_MESSAGE, tool_calls: [], mode: "simulator", pending_approvals: [], spec: b.spec, model: b.model, version: 1, issues: [] };
+    return { reply: MOCK_EDIT_MESSAGE(), tool_calls: [], mode: "simulator", pending_approvals: [], spec: b.spec, model: b.model, version: 1, issues: [] };
   },
   async getLibrary(): Promise<Library> { return libraryFx as unknown as Library; },
   async listComponents() { throw noServer(); },

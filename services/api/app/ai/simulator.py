@@ -24,6 +24,7 @@ from .config import AISettings
 from .context import ORIENT_FI, annotate_orientations, profile_width, wall_length
 from . import sim_components
 from .layout import plan_rooms
+from . import sim_i18n
 
 log = logging.getLogger("app.ai.simulator")
 
@@ -244,6 +245,10 @@ class Simulator:
         self.walls = [dict(w) for w in self.ctx.get("walls") or []]
         annotate_orientations(self.walls)
         self.raw = ""
+        self.lang = cfg.lang if cfg.lang in sim_i18n.PREFIX else "fi"          # vaihe 5
+        self.fixed_replies = sim_i18n.localized_replies(self.lang, {
+            "HELP": HELP, "ORDER": ORDER_REPLY, "QUOTE_STATE": QUOTE_STATE_REPLY, "STRUCTURAL": STRUCTURAL_REPLY,
+            "PRICING_CUSTOMER": PRICING_CUSTOMER_REPLY})
         self.pre_calls: list[dict] = []   # hakutyökalukutsut (list_components), jotka tehtiin suunnittelun aikana
 
     # ------------------------------------------------------------ apurit
@@ -316,6 +321,7 @@ class Simulator:
 
     # ------------------------------------------------------------ tulkinta
     def plan(self, text: str) -> Plan:
+        text = sim_i18n.normalize_command(text or "", self.lang)      # vaihe 5: en/sv/de → kanoninen suomi
         self.raw = text or ""
         t = text.lower().replace("×", "x").replace(" ", " ")
         t = re.sub(r"\s+", " ", t).strip()
@@ -1112,8 +1118,14 @@ class Simulator:
     # ------------------------------------------------------------ suoritus
     def run(self, message: str) -> tuple[str, list[dict], list[dict]]:
         plan = self.plan(message)
+        prefix = sim_i18n.PREFIX.get(self.lang, PREFIX)
+        note = sim_i18n.DETAIL_NOTE.get(self.lang)            # vain muille kielille kuin suomi
         if plan.reply:
-            return f"{PREFIX}\n\n{plan.reply}", list(self.pre_calls), []
+            loc = self.fixed_replies.get(plan.reply) if self.lang != "fi" else None
+            if loc is not None:
+                return f"{prefix}\n\n{loc}", list(self.pre_calls), []
+            tail = f"\n\n{note}" if note else ""
+            return f"{prefix}\n\n{plan.reply}{tail}", list(self.pre_calls), []
         lines: list[str] = []
         calls: list[dict] = list(self.pre_calls)
         pending: list[dict] = []
@@ -1156,7 +1168,9 @@ class Simulator:
         notes = plan.notes + ([] if failed else plan.ok_notes)
         if notes:
             body += "\n\n" + "\n".join(notes)
-        return f"{PREFIX}\n\n{body}".strip(), calls, pending
+        if note:
+            body += f"\n\n{note}"
+        return f"{prefix}\n\n{body}".strip(), calls, pending
 
     @staticmethod
     def issue_lines(res: dict, limit: int = 3) -> list[str]:
