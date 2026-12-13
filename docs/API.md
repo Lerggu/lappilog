@@ -95,7 +95,7 @@ Tarjous sidotaan projektin versioon (`version`) ja `spec_hash`iin; mallin muutos
 | GET | /api/projects/{id}/quotations/{qid} | kaikki | yksi tarjous; `?variant=` |
 | PATCH | /api/projects/{id}/quotations/{qid} | designer+ | muokkaus, vain `draft` (muuten 409 `INVALID_STATE`) |
 | POST | .../{qid}/review | owner | draft → reviewed (sisäinen tarkastus) |
-| POST | .../{qid}/send | owner | reviewed → sent (vain tila) |
+| POST | .../{qid}/send | owner | reviewed → sent (vain tila). Body (valinnainen) `{customer_org_id?}`: vastaanottaja; oletus projektin ainoa aktiivinen jako, usean jaon projektilla ilman valintaa 422 `CUSTOMER_REQUIRED` (BUG-023). Portaali näyttää tarjouksen vain vastaanottajalle |
 | POST | .../{qid}/accept | owner | reviewed/sent → accepted; body `{note?, acknowledge_example_prices?}`; esimerkkihintainen tarjous vaatii `acknowledge_example_prices: true`, muuten 409 `EXAMPLE_PRICES` |
 | POST | .../{qid}/reject | owner | reviewed/sent → rejected; body `{note?}` |
 | GET | .../{qid}/pdf | kaikki | PDF; `?variant=customer\|internal` (liite) |
@@ -133,7 +133,7 @@ tilasiirtymä- ja muokkauspyynnöissä), `stale` (malli muuttui), `superseded` (
 `STALE`, `EXPIRED`; 403 rooli; 422 `VALIDATION_ERROR`. Jokainen siirtymä kirjataan `audit_logs`iin
 (`quotation.create|update|review|send|accept|reject|expire|stale|supersede|pdf`).
 
-**POST-body** (`QuotationCreate`, kaikki valinnaisia): `customer_name`, `notes` (asiakkaalle), `internal_notes`, `valid_days`
+**POST-body** (`QuotationCreate`, kaikki valinnaisia): `customer_name`, `notes` (asiakkaalle), `internal_notes`, `customer_org_id` (vastaanottaja, oltava projektin aktiivinen jako; oletus ainoa jako), `valid_days`
 (1–365, oletus 30), `terms` (ehdot), `delivery_scope {code, label, description?, includes[], excludes[]}` (vapaa, ei
 oletettua valikoimaa; ehdotetut koodit `log_package`, `weathertight`, `turnkey`), `vat_pct` (0–100; oletus hinnaston ALV,
 esimerkkihinnastossa 25,5), `margin_pct` (yleinen kate; oletus hinnaston kate), `extras` (kuten `calculate_costs.extras`),
@@ -288,10 +288,11 @@ Uudet roolit/lajit: organisaation `kind` ∈ `manufacturer | customer | reseller
 | GET | /api/invitations | lista (`?status=pending\|accepted\|expired\|revoked`) |
 | DELETE | /api/invitations/{id} | peruuta (vain pending, muuten 409 `INVALID_STATE`) |
 | GET | /api/invite/{token} | julkinen esikatselu `{purpose, kind, email, name, organization_name, invited_by_organization, expires_at}` |
-| POST | /api/invite/{token}/accept | julkinen; body `{password (≥10), display_name?}` → 201 kuten login (`{token, token_type, user, organization, role}`). Luo käyttäjän + jäsenyyden (`customer`; jälleenmyyjä `owner`) + asiakas-/jälleenmyyjäorganisaation (+ jako/sopimus). Virheet: 404 `INVITATION_NOT_FOUND`, 410 `INVITATION_USED\|INVITATION_EXPIRED\|INVITATION_REVOKED`, 409 `EMAIL_IN_USE`, 429 `INVITE_LOCKED` (20 virhettä/15 min/IP) |
+| POST | /api/invite/{token}/accept | julkinen; body `{password (≥10), display_name?}` → 201 kuten login (`{token, token_type, user, organization, role}`). Luo käyttäjän + jäsenyyden (`customer`; jälleenmyyjä `owner`) + asiakas-/jälleenmyyjäorganisaation (+ jako/sopimus). Virheet: 404 `INVITATION_NOT_FOUND`, 410 `INVITATION_USED\|INVITATION_EXPIRED\|INVITATION_REVOKED`, 429 `INVITE_LOCKED` (20 virhettä/15 min/IP; IP = `X-Forwarded-For`-ketjun luotettu osa, `TRUSTED_PROXY_HOPS`). **SEC-035:** uusi osoite → uusi tili (`user.email_verified=false`). Jos osoitteella on jo tili, `password` on tilin oma salasana: väärä → 401 `INVITATION_CANNOT_ACCEPT` (yleinen, kuluttaa kirjautumisrajoitinta); oikea mutta tili jo organisaatiossa → 409 `ACCOUNT_IN_ORGANIZATION` (kutsu ei kulu). Rinnakkaiset hyväksynnät samalle osoitteelle sarjoitetaan; uniikkirikko → 409 `ACCEPT_CONFLICT` (ei 500). Kutsun luonti on aina yhtenäinen (ei `EMAIL_IN_USE`-paljastusta) |
 
 `Invitation`: `{id, purpose, kind, email, name, organization_name, project_id, customer_id, target_org_id, commission_pct, status, expires_at, created_at, accepted_at, created_org_id}`.
 `created_org_id` (hyväksytyn kutsun asiakasorganisaatio) on `customer_org_id`, jota käytetään jaossa.
+Hyväksytyillä kutsuilla lisäksi `account_email_verified` (bool) ja `email_unverified_notice` ("Sähköpostia ei vahvistettu", kun tili on luotu kutsulla). Sama merkintä: jakolistan `customer_email_verified`/`customer_email_unverified_notice`, valmistajan tarjouspyyntöjonon `requester_email_verified`/`requester_email_unverified_notice` ja tilauksen internal-variantin `customer_email_verified`/`customer_email_unverified_notice`. `GET /api/auth/me`/login: `user.email_verified`.
 
 ### Jako ja kommentit
 | Metodi | Polku | Rooli | Kuvaus |
@@ -299,7 +300,7 @@ Uudet roolit/lajit: organisaation `kind` ∈ `manufacturer | customer | reseller
 | POST | /api/projects/{id}/shares | designer+ | `{customer_org_id}` → 201 `{id, project_id, customer_org_id, customer_organization, role: "customer", created_at, revoked_at}`; kohde oltava oma, kutsulla luotu asiakasorganisaatio (muuten 404) |
 | GET | /api/projects/{id}/shares | designer+ | voimassa olevat jaot |
 | DELETE | /api/projects/{id}/shares/{share_id} | designer+ | peruuta jako |
-| GET/POST | /api/projects/{id}/comments | kaikki / designer+ | `{body ≤2000}` → `Comment {id, project_id, author_kind: "staff"\|"customer", author_name, author_organization, body, created_at}`; kaikki kommentit näkyvät asiakkaalle |
+| GET/POST | /api/projects/{id}/comments | kaikki / designer+ | POST `{body ≤2000, customer_org_id?}` → `Comment {id, project_id, author_kind: "staff"\|"customer", customer_org_id, author_name, author_organization, body, created_at}`. **Ketju = projekti + asiakasorganisaatio** (BUG-023): asiakas näkee vain oman ketjunsa; henkilökunta kirjoittaa ketjuun `customer_org_id` (oletus projektin ainoa jako; usea jako → 422 `CUSTOMER_REQUIRED`) ja GET näyttää kaikki ketjut tai `?customer_org_id=`-suodatuksen. Nopeusrajat (BUG-027): 20/min/käyttäjä ja 60/min/ketju → 429 `RATE_LIMITED`; kiintiö per ketju: asiakkaan kommentteja ≤ 200, henkilökunnan ≤ 1000 (erikseen) → 409 `LIMIT` |
 
 ### Asiakasportaali (`/api/portal`, kirjautunut; rooli customer/owner/designer/viewer organisaatiossa, jolle projekti on jaettu; muuten 404)
 | Metodi | Polku | Kuvaus |
@@ -330,12 +331,12 @@ Tilat: `new → in_progress → quoted → closed`; `closed_reason`: `accepted |
 Tarjouksen `send` (valmistaja) siirtää projektin avoimet pyynnöt tilaan `quoted` ja linkittää tarjouksen; `accept`/`reject` sulkee pyynnön.
 
 ### Tilaukset
-`Order`: `{id, number (TLK-vvvv-nnnn), status, status_label, project_id, quotation_id, quotation_number, version, currency, net_cents, vat_cents, gross_cents, contains_example_prices, example_price_notice, customer_name, delivery_address, notes, created_at, updated_at, confirmed_at, cancel_reason, shipments?[], events?[]}`.
-Variantit: `customer` (yllä), `reseller` (+ `commission_pct`, `commission_cents`), `internal` (+ `spec_hash, quote_request_id, purchase_order_id, reseller: {id,name}|null, commission_*, created_by, confirmed_by` ja detaljissa `production_blocked`, `production_blockers[{code, severity, message, entity_id}]`). Tilauksella ei ole kustannus- tai katetietoja missään variantissa.
+`Order`: `{id, number (TLK-vvvv-nnnn), status, status_label, project_id, quotation_id, quotation_number, version, currency, net_cents, vat_cents, gross_cents, contains_example_prices, example_price_notice, customer_name, delivery_address, customer_notes, notes (vanhentunut alias = customer_notes), created_at, updated_at, confirmed_at, cancel_reason, shipments?[], events?[]}`. **Näkyvyys (BUG-024):** `customer_notes`, `OrderActionIn.note` (tilaustapahtuman historia ja `cancel_reason`), `tracking_note` ja toimitusten `note` NÄKYVÄT asiakkaalle; `internal_notes` vain internal-variantissa (owner/designer). Asiakas näkee vain omalle organisaatiolleen (`customer_org_id`) kuuluvat tilaukset (BUG-023).
+Variantit: `customer` (yllä), `reseller` (+ `commission_pct`, `commission_cents`), `internal` (+ `internal_notes, customer_org_id, customer_email_verified, spec_hash, quote_request_id, purchase_order_id, reseller: {id,name}|null, commission_*, created_by, confirmed_by` ja detaljissa `production_blocked`, `production_blockers[{code, severity, message, entity_id}]`). Tilauksella ei ole kustannus- tai katetietoja missään variantissa.
 Tilat: `draft → confirmed → in_production → delivered → completed`; `draft|confirmed|in_production → cancelled`.
 | Metodi | Polku | Rooli | Kuvaus |
 |---|---|---|---|
-| POST | /api/projects/{id}/quotations/{qid}/order | valmistaja designer+ | `{delivery_address?, customer_name?, notes?}` → 201 `draft` (internal). Tarjouksen oltava `accepted` (muuten 409 `INVALID_STATE`); 409 `ORDER_EXISTS` |
+| POST | /api/projects/{id}/quotations/{qid}/order | valmistaja designer+ | `{delivery_address?, customer_name?, customer_notes? (näkyy asiakkaalle), internal_notes? (vain sisäinen), notes? (vanhentunut alias → customer_notes)}` → 201 `draft` (internal); tilaus kuuluu tarjouksen vastaanottajalle (`customer_org_id`). Tarjouksen oltava `accepted` (muuten 409 `INVALID_STATE`); 409 `ORDER_EXISTS` |
 | GET | /api/orders?status= | kaikki | valmistaja: kaikki (internal; viewer: customer); jälleenmyyjä: oma myynti (reseller, ei luonnoksia); asiakas: jaettujen projektien tilaukset (customer, ei luonnoksia) |
 | GET | /api/orders/{id} | kaikki | edellä; muu → 404 |
 | POST | /api/orders/{id}/confirm | valmistaja owner | `{note?, acknowledge_example_prices?}`. **409 `PRODUCTION_BLOCKED`** + `details.reasons[]`, jos mallissa `production_blocked` (§14); 409 `STALE`, jos suunnitelma muuttui tarjouksen jälkeen; 409 `EXAMPLE_PRICES` ilman kuittausta |

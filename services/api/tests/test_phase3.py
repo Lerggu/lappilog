@@ -76,12 +76,14 @@ def new_project(client, h, name="Testi §17"):
     return r.json()["id"]
 
 
-def sent_quotation(client, h, pid, **body):
+def sent_quotation(client, h, pid, send_to=None, **body):
+    """send_to: asiakasorganisaatio (BUG-023), pakollinen vain jos projekti on jaettu usealle."""
     r = client.post(P(pid) + "/quotations", json={"internal_notes": SECRET, **body}, headers=h)
     assert r.status_code == 201, r.text
     qid = r.json()["id"]
     assert client.post(f"{P(pid)}/quotations/{qid}/review", headers=h).status_code == 200
-    assert client.post(f"{P(pid)}/quotations/{qid}/send", headers=h).status_code == 200
+    assert client.post(f"{P(pid)}/quotations/{qid}/send", json={"customer_org_id": send_to} if send_to else {},
+                       headers=h).status_code == 200
     return qid
 
 
@@ -151,9 +153,13 @@ def test_invitation_expiry_revoke_unknown_and_email_in_use(client, mfr, db):
     assert client.delete(f"/api/invitations/{inv2['id']}", headers=mfr["h"]).status_code == 409
     assert client.post("/api/invite/" + "x" * 43 + "/accept", json={"password": "salasana-pitka-1"}).status_code == 404
     assert client.get("/api/invite/lyhyt").status_code == 404
-    other = invite(client, mfr["h"], email=mfr["email"])             # sähköposti on jo tilillä
-    r = accept(client, other)
-    assert r.status_code == 409 and code(r) == "EMAIL_IN_USE"
+    # SEC-035: kutsun luonti on yhtenäinen (ei EMAIL_IN_USE); olemassa olevan tilin hyväksyntä vaatii tilin salasanan
+    other = invite(client, mfr["h"], email=mfr["email"])
+    r = accept(client, other)                                       # väärä salasana → yleinen 401, ei tilitietoa
+    assert r.status_code == 401 and code(r) == "INVITATION_CANNOT_ACCEPT"
+    r = accept(client, other, password=mfr["pw"])                   # oikea salasana, mutta tili on jo organisaatiossa
+    assert r.status_code == 409 and code(r) == "ACCOUNT_IN_ORGANIZATION"
+    assert client.get(f"/api/invite/{other['token']}").status_code == 200       # kutsu ei kulunut
     # uusi kutsu samalle osoitteelle mitätöi edellisen avoimen
     a = invite(client, mfr["h"], email="sama@example.test")
     b = invite(client, mfr["h"], email="sama@example.test")
@@ -742,3 +748,27 @@ def test_audit_covers_invitation_share_shipment_and_agreement(client, mfr, unblo
     # kutsun audit ei sisällä sähköpostia tai tokenia selväkielisenä
     row = db.scalar(select(AuditLog).where(AuditLog.entity_id == inv["id"], AuditLog.action == "invitation.create"))
     assert inv["email"] not in json.dumps(row.data) and inv["token"] not in json.dumps(row.data)
+
+
+def test_markup_in_free_text_is_returned_verbatim_and_pdf_escapes(client, mfr):
+    """SEC-037: API palauttaa vapaatekstit sellaisenaan (JSON); PDF-generointi escapoi merkinnät (ei kaatumista)."""
+    evil = '<script>alert(1)</script> <b>lihava</b> <para> &amp; </font>'
+    pid = new_project(client, mfr["h"], "Mökki " + evil)
+    _, _, ch = accepted_customer(client, mfr["h"], project_id=pid, name=evil)
+    r = client.post(P(pid) + "/quotations", json={"customer_name": evil, "notes": evil, "terms": evil,
+                                                  "delivery_scope": {"code": "pkg", "label": evil, "description": evil,
+                                                                     "includes": [evil], "excludes": [evil]}},
+                    headers=mfr["h"])
+    assert r.status_code == 201, r.text
+    qid = r.json()["id"]
+    client.post(f"{P(pid)}/quotations/{qid}/review", headers=mfr["h"])
+    assert client.post(f"{P(pid)}/quotations/{qid}/send", headers=mfr["h"]).status_code == 200
+    one = client.get(f"/api/portal/projects/{pid}/quotations/{qid}", headers=ch).json()
+    assert one["data"]["notes"] == evil and one["data"]["customer_name"] == evil
+    c = client.post(f"/api/portal/projects/{pid}/comments", json={"body": evil}, headers=ch)
+    assert c.status_code == 201 and c.json()["body"] == evil
+    for path in (f"/api/portal/projects/{pid}/quotations/{qid}/pdf",):
+        pdf = client.get(path, headers=ch)
+        assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+    staff_pdf = client.get(f"{P(pid)}/quotations/{qid}/pdf", headers=mfr["h"])
+    assert staff_pdf.status_code == 200 and staff_pdf.content.startswith(b"%PDF")

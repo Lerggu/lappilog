@@ -203,8 +203,10 @@ def create_quotation(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion
                      delivery_scope=None, vat_pct: Optional[Decimal] = None, margin_pct: Optional[Decimal] = None,
                      extras: Optional[dict] = None, manual_lines: Optional[list] = None,
                      supersedes_id: Optional[uuid.UUID] = None,
-                     ai_authored_fields: Optional[list[str]] = None) -> Quotation:
+                     ai_authored_fields: Optional[list[str]] = None,
+                     customer_org_id: Optional[uuid.UUID] = None) -> Quotation:
     from sqlalchemy import func
+    from .portal import resolve_customer_org
     from .projects import _insert_numbered
     n_existing = db.scalar(select(func.count()).select_from(Quotation).where(
         Quotation.project_id == project.id, Quotation.organization_id == ctx.org_id)) or 0
@@ -223,6 +225,8 @@ def create_quotation(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion
             raise not_found("Korvattavaa tarjousta")
         if prev.status in ("accepted", "rejected", "superseded"):
             raise ApiError(409, "INVALID_STATE", f"Tarjousta {prev.number} ei voi korvata (tila {prev.status}).")
+    # BUG-023: vastaanottaja (annettu / projektin ainoa aktiivinen jako); usean jaon projektilla valitaan viimeistään lähetyksessä
+    cust_org = resolve_customer_org(db, project, customer_org_id)
     lines = qc.engine_lines(costs)
     for i, ml in enumerate(manual_lines or [], start=1):
         lines.append(qc.manual_line(i, ml.model_dump(mode="python") if hasattr(ml, "model_dump") else ml))
@@ -244,7 +248,7 @@ def create_quotation(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion
     q = _insert_numbered(db, ctx, Quotation, "TAR", lambda number: Quotation(
         organization_id=ctx.org_id, project_id=project.id, version=pv.version, spec_hash=model.spec_hash,
         number=number, status="draft", revision=(prev.revision + 1) if prev else 1,
-        supersedes_id=prev.id if prev else None, data=data,
+        supersedes_id=prev.id if prev else None, data=data, customer_org_id=cust_org,
         total_excl_vat_eur=Decimal(data["totals"]["net_cents"]) / 100,
         total_incl_vat_eur=Decimal(data["totals"]["gross_cents"]) / 100,
         contains_example_prices=data["contains_example_prices"], valid_until=date.fromisoformat(valid_until),
@@ -330,6 +334,9 @@ def transition(db: Session, ctx: Ctx, project: Project, q: Quotation, action: st
         raise ApiError(409, "EXAMPLE_PRICES", "Tarjous sisältää esimerkkihintoja (ESIMERKKIHINTA – EI SITOVA). "
                        "Hyväksyntä vaatii kuittauksen: acknowledge_example_prices=true.",
                        details={"contains_example_prices": True})
+    if action == "send" and q.customer_org_id is None:
+        from .portal import resolve_customer_org
+        q.customer_org_id = resolve_customer_org(db, project, None, required=True, what="tarjouksen vastaanottaja")
     before = q.status
     now = _now()
     q.status = TARGET[action]
@@ -431,7 +438,8 @@ def view_json(q: Quotation, variant: str, cur_hash: Optional[str] = None) -> dic
             "contains_example_prices": q.contains_example_prices,
             "example_price_notice": EXAMPLE_NOTICE if q.contains_example_prices else None,
             "created_at": _iso(q.created_at), "updated_at": _iso(q.updated_at), "sent_at": _iso(q.sent_at),
-            "decided_at": _iso(q.decided_at), "decided_via": q.decided_via}
+            "decided_at": _iso(q.decided_at), "decided_via": q.decided_via,
+            "customer_org_id": str(q.customer_org_id) if q.customer_org_id else None}
     data = upgrade_legacy(q)
     if variant == "customer":
         return {**base, "data": customer_data(data)}

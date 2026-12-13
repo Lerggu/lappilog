@@ -61,8 +61,11 @@ Toteutus `services/api/app/ratelimit.py`, `app/main.py`, `app/validation.py`, `e
 - **Prosessikohtaiset rajoittimet** (kirjautuminen, AI-minuuttiraja, laskentasemafori): usealla replikalla/työntekijällä raja on
   `replikat × raja`, ja uudelleenkäynnistys nollaa tilan. Tilin lukitus on silti riittävä MVP:lle (argon2 + 5 yritystä/15 min/replika).
   Suositus ennen julkista käyttöä: Redis tai DB-taulu yhteiseksi laskuriksi ja/tai Front Door WAF -nopeusrajoitus.
-- **IP-raja luottaa `X-Forwarded-For`-otsakkeeseen** (Container Apps -ingress asettaa sen). Hyökkääjä voi vaihtaa otsaketta ja
-  kiertää IP-rajan; sähköpostikohtainen lukitus pysyy. Tilin lukitus mahdollistaa kohdistetun "lukitse uhrin tili" -häirinnän
+- **IP-raja ja `X-Forwarded-For` (SEC-036, korjattu):** IP-rajoissa (kirjautuminen, kutsun hyväksyntä) käytetään otsakeketjusta vain
+  luotettujen proxyjen lisäämää osaa: ketjun lopusta `TRUSTED_PROXY_HOPS`:s osoite (oletus **1** = Azure Container Apps -ingress,
+  joka lisää yhteyden vastapään osoitteen loppuun; asiakkaan lähettämät vasemmanpuoleiset arvot ohitetaan). `0` = otsaketta ei
+  luoteta (suora yhteys; käytä, jos API on julkisesti ilman proxya). Jos ketju on lyhyempi kuin luotettu polku, käytetään suoran
+  yhteyden osoitetta. Lisäkerros (Front Door tms.) → nosta arvoa vastaavasti. Sähköpostikohtainen lukitus pysyy. Tilin lukitus mahdollistaa kohdistetun "lukitse uhrin tili" -häirinnän
   (15 min kerrallaan); hyväksytty MVP-kompromissi.
 - **JWT** (SEC-012): 12 h TTL, ei kumoamista eikä refresh-tokenia; token `localStorage`ssa (SEC-013). CSP vähentää XSS-riskiä,
   mutta `'unsafe-inline'` skripteille on sallittu (Next.js ilman nonceja).

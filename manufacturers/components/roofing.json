@@ -2,7 +2,7 @@
  "catalog": "Kattomateriaalit: pelti-, huopa-, bitumilaatta- ja tiilikatteet väreineen",
  "catalog_version": "0.1",
  "checked": "2026-12-13",
- "_note": "Arvot luettu julkisista valmistaja- ja jälleenmyyjälähteistä automaattisella verkkolukijalla 2026-12-13 (osa välimuistikopioina 2026-09..12). status=verified_from_source: arvo esiintyy lähteessä; ihmisen tarkistettava ennen tarjous-/tuotantokäyttöä (CLAUDE.md §14). min_pitch_deg: jos lähde antoi vain suhteen (1:n), aste laskettu atan(1/n) ja merkitty min_pitch_deg_note. weight_status=derived_*: laskettu pakkauspainosta. Värien hex: peltien RR-värit ovat likiarvoja (hex_status=approximate: RR->RAL kolmannen osapuolen vastaavuustaulukosta, RAL->sRGB Wikipediasta); huopa- ja tiilivärien hex puuttuu (missing) – käytä color_family-kenttää näyttövärin valintaan. Valmistajat huomauttavat, että painetut/näytön värit ovat suuntaa-antavia. Hinnat kuluttajahintoja sis. ALV, vain esimerkkejä; null jos yksikköä ei voitu varmistaa. Ks. docs/FINISHES_ROOFING.md.",
+ "_note": "Arvot luettu julkisista valmistaja- ja jälleenmyyjälähteistä automaattisella verkkolukijalla 2026-12-13 (osa välimuistikopioina 2026-09..12). status=verified_from_source: arvo esiintyy lähteessä; ihmisen tarkistettava ennen tarjous-/tuotantokäyttöä (CLAUDE.md §14). min_pitch_deg: jos lähde antoi vain suhteen (1:n), aste laskettu atan(1/n) ja merkitty min_pitch_deg_note. weight_status=derived_*: laskettu pakkauspainosta. Värien hex: peltien RR-värit ovat likiarvoja (hex_status=approximate: RR->RAL kolmannen osapuolen vastaavuustaulukosta, RAL->sRGB Wikipediasta); huopa- ja tiilivärien hex puuttuu (missing) – käytä color_family-kenttää näyttövärin valintaan. Valmistajat huomauttavat, että painetut/näytön värit ovat suuntaa-antavia. Hinnat kuluttajahintoja sis. ALV, vain esimerkkejä; null jos yksikköä ei voitu varmistaa. Ks. docs/FINISHES_ROOFING.md. min_pitch_deg (BUG-028): suhteesta laskettu arvo pyöristetään ylöspäin 2 desimaaliin; jos lähteen ilmoittama aste on pienempi kuin suhteen kulma, käytetään suurempaa (kaltevuusvaroitus ei jää laukeamatta).",
  "items": [
   {
    "category": "roofing",
@@ -18,7 +18,7 @@
    "type": "metal",
    "subtype": "standing_seam",
    "min_pitch_ratio": "1:9",
-   "min_pitch_deg": 6.3,
+   "min_pitch_deg": 6.35,
    "weight_kg_m2": 6.2,
    "cover_width_mm": 475,
    "total_width_mm": 507,
@@ -104,7 +104,7 @@
     "note": "kansainvälinen sivu: 0,50 mm, 5,2 kg/m², min 6°, leveys 475/505, värit RR2H3, RR22, RR23, RR29, RR33, RR887, RR41 (Hiarc Matt) – eroaa FI-esitteestä"
    },
    "price_note": "Taloon 14,80 € (Classic 475 M 0,6 mm), yksikkö ei näkynyt sivulla",
-   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n), pyöristetty ylöspäin 2 desimaaliin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -120,7 +120,7 @@
    "type": "metal",
    "subtype": "standing_seam",
    "min_pitch_ratio": "1:9",
-   "min_pitch_deg": 6.3,
+   "min_pitch_deg": 6.35,
    "weight_kg_m2": 6.4,
    "cover_width_mm": 475,
    "total_width_mm": 507,
@@ -201,7 +201,7 @@
     }
    ],
    "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
-   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n), pyöristetty ylöspäin 2 desimaaliin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -217,7 +217,7 @@
    "type": "metal",
    "subtype": "standing_seam",
    "min_pitch_ratio": "1:9",
-   "min_pitch_deg": 6.3,
+   "min_pitch_deg": 6.35,
    "weight_kg_m2": 5.4,
    "cover_width_mm": 475,
    "total_width_mm": 507,
@@ -235,7 +235,7 @@
     }
    ],
    "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
-   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n), pyöristetty ylöspäin 2 desimaaliin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -251,7 +251,7 @@
    "type": "metal",
    "subtype": "standing_seam",
    "min_pitch_ratio": "1:7",
-   "min_pitch_deg": 8.1,
+   "min_pitch_deg": 8.14,
    "weight_kg_m2": 5.2,
    "weight_options": {
     "0.5mm": 5.2,
@@ -304,7 +304,7 @@
     }
    ],
    "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
-   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n), pyöristetty ylöspäin 2 desimaaliin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -320,7 +320,7 @@
    "type": "metal",
    "subtype": "tile_profile",
    "min_pitch_ratio": "1:4",
-   "min_pitch_deg": 14.0,
+   "min_pitch_deg": 14.04,
    "weight_kg_m2": 4.9,
    "weight_options": {
     "0.5mm": 4.9,
@@ -391,7 +391,7 @@
    ],
    "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
    "price_note": "Netrauta 23,55 € (0,5 mm Rough matta), yksikkö ei näkynyt sivulla",
-   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n), pyöristetty ylöspäin 2 desimaaliin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -407,7 +407,7 @@
    "type": "metal",
    "subtype": "tile_profile",
    "min_pitch_ratio": "1:5",
-   "min_pitch_deg": 11.3,
+   "min_pitch_deg": 11.31,
    "min_pitch_note": "1:7 tiivistenauhalla",
    "weight_kg_m2": 4.5,
    "weight_options": {
@@ -478,7 +478,7 @@
     }
    ],
    "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
-   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n), pyöristetty ylöspäin 2 desimaaliin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -494,7 +494,7 @@
    "type": "metal",
    "subtype": "corrugated",
    "min_pitch_ratio": "1:5",
-   "min_pitch_deg": 11.3,
+   "min_pitch_deg": 11.31,
    "min_pitch_note": "1:7 tiivisteellä",
    "weight_kg_m2": 4.6,
    "weight_options": {
@@ -602,7 +602,7 @@
    "colors_status": "unverified",
    "colors_note": "esitteen yleinen poimulevyjen värilista; värien saatavuutta pinnoiteluokittain ei eritelty",
    "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
-   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n), pyöristetty ylöspäin 2 desimaaliin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -618,7 +618,7 @@
    "type": "metal",
    "subtype": "corrugated",
    "min_pitch_ratio": "1:5",
-   "min_pitch_deg": 11.3,
+   "min_pitch_deg": 11.31,
    "min_pitch_note": "1:7 tiivisteellä",
    "weight_kg_m2": 4.5,
    "weight_options": {
@@ -726,7 +726,7 @@
    "colors_status": "unverified",
    "colors_note": "esitteen yleinen poimulevyjen värilista",
    "source": "https://www.netrauta.fi/attachments/products/ruukki/FI_Ruukki_Kattotuotteet_25.pdf",
-   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n), pyöristetty ylöspäin 2 desimaaliin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -882,7 +882,7 @@
    "type": "metal",
    "subtype": "tile_profile",
    "min_pitch_ratio": "1:4",
-   "min_pitch_deg": 14.0,
+   "min_pitch_deg": 14.04,
    "weight_kg_m2": null,
    "cover_width_mm": 1025,
    "total_width_mm": 1110,
@@ -929,7 +929,7 @@
    ],
    "source": "https://www.taloon.com/peltikatto-weckman-terasaateli-premium-matta-0-6-mm-tiilikuvio-eri-vareja",
    "price_note": "Taloon 26,10 €/kpl (tarjous, norm. 34,70 €/kpl); kappaleen pituutta ei sidottu hintaan, joten €/m² jätetty nulliksi",
-   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n), pyöristetty ylöspäin 2 desimaaliin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -1021,7 +1021,7 @@
    "type": "metal",
    "subtype": "straight_profile",
    "min_pitch_ratio": "1:7",
-   "min_pitch_deg": 8.1,
+   "min_pitch_deg": 8.14,
    "weight_kg_m2": null,
    "cover_width_mm": null,
    "cover_width_note": "tuotekortissa nimeämätön luku 1100 – ei vahvistettu peittäväksi leveydeksi",
@@ -1083,7 +1083,7 @@
    "colors_status": "unverified",
    "colors_note": "koodi–nimi-parit luettu sekavasta taulukkoasettelusta",
    "source": "https://www.vesivek.fi/app/uploads/2025/07/suoraseppo-tuotekortti-2025.pdf",
-   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n), pyöristetty ylöspäin 2 desimaaliin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -1569,7 +1569,7 @@
    "model": "Icopal PlanoPro kattolaatta",
    "type": "shingle",
    "min_pitch_ratio": "1:5",
-   "min_pitch_deg": 11,
+   "min_pitch_deg": 11.31,
    "weight_kg_m2": 7.7,
    "weight_status": "derived_from_pack (n. 23 kg / 3 m²)",
    "shingle_size_m": "1 x 0.32",
@@ -1615,7 +1615,8 @@
    ],
    "coating": null,
    "warranty": null,
-   "source": "https://www.k-rauta.fi/tuote/kattolaatta-icopal-planopro-3m/31912764"
+   "source": "https://www.k-rauta.fi/tuote/kattolaatta-icopal-planopro-3m/31912764",
+   "min_pitch_deg_note": "lähteen ilmoittama 11° on pienempi kuin suhde 1:5 (11.31°); käytetään suurempaa, 2 desimaalia ylöspäin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -1630,7 +1631,7 @@
    "model": "Kerabit K+ kattolaatta",
    "type": "shingle",
    "min_pitch_ratio": "1:5",
-   "min_pitch_deg": 11.3,
+   "min_pitch_deg": 11.31,
    "weight_kg_m2": 7.3,
    "weight_status": "derived_from_pack (22 kg / 3 m²)",
    "shingle_size_mm": [
@@ -1667,7 +1668,7 @@
    "coating": null,
    "warranty": null,
    "source": "https://www.k-rauta.fi/tuote/kattolaatta-kerabit-k-3mpkt/31918339",
-   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n), pyöristetty ylöspäin 2 desimaaliin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -1682,7 +1683,7 @@
    "model": "Kerabit S+ kattolaatta",
    "type": "shingle",
    "min_pitch_ratio": "1:5",
-   "min_pitch_deg": 11.3,
+   "min_pitch_deg": 11.31,
    "weight_kg_m2": 7.3,
    "weight_status": "derived_from_pack (22 kg / 3 m²)",
    "shingle_size_mm": [
@@ -1696,7 +1697,7 @@
    "coating": null,
    "warranty": null,
    "source": "https://www.k-rauta.fi/tuote/kattolaatta-kerabit-s-3mpkt/31918605",
-   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n), pyöristetty ylöspäin 2 desimaaliin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -1712,7 +1713,7 @@
    "type": "felt",
    "subtype": "roll_seam",
    "min_pitch_ratio": "1:10",
-   "min_pitch_deg": 5.7,
+   "min_pitch_deg": 5.72,
    "pitch_note": "sivu: 'kaltevuuden on oltava 1:2 - 1:10'",
    "weight_kg_m2": 4.0,
    "weight_status": "derived (rulla 32 kg / 8 m²)",
@@ -1758,7 +1759,7 @@
    "coating": null,
    "warranty": null,
    "source": "https://www.k-rauta.fi/tuote/tiivissaumakate-kerabit-10-ruskea-1x8m/6417547554837",
-   "min_pitch_deg_note": "laskettu suhteesta atan(1/n)"
+   "min_pitch_deg_note": "laskettu suhteesta atan(1/n), pyöristetty ylöspäin 2 desimaaliin (konservatiivinen)"
   },
   {
    "category": "roofing",
@@ -1774,7 +1775,7 @@
    "type": "tile",
    "subtype": "concrete",
    "min_pitch_ratio": "1:4",
-   "min_pitch_deg": 14,
+   "min_pitch_deg": 14.04,
    "min_pitch_note": "1:5 (11,3°) aluskatteella umpilaudoituksella",
    "weight_kg_m2": 42,
    "tiles_per_m2": 10.2,
@@ -1826,7 +1827,8 @@
    ],
    "coating": null,
    "warranty": "30 vuotta",
-   "source": "https://www.k-rauta.fi/tuote/kattotiili-ormax-protector-musta/6415920388604"
+   "source": "https://www.k-rauta.fi/tuote/kattotiili-ormax-protector-musta/6415920388604",
+   "min_pitch_deg_note": "lähteen ilmoittama 14° on pienempi kuin suhde 1:4 (14.04°); käytetään suurempaa, 2 desimaalia ylöspäin (konservatiivinen)"
   },
   {
    "category": "roofing",

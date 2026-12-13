@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import hashlib
 import re
+import uuid
 from typing import Any, Optional
 
 from fastapi import APIRouter, Body, Depends, Query
 from fastapi.responses import Response
+from pydantic import Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -22,6 +24,7 @@ from ..services import projects as svc
 from ..services import quotations as qs
 from ..services import sales as sales_svc
 from ..services.audit import audit
+from ..validation import In
 
 router = APIRouter(prefix="/api/projects/{project_id}/quotations", tags=["quotations"])
 
@@ -72,7 +75,8 @@ def create_quotation(project_id: str, body: QuotationCreate = Body(default_facto
     q = qs.create_quotation(db, ctx, p, pv, spec, model, customer_name=body.customer_name, notes=body.notes,
                             internal_notes=body.internal_notes, valid_days=body.valid_days, terms=body.terms,
                             delivery_scope=body.delivery_scope, vat_pct=body.vat_pct, margin_pct=body.margin_pct,
-                            extras=body.extras, manual_lines=body.manual_lines, supersedes_id=body.supersedes_id)
+                            extras=body.extras, manual_lines=body.manual_lines, supersedes_id=body.supersedes_id,
+                            customer_org_id=body.customer_org_id)
     db.commit()
     db.refresh(q)
     return qs.view_json(q, qs.resolve_variant(ctx, None), qs.current_hash(db, p))
@@ -104,10 +108,13 @@ def patch_quotation(project_id: str, quotation_id: str, body: QuotationPatch, ct
 
 
 def _act(action: str, project_id: str, quotation_id: str, ctx: Ctx, db: Session, note: Optional[str] = None,
-         acknowledge_example_prices: bool = False):
+         acknowledge_example_prices: bool = False, customer_org_id: Optional[uuid.UUID] = None):
     """Tilasiirto projektirivin lukolla (SELECT … FOR UPDATE): estää kilpailun projektimuutoksen kanssa (SEC-028)."""
     p = _lock_project(db, ctx, project_id)
     q = qs.load(db, ctx, p, quotation_id, for_update=True)
+    if action == "send" and customer_org_id is not None and q.status in ("draft", "reviewed"):
+        from ..services.portal import resolve_customer_org
+        q.customer_org_id = resolve_customer_org(db, p, customer_org_id)
     q = qs.transition(db, ctx, p, q, action, note, acknowledge_example_prices, via="staff")
     sales_svc.on_quotation_event(db, ctx, p, q, action)       # vaihe 3: tarjouspyynnön tila seuraa tarjousta
     db.commit()
@@ -121,10 +128,16 @@ def review(project_id: str, quotation_id: str, ctx: Ctx = Depends(require_owner)
     return _act("review", project_id, quotation_id, ctx, db)
 
 
+class SendIn(In):
+    customer_org_id: Optional[uuid.UUID] = Field(None, description="Vastaanottaja, jos tarjousta ei ole vielä osoitettu")
+
+
 @router.post("/{quotation_id}/send")
-def send(project_id: str, quotation_id: str, ctx: Ctx = Depends(require_owner), db: Session = Depends(get_db)):
-    """reviewed → sent. Vain tilamerkintä: tarjousta EI lähetetä sähköpostilla tai muuten."""
-    return _act("send", project_id, quotation_id, ctx, db)
+def send(project_id: str, quotation_id: str, body: SendIn = Body(default_factory=SendIn),
+         ctx: Ctx = Depends(require_owner), db: Session = Depends(get_db)):
+    """reviewed → sent. Vain tilamerkintä: tarjousta EI lähetetä sähköpostilla tai muuten. Tarjouksella on oltava
+    vastaanottaja (customer_org_id): oletus projektin ainoa jako; usean jaon projektilla → 422 CUSTOMER_REQUIRED."""
+    return _act("send", project_id, quotation_id, ctx, db, customer_org_id=body.customer_org_id)
 
 
 @router.post("/{quotation_id}/accept")

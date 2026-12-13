@@ -40,7 +40,7 @@ Lisäkentät:
 
 - `subtype`: standing_seam, tile_profile, corrugated, modular_tile, straight_profile, roll_seam, concrete tai clay.
 - `min_pitch_ratio`: lähteen suhde, esim. "1:4".
-- `min_pitch_deg_note`: kertoo, jos aste on laskettu suhteesta kaavalla atan(1/n).
+- `min_pitch_deg_note`: kertoo, jos aste on laskettu suhteesta kaavalla atan(1/n). BUG-028: suhteesta lasketut asteet pyöristetään ylöspäin 2 desimaaliin; jos lähteen ilmoittama aste on pienempi kuin suhteen kulma, käytetään suurempaa (selitys `min_pitch_deg_note`issa), jotta kaltevuusvaroitus ei jää laukeamatta.
 - `total_width_mm`, `profile_height_mm`, `thickness_mm`, `weight_options`, `coating` ja `warranty`.
 - Tiilet: `tiles_per_m2`, `tile_size_mm` ja `batten_spacing_mm`.
 - Huovat: `pack_m2`, `pack_kg` ja `weight_status`. Huopien neliöpaino on laskettu pakkauspainosta (`derived_from_pack`).

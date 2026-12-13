@@ -598,3 +598,46 @@ def test_list_components_filters():
     assert r["truncated"] and r["total"] == 2
     with pytest.raises(ValueError):
         list_components(LIB, "kiukaat")
+
+
+# ------------------------------------------------------------------ QA3: BUG-031, BUG-028
+
+def test_verified_status_does_not_cover_missing_fields():
+    """BUG-031: verified_from_source + null-kenttä → COMPONENT_DATA_MISSING (blocks_production) ja huomautus, ettei status kata puuttuvaa."""
+    from logengine.fittings import _Issues, _missing
+    from logengine.model import SaunaHeaterProduct
+    it = SaunaHeaterProduct(id="X-1", status="verified_from_source")
+    iss = _Issues()
+    _missing(iss, it, ["clearance_front_mm"], "suojaetäisyyksiä ei voi tarkistaa")
+    got = iss.items[0]
+    assert got.code == "COMPONENT_DATA_MISSING" and got.severity == Severity.blocks_production
+    assert "ei kata puuttuvia kenttiä" in got.message
+    iss2 = _Issues()
+    _missing(iss2, SaunaHeaterProduct(id="X-2", status="preliminary"), ["clearance_front_mm"], "x")
+    got2 = iss2.items[0]
+    assert "ei kata puuttuvia kenttiä" not in got2.message
+
+
+def test_list_components_fields_missing():
+    r = list_components(LIB, "sauna_heaters", limit=50)
+    nulls = next(x for x in r["items"] if x["id"] == "TEST-HEAT-NULLS")
+    assert "clearance_front_mm" in nulls["fields_missing"] and "room_min_m3" in nulls["fields_missing"]
+    assert all("fields_missing" in x for x in r["items"])
+
+
+def test_real_roofing_min_pitch_is_not_below_ratio():
+    """BUG-028: min_pitch_deg ≥ atan(suhde) (ylöspäin pyöristettynä), jotta ROOF_PITCH_MATERIAL-varoitus ei jää väliin."""
+    raw = json.loads((Path(__file__).resolve().parents[2] / "manufacturers" / "components" / "roofing.json")
+                     .read_text(encoding="utf-8"))
+    n = 0
+    for r in raw["items"]:
+        ratio = r.get("min_pitch_ratio")
+        if not ratio:
+            continue
+        a, b = (int(x) for x in ratio.split(":"))
+        assert r["min_pitch_deg"] >= math.degrees(math.atan(a / b)) - 1e-9, r["id"]
+        n += 1
+    assert n >= 20
+    real = load_library()
+    classic = next(r for r in real.components.roofing if r.id == "ruukki-classic")
+    assert classic.min_pitch_deg == 6.35

@@ -72,5 +72,15 @@ Muutokset: `organizations.kind` += `reseller`, `organizations.accepts_quote_requ
 | order_events | order_id, shipment_id?, kind (`order`/`shipment`), from_status, to_status, note, user_id | asiakkaalle näkyvä tapahtumahistoria; indeksi (order, created_at) |
 | reseller_agreements | manufacturer_org_id, reseller_org_id, commission_pct (0–100, Numeric(5,2)), active | uniikki (valmistaja, jälleenmyyjä) |
 
+### Migraatio 0005 (QA-korjaukset, 2026-12-13)
+`quotations.customer_org_id`, `orders.customer_org_id`, `project_comments.customer_org_id` (FK organizations SET NULL; BUG-023: asiakas näkee vain
+omalle organisaatiolleen osoitetun; indeksit `ix_quotations_customer_org_id`, `ix_orders_customer_org`, `ix_project_comments_thread`);
+`orders.notes` → `customer_notes` + uusi `internal_notes` (BUG-024); `users.email_verified` (oletus true; kutsulla luodut tilit false, SEC-035);
+`ix_quote_requests_quotation_id` (BUG-030) ja osittainen uniikki-indeksi `uq_quote_requests_open` (requester_org_id, organization_id,
+source_project_id) WHERE status <> 'closed' (BUG-025). Täyttö (paras arvaus): tarjous → tarjouspyynnön pyytäjä, muuten projektin vanhin
+aktiivinen jako; tilaus → tarjouksen vastaanottaja (tai pyytäjä); asiakkaan kommentti → kirjoittajaorganisaatio; henkilökunnan kommentti →
+projektin ainoa aktiivinen jako (usean jaon projektilla NULL = vain henkilökunnalle). Migraatio sulkee mahdolliset kaksoisavoimet
+tarjouspyynnöt (vanhin jää). Downgrade pudottaa lisäykset (`customer_notes` → `notes`; `internal_notes`-sisältö menetetään).
+
 Kaikki tilasiirrot kirjataan lisäksi `audit_logs`iin (`invitation.*`, `share.*`, `quote_request.*`, `order.*`, `shipment.*`, `comment.create`,
 `quotation.portal_decision`, `purchase_order.mark_sent`, `reseller.agreement_update`, `org.settings`).

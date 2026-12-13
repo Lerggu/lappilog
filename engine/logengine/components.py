@@ -326,6 +326,32 @@ def _fits(v: Optional[float], fixed: Optional[float], lo: Optional[float], hi: O
     return (lo is None or v >= lo - tol) and (hi is None or v <= hi + tol)
 
 
+# BUG-031: moottorin tarkistuksiin tarvittavat kentät per kategoria; null-arvoinen kenttä listataan riville
+# (`fields_missing`), jotta status (esim. verified_from_source) ei näytä kattavan puuttuvia tietoja.
+KEY_FIELDS: dict[str, tuple[str, ...]] = {
+    "sauna_heaters": ("power_kw", "room_min_m3", "room_max_m3", "height_mm", "clearance_front_mm", "clearance_back_mm",
+                      "clearance_side_mm", "clearance_ceiling_mm"),
+    "chimneys": ("clearance_combustible_mm",),
+    "finishes": ("coverage_m2_per_l", "pack_sizes_l"),
+    "roofing": ("min_pitch_deg",),
+}
+
+
+def fields_missing(category: str, d: dict[str, Any]) -> list[str]:
+    """Null-arvoiset tarkistuksiin tarvittavat kentät (tyhjä lista = ei tiedossa olevia puutteita)."""
+    out = [k for k in KEY_FIELDS.get(category, ()) if d.get(k) in (None, [])]
+    if category == "sauna_heaters":
+        if not ((d.get("width_mm") or 0) > 0 and (d.get("depth_mm") or 0) > 0) and not (d.get("outer_diameter_mm") or 0) > 0:
+            out += ["width_mm/depth_mm tai outer_diameter_mm"]
+    elif category == "chimneys":
+        if not ((d.get("outer_w_mm") or 0) > 0 and (d.get("outer_d_mm") or 0) > 0) and not (d.get("outer_diameter_mm") or 0) > 0:
+            out += ["outer_w_mm/outer_d_mm tai outer_diameter_mm"]
+    elif category in ("windows", "doors"):
+        if not (d.get("width_mm") and d.get("height_mm")) and not d.get("size_range"):
+            out += ["width_mm/height_mm tai size_range"]
+    return out
+
+
 def list_components(lib: Library, category: str, *, type: Optional[str] = None, manufacturer: Optional[str] = None,
                     status: Optional[str] = None, min_power_kw: Optional[float] = None,
                     max_power_kw: Optional[float] = None, room_volume_m3: Optional[float] = None,
@@ -387,6 +413,7 @@ def list_components(lib: Library, category: str, *, type: Optional[str] = None, 
                 continue
             if not _fits(height_mm, d.get("height_mm"), sr.get("min_h"), sr.get("max_h"), 1.0):
                 continue
+        d["fields_missing"] = fields_missing(category, d)
         out.append(d)
     total = len(out)
     info = next((c.model_dump(mode="json") for c in comps.catalogs if c.category == category), None)

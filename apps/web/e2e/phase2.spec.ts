@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SHOT_DIR = process.env.SHOT_DIR;
+const API_URL = process.env.E2E_API_URL ?? "http://localhost:8310"; // sama oletus kuin muissa speceissä
 test.use({ deviceScaleFactor: 2 });
 
 async function shot(page: Page, name: string) {
@@ -71,10 +72,9 @@ test("vaihe 2: L-muoto, katto, väliseinä, terassi, julkisivu, leikkaus, tarjou
   await expect(page.getByTestId("terrace-list").locator("li").first()).toContainText("T1", { timeout: 20_000 });
 
   // --- Huoneet API:n kautta (sama työkalurajapinta kuin käyttöliittymällä)
-  const info = await page.evaluate(async () => {
+  const info = await page.evaluate(async (api: string) => {
     const tok = localStorage.getItem("lappilog.token");
     const h = { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" };
-    const api = "http://localhost:8100";
     const ps = await (await fetch(`${api}/api/projects`, { headers: h })).json();
     const list = Array.isArray(ps) ? ps : ps.projects;
     const p = list.sort((a: { updated_at: string }, b: { updated_at: string }) => (a.updated_at < b.updated_at ? 1 : -1))[0];
@@ -83,7 +83,7 @@ test("vaihe 2: L-muoto, katto, väliseinä, terassi, julkisivu, leikkaus, tarjou
     await room("Olohuone", 201, 201, 9799, 2800);
     await room("Sauna", 201, 3000, 9799, 4799);
     return p.id as string;
-  });
+  }, API_URL);
   expect(info).toBeTruthy();
   await page.reload();
   await expect(page.getByTestId("room-list")).toContainText("Olohuone", { timeout: 30_000 });

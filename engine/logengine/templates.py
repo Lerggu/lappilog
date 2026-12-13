@@ -125,6 +125,7 @@ class Builder:
         self._run = run
         self.notes: list[str] = []
         self.steps: list[str] = []
+        self.heater_explicit = False   # käyttäjä antoi heater_type-parametrin (BUG-029)
         self.t = 0.0      # ulkoseinän paksuus
         self.ti = 0.0     # väliseinän paksuus
 
@@ -284,6 +285,13 @@ def furnish_sauna(b: Builder, room_id: str, rect: tuple[float, float, float, flo
     eff = gross * DEFAULT_RULES.log_wall_volume_factor + glass_m2 * DEFAULT_RULES.glass_m3_per_m2
     sel = select_heater(lib, heater_type, eff, rx1 - rx0, ry1 - ry0, dt)
     if sel is None and heater_type == "electric":
+        if b.heater_explicit:
+            # BUG-029: käyttäjän nimenomaista sähkökiukaan valintaa ei vaihdeta hiljaa puukiuaksi
+            raise TemplateError(
+                f"Komponenttikirjastossa ei ole sähkökiuasta, joka sopii mitoitustilavuuteen {eff:.1f} m³ ja mahtuu "
+                "suojaetäisyyksineen löylyhuoneeseen (kirjaston sähkökiukaiden tilavuusalueet ja suojaetäisyydet "
+                "eivät kata tätä kokoa tai tiedot puuttuvat). Pienennä löylyhuonetta (sauna_width_mm/sauna_depth_mm), "
+                "valitse heater_type=wood tai jätä heater_type antamatta (oletus wood).", "heater_type")
         b.notes.append("sähkökiuasta ei löytynyt kirjastosta tälle tilavuudelle; kokeillaan puukiuasta")
         heater_type = "wood"
         sel = select_heater(lib, heater_type, eff, rx1 - rx0, ry1 - ry0, dt)
@@ -619,7 +627,7 @@ def resolve_params(t: Template, given: dict[str, Any], lib: Library) -> dict[str
                 raise TemplateError(f"Parametrin {k} on oltava luku.", k)
             if (p.min is not None and v < p.min) or (p.max is not None and v > p.max):
                 raise TemplateError(f"Parametri {k} = {v:g} on sallitun alueen {p.min:g}–{p.max:g} ulkopuolella "
-                                    f"(pohjamalli {t.id}).", k)
+                                    f"(pohjamalli {t.id}; mallikohtaiset rajat: list_templates).", k)
             out[k] = float(v)
         elif p.kind == "choice":
             if v not in p.choices:
@@ -645,6 +653,7 @@ def instantiate(template_id: str, given: dict[str, Any], base: BuildingSpec, lib
     p = resolve_params(t, given, lib)
     p["_name"] = name or t.name
     b = Builder(base, lib, run)
+    b.heater_explicit = given.get("heater_type") is not None
     t.build(p, b)
     used = {k: v for k, v in p.items() if not k.startswith("_")}
     summary = (f"Luotiin pohjamallista {t.name} ({t.id}): "

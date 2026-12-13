@@ -126,7 +126,15 @@ def _bound_cases():
 
 @pytest.mark.parametrize("tid,params", list(_bound_cases()))
 def test_template_param_bounds_generate(tid, params):
-    out = make(tid, **params)
+    if params.get("heater_type") == "electric":
+        # BUG-029: nimenomainen sähkökiuas joko löytyy kirjastosta tai tulee selkeä VALIDATION_ERROR (ei hiljaista vaihtoa)
+        try:
+            out = make(tid, **params)
+        except ToolError as e:
+            assert e.code == "VALIDATION_ERROR" and e.details[0]["loc"] == ["heater_type"] and "sähkökiuas" in e.message
+            return
+    else:
+        out = make(tid, **params)
     m = generate_model(out.spec, LIB)
     assert layout_problems(m) == [], params
     if "width_mm" in params and TEMPLATES[tid].shape == "rectangle":
@@ -204,13 +212,27 @@ def test_templates_with_fixture_library_degrade_gracefully():
                 assert find_component(FIX_LIB, f.product_ref)[1] is not None
 
 
-def test_electric_heater_fallback_is_reported():
-    out = make("pihasauna-pulpetti", heater_type="electric")
+def test_electric_heater_explicit_without_fit_is_validation_error():
+    """BUG-029: heater_type=electric ilman sopivaa sähkökiuasta → VALIDATION_ERROR (loc heater_type), ei hiljaista puukiuasta."""
+    with pytest.raises(ToolError) as e:
+        make("rantasauna", heater_type="electric")
+    assert e.value.code == "VALIDATION_ERROR" and e.value.details[0]["loc"] == ["heater_type"]
+    assert "sähkökiuas" in e.value.message and "heater_type=wood" in e.value.message
+    # heater_type puuttuu → oletus (wood) kuten ennen
+    out = make("rantasauna")
     h = next(f for f in out.spec.floors[0].fixtures if f.kind == FixtureKind.sauna_heater)
-    item = find_component(LIB, h.product_ref)[1]
-    if item.type == "wood":
-        assert "sähkökiuasta ei löytynyt" in out.summary
-    else:
+    assert find_component(LIB, h.product_ref)[1].type == "wood"
+
+
+def test_electric_heater_explicit_fit_is_kept():
+    for tid in SAUNAS:
+        try:
+            out = make(tid, heater_type="electric")
+        except ToolError as e:
+            assert e.details[0]["loc"] == ["heater_type"]
+            continue
+        h = next(f for f in out.spec.floors[0].fixtures if f.kind == FixtureKind.sauna_heater)
+        assert find_component(LIB, h.product_ref)[1].type == "electric"
         assert not any(f.kind == FixtureKind.chimney for f in out.spec.floors[0].fixtures)
 
 
@@ -237,3 +259,15 @@ def test_template_with_real_finish_and_roofing():
     from logengine.costs.calc import component_cost_lines
     lines, _, _ = component_cost_lines(m, LIB)
     assert {"finishes", "roofing"} <= {l.category for l in lines}
+
+
+def test_template_tool_schema_mentions_model_limits():
+    """BUG-032: työkaluskeeman kuvaus kertoo mallikohtaiset rajat; virheviesti mainitsee mallin ja rajat."""
+    from logengine.ops import CreateFromTemplateArgs
+    sch = CreateFromTemplateArgs.model_json_schema()
+    d = sch["properties"]["width_mm"]["description"]
+    assert "Mallikohtaiset rajat" in d and "rantasauna 4200–6500" in d
+    assert any(x.get("minimum") == 1000 for x in sch["properties"]["width_mm"]["anyOf"])   # skeema pysyy yleisenä
+    with pytest.raises(ToolError) as e:
+        make("rantasauna", width_mm=4100)
+    assert "pohjamalli rantasauna" in e.value.message and "4200" in e.value.message and "6500" in e.value.message

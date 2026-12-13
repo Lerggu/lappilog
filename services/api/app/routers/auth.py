@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..auth import Ctx, authenticate, create_token, get_ctx
 from ..db import get_db
 from ..db.models import AuditLog
@@ -23,16 +24,23 @@ class LoginIn(In):
 
 
 def _me(user, org, role) -> dict:
-    return {"user": {"id": str(user.id), "email": user.email, "name": user.display_name},
+    return {"user": {"id": str(user.id), "email": user.email, "name": user.display_name,
+                     "email_verified": bool(user.email_verified)},
             "organization": {"id": str(org.id), "name": org.name}, "role": role}
 
 
 def _client_ip(request: Request) -> str:
-    # Container Apps -ingress asettaa X-Forwarded-For; ensimmäinen osoite on asiakas. Kehityksessä suora osoite.
-    xff = request.headers.get("x-forwarded-for", "")
-    if xff:
-        return xff.split(",")[0].strip()[:64]
-    return request.client.host if request.client else "unknown"
+    """SEC-036: asiakkaan osoite. X-Forwarded-For-ketjusta luotetaan vain luotettujen proxyjen lisäämään osaan:
+    ketjun lopusta `TRUSTED_PROXY_HOPS`:s osoite (ingress lisää yhteyden vastapään osoitteen loppuun; vasemmanpuoleiset
+    arvot ovat asiakkaan hallussa ja huijattavissa). 0 = ei luoteta otsakkeeseen (suora yhteys)."""
+    hops = get_settings().TRUSTED_PROXY_HOPS
+    direct = request.client.host if request.client else "unknown"
+    if hops <= 0:
+        return direct[:64]
+    parts = [x.strip() for x in request.headers.get("x-forwarded-for", "").split(",") if x.strip()]
+    if len(parts) >= hops:
+        return parts[-hops][:64]
+    return direct[:64]
 
 
 @router.post("/login")

@@ -58,6 +58,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     display_name: Mapped[Optional[str]] = mapped_column(String(200))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    # SEC-035: kutsulla luodun tilin sähköpostia ei ole varmennettu (kutsuja valitsee salasanan); muut true
+    email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     created_at: Mapped[datetime] = _created()
 
 
@@ -235,6 +237,10 @@ class Quotation(Base):
     decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     decision_note: Mapped[Optional[str]] = mapped_column(Text)
     decided_via: Mapped[Optional[str]] = mapped_column(String(20))   # vaihe 3: staff | customer | reseller
+    # BUG-023: asiakasorganisaatio, jolle tarjous on osoitettu (portaali rajaa tähän)
+    customer_org_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                                 ForeignKey("organizations.id", ondelete="SET NULL"),
+                                                                 index=True)
 
 
 class PurchaseOrder(Base):
@@ -314,6 +320,10 @@ class QuoteRequest(Base):
     __tablename__ = "quote_requests"
     __table_args__ = (UniqueConstraint("organization_id", "number"),
                       Index("ix_quote_requests_queue", "organization_id", "status", "created_at"),
+                      Index("ix_quote_requests_quotation_id", "quotation_id"),
+                      # BUG-025: yksi avoin pyyntö per pyytäjä + valmistaja + lähdeprojekti
+                      Index("uq_quote_requests_open", "requester_org_id", "organization_id", "source_project_id",
+                            unique=True, postgresql_where=text("status <> 'closed' and source_project_id is not null")),
                       CheckConstraint("status in ('new','in_progress','quoted','closed')",
                                       name="ck_quote_requests_status"))
     id: Mapped[uuid.UUID] = _pk()
@@ -346,6 +356,7 @@ class QuoteRequest(Base):
 class ProjectComment(Base):
     __tablename__ = "project_comments"
     __table_args__ = (Index("ix_project_comments_project_created", "project_id", "created_at"),
+                      Index("ix_project_comments_thread", "project_id", "customer_org_id", "created_at"),
                       CheckConstraint("author_kind in ('staff','customer')", name="ck_project_comments_kind"))
     id: Mapped[uuid.UUID] = _pk()
     project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"),
@@ -355,6 +366,9 @@ class ProjectComment(Base):
     author_org_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
                                                                ForeignKey("organizations.id", ondelete="SET NULL"))
     author_kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    # BUG-023: ketju per asiakasorganisaatio (asiakkaan kommentti = oma org; henkilökunnan = vastaanottaja)
+    customer_org_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                                 ForeignKey("organizations.id", ondelete="SET NULL"))
     body: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = _created()
 
@@ -370,6 +384,7 @@ class Order(Base):
                             postgresql_where=text("status <> 'cancelled'")),
                       Index("ix_orders_org_status_created", "organization_id", "status", "created_at"),
                       Index("ix_orders_reseller", "reseller_org_id", "created_at"),
+                      Index("ix_orders_customer_org", "customer_org_id", "created_at"),
                       CheckConstraint("status in ('draft','confirmed','in_production','delivered','completed',"
                                       "'cancelled')", name="ck_orders_status"))
     id: Mapped[uuid.UUID] = _pk()
@@ -383,6 +398,9 @@ class Order(Base):
                                                                   ForeignKey("quote_requests.id", ondelete="SET NULL"))
     reseller_org_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
                                                                  ForeignKey("organizations.id", ondelete="SET NULL"))
+    # BUG-023: asiakasorganisaatio, jonka tilaus on (asiakas näkee vain omansa)
+    customer_org_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),
+                                                                 ForeignKey("organizations.id", ondelete="SET NULL"))
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     spec_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft", server_default="draft")
@@ -393,7 +411,8 @@ class Order(Base):
     contains_example_prices: Mapped[bool] = mapped_column(Boolean, nullable=False)
     customer_name: Mapped[Optional[str]] = mapped_column(String(200))
     delivery_address: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
-    notes: Mapped[Optional[str]] = mapped_column(Text)
+    customer_notes: Mapped[Optional[str]] = mapped_column(Text)      # BUG-024: näkyy asiakkaalle
+    internal_notes: Mapped[Optional[str]] = mapped_column(Text)      # BUG-024: vain valmistajan sisäinen näkymä
     commission_pct: Mapped[Optional[Any]] = mapped_column(Numeric(5, 2))
     commission_cents: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     purchase_order_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True),

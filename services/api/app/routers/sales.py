@@ -81,7 +81,8 @@ def list_invitations(response: Response, status: Optional[Literal["pending", "ac
     _total(response, db.scalar(select(func.count()).select_from(PortalInvitation).where(*cond)) or 0)
     rows = db.scalars(select(PortalInvitation).where(*cond).order_by(PortalInvitation.created_at.desc(), PortalInvitation.id)
                       .limit(limit).offset(offset)).all()
-    return [ps.invitation_json(i) for i in rows]
+    ver = ps.user_email_verified(db, {i.accepted_user_id for i in rows})
+    return [ps.invitation_json(i, verified=ver) for i in rows]
 
 
 @router.delete("/api/invitations/{invitation_id}")
@@ -116,7 +117,8 @@ def list_shares(project_id: str, response: Response, limit: int = Limit, offset:
     rows = db.scalars(select(ProjectShare).where(*cond).order_by(ProjectShare.created_at.desc(), ProjectShare.id)
                       .limit(limit).offset(offset)).all()
     names = ps.org_names(db, {r.customer_org_id for r in rows})
-    return [ps.share_json(r, names) for r in rows]
+    ver = ps.org_email_verified(db, {r.customer_org_id for r in rows})
+    return [ps.share_json(r, names, ver) for r in rows]
 
 
 @router.delete("/api/projects/{project_id}/shares/{share_id}")
@@ -129,14 +131,18 @@ def revoke_share(project_id: str, share_id: str, ctx: Ctx = Depends(require_edit
 
 class CommentIn(In):
     body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    customer_org_id: Optional[uuid.UUID] = Field(
+        None, description="Henkilökunta: asiakasorganisaatio, jonka ketjuun kommentti kirjoitetaan "
+                          "(oletus: projektin ainoa jako; usea jako → pakollinen)")
 
 
 @router.get("/api/projects/{project_id}/comments")
-def list_comments(project_id: str, response: Response, limit: int = Limit, offset: int = Offset,
-                  ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
-    """Projektin kommentit (henkilökunta ja jaetut asiakkaat samassa ketjussa; kaikki kommentit näkyvät asiakkaalle)."""
+def list_comments(project_id: str, response: Response, customer_org_id: Optional[uuid.UUID] = Query(None),
+                  limit: int = Limit, offset: int = Offset, ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
+    """Projektin kommentit. Ketju = projekti + asiakasorganisaatio (asiakas näkee vain oman ketjunsa); henkilökunta
+    näkee kaikki ketjut tai suodattaa `customer_org_id`:llä."""
     p = svc.get_project(db, ctx, project_id)
-    rows, total = ps.list_comments(db, p, limit, offset)
+    rows, total = ps.list_comments(db, p, limit, offset, customer_org_id=customer_org_id)
     _total(response, total)
     return rows
 
@@ -144,7 +150,8 @@ def list_comments(project_id: str, response: Response, limit: int = Limit, offse
 @router.post("/api/projects/{project_id}/comments", status_code=201)
 def add_comment(project_id: str, body: CommentIn, ctx: Ctx = Depends(require_editor), db: Session = Depends(get_db)):
     p = svc.get_project(db, ctx, project_id)
-    c = ps.add_comment(db, p, ctx, "staff", body.body)
+    thread = ps.resolve_customer_org(db, p, body.customer_org_id, required=True, what="keskusteluketju")
+    c = ps.add_comment(db, p, ctx, "staff", body.body, thread)
     db.commit()
     return ps.comment_json(c, ctx.user.display_name, ctx.org.name)
 
@@ -195,8 +202,13 @@ class QuoteRequestIn(In):
 def create_quote_request(body: QuoteRequestIn, ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
     """Tarjouspyyntö valmistajalle. (A) oma projekti (kuluttaja/jälleenmyyjä): projekti kopioidaan valmistajalle ja kopio
     jaetaan pyytäjälle; (B) valmistajan sinulle jakama projekti: pyyntö samalle projektille."""
-    qr = ss.create_quote_request(db, ctx, body.project_id, body.manufacturer_org_id, body.message, body.customer_id)
-    db.commit()
+    from sqlalchemy.exc import IntegrityError
+    try:
+        qr = ss.create_quote_request(db, ctx, body.project_id, body.manufacturer_org_id, body.message, body.customer_id)
+        db.commit()
+    except IntegrityError:          # BUG-025: uq_quote_requests_open (rinnakkainen kaksoispyyntö)
+        db.rollback()
+        raise ApiError(409, "ALREADY_REQUESTED", "Tästä projektista on jo avoin tarjouspyyntö tälle valmistajalle.") from None
     return ss.quote_request_detail(db, ctx, qr)
 
 
@@ -256,10 +268,15 @@ def withdraw_quote_request(qr_id: str, body: CloseIn = Body(default_factory=Clos
 
 # ------------------------------------------------------------------ tilaukset
 
+Text2000 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
 class OrderIn(In):
     delivery_address: Optional[dict] = None
     customer_name: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]] = None
-    notes: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]] = None
+    customer_notes: Optional[Text2000] = Field(None, description="NÄKYY asiakkaalle (tilausnäkymässä)")
+    internal_notes: Optional[Text2000] = Field(None, description="Vain valmistajan sisäinen näkymä (owner/designer)")
+    notes: Optional[Text2000] = Field(None, description="Vanhentunut alias: tallentuu kenttään customer_notes (näkyy asiakkaalle)")
 
     @field_validator("delivery_address")
     @classmethod
@@ -273,8 +290,11 @@ def create_order(project_id: str, quotation_id: str, body: OrderIn = Body(defaul
     """Luo tilausluonnoksen hyväksytystä tarjouksesta (tilaus: draft)."""
     p = svc.get_project(db, ctx, project_id, for_update=True)
     q = qs.load(db, ctx, p, quotation_id, for_update=True)
+    if body.notes is not None and body.customer_notes is not None:
+        raise ApiError(422, "VALIDATION_ERROR", "Anna vain customer_notes (notes on vanhentunut alias).")
     o = ss.create_order(db, ctx, p, q, delivery_address=body.delivery_address, customer_name=body.customer_name,
-                        notes=body.notes)
+                        customer_notes=body.customer_notes if body.customer_notes is not None else body.notes,
+                        internal_notes=body.internal_notes)
     db.commit()
     return ss.order_detail(db, o, "internal", with_blockers=True)
 
@@ -298,7 +318,7 @@ def get_order(order_id: str, ctx: Ctx = Depends(get_ctx), db: Session = Depends(
 
 
 class OrderActionIn(In):
-    note: Optional[Note] = None
+    note: Optional[Note] = Field(None, description="NÄKYY asiakkaalle tilaustapahtuman historiassa (cancel: myös cancel_reason)")
     acknowledge_example_prices: bool = False
 
 
@@ -389,7 +409,8 @@ def mark_po_sent(po_id: str, ctx: Ctx = Depends(require_manufacturer_owner), db:
 class ShipmentIn(In):
     planned_date: Optional[date] = None
     delivery_address: Optional[dict] = None
-    tracking_note: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]] = None
+    tracking_note: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]] = Field(
+        None, description="NÄKYY asiakkaalle toimituksen tiedoissa")
 
     @field_validator("delivery_address")
     @classmethod
@@ -405,7 +426,7 @@ class ShipmentIn(In):
 
 
 class ShipmentNoteIn(In):
-    note: Optional[Note] = None
+    note: Optional[Note] = Field(None, description="NÄKYY asiakkaalle toimitustapahtuman historiassa")
 
 
 @router.get("/api/orders/{order_id}/shipments")

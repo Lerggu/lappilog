@@ -31,3 +31,6 @@ sisäinen 18 872,58 €, asiakashinta 22 269,64 € (alv 0 %) / 27 948,40 € (a
 - engine: 567 passed
 - API: 376 passed (1 PyJWT-varoitus)
 - web: vitest 56 passed, lint/typecheck/build OK, e2e phase2 + smoke 1+1 passed (oma kanta)
+
+## 2026-12-13 komponentit + vaihe 3
+- engine 827 passed; API 452 passed; web vitest 110, phase3 e2e 2/2, components e2e 2/2

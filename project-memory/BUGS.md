@@ -165,3 +165,6 @@ Kaikki BUG-001…BUG-012 korjattu ja niiden QA-testit läpäisevät ilman xfail-
 
 ## Vaihe 2 (2026-12-12, docs/QA_PHASE2.md)
 - BUG-013…BUG-022: kaikki korjattu (viewerin sisäiset kustannukset ja tapahtumien argumentit redaktoitu, viewer ei näe luonnoksia, esimerkkihintatarjouksen kuittaus, ulkoseinän poisto vain allow_exterior + vahvistus, huone/terassi/väliseinä-sijaintitarkistukset, terassiala ±1 %, stale vain spec_hashin muuttuessa, käsirivien rajat 422). Regressiotestit: engine/tests/test_geometry_qa_phase2.py, services/api/tests/test_phase2_review_fixes.py.
+
+## Komponentit ja vaihe 3 (2026-12-13, docs/QA_COMPONENTS_PHASE3.md)
+- BUG-023…032 ja SEC-035…037 korjattu (asiakasorganisaatiokohtainen rajaus customer_org_id, yhtenäinen kutsuvastaus + email_verified, customer/internal_notes, TRUSTED_PROXY_HOPS, atomiset tarjouspyynnöt ja hyväksynnät, kommenttien nopeusrajat, katteiden min-kaltevuus ylöspäin, sähkökiuas-virhe, indeksit, fields_missing). Migraatio 0005. Regressiot: services/api/tests/qa_probes/.

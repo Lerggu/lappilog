@@ -513,6 +513,27 @@ class CreateFromTemplateArgs(_A):
     heater_type: Optional[Literal["wood", "electric"]] = None
 
 
+def _describe_template_limits() -> None:
+    """BUG-032: mallikohtaiset parametrirajat työkaluskeeman kuvauksiin (JSON Schema pysyy yleisenä; AI näkee rajat)."""
+    from .templates import TEMPLATES
+    changed = False
+    for name, fi in CreateFromTemplateArgs.model_fields.items():
+        parts = []
+        for t in TEMPLATES.values():
+            for p in t.params:
+                if p.name == name and p.kind == "number" and p.min is not None and p.max is not None:
+                    parts.append(f"{t.id} {p.min:g}–{p.max:g}")
+        if parts:
+            base = (fi.description or name).split(" Mallikohtaiset rajat:")[0]
+            fi.description = f"{base} Mallikohtaiset rajat: " + "; ".join(parts) + ". Yleinen skeemaraja on väljempi."
+            changed = True
+    if changed:
+        CreateFromTemplateArgs.model_rebuild(force=True)
+
+
+_describe_template_limits()
+
+
 # ------------------------------------------------------------------ argumenttimallit: laskenta ja estetyt
 
 class NoArgs(_A):
@@ -1889,7 +1910,8 @@ _REGISTRY: list[tuple[str, ToolKind, type[BaseModel], str, Optional[Callable]]] 
     ("create_from_template", "mutate", CreateFromTemplateArgs,
      "Luo (korvaa) rakennuksen pohjamallista (list_templates): esim. rantasauna, saunamokki, saunarakennus-l, "
      "pihasauna-pulpetti, aitta, vierasmaja, puuvaja, autotalli, tyohuonemaja. Valinnaiset parametrit (width_mm, "
-     "depth_mm, profile_id …) mallin rajoissa. Tulos on muokattava luonnos.", _t_create_from_template),
+     "depth_mm, profile_id …) mallin rajoissa (mallikohtaiset rajat: parametrien kuvaukset ja list_templates; "
+     "rajan ylitys → VALIDATION_ERROR, joka mainitsee mallin). Tulos on muokattava luonnos.", _t_create_from_template),
     ("set_lock", "mutate", SetLockArgs,
      "Lukitsee tai avaa seinän, aukon, kalusteen, katon tai ominaisuuspolun. Lukituksen avaaminen vaatii käyttäjän vahvistuksen.",
      _t_set_lock),

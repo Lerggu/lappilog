@@ -66,11 +66,13 @@ def preview_invite(token: str, request: Request, db: Session = Depends(get_db)):
 @router.post("/api/invite/{token}/accept", status_code=201)
 def accept_invite(token: str, body: AcceptIn, request: Request, db: Session = Depends(get_db)):
     """Hyväksyy kertakäyttöisen kutsun: luo käyttäjän ja jäsenyyden (+ asiakas-/jälleenmyyjäorganisaation ja jaon).
-    Vastaus kuten kirjautuminen (token = JWT)."""
+    Vastaus kuten kirjautuminen (token = JWT). Uusi tili: email_verified=false (SEC-035). Jos sähköpostilla on jo tili,
+    `password` on tilin oma salasana (väärä → 401 INVITATION_CANNOT_ACCEPT; tili jo organisaatiossa → 409
+    ACCOUNT_IN_ORGANIZATION)."""
     ip = _client_ip(request)
     check_invite_accept(ip)
     try:
-        user, org, role = ps.accept_invitation(db, _token_ok(token), body.password, body.display_name)
+        user, org, role = ps.accept_invitation(db, _token_ok(token), body.password, body.display_name, ip)
     except ApiError as e:
         db.rollback()
         if e.status_code in (404, 410):
@@ -123,6 +125,7 @@ def _load_visible(db: Session, a: ps.PortalAccess, quotation_id: str, *, lock: b
         raise not_found("Tarjousta") from None
     stmt = select(Quotation).where(Quotation.id == qid, Quotation.project_id == a.project.id,
                                    Quotation.organization_id == a.project.organization_id,
+                                   Quotation.customer_org_id == a.share.customer_org_id,
                                    ps.visible_quotation_filter())
     if lock:
         stmt = stmt.with_for_update()
@@ -137,7 +140,7 @@ def portal_quotations(project_id: str, response: Response, limit: int = Limit, o
                       ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
     a = ps.portal_access(db, ctx, project_id)
     cond = (Quotation.project_id == a.project.id, Quotation.organization_id == a.project.organization_id,
-            ps.visible_quotation_filter())
+            Quotation.customer_org_id == a.share.customer_org_id, ps.visible_quotation_filter())
     _total(response, db.scalar(select(func.count()).select_from(Quotation).where(*cond)) or 0)
     rows = db.scalars(select(Quotation).where(*cond).order_by(Quotation.created_at.desc(), Quotation.number.desc())
                       .limit(limit).offset(offset)).all()
@@ -210,7 +213,7 @@ class CommentIn(In):
 def portal_comments(project_id: str, response: Response, limit: int = Limit, offset: int = Offset,
                     ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
     a = ps.portal_access(db, ctx, project_id)
-    rows, total = ps.list_comments(db, a.project, limit, offset)
+    rows, total = ps.list_comments(db, a.project, limit, offset, customer_org_id=a.share.customer_org_id)
     _total(response, total)
     return rows
 
@@ -218,6 +221,6 @@ def portal_comments(project_id: str, response: Response, limit: int = Limit, off
 @router.post("/api/portal/projects/{project_id}/comments", status_code=201)
 def portal_add_comment(project_id: str, body: CommentIn, ctx: Ctx = Depends(get_ctx), db: Session = Depends(get_db)):
     a = ps.portal_access(db, ctx, project_id, "write")
-    c = ps.add_comment(db, a.project, ctx, "customer", body.body.strip())
+    c = ps.add_comment(db, a.project, ctx, "customer", body.body.strip(), a.share.customer_org_id)
     db.commit()
     return ps.comment_json(c, ctx.user.display_name, ctx.org.name)

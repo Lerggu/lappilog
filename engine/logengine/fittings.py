@@ -220,9 +220,12 @@ def _param(fx: Fixture, key: str, issues: _Issues) -> Optional[float]:
 
 def _missing(issues: _Issues, item: ComponentBase, fields: list[str], what: str) -> None:
     if fields:
+        # BUG-031: status (verified/verified_from_source) vahvistaa vain kirjatut arvot, ei puuttuvia kenttiä
+        note = (f" Huom: tuotteen status '{item.status}' ei kata puuttuvia kenttiä (vain kirjatut arvot on vahvistettu "
+                "lähteestä).") if is_verified(item) else ""
         issues.add("COMPONENT_DATA_MISSING", Severity.blocks_production,
                    f"Tuotteelta {item.id} puuttuu {', '.join(fields)} (null); {what}. Tieto hankittava "
-                   "valmistajalta (OPEN_QUESTIONS.md). Tuotanto estetty.", item.id)
+                   f"valmistajalta (OPEN_QUESTIONS.md). Tuotanto estetty.{note}", item.id)
 
 
 def _unverified(issues: _Issues, item: ComponentBase) -> None:

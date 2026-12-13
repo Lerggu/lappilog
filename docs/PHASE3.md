@@ -51,9 +51,30 @@ Kaikki tilasiirrot → `audit_logs` (organisaationa se organisaatio, jonka resur
 Nopeusrajat (prosessikohtaiset, kuten SEC-004): kutsut 30/h/org, tarjouspyynnöt 10/h/käyttäjä, kutsun hyväksynnän virheelliset
 yritykset 20/15 min/IP → 429. Listat: `limit` (oletus 50, max 200) + `offset`, kokonaismäärä `X-Total-Count`.
 
+## QA-korjaukset (2026-12-13, docs/QA_COMPONENTS_PHASE3.md; omistaja salli itsenäisen etenemisen)
+Päätökset (pääagentti), jotka täsmentävät yllä olevaa:
+- **Asiakasrajaus (BUG-023):** tarjouksella, tilauksella ja kommentilla on `customer_org_id`. Tarjous osoitetaan luonnissa tai viimeistään
+  lähetyksessä (oletus projektin ainoa aktiivinen jako; usea jako → 422 `CUSTOMER_REQUIRED`); tarjouspyynnöstä syntyvä tarjous kuuluu pyytäjälle.
+  Portaalin tarjous-, PDF-, päätös-, tilaus- ja kommenttikyselyt rajataan `customer_org_id = ctx.org_id`. Kommenttiketju = projekti + asiakasorganisaatio.
+  Päivittää luottamusrajaa 3: jako antaa pääsyn projektiin, mutta sisältö (tarjous, tilaus, ketju) on vastaanottajakohtaista.
+- **Kutsut (SEC-035):** kutsun luonti on yhtenäinen (ei `EMAIL_IN_USE`). Olemassa olevalla osoitteella hyväksyntä vaatii tilin salasanan ja
+  liittää jäsenyyden vain, jos tili ei vielä kuulu organisaatioon (muuten 409 `ACCOUNT_IN_ORGANIZATION`). Uudet tilit `email_verified=false`;
+  valmistaja näkee merkinnän "Sähköpostia ei vahvistettu" kutsu- ja jakolistoissa, tarjouspyyntöjonossa ja tilauksessa. Toiminta muuten ennallaan;
+  varsinainen sähköpostivarmennus on avoin kysymys (OPEN_QUESTIONS-ehdotus raportissa).
+- **Tilauksen huomautukset (BUG-024):** `customer_notes` (näkyy) ja `internal_notes` (vain internal). Tapahtumien `note`, `cancel_reason` ja
+  toimituksen `tracking_note` ovat asiakkaalle näkyviä (dokumentoitu kenttäkuvauksissa).
+- **IP (SEC-036):** `TRUSTED_PROXY_HOPS` (oletus 1, Azure Container Apps), ks. SECURITY.md. **Nopeusrajat (BUG-027):** kommentit 20/min/käyttäjä,
+  60/min/ketju; asiakkaan kommenttikiintiö 200/ketju, henkilökunnan 1000/ketju.
+- **Tarjouspyyntö (BUG-025):** lähdeprojektin rivilukko + osittainen uniikki-indeksi (409 `ALREADY_REQUESTED`). **Kutsun hyväksyntä (BUG-026):**
+  advisory-lukko sähköpostille + uniikkirikko → 409 `ACCEPT_CONFLICT`. **Indeksi (BUG-030):** `quote_requests.quotation_id`.
+- **Komponentit (engine):** BUG-028 katteiden `min_pitch_deg` pyöristetty ylöspäin (2 desim.); BUG-029 nimenomainen `heater_type=electric` ilman
+  sopivaa kiuasta → VALIDATION_ERROR (loc heater_type); BUG-031 `COMPONENT_DATA_MISSING`-viesti kertoo, ettei status kata puuttuvia kenttiä, ja
+  `list_components`-rivillä on `fields_missing`; BUG-032 työkaluskeeman kuvaukset listaavat mallikohtaiset rajat.
+- **SEC-037:** API palauttaa vapaatekstit sellaisenaan (JSON); PDF escapoi (`exports/pdf.py:P`), testattu (`test_markup_in_free_text_…`).
+
 ## Rajaukset ja avoimet
 - Ei kuluttajan itserekisteröintiä (vain kutsu); kuluttaja-/jälleenmyyjätilit syntyvät kutsusta. Avoin kysymys omistajalle.
-- Sähköpostilla jo olemassa oleva käyttäjä ei voi hyväksyä kutsua (409 `EMAIL_IN_USE`); monen organisaation käyttäjä ja
+- Sähköpostilla jo olemassa oleva käyttäjä voi hyväksyä kutsun vain, jos hänellä ei ole jäsenyyttä (SEC-035); monen organisaation käyttäjä ja
   organisaatiovalinta kirjautumisessa puuttuvat (kirjautuminen valitsee vanhimman jäsenyyden).
 - Tilaus luodaan valmistajan toimesta hyväksytystä tarjouksesta (`POST …/quotations/{id}/order`); automaattista luontia ei ole.
 - Jälleenmyyjän itse kutsuma asiakas näkee vain sille jaetut projektit; jälleenmyyjän tarjouspyynnön tarjous kulkee jälleenmyyjälle.

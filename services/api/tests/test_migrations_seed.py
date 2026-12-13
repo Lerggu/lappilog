@@ -26,6 +26,40 @@ def test_upgrade_downgrade_empty_db():
     eng.dispose()
 
 
+def test_0005_backfills_customer_org_and_downgrades():
+    """BUG-023: migraatio 0005 täyttää customer_org_id olemassa oleville riveille ja downgrade toimii."""
+    from sqlalchemy import text
+    reset_db(MIG_DB)
+    cfg = alembic_cfg(MIG_DB)
+    command.upgrade(cfg, "0004")
+    eng = create_engine(MIG_DB)
+    ids = {k: str(uuid.uuid4()) for k in ("m", "a", "b", "u", "p", "q", "o", "c1", "c2", "c3")}
+    with eng.begin() as c:
+        c.execute(text("insert into organizations (id, name, kind) values (:m,'M','manufacturer'), (:a,'A','customer'), (:b,'B','customer')"), ids)
+        c.execute(text("insert into users (id, email, password_hash) values (:u, :e, 'x')"), {**ids, "e": f"{ids['u']}@x.test"})
+        c.execute(text("insert into projects (id, organization_id, name, current_version) values (:p,:m,'P',1)"), ids)
+        c.execute(text("insert into project_shares (project_id, owner_org_id, customer_org_id, id) values (:p,:m,:a,gen_random_uuid())"), ids)
+        c.execute(text("insert into quotations (id, organization_id, project_id, version, number, status, data, total_excl_vat_eur,"
+                       " total_incl_vat_eur, contains_example_prices) values (:q,:m,:p,1,'TAR-1','sent','{}',1,1,false)"), ids)
+        c.execute(text("insert into orders (id, organization_id, number, project_id, quotation_id, version, spec_hash, net_cents,"
+                       " vat_cents, gross_cents, contains_example_prices, notes) values (:o,:m,'TLK-1',:p,:q,1,'h',1,0,1,false,'huom')"), ids)
+        c.execute(text("insert into project_comments (id, project_id, organization_id, author_org_id, author_kind, body) values"
+                       " (:c1,:p,:m,:b,'customer','k'), (:c2,:p,:m,:m,'staff','s')"), ids)
+    command.upgrade(cfg, "0005")
+    with eng.connect() as c:
+        assert str(c.scalar(text("select customer_org_id from quotations where id=:q"), ids)) == ids["a"]
+        row = c.execute(text("select customer_org_id, customer_notes, internal_notes from orders where id=:o"), ids).one()
+        assert str(row[0]) == ids["a"] and row[1] == "huom" and row[2] is None
+        got = {str(r[0]): str(r[1]) for r in c.execute(text("select id, customer_org_id from project_comments"))}
+        assert got[ids["c1"]] == ids["b"] and got[ids["c2"]] == ids["a"]      # ainoa aktiivinen jako → henkilökunnan kommentti
+        assert c.scalar(text("select email_verified from users where id=:u"), ids) is True
+    command.downgrade(cfg, "0004")
+    with eng.connect() as c:
+        assert c.scalar(text("select notes from orders where id=:o"), ids) == "huom"
+    command.upgrade(cfg, "head")
+    eng.dispose()
+
+
 def test_models_match_migrations():
     from alembic.autogenerate import compare_metadata
     from alembic.migration import MigrationContext

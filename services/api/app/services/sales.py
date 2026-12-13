@@ -22,7 +22,7 @@ from . import engine as eng
 from . import projects as psvc
 from . import quotations as qs
 from .audit import audit
-from .portal import _iso, _upsert_share, org_names, pct_str
+from .portal import _iso, _upsert_share, org_email_verified, org_names, pct_str
 
 # ------------------------------------------------------------------ yhteiset
 
@@ -84,7 +84,10 @@ def create_quote_request(db: Session, ctx: Ctx, project_id: uuid.UUID, manufactu
     from ..ratelimit import check_quote_request_rate
     if ctx.role not in WRITE_ROLES:
         raise forbidden("Katselijan rooli ei voi lähettää tarjouspyyntöä.")
-    own = db.scalar(select(Project).where(Project.id == project_id, Project.organization_id == ctx.org_id))
+    # BUG-025: lähdeprojektin rivi lukitaan ennen duplikaattitarkistusta → rinnakkaiset pyynnöt sarjoittuvat;
+    # osittainen uniikki-indeksi uq_quote_requests_open on varmistus (IntegrityError → 409 reitillä).
+    own = db.scalar(select(Project).where(Project.id == project_id, Project.organization_id == ctx.org_id)
+                    .with_for_update())
     if own is not None:
         # A) oma projekti (kuluttaja tai jälleenmyyjä) → kopio valmistajalle
         if ctx.is_manufacturer:
@@ -132,7 +135,8 @@ def create_quote_request(db: Session, ctx: Ctx, project_id: uuid.UUID, manufactu
                                                   ProjectShare.revoked_at.is_(None)))
         if sh is None:
             raise not_found("Projektia")
-        target = db.scalar(select(Project).where(Project.id == project_id, Project.organization_id == sh.owner_org_id))
+        target = db.scalar(select(Project).where(Project.id == project_id, Project.organization_id == sh.owner_org_id)
+                           .with_for_update())
         m_org = db.get(Organization, sh.owner_org_id)
         if target is None or m_org is None or m_org.kind != "manufacturer":
             raise ApiError(409, "NOT_SUPPORTED", "Tarjousta voi pyytää vain valmistajan jakamasta projektista.")
@@ -226,7 +230,8 @@ def on_quotation_event(db: Session, ctx: Ctx, project: Project, q: Quotation, ac
 
 
 def quote_request_json(qr: QuoteRequest, variant: str, names: dict[uuid.UUID, str], project_name: Optional[str],
-                       quotation: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+                       quotation: Optional[dict[str, Any]] = None,
+                       verified: Optional[dict[uuid.UUID, bool]] = None) -> dict[str, Any]:
     base = {"id": str(qr.id), "number": qr.number, "status": qr.status, "status_label": QR_STATUS_FI[qr.status],
             "project_id": str(qr.project_id), "project_name": project_name, "version": qr.version,
             "message": qr.message, "customer_name": qr.customer_name, "closed_reason": qr.closed_reason,
@@ -234,6 +239,9 @@ def quote_request_json(qr: QuoteRequest, variant: str, names: dict[uuid.UUID, st
     if variant == "internal":
         return {**base, "spec_hash": qr.spec_hash, "quotation_id": str(qr.quotation_id) if qr.quotation_id else None,
                 "requester_organization": names.get(qr.requester_org_id),
+                "requester_email_verified": (verified or {}).get(qr.requester_org_id),
+                "requester_email_unverified_notice": ("Sähköpostia ei vahvistettu"
+                                                      if (verified or {}).get(qr.requester_org_id) is False else None),
                 "reseller": ({"id": str(qr.reseller_org_id), "name": names.get(qr.reseller_org_id)}
                              if qr.reseller_org_id else None),
                 "assigned_to": str(qr.assigned_to) if qr.assigned_to else None}
@@ -253,7 +261,8 @@ def list_quote_requests(db: Session, ctx: Ctx, status: Optional[str], limit: int
     names = org_names(db, {x for qr, _ in rows for x in (qr.requester_org_id, qr.reseller_org_id, qr.organization_id)})
     quotes = _customer_quotations(db, [qr.quotation_id for qr, _ in rows if qr.quotation_id])
     variant = "internal" if manuf else "requester"
-    return [quote_request_json(qr, variant, names, pn, quotes.get(qr.quotation_id)) for qr, pn in rows], total
+    ver = org_email_verified(db, {qr.requester_org_id for qr, _ in rows}) if manuf else None
+    return [quote_request_json(qr, variant, names, pn, quotes.get(qr.quotation_id), ver) for qr, pn in rows], total
 
 
 def _customer_quotations(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, Any]]:
@@ -273,7 +282,7 @@ def quote_request_detail(db: Session, ctx: Ctx, qr: QuoteRequest) -> dict[str, A
     names = org_names(db, {qr.requester_org_id, qr.reseller_org_id, qr.organization_id})
     pname = db.scalar(select(Project.name).where(Project.id == qr.project_id))
     if ctx.is_manufacturer and ctx.org_id == qr.organization_id:
-        return quote_request_json(qr, "internal", names, pname)
+        return quote_request_json(qr, "internal", names, pname, None, org_email_verified(db, {qr.requester_org_id}))
     quotes = _customer_quotations(db, [qr.quotation_id] if qr.quotation_id else [])
     return quote_request_json(qr, "requester", names, pname, quotes.get(qr.quotation_id))
 
@@ -332,7 +341,8 @@ def load_order(db: Session, ctx: Ctx, order_id: str, *, lock: bool = False) -> O
 
 
 def create_order(db: Session, ctx: Ctx, project: Project, q: Quotation, *, delivery_address: Optional[dict],
-                 customer_name: Optional[str], notes: Optional[str]) -> Order:
+                 customer_name: Optional[str], customer_notes: Optional[str],
+                 internal_notes: Optional[str] = None) -> Order:
     if q.status != "accepted":
         raise ApiError(409, "INVALID_STATE", f"Tilauksen voi luoda vain hyväksytystä tarjouksesta (tila: {q.status}).",
                        details={"status": q.status})
@@ -351,13 +361,15 @@ def create_order(db: Session, ctx: Ctx, project: Project, q: Quotation, *, deliv
         pct = Decimal(str(ag.commission_pct)) if ag is not None and ag.active else Decimal("0.00")
         cents = commission_cents(int(t["net_cents"]), pct)
     cname = customer_name or data.get("customer_name") or (qr.customer_name if qr else None)
+    # BUG-023: tilaus kuuluu tarjouksen vastaanottajalle (tarjouspyynnöstä syntyneellä pyytäjälle)
+    cust_org = q.customer_org_id or (qr.requester_org_id if qr is not None else None)
     o = psvc._insert_numbered(db, ctx, Order, "TLK", lambda number: Order(
         organization_id=ctx.org_id, number=number, project_id=project.id, quotation_id=q.id,
         quote_request_id=qr.id if qr else None, reseller_org_id=reseller_id, version=q.version,
         spec_hash=q.spec_hash or "", status="draft", currency=data.get("currency", "EUR"),
         net_cents=int(t["net_cents"]), vat_cents=int(t["vat_cents"]), gross_cents=int(t["gross_cents"]),
         contains_example_prices=q.contains_example_prices, customer_name=cname, delivery_address=delivery_address,
-        notes=notes, commission_pct=pct, commission_cents=cents, created_by=ctx.user_id, updated_at=_now()))
+        customer_org_id=cust_org, customer_notes=customer_notes, internal_notes=internal_notes, commission_pct=pct, commission_cents=cents, created_by=ctx.user_id, updated_at=_now()))
     _event(db, ctx, o, "order", None, "draft")
     audit(db, ctx, "order.create", "order", str(o.id),
           {"number": o.number, "quotation_id": str(q.id), "net_cents": o.net_cents, "gross_cents": o.gross_cents,
@@ -532,7 +544,8 @@ def event_json(e: OrderEvent) -> dict[str, Any]:
 
 def order_json(o: Order, variant: str, *, quotation_number: Optional[str] = None, shipments: Optional[list] = None,
                events: Optional[list] = None, reseller_name: Optional[str] = None,
-               blockers: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
+               blockers: Optional[list[dict[str, Any]]] = None,
+               customer_verified: Optional[bool] = None) -> dict[str, Any]:
     """variant: internal (valmistaja owner/designer) | reseller (oma myynti + provisio) | customer.
     Mikään variantti ei sisällä kustannuksia tai katteita (niitä ei tallenneta tilaukselle)."""
     base = {"id": str(o.id), "number": o.number, "status": o.status, "status_label": ORDER_STATUS_FI[o.status],
@@ -540,7 +553,8 @@ def order_json(o: Order, variant: str, *, quotation_number: Optional[str] = None
             "version": o.version, "currency": o.currency, "net_cents": o.net_cents, "vat_cents": o.vat_cents,
             "gross_cents": o.gross_cents, "contains_example_prices": o.contains_example_prices,
             "example_price_notice": qs.EXAMPLE_NOTICE if o.contains_example_prices else None,
-            "customer_name": o.customer_name, "delivery_address": o.delivery_address, "notes": o.notes,
+            "customer_name": o.customer_name, "delivery_address": o.delivery_address,
+            "customer_notes": o.customer_notes, "notes": o.customer_notes,      # notes = vanhentunut alias (BUG-024)
             "created_at": _iso(o.created_at), "updated_at": _iso(o.updated_at), "confirmed_at": _iso(o.confirmed_at),
             "cancel_reason": o.cancel_reason}
     if shipments is not None:
@@ -552,7 +566,11 @@ def order_json(o: Order, variant: str, *, quotation_number: Optional[str] = None
     if variant == "reseller":
         return {**base, "commission_pct": pct_str(o.commission_pct) if o.commission_pct is not None else None,
                 "commission_cents": o.commission_cents}
-    out = {**base, "spec_hash": o.spec_hash, "quote_request_id": str(o.quote_request_id) if o.quote_request_id else None,
+    out = {**base, "internal_notes": o.internal_notes,
+           "customer_org_id": str(o.customer_org_id) if o.customer_org_id else None,
+           "customer_email_verified": customer_verified,
+           "customer_email_unverified_notice": "Sähköpostia ei vahvistettu" if customer_verified is False else None,
+           "spec_hash": o.spec_hash, "quote_request_id": str(o.quote_request_id) if o.quote_request_id else None,
            "purchase_order_id": str(o.purchase_order_id) if o.purchase_order_id else None,
            "reseller": ({"id": str(o.reseller_org_id), "name": reseller_name} if o.reseller_org_id else None),
            "commission_pct": pct_str(o.commission_pct) if o.commission_pct is not None else None,
@@ -578,8 +596,10 @@ def order_detail(db: Session, o: Order, variant: str, *, with_blockers: bool = F
     if with_blockers and variant == "internal":
         project = db.get(Project, o.project_id)
         blockers = production_reasons(db, project) if project is not None else []
+    cv = org_email_verified(db, {o.customer_org_id}).get(o.customer_org_id) if variant == "internal" else None
     return order_json(o, variant, quotation_number=qnum, shipments=[shipment_json(s, by_sh.get(s.id, [])) for s in shs],
-                      events=[event_json(e) for e in evs if e.kind == "order"], reseller_name=rname, blockers=blockers)
+                      events=[event_json(e) for e in evs if e.kind == "order"], reseller_name=rname, blockers=blockers,
+                      customer_verified=cv)
 
 
 def order_variant(ctx: Ctx) -> str:
@@ -597,14 +617,16 @@ def list_orders(db: Session, ctx: Ctx, status: Optional[str], limit: int, offset
     else:
         shared = select(ProjectShare.project_id).where(ProjectShare.customer_org_id == ctx.org_id,
                                                        ProjectShare.revoked_at.is_(None))
-        cond = [Order.project_id.in_(shared), Order.status != "draft"]
+        cond = [Order.customer_org_id == ctx.org_id, Order.project_id.in_(shared), Order.status != "draft"]
     if status:
         cond.append(Order.status == status)
     total = db.scalar(select(func.count()).select_from(Order).where(*cond)) or 0
     rows = db.execute(select(Order, Quotation.number).join(Quotation, Quotation.id == Order.quotation_id)
                       .where(*cond).order_by(Order.created_at.desc(), Order.id).limit(limit).offset(offset)).all()
     names = org_names(db, {o.reseller_org_id for o, _ in rows if o.reseller_org_id})
-    return [order_json(o, variant, quotation_number=n, reseller_name=names.get(o.reseller_org_id)) for o, n in rows], total
+    ver = org_email_verified(db, {o.customer_org_id for o, _ in rows}) if variant == "internal" else {}
+    return [order_json(o, variant, quotation_number=n, reseller_name=names.get(o.reseller_org_id),
+                       customer_verified=ver.get(o.customer_org_id)) for o, n in rows], total
 
 
 def load_order_for_viewer(db: Session, ctx: Ctx, order_id: str) -> Order:
@@ -618,7 +640,7 @@ def load_order_for_viewer(db: Session, ctx: Ctx, order_id: str) -> Order:
     elif ctx.is_reseller:
         ok = o.reseller_org_id == ctx.org_id and o.status != "draft"
     else:
-        ok = o.status != "draft" and db.scalar(select(ProjectShare.id).where(
+        ok = o.status != "draft" and o.customer_org_id == ctx.org_id and db.scalar(select(ProjectShare.id).where(
             ProjectShare.project_id == o.project_id, ProjectShare.customer_org_id == ctx.org_id,
             ProjectShare.revoked_at.is_(None))) is not None
     if not ok:

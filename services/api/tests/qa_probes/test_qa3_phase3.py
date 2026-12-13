@@ -1,11 +1,7 @@
 """QA-katselmointi (docs/QA_COMPONENTS_PHASE3.md): vaihe 3 -luottamusrajat, kutsut, provisio, komponenttirajapinnat.
 
-Ajo (oma kanta):
-  cd services/api && TEST_DATABASE_URL=postgresql+psycopg://postgres@localhost:55432/lappilog_qa3 \
-  TEST_MIGRATION_DATABASE_URL=postgresql+psycopg://postgres@localhost:55432/lappilog_qa3_mig \
-  PYTHONPATH=tests .venv/bin/pytest -p conftest ../../e2e/test_qa3_phase3.py -q -p no:cacheprovider
-Testit, jotka dokumentoivat löydöksen, on merkitty `QA-xxx` ja assertoivat NYKYISEN (virheellisen) käytöksen,
-jotta ne eivät kaada sarjaa; korjauksen jälkeen assertio käännetään.
+Probet on käännetty regressiotesteiksi korjausten (BUG-023…027, SEC-035, SEC-036) mukaisiksi; kukin testi viittaa löydökseen.
+Ajo: cd services/api && TEST_DATABASE_URL=… TEST_MIGRATION_DATABASE_URL=… .venv/bin/pytest -q tests/qa_probes
 """
 from __future__ import annotations
 
@@ -18,81 +14,175 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select, text
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "services" / "api" / "tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from conftest import login, make_user  # noqa: E402
 from test_phase3 import (ACK, SECRET, P, accept, accepted_customer, assert_no_internal, code, invite, keys_in,  # noqa: E402,F401
                          mfr, designer, unblocked, new_project, sent_quotation)
 
 
-# ------------------------------------------------------------------ QA-A: sama projekti jaettu kahdelle asiakkaalle
-def test_shared_project_two_customers_cross_visibility(client, mfr, unblocked):
-    """Valmistaja jakaa saman projektin asiakkaille A ja B. B näkee A:n tilaukset, osoitteet, kommentit ja voi päättää A:n tarjouksen."""
+@pytest.fixture(autouse=True)
+def _reset_open_manufacturers():
+    """Probet avaavat valmistajan tarjouspyynnöille; siivotaan, ettei muut testit (esim. /api/manufacturers) näe niitä."""
+    yield
+    from app.db import SessionLocal
+    s = SessionLocal()
+    s.execute(text("update organizations set accepts_quote_requests=false where accepts_quote_requests"))
+    s.commit()
+    s.close()
+
+
+# ------------------------------------------------------------------ QA-A: sama projekti jaettu kahdelle asiakkaalle (BUG-023)
+def test_shared_project_two_customers_isolated(client, mfr, unblocked):
+    """BUG-023: B ei näe A:n kommentteja, tarjousta, tilausta eikä osoitetta, eikä voi päättää A:n tarjousta."""
     pid = new_project(client, mfr["h"])
-    _, _, a = accepted_customer(client, mfr["h"], project_id=pid, name="Asiakas A")
-    _, _, b = accepted_customer(client, mfr["h"], project_id=pid, name="Asiakas B")
-    # A kommentoi
+    _, ab, a = accepted_customer(client, mfr["h"], project_id=pid, name="Asiakas A")
+    _, bb, b = accepted_customer(client, mfr["h"], project_id=pid, name="Asiakas B")
+    a_org, b_org = ab["organization"]["id"], bb["organization"]["id"]
+    # kommentit: ketju per asiakasorganisaatio
     assert client.post(f"/api/portal/projects/{pid}/comments", json={"body": "A:n yksityinen kysymys"}, headers=a).status_code == 201
-    seen_by_b = client.get(f"/api/portal/projects/{pid}/comments", headers=b).json()
-    leak_comment = any("A:n yksityinen" in c["body"] for c in seen_by_b)
-    # tarjous, A:n tilaus osoitteineen
-    qid = sent_quotation(client, mfr["h"], pid)
+    assert not [c for c in client.get(f"/api/portal/projects/{pid}/comments", headers=b).json() if "A:n yksityinen" in c["body"]]
+    # henkilökunnan kommentti vaatii vastaanottajan, kun jakoja on useita
+    r = client.post(f"{P(pid)}/comments", json={"body": "Vastaus A:lle"}, headers=mfr["h"])
+    assert r.status_code == 422 and code(r) == "CUSTOMER_REQUIRED"
+    assert client.post(f"{P(pid)}/comments", json={"body": "Vastaus A:lle", "customer_org_id": a_org}, headers=mfr["h"]).status_code == 201
+    assert [c["body"] for c in client.get(f"/api/portal/projects/{pid}/comments", headers=b).json()] == []
+    assert len(client.get(f"/api/portal/projects/{pid}/comments", headers=a).json()) == 2
+    assert len(client.get(f"{P(pid)}/comments", headers=mfr["h"]).json()) == 2                       # henkilökunta näkee kaikki
+    assert len(client.get(f"{P(pid)}/comments?customer_org_id={b_org}", headers=mfr["h"]).json()) == 0
+    # tarjous: lähetys vaatii vastaanottajan usean jaon projektilla
+    r = client.post(P(pid) + "/quotations", json={}, headers=mfr["h"])
+    q0 = r.json()["id"]
+    client.post(f"{P(pid)}/quotations/{q0}/review", headers=mfr["h"])
+    r = client.post(f"{P(pid)}/quotations/{q0}/send", json={}, headers=mfr["h"])
+    assert r.status_code == 422 and code(r) == "CUSTOMER_REQUIRED"
+    assert client.post(f"{P(pid)}/quotations/{q0}/send", json={"customer_org_id": str(uuid.uuid4())}, headers=mfr["h"]).status_code == 422
+    assert client.post(f"{P(pid)}/quotations/{q0}/send", json={"customer_org_id": a_org}, headers=mfr["h"]).status_code == 200
+    qid = q0
+    assert client.get(f"/api/portal/projects/{pid}/quotations/{qid}", headers=b).status_code == 404
+    assert client.get(f"/api/portal/projects/{pid}/quotations", headers=b).json() == []
+    assert client.get("/api/portal/projects", headers=b).json()[0]["quotations_count"] == 0
+    assert client.get("/api/portal/projects", headers=a).json()[0]["quotations_count"] == 1
+    assert client.get(f"/api/portal/projects/{pid}/quotations/{qid}/pdf", headers=b).status_code == 404
+    # B ei voi päättää A:n tarjousta
+    assert client.post(f"/api/portal/projects/{pid}/quotations/{qid}/accept", json=ACK, headers=b).status_code == 404
+    assert client.post(f"/api/portal/projects/{pid}/quotations/{qid}/reject", json={}, headers=b).status_code == 404
+    assert client.get(f"{P(pid)}/quotations/{qid}", headers=mfr["h"]).json()["status"] == "sent"
+    # A:n tilaus, osoite ja huomautukset eivät näy B:lle
     assert client.post(f"{P(pid)}/quotations/{qid}/accept", json=ACK, headers=mfr["h"]).status_code == 200
     o = client.post(f"{P(pid)}/quotations/{qid}/order", json={"customer_name": "Asiakas A Oy", "delivery_address":
-                    {"katu": "A-tie 1", "kaupunki": "Oulu"}, "notes": "SISAINEN TILAUSHUOMAUTUS"}, headers=mfr["h"]).json()
+                    {"katu": "A-tie 1", "kaupunki": "Oulu"}, "customer_notes": "A-huomautus"}, headers=mfr["h"]).json()
+    assert o["customer_org_id"] == a_org
     assert client.post(f"/api/orders/{o['id']}/confirm", json=ACK, headers=mfr["h"]).status_code == 200
-    ob = client.get("/api/orders", headers=b).json()
-    leak_order = [x for x in ob if x["id"] == o["id"]]
-    print("QA-A comment_leak", leak_comment, "order_leak", bool(leak_order),
-          leak_order[0]["customer_name"] if leak_order else None, leak_order[0]["delivery_address"] if leak_order else None,
-          "notes", leak_order[0].get("notes") if leak_order else None)
-    assert client.get(f"/api/portal/projects/{pid}/quotations/{qid}", headers=b).status_code == 200  # B näkee A:lle tarkoitetun tarjouksen
-    r = client.post(f"/api/portal/projects/{pid}/quotations/{qid}/accept", json=ACK, headers=b)
-    print("QA-A B accept status", r.status_code)
-    # tämä testi on dokumentoiva: raportoi nykytila
-    assert leak_comment and leak_order
+    assert client.get("/api/orders", headers=b).json() == []
+    assert client.get(f"/api/orders/{o['id']}", headers=b).status_code == 404
+    assert client.get(f"/api/orders/{o['id']}/shipments", headers=b).status_code == 404
+    ra = client.get("/api/orders", headers=a).json()
+    assert [x["id"] for x in ra] == [o["id"]] and ra[0]["delivery_address"]["katu"] == "A-tie 1"
 
 
-# ------------------------------------------------------------------ QA-B: tilauksen notes asiakkaalle
-def test_order_notes_visible_to_customer(client, mfr, unblocked):
+# ------------------------------------------------------------------ QA-B: tilauksen huomautukset (BUG-024)
+def test_order_internal_notes_not_visible_to_customer(client, mfr, unblocked):
     pid = new_project(client, mfr["h"])
     _, _, ch = accepted_customer(client, mfr["h"], project_id=pid)
     qid = sent_quotation(client, mfr["h"], pid)
     client.post(f"{P(pid)}/quotations/{qid}/accept", json=ACK, headers=mfr["h"])
-    o = client.post(f"{P(pid)}/quotations/{qid}/order", json={"notes": "SISAINEN: asiakas on hankala, kate 30 %"}, headers=mfr["h"]).json()
+    o = client.post(f"{P(pid)}/quotations/{qid}/order", json={"customer_notes": "Soita ennen toimitusta",
+                    "internal_notes": "SISAINEN: asiakas on hankala, kate 30 %"}, headers=mfr["h"]).json()
+    assert o["internal_notes"].startswith("SISAINEN") and o["customer_notes"] == "Soita ennen toimitusta"
     client.post(f"/api/orders/{o['id']}/confirm", json=ACK, headers=mfr["h"])
-    cust = client.get(f"/api/orders/{o['id']}", headers=ch)
-    print("QA-B customer sees notes:", cust.json().get("notes"))
-    assert cust.json().get("notes") is not None
+    for path in (f"/api/orders/{o['id']}", "/api/orders"):
+        r = client.get(path, headers=ch)
+        assert r.status_code == 200 and "SISAINEN" not in r.text and "internal_notes" not in r.text
+    cust = client.get(f"/api/orders/{o['id']}", headers=ch).json()
+    assert cust["customer_notes"] == "Soita ennen toimitusta" and cust["notes"] == cust["customer_notes"]
+    ve, vp, _ = make_user("viewer", org_id=mfr["org_id"])
+    assert "internal_notes" not in client.get(f"/api/orders/{o['id']}", headers=login(client, ve, vp)).text
+    assert client.get(f"/api/orders/{o['id']}", headers=mfr["h"]).json()["internal_notes"].startswith("SISAINEN")
+    # vanhentunut alias notes -> customer_notes; yhtäaikainen käyttö hylätään
+    pid2 = new_project(client, mfr["h"])
+    q2 = sent_quotation(client, mfr["h"], pid2)
+    client.post(f"{P(pid2)}/quotations/{q2}/accept", json=ACK, headers=mfr["h"])
+    assert client.post(f"{P(pid2)}/quotations/{q2}/order", json={"notes": "a", "customer_notes": "b"}, headers=mfr["h"]).status_code == 422
+    assert client.post(f"{P(pid2)}/quotations/{q2}/order", json={"notes": "alias"}, headers=mfr["h"]).json()["customer_notes"] == "alias"
 
 
-# ------------------------------------------------------------------ QA-C: EMAIL_IN_USE-luetteloitavuus + tilien esirekisteröinti
-def test_inviter_can_enumerate_and_preregister_accounts(client, mfr):
-    victim_email, _, _ = make_user("owner")
-    inv = invite(client, mfr["h"], email=victim_email)
+# ------------------------------------------------------------------ QA-C: kutsu ei paljasta tilejä (SEC-035)
+def test_invitation_does_not_reveal_accounts_and_marks_unverified(client, mfr):
+    victim_email, victim_pw, _ = make_user("owner")
+    inv = invite(client, mfr["h"], email=victim_email)               # luonti on yhtenäinen (201), ei EMAIL_IN_USE
     r = accept(client, inv)
-    assert r.status_code == 409 and code(r) == "EMAIL_IN_USE"       # kutsuja (token hallussa) saa selville, että tili on olemassa
+    assert r.status_code == 401 and code(r) == "INVITATION_CANNOT_ACCEPT" and "EMAIL_IN_USE" not in r.text
+    assert accept(client, inv, password=victim_pw).status_code == 409                 # jo organisaatiossa
+    # tili ilman jäsenyyttä: oikea salasana liittää jäsenyyden olemassa olevaan käyttäjään (ei uutta tiliä)
+    from app.db import SessionLocal
+    from app.db.models import Membership, User
+    from app.auth import hash_password
+    s = SessionLocal()
+    free = f"vapaa{uuid.uuid4().hex[:8]}@example.test"
+    s.add(User(email=free, password_hash=hash_password("oma-salasana-123"), display_name="Vapaa"))
+    s.commit(); s.close()
+    inv_free = invite(client, mfr["h"], email=free)
+    ok = accept(client, inv_free, password="oma-salasana-123")
+    assert ok.status_code == 201 and ok.json()["role"] == "customer"
+    s = SessionLocal()
+    n = s.scalar(select(__import__("sqlalchemy").func.count()).select_from(User).where(User.email == free))
+    s.close()
+    assert n == 1
+    # uusi osoite: tili luodaan, mutta sähköposti on merkitty varmentamattomaksi ja valmistaja näkee merkinnän
     fresh = f"uusi{uuid.uuid4().hex[:8]}@example.test"
     inv2 = invite(client, mfr["h"], email=fresh)
-    r2 = accept(client, inv2, password="kutsujan-valitsema-1")      # kutsuja luo tilin osoitteelle, jota ei omista
-    assert r2.status_code == 201
+    r2 = accept(client, inv2, password="kutsujan-valitsema-1")
+    assert r2.status_code == 201 and r2.json()["user"]["email_verified"] is False
     assert client.post("/api/auth/login", json={"email": fresh, "password": "kutsujan-valitsema-1"}).status_code == 200
+    row = [x for x in client.get("/api/invitations?status=accepted", headers=mfr["h"]).json() if x["id"] == inv2["id"]][0]
+    assert row["account_email_verified"] is False and row["email_unverified_notice"] == "Sähköpostia ei vahvistettu"
+    # väärän salasanan yritykset kuluttavat kirjautumisrajoitinta (5 → lukitus)
+    codes = [accept(client, inv, password="arvaus-salasana-1").status_code for _ in range(7)]
+    assert codes[:5] == [401] * 5 and 429 in codes
 
 
-# ------------------------------------------------------------------ QA-D: X-Forwarded-For -huijaus ohittaa kutsun nopeusrajan
-def test_invite_accept_rate_limit_bypass_with_xff(client, monkeypatch):
+# ------------------------------------------------------------------ QA-D: X-Forwarded-For (SEC-036)
+def test_invite_accept_rate_limit_not_bypassable_with_xff(client, monkeypatch):
     from app.config import get_settings
     monkeypatch.setattr(get_settings(), "INVITE_ACCEPT_MAX_FAILURES_PER_IP", 3)
     codes = []
-    for i in range(8):
+    for i in range(8):      # vasemmanpuoleiset arvot ovat asiakkaan huijattavissa; luotettu proxy lisää oikean osoitteen loppuun
         r = client.post("/api/invite/" + "z" * 43 + "/accept", json={"password": "salasana-pitka-1"},
-                        headers={"X-Forwarded-For": f"10.9.8.{i}"})
+                        headers={"X-Forwarded-For": f"10.9.8.{i}, 203.0.113.7"})
         codes.append(r.status_code)
-    print("QA-D codes with spoofed XFF:", codes)
-    assert 429 not in codes
-    # login-lukitus samoin
-    em, pw, _ = make_user("owner")
-    lc = [client.post("/api/auth/login", json={"email": em, "password": "väärä"}, headers={"X-Forwarded-For": f"10.1.1.{i}"}).status_code for i in range(3)]
-    print("login codes", lc)
+    assert codes[:3] == [404] * 3 and set(codes[3:]) == {429}
+    # eri oikea asiakasosoite ei jaa rajaa
+    r = client.post("/api/invite/" + "z" * 43 + "/accept", json={"password": "salasana-pitka-1"},
+                    headers={"X-Forwarded-For": "10.9.8.1, 203.0.113.8"})
+    assert r.status_code == 404
+    # luotettuja hyppyjä 0: otsake ohitetaan kokonaan (suora yhteys)
+    monkeypatch.setattr(get_settings(), "TRUSTED_PROXY_HOPS", 0)
+    from app.ratelimit import reset_all
+    reset_all()
+    codes = [client.post("/api/invite/" + "z" * 43 + "/accept", json={"password": "salasana-pitka-1"},
+                         headers={"X-Forwarded-For": f"10.1.1.{i}"}).status_code for i in range(5)]
+    assert codes[:3] == [404] * 3 and 429 in codes[3:]
+
+
+def test_client_ip_hops():
+    from types import SimpleNamespace
+    from app.config import get_settings
+    from app.routers.auth import _client_ip
+    def req(xff, host="10.0.0.9"):
+        return SimpleNamespace(headers={"x-forwarded-for": xff} if xff is not None else {}, client=SimpleNamespace(host=host))
+    s = get_settings()
+    old = s.TRUSTED_PROXY_HOPS
+    try:
+        s.TRUSTED_PROXY_HOPS = 1
+        assert _client_ip(req("1.1.1.1, 2.2.2.2")) == "2.2.2.2" and _client_ip(req("2.2.2.2")) == "2.2.2.2"
+        assert _client_ip(req(None)) == "10.0.0.9"
+        s.TRUSTED_PROXY_HOPS = 2
+        assert _client_ip(req("9.9.9.9, 1.1.1.1, 2.2.2.2")) == "1.1.1.1"
+        assert _client_ip(req("2.2.2.2")) == "10.0.0.9"              # ketju lyhyempi kuin luotettu polku → suora osoite
+        s.TRUSTED_PROXY_HOPS = 0
+        assert _client_ip(req("1.1.1.1")) == "10.0.0.9"
+    finally:
+        s.TRUSTED_PROXY_HOPS = old
 
 
 # ------------------------------------------------------------------ QA-E: kilpailu: sama kutsu kahdesti rinnakkain
@@ -108,7 +198,7 @@ def test_accept_race_single_use(client, mfr):
 
 
 def test_accept_race_same_email_two_orgs(client):
-    """Kaksi eri valmistajaa kutsuu saman sähköpostin; rinnakkainen hyväksyntä."""
+    """BUG-026: kaksi valmistajaa kutsuu saman sähköpostin; rinnakkainen hyväksyntä ei saa tuottaa 500:aa."""
     e1, p1, _ = make_user("owner"); e2, p2, _ = make_user("owner")
     h1, h2 = login(client, e1, p1), login(client, e2, p2)
     em = f"kaksi{uuid.uuid4().hex[:6]}@example.test"
@@ -121,7 +211,8 @@ def test_accept_race_same_email_two_orgs(client):
             res.append(type(e).__name__)
     ts = [threading.Thread(target=go, args=(i,)) for i in (i1, i2, i1, i2)]
     [t.start() for t in ts]; [t.join() for t in ts]
-    print("QA-E2 statuses", sorted(map(str, res)))
+    assert all(isinstance(r, int) for r in res), res                  # ei käsittelemättömiä poikkeuksia (IntegrityError)
+    assert res.count(201) == 1 and all(r in (201, 409, 410) for r in res), sorted(map(str, res))
 
 
 # ------------------------------------------------------------------ QA-F: sisäisten kenttien vuoto
@@ -307,13 +398,13 @@ def test_extra_probes(client, mfr, unblocked):
           " accept", client.post(f"{P(epid)}/quotations/{qid}/accept", json=ACK, headers=h).status_code)
     o = client.post(f"{P(epid)}/quotations/{qid}/order", json={}, headers=h)
     print(" order", o.status_code, o.json().get("net_cents") if o.status_code == 201 else code(o))
-    # B hyväksyy A:lle tarkoitetun lähetetyn tarjouksen
+    # B ei voi hyväksyä A:lle osoitettua tarjousta (BUG-023)
     pid = new_project(client, h)
-    _, _, a = accepted_customer(client, h, project_id=pid, name="A")
+    _, ab, a = accepted_customer(client, h, project_id=pid, name="A")
     _, _, b = accepted_customer(client, h, project_id=pid, name="B")
-    qid2 = sent_quotation(client, h, pid)
+    qid2 = sent_quotation(client, h, pid, send_to=ab["organization"]["id"])
     r = client.post(f"/api/portal/projects/{pid}/quotations/{qid2}/accept", json=ACK, headers=b)
-    print("B accepts shared quotation:", r.status_code)
+    assert r.status_code == 404
     # portaalin projektivastaus: kenttälista
     d = client.get(f"/api/portal/projects/{pid}", headers=a).json()
     print("portal spec keys", sorted(d["spec"].keys()))
@@ -331,12 +422,12 @@ def test_extra_probes(client, mfr, unblocked):
     print("viewer create_from_template", r.status_code)
     r = client.post(f"{P(p2)}/tools/create_from_template", json={"template_id": "aitta"}, headers=h)
     print("owner create_from_template (non-empty) ->", r.status_code, code(r))
-    # kommentti-spämmi: ei nopeusrajaa
-    cnt = 0
-    for i in range(30):
-        if client.post(f"/api/portal/projects/{pid}/comments", json={"body": f"spam {i}"}, headers=a).status_code == 201:
-            cnt += 1
-    print("30 comments accepted:", cnt)
+    # kommentti-spämmi: 20/min/käyttäjä (BUG-027); henkilökunnan vastaus ei kuulu asiakkaan kiintiöön
+    codes = [client.post(f"/api/portal/projects/{pid}/comments", json={"body": f"spam {i}"}, headers=a).status_code
+             for i in range(30)]
+    assert codes.count(201) == 20 and codes.count(429) == 10, codes
+    r = client.post(f"/api/portal/projects/{pid}/comments", json={"body": "x"}, headers=a)
+    assert r.status_code == 429 and "Retry-After" in r.headers
     # A) tarjouspyyntö: duplikaatti-kilpailu
     ce, cp, _ = make_user("owner", kind="customer")
     ch = login(client, ce, cp)
@@ -348,4 +439,5 @@ def test_extra_probes(client, mfr, unblocked):
         res.append(client.post("/api/quote-requests", json={"project_id": src, "manufacturer_org_id": str(mfr["org_id"])}, headers=ch).status_code)
     ts = [threading.Thread(target=go) for _ in range(5)]
     [t.start() for t in ts]; [t.join() for t in ts]
-    print("QR dup race", sorted(res), "queue", client.get("/api/quote-requests", headers=h).headers["X-Total-Count"])
+    assert sorted(res) == [201, 409, 409, 409, 409], res                # BUG-025: vain yksi avoin pyyntö
+    assert client.get("/api/quote-requests", headers=h).headers["X-Total-Count"] == "1"

@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     INVITATIONS_PER_HOUR_PER_ORG: int = 30           # kutsut per organisaatio per tunti, 0 = ei rajaa
     QUOTE_REQUESTS_PER_HOUR_PER_USER: int = 10       # tarjouspyynnöt per käyttäjä per tunti, 0 = ei rajaa
     INVITE_ACCEPT_MAX_FAILURES_PER_IP: int = 20      # virheelliset kutsutokenit per IP / 15 min → 429
+    COMMENTS_PER_MINUTE_PER_USER: int = 20           # kommentit per käyttäjä per minuutti (BUG-027), 0 = ei rajaa
+    COMMENTS_PER_MINUTE_PER_THREAD: int = 60         # kommentit per asiakasorganisaation ketju per minuutti, 0 = ei rajaa
+    MAX_CUSTOMER_COMMENTS_PER_THREAD: int = 200      # asiakkaan kommentit / ketju (henkilökunnan kiintiö erillinen)
+    # SEC-036: luotettujen proxy-hyppyjen määrä X-Forwarded-For-ketjun lopussa (Azure Container Apps -ingress = 1).
+    # 0 = ei luoteta otsakkeeseen lainkaan (käytetään suoran yhteyden osoitetta).
+    TRUSTED_PROXY_HOPS: int = 1
 
     @model_validator(mode="after")
     def _defaults(self):

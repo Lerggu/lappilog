@@ -64,6 +64,9 @@ class QuotationCreate(In):
     extras: Optional[dict[str, Any]] = None
     manual_lines: list[ManualLine] = Field(default_factory=list, max_length=50)
     supersedes_id: Optional[uuid.UUID] = None
+    customer_org_id: Optional[uuid.UUID] = Field(
+        None, description="Asiakasorganisaatio, jolle tarjous osoitetaan (oltava projektin aktiivinen jako). "
+                          "Oletus: projektin ainoa aktiivinen jako; usean jaon projektilla annettava viimeistään lähetyksessä.")
 
     @field_validator("extras")
     @classmethod

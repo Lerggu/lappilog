@@ -190,6 +190,23 @@ def invite_accept_failed(ip: str) -> None:
     invite_accept_failures.hit("ip:" + ip, 900)
 
 
+comment_window = SlidingWindow()
+
+
+def check_comment_rate(user_id: str, thread_key: str) -> None:
+    """BUG-027: kommentit per käyttäjä ja erikseen per ketju (projekti + asiakasorganisaatio) minuutissa."""
+    s = get_settings()
+    checks = ((f"cu:{user_id}", s.COMMENTS_PER_MINUTE_PER_USER, "Kommentteja voi lähettää enintään {n} minuutissa."),
+              (f"ct:{thread_key}", s.COMMENTS_PER_MINUTE_PER_THREAD, "Tässä keskusteluketjussa on liian paljon kommentteja "
+                                                                   "(enintään {n} minuutissa)."))
+    for key, lim, msg in checks:
+        if lim > 0 and comment_window.count(key, 60) >= lim:
+            raise too_many(msg.format(n=lim), comment_window.retry_after(key, 60))
+    for key, lim, _ in checks:
+        if lim > 0:
+            comment_window.hit(key, 60)
+
+
 def reset_all() -> None:
     """Testeille: tyhjentää rajoittimien tilan."""
     login_limiter.reset()
@@ -197,3 +214,4 @@ def reset_all() -> None:
     invite_window.clear()
     quote_request_window.clear()
     invite_accept_failures.clear()
+    comment_window.clear()
