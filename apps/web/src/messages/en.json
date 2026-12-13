@@ -1931,6 +1931,10 @@
   "issue.STRUCTURE_SPAN_EXCEEDS_TABLE.title": "Span exceeds the table value",
   "issue.STRUCTURE_SPAN_EXCEEDS_TABLE.hint": "Choose a larger section or a smaller spacing.",
   "struct.x": "x (mm)",
-  "struct.y": "y (mm)"
+  "struct.y": "y (mm)",
+  "struct.snow_ground": "Ground snow load s_k",
+  "struct.snow_unknown": "Not selected",
+  "struct.snow_hint": "Pick the site value from the Finnish snow load map (Ministry of the Environment decree 6/16). The value is not derived from the location.",
+  "struct.snow_roof": "Roof snow load (preliminary): {s} kN/m², shape coefficient μ1 = {mu}"
  }
 }

@@ -1931,6 +1931,10 @@
   "issue.STRUCTURE_SPAN_EXCEEDS_TABLE.title": "Spannweite überschreitet den Tabellenwert",
   "issue.STRUCTURE_SPAN_EXCEEDS_TABLE.hint": "Größeren Querschnitt oder kleineren Abstand wählen.",
   "struct.x": "x (mm)",
-  "struct.y": "y (mm)"
+  "struct.y": "y (mm)",
+  "struct.snow_ground": "Schneelast am Boden s_k",
+  "struct.snow_unknown": "Nicht gewählt",
+  "struct.snow_hint": "Wert des Bauorts aus der finnischen Schneelastkarte (Verordnung 6/16) wählen. Der Wert wird nicht aus dem Ort abgeleitet.",
+  "struct.snow_roof": "Schneelast auf dem Dach (vorläufig): {s} kN/m², Formbeiwert μ1 = {mu}"
  }
 }

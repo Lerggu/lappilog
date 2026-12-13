@@ -120,11 +120,13 @@ export const setWallFinish = (f: { exterior_stain_ref?: string | null; interior_
 export const setRoofMaterial = (roof_material_ref: string | null, color_code?: string): ToolCall =>
   ({ tool: "set_roof_material", args: color_code ? { roof_material_ref, color_code } : { roof_material_ref } });
 
-// ---- Kantavat rakenteet (schema 1.4; docs/API.md). Lumikuormaa ei lähetetä: vain rakennesuunnittelijan antama arvo (AI ei syötä).
+// ---- Kantavat rakenteet (schema 1.4; docs/API.md). Lumikuorma vain käyttäjän valitsemana (AI ei syötä).
 export type RoofSystem = "trusses" | "rafters" | "purlins" | "none";
 export interface RoofStructurePatch {
   spacing_mm?: number | null; member_section?: string | null; ridge_section?: string | null; purlin_section?: string | null;
   sheathing?: "boards" | "battens" | "none"; underlay?: "membrane" | "none";
+  /** Vain käyttäjän valinta kansallisesta arvojoukosta (FI: YM:n asetus 6/16 -kartta); AI ei syötä. */
+  snow_load_kn_m2?: number | null; snow_load_source?: string | null; snow_load_country?: string | null;
 }
 export const setRoofStructure = (system: RoofSystem, patch: RoofStructurePatch = {}): ToolCall =>
   ({ tool: "set_roof_structure", args: { system, ...patch } });

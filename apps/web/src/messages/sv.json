@@ -1931,6 +1931,10 @@
   "issue.STRUCTURE_SPAN_EXCEEDS_TABLE.title": "Spännvidden överskrider tabellvärdet",
   "issue.STRUCTURE_SPAN_EXCEEDS_TABLE.hint": "Välj större tvärsnitt eller mindre c/c-avstånd.",
   "struct.x": "x (mm)",
-  "struct.y": "y (mm)"
+  "struct.y": "y (mm)",
+  "struct.snow_ground": "Snölast på mark s_k",
+  "struct.snow_unknown": "Inte vald",
+  "struct.snow_hint": "Välj värdet för byggplatsen ur snölastkartan (MiM förordning 6/16). Värdet härleds inte från orten.",
+  "struct.snow_roof": "Snölast på tak (preliminär): {s} kN/m², formfaktor μ1 = {mu}"
  }
 }

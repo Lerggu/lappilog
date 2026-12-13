@@ -23,9 +23,10 @@ export const ALLOW: Allow[] = [
   // Ladattavien tiedostojen oletusnimet (tiedostonimi on tuotteen osa, ei käyttöliittymäteksti)
   { file: "components/Quotations.tsx", text: /^tarjous-/, reason: "Ladattavan PDF-tiedoston nimi" },
   { file: "components/sales/Portal.tsx", text: /^tarjous-/, reason: "Ladattavan PDF-tiedoston nimi" },
+  { file: "components/StructurePanel.tsx", text: /^YM:n asetus 6\/16/, reason: "Lumikuorman lähdeviite tallennetaan malliin (lähdetieto, ei käyttöliittymäteksti)" },
 ];
 
-const SKIP_JSX_TEXT = /^(mm|m|m²|m³|kg|px|%|€|ID|QR|PDF|CSV|JSON|DXF|IFC|STEP|URL|W|kW|OK|min|h|v|rev|x|y|z|U)$/;
+const SKIP_JSX_TEXT = /^(mm|m|m²|m³|kN\/m²|kg|px|%|€|ID|QR|PDF|CSV|JSON|DXF|IFC|STEP|URL|W|kW|OK|min|h|v|rev|x|y|z|U)$/;
 const VIS_ATTR = /^(title|placeholder|aria-label|alt|label)$/;
 const SKIP_ATTR = /^(className|value|key|data-testid|type|id|name|href|htmlFor|style|d|fill|stroke|viewBox|points|transform|role|testId|autoComplete|inputMode|target|rel|method|src|accept)$/;
 const FI_WORDS = /\b(ja|tai|ei|että|kaikki|valitse|tallenna|poista|lisää|uusi|luo|hae|näytä|tila|hinta|määrä|tilaus|tarjous|asiakas|hirsi|hirttä|seinä|ikkuna|ovi|katto|kerros|projekti|nimi|kuvaus|lähetä|peruuta|sulje|avaa|muokkaa|virhe|ladataan|valmis|odottaa|hyväksy|hylkää|puuttuu|vaatii|voi|kun|jos|mitään|työ|kone|tuote|varasto|toimitus|vapautus|kutsu|salasana|sähköposti|vain|sekä|ilman|mukaan|yhteensä|kpl|pv|puulaji|mänty|kuusi|kate|alv|veroton|lähde|luonnos|vahvista|vahvistettu|ylittää|hylätty|peruttu|kirjaa|kirjoita|kommentti|ensin|kirjattu|anna|ole|oltava)\b/i;

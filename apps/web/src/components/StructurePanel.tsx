@@ -53,6 +53,10 @@ function SectionSelect({ label, value, options, onChange, disabled, testId, allo
   );
 }
 
+/** Suomen maan ominaislumikuorman arvojoukko (YM:n asetus 6/16, SFS-EN 1991-1-3 kansallinen liite); arvo luetaan kartasta, ohjelma ei päättele sitä. */
+const FI_SNOW_VALUES = [2.0, 2.5, 2.75, 3.0, 3.5];
+const FI_SNOW_SOURCE = "YM:n asetus 6/16 (lumikuormakartta), käyttäjän valinta";
+
 /** Oikean paneelin osio "Kattorakenne": järjestelmä, k-jako, poikkileikkaukset, aluslaudoitus/aluskate, määrät ja varoitukset. */
 export function StructureSection() {
   const { spec, model, library, runTool } = useStore();
@@ -110,6 +114,24 @@ export function StructureSection() {
             </select>
           </label>
         </>
+      )}
+      {system !== "none" && (
+        <div className="space-y-1" data-testid="structure-snow">
+          <label className="flex items-center justify-between gap-2">
+            <span>{t("struct.snow_ground")}</span>
+            <select data-testid="structure-snow-select" className={sel} disabled={dis} value={st?.snow_load_kn_m2 ?? ""}
+              onChange={(e) => run(e.target.value
+                ? { snow_load_kn_m2: Number(e.target.value), snow_load_source: FI_SNOW_SOURCE, snow_load_country: "FI" }
+                : { snow_load_kn_m2: null, snow_load_source: null })}>
+              <option value="">{t("struct.snow_unknown")}</option>
+              {FI_SNOW_VALUES.map((v) => <option key={v} value={v}>{fmtNumber(v, { minimumFractionDigits: 1, maximumFractionDigits: 2 })} kN/m²</option>)}
+            </select>
+          </label>
+          <p className="text-xs text-slate-500">{t("struct.snow_hint")}</p>
+          {res?.roof_snow_load && (
+            <p className="text-xs" data-testid="structure-roof-snow">{t("struct.snow_roof", { s: fmtNumber(res.roof_snow_load.roof_kn_m2 ?? 0, { maximumFractionDigits: 2 }), mu: fmtNumber(res.roof_snow_load.mu1 ?? 0, { maximumFractionDigits: 2 }) })}</p>
+          )}
+        </div>
       )}
       <div className="border rounded px-2 py-1 text-xs bg-orange-50 border-orange-300 text-orange-900" data-testid="structure-disclaimer">{t("struct.disclaimer")}</div>
       {res && hasParts && (

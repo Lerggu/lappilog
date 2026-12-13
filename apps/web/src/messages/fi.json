@@ -1931,6 +1931,10 @@
   "issue.STRUCTURE_SPAN_EXCEEDS_TABLE.title": "Jänneväli ylittää taulukon arvon",
   "issue.STRUCTURE_SPAN_EXCEEDS_TABLE.hint": "Valitse suurempi poikkileikkaus tai pienempi k-jako.",
   "struct.x": "x (mm)",
-  "struct.y": "y (mm)"
+  "struct.y": "y (mm)",
+  "struct.snow_ground": "Maan lumikuorma s_k",
+  "struct.snow_unknown": "Ei valittu",
+  "struct.snow_hint": "Valitse rakennuspaikan arvo YM:n asetuksen 6/16 lumikuormakartasta. Ohjelma ei päättele arvoa paikkakunnasta.",
+  "struct.snow_roof": "Katon lumikuorma (alustava): {s} kN/m², muotokerroin μ1 = {mu}"
  }
 }
