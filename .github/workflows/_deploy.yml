@@ -137,8 +137,10 @@ jobs:
             current=$(az keyvault secret show --vault-name "$KV" --name anthropic-api-key --query value -o tsv 2>/dev/null || true)
             [ "$current" = "$ANTHROPIC_API_KEY" ] || put anthropic-api-key "$ANTHROPIC_API_KEY"
             echo "claude=true" >> "$GITHUB_OUTPUT"
+            echo "Claude API: avain löytyi (ANTHROPIC_API_KEY), AI käyttää Claudea"
           else
             echo "claude=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Claude API: ANTHROPIC_API_KEY-salaisuutta ei löytynyt, AI käyttää simulaattoria"
           fi
 
       - uses: docker/setup-buildx-action@v3
