@@ -43,6 +43,8 @@ export default function Viewer({ st }: { st: CfgState }) {
   const [human, setHuman] = useState(false);
   const [roofMode, setRoofMode] = useState<"on" | "aside" | "off">("on");
   const [cut, setCut] = useState(false);
+  const [structure, setStructure] = useState(true);
+  const hasStructure = st.model.structure?.members.some((m) => m.source === "roof") ?? false;
 
   useEffect(() => {
     useStore.setState({ spec: st.spec, model: st.model, library: LIB, projectId: null, projectName: "", role: "viewer", ready: true, selection: null, placing: null, mock: false, canUndo: false, canRedo: false, needsLogin: false });
@@ -73,12 +75,13 @@ export default function Viewer({ st }: { st: CfgState }) {
         {use3d && <button type="button" data-testid="cfg-toggle-human" aria-pressed={human} className={chip(human)} onClick={() => setHuman((v) => !v)}>{t("cfg.toggle_human")}</button>}
         {use3d && <button type="button" data-testid="cfg-toggle-roof-aside" aria-pressed={roofMode === "aside" && !cut} className={chip(roofMode === "aside" && !cut)} onClick={() => { setCut(false); setRoofMode((m) => (m === "aside" ? "on" : "aside")); }}>{t("cfg.toggle_roof_aside")}</button>}
         {use3d && <button type="button" data-testid="cfg-toggle-roof" aria-pressed={roofMode === "off" && !cut} className={chip(roofMode === "off" && !cut)} onClick={() => { setCut(false); setRoofMode((m) => (m === "off" ? "on" : "off")); }}>{t("cfg.toggle_roof_off")}</button>}
+        {use3d && hasStructure && <button type="button" data-testid="cfg-toggle-structure" aria-pressed={structure} className={chip(structure)} onClick={() => setStructure((v) => !v)}>{t("cfg.toggle_structure")}</button>}
         {use3d && <button type="button" data-testid="cfg-toggle-cut" aria-pressed={cut} className={chip(cut)} onClick={() => setCut((v) => !v)}>{t("cfg.toggle_cut")}</button>}
       </div>
       <div className="relative min-h-0 flex-1" role="img" aria-label={t("cfg.model_label")} data-testid="cfg-canvas" data-view={view.preset}>
         {use3d ? (
           <Boundary fallback={<>{plan}<p className="absolute left-2 top-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900" role="status">{t("cfg.webgl_missing")}</p></>}>
-            <div className="absolute inset-0"><View3D lowPower view={view} human={human} roofMode={roofMode} cutZ={cut ? CUT_Z_MM : null} dims={dims ? geo?.dims ?? null : null} bounds={geo?.bounds ?? null} /></div>
+            <div className="absolute inset-0"><View3D lowPower view={view} human={human} roofMode={roofMode} showStructure={structure} cutZ={cut ? CUT_Z_MM : null} dims={dims ? geo?.dims ?? null : null} bounds={geo?.bounds ?? null} /></div>
           </Boundary>
         ) : (
           <>{plan}{!webgl && <p className="absolute left-2 top-2 right-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900" role="status" data-testid="cfg-nowebgl">{t("cfg.webgl_missing")}</p>}</>

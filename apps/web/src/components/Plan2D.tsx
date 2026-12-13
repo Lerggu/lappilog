@@ -8,19 +8,22 @@ import {
 } from "@/lib/geometry";
 import FixturePlan2D from "./Fixtures2D";
 import { roomCenter } from "./Fixtures";
-import { addFixture, addInteriorWall, moveOpening, removeWall, removeWallMessage } from "@/lib/tools";
+import { addBeam, addColumn, addFixture, addInteriorWall, moveOpening, removeWall, removeWallMessage } from "@/lib/tools";
+import { isUserMember, planLine, sectionsFor } from "@/lib/structure";
 
 const pts = (poly: [number, number][]) => poly.map(([x, y]) => `${x},${-y}`).join(" ");
 
 export default function Plan2D() {
-  const { spec, model, library, selection, select, runTool, mock, role, busy, showRoof, setShowRoof, ask, placing, setPlacing } = useStore();
+  const { spec, model, library, selection, select, runTool, mock, role, busy, showRoof, setShowRoof, ask, placing, setPlacing, structTool, setStructTool } = useStore();
+  const [showStructPlan, setShowStructPlan] = useState(false);
+  const [beamFirst, setBeamFirst] = useState<{ x: number; y: number } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ id: string; offset: number; grab: number } | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [first, setFirst] = useState<{ x: number; y: number } | null>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape") { setFirst(null); setDrawing(false); useStore.getState().setPlacing(null); } };
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") { setFirst(null); setDrawing(false); setBeamFirst(null); useStore.getState().setPlacing(null); useStore.getState().setStructTool(null); } };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, []);
@@ -62,6 +65,31 @@ export default function Plan2D() {
     const ok = await runTool(c.tool, c.args);
     const added = ok ? useStore.getState().model?.fixtures?.find((f) => !before.has(f.fixture_id)) : undefined;
     if (added) select({ kind: "fixture", id: added.fixture_id });
+  };
+  const defSection = (use: string, prefer: string) => { const l = sectionsFor(library, use); return (l.find((x) => x.id === prefer) ?? l[0])?.id ?? null; };
+  const structClick = async (at: { x: number; y: number }) => {
+    const p = { x: Math.round(at.x / 10) * 10, y: Math.round(at.y / 10) * 10 };
+    const before = new Set([...(spec.columns ?? []), ...(spec.beams ?? [])].map((m) => m.id));
+    let c;
+    if (structTool === "column") {
+      const sec = defSection("column", "gl30c-140x140");
+      if (!sec) return;
+      c = addColumn(p.x, p.y, sec);
+    } else {
+      if (!beamFirst) { setBeamFirst(p); setCursor(p); return; }
+      const q = constrainAxis(beamFirst, p);
+      if (Math.hypot(q.x - beamFirst.x, q.y - beamFirst.y) < 300) return;
+      const sec = defSection("beam", "gl30c-90x270");
+      if (!sec) return;
+      c = addBeam(beamFirst, q, sec);
+      setBeamFirst(null);
+    }
+    setStructTool(null);
+    if (await runTool(c.tool, c.args)) {
+      const s2 = useStore.getState().spec;
+      const added = [...(s2?.columns ?? []), ...(s2?.beams ?? [])].find((m) => !before.has(m.id));
+      if (added) select({ kind: "member", id: added.id });
+    }
   };
   const askRemove = (id: string) => {
     const w = spec.floors.flatMap((f) => f.walls).find((x) => x.id === id);
@@ -168,6 +196,30 @@ export default function Plan2D() {
             </g>
           );
         })}
+        {showStructPlan && (model?.structure?.members ?? []).map((m) => {
+          const l = planLine(m);
+          return l ? <line key={m.id} x1={l.x1} y1={-l.y1} x2={l.x2} y2={-l.y2} stroke="#92400e" strokeWidth={font * 0.08} strokeDasharray={`${font * 0.5} ${font * 0.35}`} pointerEvents="none" data-struct-line={m.kind} /> : null;
+        })}
+        {(model?.structure?.members ?? []).filter(isUserMember).map((m) => {
+          const on = selection?.kind === "member" && selection.id === m.id;
+          const pick = (e: React.PointerEvent) => { if (drawing || structTool) return; e.stopPropagation(); select({ kind: "member", id: m.id }); };
+          if (m.kind === "column") {
+            const w = m.render_width_mm ?? 140, h = m.render_height_mm ?? 140;
+            return (
+              <g key={m.id} data-member={m.id}>
+                <rect x={m.start.x - w / 2} y={-(m.start.y + h / 2)} width={w} height={h} fill="#8a6a43" stroke={on ? "#d97706" : "#3b2a14"} strokeWidth={on ? font * 0.25 : font * 0.1} className="cursor-pointer" onPointerDown={pick} />
+                <text x={m.start.x + w} y={-m.start.y - h} fontSize={font * 0.8} fill="#3b2a14" pointerEvents="none">{m.id}</text>
+              </g>
+            );
+          }
+          const w = m.render_width_mm ?? 90, mx = (m.start.x + m.end.x) / 2, my = (m.start.y + m.end.y) / 2;
+          return (
+            <g key={m.id} data-member={m.id}>
+              <line x1={m.start.x} y1={-m.start.y} x2={m.end.x} y2={-m.end.y} stroke={on ? "#d97706" : "#6b4f2c"} strokeWidth={Math.max(w, font * 0.3)} strokeLinecap="butt" className="cursor-pointer" onPointerDown={pick} />
+              <text x={mx} y={-my - font * 0.6} fontSize={font * 0.8} textAnchor="middle" fill="#3b2a14" pointerEvents="none">{m.id}</text>
+            </g>
+          );
+        })}
         {(model?.fixtures ?? []).map((f) => <FixturePlan2D key={f.fixture_id} f={f} font={font} toWorld={toWorld} canEdit={canEdit} drawing={drawing || !!placing} />)}
         {showRoof && model?.roof?.lines.map((l) => (
           <line key={l.id} x1={l.start.x} y1={-l.start.y} x2={l.end.x} y2={-l.end.y} pointerEvents="none"
@@ -184,6 +236,11 @@ export default function Plan2D() {
             onPointerMove={(e) => setCursor(toWorld(e))} onPointerDown={(e) => { e.stopPropagation(); void place(toWorld(e)); }} />
         )}
         {placing && cursor && <circle cx={cursor.x} cy={-cursor.y} r={font * 0.8} fill="none" stroke="#059669" strokeWidth={font * 0.2} pointerEvents="none" />}
+        {structTool && canEdit && (
+          <rect x={b.x} y={-(b.y + b.h)} width={b.w} height={b.h} fill="transparent" className="cursor-crosshair" data-testid="struct-layer"
+            onPointerMove={(e) => setCursor(toWorld(e))} onPointerDown={(e) => { e.stopPropagation(); void structClick(toWorld(e)); }} />
+        )}
+        {beamFirst && cursor && structTool === "beam" && <line x1={beamFirst.x} y1={-beamFirst.y} x2={cursor.x} y2={-cursor.y} stroke="#6b4f2c" strokeWidth={font * 0.3} strokeDasharray={`${font} ${font * 0.5}`} pointerEvents="none" />}
         {drawing && (
           <rect x={b.x} y={-(b.y + b.h)} width={b.w} height={b.h} fill="transparent" className="cursor-crosshair" data-testid="draw-layer"
             onPointerMove={(e) => setCursor(drawPoint(e))} onPointerDown={onDrawClick} />
@@ -191,6 +248,9 @@ export default function Plan2D() {
       </svg>
       <div className="absolute right-2 top-2 flex flex-col items-end gap-1 text-xs">
         <label className="bg-white/90 border rounded px-2 py-1 flex items-center gap-1"><input type="checkbox" checked={showRoof} onChange={(e) => setShowRoof(e.target.checked)} />{tr("plan.roof_outline")}</label>
+        {(model?.structure?.members.some((m) => m.source === "roof") ?? false) && (
+          <label className="bg-white/90 border rounded px-2 py-1 flex items-center gap-1"><input type="checkbox" data-testid="plan-structure-toggle" checked={showStructPlan} onChange={(e) => setShowStructPlan(e.target.checked)} />{tr("struct.plan_toggle")}</label>
+        )}
         {canEdit && (
           <button data-testid="draw-wall" disabled={busy} onClick={() => { setDrawing((d) => !d); setFirst(null); setCursor(null); }}
             className={`border rounded px-2 py-1 disabled:opacity-40 ${drawing ? "bg-emerald-700 text-white" : "bg-white/90"}`}>
@@ -208,6 +268,12 @@ export default function Plan2D() {
           <span>{tl("plan.napsauta_pohjakuvassa_paikka")} {placing.label}</span>
           <button className="border rounded px-1.5 py-0.5 bg-white" data-testid="place-center" onClick={() => void place(roomCenter(spec, placing.room_id))}>{tl("plan.aseta_huoneen_keskelle")}</button>
           <button className="border rounded px-1.5 py-0.5 bg-white" onClick={() => setPlacing(null)}>{tl("common.cancel")}</button>
+        </div>
+      )}
+      {structTool && (
+        <div className="absolute left-1/2 -translate-x-1/2 top-2 text-xs bg-emerald-50 border border-emerald-400 rounded px-2 py-1 flex items-center gap-2" data-testid="struct-hint">
+          <span>{structTool === "column" ? tr("struct.click_column") : beamFirst ? tr("struct.click_beam2") : tr("struct.click_beam1")}</span>
+          <button className="border rounded px-1.5 py-0.5 bg-white" onClick={() => { setStructTool(null); setBeamFirst(null); }}>{tl("common.cancel")}</button>
         </div>
       )}
       {drawing && (

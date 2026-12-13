@@ -8,7 +8,8 @@ import { allWalls, logColor, modelWallIds, profileWidth, terracePolygon, topCutS
 import FixturesAndOpenings3D from "./Fixtures3D";
 import { FAMILY_PALETTE, stainBlend } from "@/lib/components";
 import { cameraFor, type ViewPreset } from "@/lib/configurator";
-import type { Log, RoofPlane, RoofLine, Terrace, Joint } from "@/types";
+import { memberBoxes, visibleMembers } from "@/lib/structure";
+import type { Log, RoofPlane, RoofLine, Terrace, Joint, StructuralMember } from "@/types";
 
 const S = 0.001; // mm -> m
 /** Puun oma väri (kuullotteen alla); kerrat vaihtelevat hieman, jotta hirsikerrat erottuvat. */
@@ -91,6 +92,23 @@ function TerraceSlab({ terrace, selected, onSelect }: { terrace: Terrace; select
   );
 }
 
+/** Kantava osa (ristikko: paarteet; muu: yksi laatikko) oikealla poikkileikkauksella ja suunnalla; valittavissa. EI data-*-attribuutteja three-objekteille. */
+function MemberMesh({ member, selected, lift, onSelect }: { member: StructuralMember; selected: boolean; lift: number; onSelect: () => void }) {
+  const boxes = useMemo(() => memberBoxes(member), [member]);
+  const geos = useMemo(() => boxes.map((b) => new THREE.BoxGeometry(...b.size)), [boxes]);
+  const base = member.source === "user" ? "#8a6a43" : member.material?.startsWith("GL") ? "#c99a5b" : "#e0c28c";
+  return (
+    <group position={[0, lift, 0]}>
+      {boxes.map((b, i) => (
+        <mesh key={i} geometry={geos[i]} position={b.position} quaternion={b.quaternion} onClick={(e) => { e.stopPropagation(); onSelect(); }} castShadow>
+          <meshStandardMaterial color={selected ? "#ffd400" : base} emissive={selected ? "#6b5a00" : "#000000"} />
+          <lineSegments><edgesGeometry args={[geos[i]]} /><lineBasicMaterial color="#4a3320" /></lineSegments>
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 function XJointMarker({ joint, height }: { joint: Joint; height: number }) {
   return (
     <group position={[joint.position.x * S, 0, -joint.position.y * S]} data-x-joint={joint.id}>
@@ -114,6 +132,8 @@ export interface View3DExtras {
   lowPower?: boolean;
   /** Katon esitys: paikallaan, nostettu ylös ja sivuun (sisään näkee, katto näkyy yhä) tai pois. Oletus: storen showRoof. */
   roofMode?: "on" | "aside" | "off";
+  /** Kattorakenteen (ristikot, parret, orret) näyttö; oletus storen showStructure. Rakenne pysyy paikallaan, kun katto on sivussa tai pois. */
+  showStructure?: boolean;
   /** Leikkausnäkymä: hirret, joiden alapinta on tämän korkeuden (mm) yläpuolella, ja katto piilotetaan; aukot piiloon. */
   cutZ?: number | null;
 }
@@ -161,8 +181,8 @@ function DimLines({ b, dims }: { b: NonNullable<View3DExtras["bounds"]>; dims: N
   );
 }
 
-export default function View3D({ exploded = false, view, human = false, dims = null, bounds = null, lowPower = false, roofMode, cutZ = null }: { exploded?: boolean } & View3DExtras) {
-  const { model, spec, library, selection, colorMode, explode, select, showRoof } = useStore();
+export default function View3D({ exploded = false, view, human = false, dims = null, bounds = null, lowPower = false, roofMode, showStructure, cutZ = null }: { exploded?: boolean } & View3DExtras) {
+  const { model, spec, library, selection, colorMode, explode, select, showRoof, showStructure: storeStructure } = useStore();
   const wallIds = useMemo(() => (model ? modelWallIds(model) : []), [model]);
   const center = useMemo(() => {
     if (!spec) return [0, 0] as const;
@@ -218,6 +238,10 @@ export default function View3D({ exploded = false, view, human = false, dims = n
           <RoofLines lines={model.roof.lines} lift={liftRoof} />
         </group>
       )}
+      {visibleMembers(model.structure, showStructure ?? storeStructure).map((m) => (
+        <MemberMesh key={m.id} member={m} selected={selection?.kind === "member" && selection.id === m.id}
+          lift={exploded && m.source === "roof" ? liftRoof : 0} onSelect={() => select({ kind: "member", id: m.id })} />
+      ))}
       <FixturesAndOpenings3D model={model} selection={selection} select={select} hideOpenings={cutZ != null} />
       {spec.terraces.map((tr) => (
         <TerraceSlab key={tr.id} terrace={tr} selected={selection?.kind === "terrace" && selection.id === tr.id}

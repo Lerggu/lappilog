@@ -1,0 +1,237 @@
+{
+ "_note": "Kopio manufacturers/structural/structural.json (sections, spacing_choices_mm). Varalista, kunnes GET /api/library/{valmistaja} palauttaa kentän structural (sopimusaukko, ks. raportti). Päivitä: npm run fixtures:sync tai käsin.",
+ "version": "structural-0.1-draft",
+ "sections": [
+  {
+   "id": "c24-48x98",
+   "name": "Sahatavara C24 48 × 98",
+   "kind": "sawn",
+   "material": "C24",
+   "width_mm": 48,
+   "height_mm": 98,
+   "status": "preliminary",
+   "source": "Yleinen höylätyn/sahatun rakennepuun kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "rafter",
+    "joist",
+    "verge_rafter",
+    "beam"
+   ]
+  },
+  {
+   "id": "c24-48x148",
+   "name": "Sahatavara C24 48 × 148",
+   "kind": "sawn",
+   "material": "C24",
+   "width_mm": 48,
+   "height_mm": 148,
+   "status": "preliminary",
+   "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "rafter",
+    "joist",
+    "verge_rafter",
+    "beam"
+   ]
+  },
+  {
+   "id": "c24-48x173",
+   "name": "Sahatavara C24 48 × 173",
+   "kind": "sawn",
+   "material": "C24",
+   "width_mm": 48,
+   "height_mm": 173,
+   "status": "preliminary",
+   "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "rafter",
+    "joist",
+    "verge_rafter",
+    "beam"
+   ]
+  },
+  {
+   "id": "c24-48x198",
+   "name": "Sahatavara C24 48 × 198",
+   "kind": "sawn",
+   "material": "C24",
+   "width_mm": 48,
+   "height_mm": 198,
+   "status": "preliminary",
+   "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "rafter",
+    "joist",
+    "verge_rafter",
+    "beam"
+   ]
+  },
+  {
+   "id": "c24-48x223",
+   "name": "Sahatavara C24 48 × 223",
+   "kind": "sawn",
+   "material": "C24",
+   "width_mm": 48,
+   "height_mm": 223,
+   "status": "preliminary",
+   "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "rafter",
+    "joist",
+    "verge_rafter",
+    "beam"
+   ]
+  },
+  {
+   "id": "c24-66x198",
+   "name": "Sahatavara C24 66 × 198",
+   "kind": "sawn",
+   "material": "C24",
+   "width_mm": 66,
+   "height_mm": 198,
+   "status": "preliminary",
+   "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "rafter",
+    "joist",
+    "beam",
+    "purlin"
+   ]
+  },
+  {
+   "id": "c24-75x225",
+   "name": "Sahatavara C24 75 × 225",
+   "kind": "sawn",
+   "material": "C24",
+   "width_mm": 75,
+   "height_mm": 225,
+   "status": "preliminary",
+   "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "rafter",
+    "joist",
+    "beam",
+    "purlin"
+   ]
+  },
+  {
+   "id": "gl30c-90x225",
+   "name": "Liimapuu GL30c 90 × 225",
+   "kind": "glulam",
+   "material": "GL30c",
+   "width_mm": 90,
+   "height_mm": 225,
+   "status": "preliminary",
+   "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "ridge_beam",
+    "purlin",
+    "beam"
+   ]
+  },
+  {
+   "id": "gl30c-90x270",
+   "name": "Liimapuu GL30c 90 × 270",
+   "kind": "glulam",
+   "material": "GL30c",
+   "width_mm": 90,
+   "height_mm": 270,
+   "status": "preliminary",
+   "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "ridge_beam",
+    "purlin",
+    "beam"
+   ]
+  },
+  {
+   "id": "gl30c-115x270",
+   "name": "Liimapuu GL30c 115 × 270",
+   "kind": "glulam",
+   "material": "GL30c",
+   "width_mm": 115,
+   "height_mm": 270,
+   "status": "preliminary",
+   "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "ridge_beam",
+    "purlin",
+    "beam"
+   ]
+  },
+  {
+   "id": "gl30c-115x315",
+   "name": "Liimapuu GL30c 115 × 315",
+   "kind": "glulam",
+   "material": "GL30c",
+   "width_mm": 115,
+   "height_mm": 315,
+   "status": "preliminary",
+   "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "ridge_beam",
+    "purlin",
+    "beam"
+   ]
+  },
+  {
+   "id": "gl30c-140x360",
+   "name": "Liimapuu GL30c 140 × 360",
+   "kind": "glulam",
+   "material": "GL30c",
+   "width_mm": 140,
+   "height_mm": 360,
+   "status": "preliminary",
+   "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "ridge_beam",
+    "purlin",
+    "beam"
+   ]
+  },
+  {
+   "id": "gl30c-115x115",
+   "name": "Liimapuupilari GL30c 115 × 115",
+   "kind": "glulam",
+   "material": "GL30c",
+   "width_mm": 115,
+   "height_mm": 115,
+   "status": "preliminary",
+   "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "column"
+   ]
+  },
+  {
+   "id": "gl30c-140x140",
+   "name": "Liimapuupilari GL30c 140 × 140",
+   "kind": "glulam",
+   "material": "GL30c",
+   "width_mm": 140,
+   "height_mm": 140,
+   "status": "preliminary",
+   "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "column"
+   ]
+  },
+  {
+   "id": "gl30c-160x160",
+   "name": "Liimapuupilari GL30c 160 × 160",
+   "kind": "glulam",
+   "material": "GL30c",
+   "width_mm": 160,
+   "height_mm": 160,
+   "status": "preliminary",
+   "source": "Liimapuun yleinen vakiomittasarja (nimellismitta); toimittajan vahvistettava",
+   "uses": [
+    "column"
+   ]
+  }
+ ],
+ "spacing_choices_mm": [
+  600,
+  900,
+  1200
+ ]
+}

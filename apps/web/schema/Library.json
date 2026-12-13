@@ -1772,6 +1772,375 @@
    "title": "SourcedValue",
    "type": "object"
   },
+  "SpanTable": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Name"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source"
+    },
+    "status": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Status"
+    },
+    "member_kind": {
+     "title": "Member Kind",
+     "type": "string"
+    },
+    "rows": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/SpanTableRow"
+     },
+     "title": "Rows",
+     "type": "array"
+    }
+   },
+   "required": [
+    "id",
+    "member_kind"
+   ],
+   "title": "SpanTable",
+   "type": "object"
+  },
+  "SpanTableRow": {
+   "properties": {
+    "section_id": {
+     "title": "Section Id",
+     "type": "string"
+    },
+    "spacing_mm": {
+     "title": "Spacing Mm",
+     "type": "number"
+    },
+    "snow_load_kn_m2": {
+     "title": "Snow Load Kn M2",
+     "type": "number"
+    },
+    "max_span_mm": {
+     "title": "Max Span Mm",
+     "type": "number"
+    }
+   },
+   "required": [
+    "section_id",
+    "spacing_mm",
+    "snow_load_kn_m2",
+    "max_span_mm"
+   ],
+   "title": "SpanTableRow",
+   "type": "object"
+  },
+  "StructuralItem": {
+   "description": "Liitosdetalji, aluslaudoitus tai aluskate (m\u00e4\u00e4r\u00e4s\u00e4\u00e4nt\u00f6 luonnos).",
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Name"
+    },
+    "kind": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Kind"
+    },
+    "unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unit"
+    },
+    "waste_pct": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Waste Pct"
+    },
+    "spacing_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Spacing Mm"
+    },
+    "status": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Status"
+    },
+    "rule": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Rule"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "title": "StructuralItem",
+   "type": "object"
+  },
+  "StructuralLibrary": {
+   "properties": {
+    "version": {
+     "default": "none",
+     "title": "Version",
+     "type": "string"
+    },
+    "digest": {
+     "default": "",
+     "title": "Digest",
+     "type": "string"
+    },
+    "sections": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/StructuralSection"
+     },
+     "title": "Sections",
+     "type": "array"
+    },
+    "connectors": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/StructuralItem"
+     },
+     "title": "Connectors",
+     "type": "array"
+    },
+    "sheathing": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/StructuralItem"
+     },
+     "title": "Sheathing",
+     "type": "array"
+    },
+    "underlays": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/StructuralItem"
+     },
+     "title": "Underlays",
+     "type": "array"
+    },
+    "system_defaults": {
+     "additionalProperties": {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     "default": {},
+     "title": "System Defaults",
+     "type": "object"
+    },
+    "spacing_choices_mm": {
+     "default": [],
+     "items": {
+      "type": "number"
+     },
+     "title": "Spacing Choices Mm",
+     "type": "array"
+    },
+    "span_tables": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/SpanTable"
+     },
+     "title": "Span Tables",
+     "type": "array"
+    },
+    "load_issues": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Load Issues",
+     "type": "array"
+    }
+   },
+   "title": "StructuralLibrary",
+   "type": "object"
+  },
+  "StructuralSection": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Name"
+    },
+    "kind": {
+     "enum": [
+      "sawn",
+      "glulam"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "material": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Material"
+    },
+    "width_mm": {
+     "title": "Width Mm",
+     "type": "number"
+    },
+    "height_mm": {
+     "title": "Height Mm",
+     "type": "number"
+    },
+    "status": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Status"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source"
+    },
+    "uses": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Uses",
+     "type": "array"
+    }
+   },
+   "required": [
+    "id",
+    "kind",
+    "width_mm",
+    "height_mm"
+   ],
+   "title": "StructuralSection",
+   "type": "object"
+  },
   "TrimProduct": {
    "properties": {
     "id": {
@@ -2178,6 +2547,17 @@
    "anyOf": [
     {
      "$ref": "#/$defs/ComponentLibrary"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "structural": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/StructuralLibrary"
     },
     {
      "type": "null"

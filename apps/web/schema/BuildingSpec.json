@@ -1,5 +1,150 @@
 {
  "$defs": {
+  "Beam": {
+   "additionalProperties": false,
+   "description": "Palkki (schema 1.4): vaakasuora, akseli pohjassa start \u2192 end. top_z_mm = yl\u00e4pinnan korko\n(None = ulkoseinien yl\u00e4pinta). support_ids: tukevat pilarit / sein\u00e4t (riippuvuudet).",
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "start": {
+     "$ref": "#/$defs/Point2"
+    },
+    "end": {
+     "$ref": "#/$defs/Point2"
+    },
+    "top_z_mm": {
+     "anyOf": [
+      {
+       "maximum": 20000,
+       "minimum": -5000,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Top Z Mm"
+    },
+    "section_id": {
+     "title": "Section Id",
+     "type": "string"
+    },
+    "support_ids": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Support Ids",
+     "type": "array"
+    },
+    "purpose": {
+     "anyOf": [
+      {
+       "enum": [
+        "terrace_canopy",
+        "open_space",
+        "ridge_support",
+        "other"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Purpose"
+    },
+    "locked": {
+     "default": false,
+     "title": "Locked",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "id",
+    "start",
+    "end",
+    "section_id"
+   ],
+   "title": "Beam",
+   "type": "object"
+  },
+  "Column": {
+   "additionalProperties": false,
+   "description": "Pilari (schema 1.4). (x_mm, y_mm) = poikkileikkauksen keskipiste; base_z_mm = alap\u00e4\u00e4n korko.\nheight_mm None = automaattinen: tuettavan palkin alapinta (Beam.support_ids), muuten kattolinja pisteess\u00e4,\nmuuten ulkoseinien yl\u00e4pinta.",
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "x_mm": {
+     "title": "X Mm",
+     "type": "number"
+    },
+    "y_mm": {
+     "title": "Y Mm",
+     "type": "number"
+    },
+    "base_z_mm": {
+     "default": 0,
+     "title": "Base Z Mm",
+     "type": "number"
+    },
+    "height_mm": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "maximum": 10000,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Height Mm"
+    },
+    "section_id": {
+     "title": "Section Id",
+     "type": "string"
+    },
+    "purpose": {
+     "anyOf": [
+      {
+       "enum": [
+        "terrace_canopy",
+        "open_space",
+        "ridge_support",
+        "other"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Purpose"
+    },
+    "locked": {
+     "default": false,
+     "title": "Locked",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "id",
+    "x_mm",
+    "y_mm",
+    "section_id"
+   ],
+   "title": "Column",
+   "type": "object"
+  },
   "CornerType": {
    "description": "Nurkkatyyppi (docs/LOG_RULES.md \"Nurkkatyypit\", D-007). Arvot ovat pysyvi\u00e4 tunnisteita: vanhoja ei muuteta.\n\nUlkonema vain ristinurkassa; muut ovat tasanurkkia (hirsi p\u00e4\u00e4ttyy riste\u00e4v\u00e4n sein\u00e4n ulkopintaan).\nYksik\u00e4\u00e4n nurkkatyyppi ei ole Vaaran vahvistama VAARA Stabil -hirrelle (joints.json, OQ-V-009).",
    "enum": [
@@ -524,6 +669,17 @@
      "title": "Wings",
      "type": "array"
     },
+    "structure": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/RoofStructure"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
     "locked": {
      "default": false,
      "title": "Locked",
@@ -532,6 +688,129 @@
    },
    "title": "Roof",
    "type": "object"
+  },
+  "RoofStructure": {
+   "additionalProperties": false,
+   "description": "Kattorakenteen valinta. Puuttuva arvo (None) = kirjaston j\u00e4rjestelm\u00e4kohtainen LUONNOSoletus\n(manufacturers/structural/structural.json system_defaults). EI mitoitusta: ks. STRUCTURE_SIZING_REQUIRED.",
+   "properties": {
+    "system": {
+     "$ref": "#/$defs/RoofStructureSystem"
+    },
+    "spacing_mm": {
+     "anyOf": [
+      {
+       "maximum": 2400,
+       "minimum": 300,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "k-jako mm: ristikot/parret/vasat harjan suunnassa; orsilla orsien enimm\u00e4isv\u00e4li lappeen suunnassa",
+     "title": "Spacing Mm"
+    },
+    "member_section": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Member Section"
+    },
+    "ridge_section": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Ridge Section"
+    },
+    "purlin_section": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Purlin Section"
+    },
+    "sheathing": {
+     "default": "boards",
+     "enum": [
+      "boards",
+      "battens",
+      "none"
+     ],
+     "title": "Sheathing",
+     "type": "string"
+    },
+    "underlay": {
+     "default": "membrane",
+     "enum": [
+      "membrane",
+      "none"
+     ],
+     "title": "Underlay",
+     "type": "string"
+    },
+    "snow_load_kn_m2": {
+     "anyOf": [
+      {
+       "exclusiveMinimum": 0,
+       "maximum": 10,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Maanpinnan lumikuorma s_k kN/m\u00b2 VAIN rakennesuunnittelijan/viranomaisen antamana; None = ei tiedossa",
+     "title": "Snow Load Kn M2"
+    },
+    "snow_load_source": {
+     "anyOf": [
+      {
+       "maxLength": 200,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Snow Load Source"
+    }
+   },
+   "required": [
+    "system"
+   ],
+   "title": "RoofStructure",
+   "type": "object"
+  },
+  "RoofStructureSystem": {
+   "description": "Kattorakenteen j\u00e4rjestelm\u00e4 (docs/GEOMETRY_ENGINE.md \"Kantavat rakenteet\"). Arvot ovat pysyvi\u00e4 tunnisteita.",
+   "enum": [
+    "trusses",
+    "rafters",
+    "purlins",
+    "none"
+   ],
+   "title": "RoofStructureSystem",
+   "type": "string"
   },
   "RoofType": {
    "enum": [
@@ -710,7 +989,7 @@
  "description": "Suunnitelman tarkoitus. T\u00e4m\u00e4 on se, mit\u00e4 AI-ty\u00f6kalut muuttavat.",
  "properties": {
   "schema_version": {
-   "default": "1.3",
+   "default": "1.4",
    "title": "Schema Version",
    "type": "string"
   },
@@ -766,6 +1045,7 @@
     "gable_logs": true,
     "shed_high_side": "max",
     "wings": [],
+    "structure": null,
     "locked": false
    }
   },
@@ -804,6 +1084,22 @@
     }
    ],
    "default": null
+  },
+  "columns": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Column"
+   },
+   "title": "Columns",
+   "type": "array"
+  },
+  "beams": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Beam"
+   },
+   "title": "Beams",
+   "type": "array"
   },
   "locked_fields": {
    "default": [],

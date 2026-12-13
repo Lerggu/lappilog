@@ -1207,6 +1207,17 @@
    "title": "RoofResult",
    "type": "object"
   },
+  "RoofStructureSystem": {
+   "description": "Kattorakenteen j\u00e4rjestelm\u00e4 (docs/GEOMETRY_ENGINE.md \"Kantavat rakenteet\"). Arvot ovat pysyvi\u00e4 tunnisteita.",
+   "enum": [
+    "trusses",
+    "rafters",
+    "purlins",
+    "none"
+   ],
+   "title": "RoofStructureSystem",
+   "type": "string"
+  },
   "RoofType": {
    "enum": [
     "gable",
@@ -1443,6 +1454,562 @@
    "title": "Severity",
    "type": "string"
   },
+  "SizingCheck": {
+   "additionalProperties": false,
+   "description": "Alustava s\u00e4\u00e4nt\u00f6pohjainen tarkistus. allowed_span_mm vain julkisesta nimetyst\u00e4 taulukosta; muuten None ja\nresult = not_checked (vaatii rakennesuunnittelijan mitoituksen). EI rakennelaskentaa eik\u00e4 hyv\u00e4ksynt\u00e4\u00e4.",
+   "properties": {
+    "target": {
+     "title": "Target",
+     "type": "string"
+    },
+    "member_kind": {
+     "title": "Member Kind",
+     "type": "string"
+    },
+    "section_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Section Id"
+    },
+    "span_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Span Mm"
+    },
+    "spacing_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Spacing Mm"
+    },
+    "snow_load_kn_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Snow Load Kn M2"
+    },
+    "allowed_span_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Allowed Span Mm"
+    },
+    "table_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Table Id"
+    },
+    "result": {
+     "default": "not_checked",
+     "enum": [
+      "within_table",
+      "exceeds_table",
+      "not_checked"
+     ],
+     "title": "Result",
+     "type": "string"
+    },
+    "note": {
+     "default": "",
+     "title": "Note",
+     "type": "string"
+    }
+   },
+   "required": [
+    "target",
+    "member_kind"
+   ],
+   "title": "SizingCheck",
+   "type": "object"
+  },
+  "StructuralMember": {
+   "additionalProperties": false,
+   "description": "Kantava osa 3D-piirtoon ja luetteloihin (docs/GEOMETRY_ENGINE.md \"Kantavat rakenteet\").\n\nLaatikko-osat (kaikki paitsi ristikot): start/end = poikkileikkauksen keski\u00f6akseli, `up` = poikkileikkauksen\nkorkeuden (height_mm) suunta (yksikk\u00f6vektori), leveys (width_mm) = akselin ja up-vektorin ristitulon suuntaan.\nRistikot (kind = truss): `outline` = yl\u00e4paarteen yl\u00e4pinta (r\u00e4yst\u00e4\u00e4n p\u00e4\u00e4 \u2192 harja \u2192 r\u00e4yst\u00e4\u00e4n p\u00e4\u00e4; pulpetissa ja\ntasakatossa kaksi pistett\u00e4) ja `bottom_chord` = alapaarteen alapinta tukiseinien ulkopintojen v\u00e4lill\u00e4; start/end =\nbottom_chord. Ristikoiden width/height ovat None (valmistaja mitoittaa); piirtopaksuus `render_*`.",
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "truss",
+      "rafter",
+      "verge_rafter",
+      "valley_rafter",
+      "ridge_beam",
+      "purlin",
+      "ridge_purlin",
+      "joist",
+      "column",
+      "beam"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "source": {
+     "default": "roof",
+     "enum": [
+      "roof",
+      "user"
+     ],
+     "title": "Source",
+     "type": "string"
+    },
+    "wing_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Wing Id"
+    },
+    "section_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Section Id"
+    },
+    "material": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Material"
+    },
+    "width_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Width Mm"
+    },
+    "height_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Height Mm"
+    },
+    "render_width_mm": {
+     "title": "Render Width Mm",
+     "type": "number"
+    },
+    "render_height_mm": {
+     "title": "Render Height Mm",
+     "type": "number"
+    },
+    "start": {
+     "$ref": "#/$defs/Point3"
+    },
+    "end": {
+     "$ref": "#/$defs/Point3"
+    },
+    "up": {
+     "$ref": "#/$defs/Point3"
+    },
+    "length_mm": {
+     "title": "Length Mm",
+     "type": "number"
+    },
+    "volume_m3": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Volume M3"
+    },
+    "outline": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Point3"
+     },
+     "title": "Outline",
+     "type": "array"
+    },
+    "bottom_chord": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Point3"
+     },
+     "title": "Bottom Chord",
+     "type": "array"
+    },
+    "span_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Span Mm"
+    },
+    "pitch_deg": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Pitch Deg"
+    },
+    "depends_on": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Depends On",
+     "type": "array"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    }
+   },
+   "required": [
+    "id",
+    "kind",
+    "render_width_mm",
+    "render_height_mm",
+    "start",
+    "end",
+    "up",
+    "length_mm"
+   ],
+   "title": "StructuralMember",
+   "type": "object"
+  },
+  "StructureMaterial": {
+   "additionalProperties": false,
+   "description": "M\u00e4\u00e4r\u00e4rivi materiaaliluetteloon ja hankintaan. ref = poikkileikkaus-, kiinnike-, laudoitus- tai ristikkotyyppi.",
+   "properties": {
+    "key": {
+     "title": "Key",
+     "type": "string"
+    },
+    "group": {
+     "enum": [
+      "roof",
+      "columns_beams"
+     ],
+     "title": "Group",
+     "type": "string"
+    },
+    "category": {
+     "enum": [
+      "sawn",
+      "glulam",
+      "truss",
+      "connector",
+      "sheathing",
+      "underlay"
+     ],
+     "title": "Category",
+     "type": "string"
+    },
+    "ref": {
+     "title": "Ref",
+     "type": "string"
+    },
+    "description": {
+     "title": "Description",
+     "type": "string"
+    },
+    "quantity": {
+     "title": "Quantity",
+     "type": "number"
+    },
+    "unit": {
+     "enum": [
+      "kpl",
+      "jm",
+      "m3",
+      "m2"
+     ],
+     "title": "Unit",
+     "type": "string"
+    },
+    "count": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Count"
+    },
+    "volume_m3": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Volume M3"
+    },
+    "pieces": {
+     "default": [],
+     "items": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object"
+     },
+     "title": "Pieces",
+     "type": "array"
+    },
+    "span_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Span Mm"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "note": {
+     "default": "",
+     "title": "Note",
+     "type": "string"
+    }
+   },
+   "required": [
+    "key",
+    "group",
+    "category",
+    "ref",
+    "description",
+    "quantity",
+    "unit"
+   ],
+   "title": "StructureMaterial",
+   "type": "object"
+  },
+  "StructureResult": {
+   "additionalProperties": false,
+   "properties": {
+    "system": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/RoofStructureSystem"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "spacing_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Spacing Mm"
+    },
+    "sheathing": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Sheathing"
+    },
+    "underlay": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Underlay"
+    },
+    "members": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/StructuralMember"
+     },
+     "title": "Members",
+     "type": "array"
+    },
+    "trusses": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/TrussScheduleRow"
+     },
+     "title": "Trusses",
+     "type": "array"
+    },
+    "materials": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/StructureMaterial"
+     },
+     "title": "Materials",
+     "type": "array"
+    },
+    "sizing": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/SizingCheck"
+     },
+     "title": "Sizing",
+     "type": "array"
+    },
+    "snow_load_kn_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Snow Load Kn M2"
+    },
+    "snow_load_status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "missing"
+    },
+    "snow_load_source": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Snow Load Source"
+    },
+    "library_version": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Library Version"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "notes": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Notes",
+     "type": "array"
+    }
+   },
+   "title": "StructureResult",
+   "type": "object"
+  },
   "TerraceMaterial": {
    "additionalProperties": false,
    "properties": {
@@ -1565,6 +2132,75 @@
    "title": "TrimPiece",
    "type": "object"
   },
+  "TrussScheduleRow": {
+   "additionalProperties": false,
+   "description": "Ristikkovalmistajan tilausluonnokseen: EI mitoitusta (valmistaja mitoittaa).",
+   "properties": {
+    "wing_id": {
+     "title": "Wing Id",
+     "type": "string"
+    },
+    "truss_type": {
+     "enum": [
+      "gable",
+      "mono",
+      "flat"
+     ],
+     "title": "Truss Type",
+     "type": "string"
+    },
+    "count": {
+     "title": "Count",
+     "type": "integer"
+    },
+    "span_mm": {
+     "title": "Span Mm",
+     "type": "number"
+    },
+    "pitch_deg": {
+     "title": "Pitch Deg",
+     "type": "number"
+    },
+    "spacing_mm": {
+     "title": "Spacing Mm",
+     "type": "number"
+    },
+    "actual_spacing_mm": {
+     "title": "Actual Spacing Mm",
+     "type": "number"
+    },
+    "overhang_mm": {
+     "title": "Overhang Mm",
+     "type": "number"
+    },
+    "top_chord_length_mm": {
+     "title": "Top Chord Length Mm",
+     "type": "number"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "note": {
+     "default": "",
+     "title": "Note",
+     "type": "string"
+    }
+   },
+   "required": [
+    "wing_id",
+    "truss_type",
+    "count",
+    "span_mm",
+    "pitch_deg",
+    "spacing_mm",
+    "actual_spacing_mm",
+    "overhang_mm",
+    "top_chord_length_mm"
+   ],
+   "title": "TrussScheduleRow",
+   "type": "object"
+  },
   "WallResult": {
    "additionalProperties": false,
    "properties": {
@@ -1607,7 +2243,7 @@
  "additionalProperties": false,
  "properties": {
   "schema_version": {
-   "default": "1.3",
+   "default": "1.4",
    "title": "Schema Version",
    "type": "string"
   },
@@ -1718,6 +2354,17 @@
    "anyOf": [
     {
      "$ref": "#/$defs/FinishResult"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "structure": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/StructureResult"
     },
     {
      "type": "null"

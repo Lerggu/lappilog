@@ -1,7 +1,7 @@
 "use client";
 import { fmtNumber, t } from "@/i18n";
 import {
-  deltaMap, deltaView, numParam, outerAreaM2, trOr, type CfgConfig, type CfgDeltas, type CfgOptions, type CfgParamDef, type CfgPatch, type CfgTemplate, type DeltaView,
+  deltaMap, deltaView, effectiveStructure, structureAvailable, numParam, outerAreaM2, trOr, type CfgConfig, type CfgDeltas, type CfgOptions, type CfgParamDef, type CfgPatch, type CfgTemplate, type DeltaView,
 } from "@/lib/configurator";
 import { fmtEur } from "@/lib/configurator";
 import { OptionCard, ParamSlider, SectionTitle } from "./parts";
@@ -106,6 +106,26 @@ function RoofStep({ c }: { c: StepCtx }) {
         ))}
       </Grid>
       {pitch && <ParamSlider def={pitch} label={pname(pitch)} value={val(c, "roof_pitch_deg", Number(pitch.default))} onChange={(v) => c.setParam("roof_pitch_deg", v)} />}
+      {(c.options.roof.structures?.length ?? 0) > 0 && (
+        <div className="space-y-2" data-testid="roof-structures">
+          <SectionTitle hint={t("cfg.structure_hint")}>{t("cfg.roof_structure")}</SectionTitle>
+          <Grid>
+            {c.options.roof.structures!.map((r) => {
+              const cur = effectiveStructure(c.config, c.tpl) === r.id;
+              const d = dv(c, map, `roof_structure:${r.id}`, cur);
+              const blocked = !structureAvailable(r, roofType) || d.kind === "unavailable";
+              return (
+                <OptionCard key={r.id} id={`roof_structure:${r.id}`} testId={`roof-structure-${r.id}`} title={trOr(`cfg.structure.${r.id}`, r.label)} selected={cur}
+                  disabled={blocked && !cur} delta={blocked && !cur ? { kind: "unavailable" } : d} currency={c.currency} onSelect={() => c.patch({ roof: { structure: r.id } })}>
+                  <span className="block text-[11px] text-slate-600">{trOr(`cfg.structure_desc.${r.id}`, r.description ?? "")}</span>
+                  {blocked && !cur && <span className="block text-[11px] text-slate-500" data-testid={`roof-structure-${r.id}-why`}>{t("cfg.structure_unavailable", { roof: trOr(`cfg.choice.${roofType}`, roofType) })}</span>}
+                </OptionCard>
+              );
+            })}
+          </Grid>
+          <p className="text-[11px] text-slate-500">{t("cfg.structure_note")}</p>
+        </div>
+      )}
       <SectionTitle>{t("cfg.roof_cover")}</SectionTitle>
       <Grid>
         <OptionCard id="roof_material:none" testId="roof-mat-none" title={t("cfg.no_roof_cover")} selected={!c.config.roof.material_ref}

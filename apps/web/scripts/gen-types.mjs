@@ -18,7 +18,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".json") && x !== "com
 }
 // Vastauksissa (serialisointi) kentät joilla on oletusarvo ovat aina mukana: merkitään pakollisiksi.
 // Poikkeus: schema 1.2/1.3 -kentät jätetään serialisoinnista pois, kun ne ovat tyhjiä → valinnaisia.
-const OPTIONAL = new Set(["trim_exterior_ref", "trim_interior_ref", "fixtures", "finish", "opening_details", "component_catalog", "components"]);
+const OPTIONAL = new Set(["trim_exterior_ref", "trim_interior_ref", "fixtures", "finish", "opening_details", "component_catalog", "components", "structure", "columns", "beams"]);
 for (const d of Object.values(defs)) {
   if (!d.properties) continue;
   const req = new Set(d.required ?? []);

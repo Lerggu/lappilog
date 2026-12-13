@@ -112,7 +112,8 @@ export type ToolName =
   | "generate_drawings" | "validate_design" | "create_purchase_order_draft" | "generate_production_plan"
   | "export_manufacturing_data" | "add_interior_wall" | "remove_wall" | "set_roof_overhang" | "update_terrace"
   | "remove_terrace" | "set_opening_product" | "set_opening_trim" | "add_fixture" | "update_fixture" | "remove_fixture"
-  | "set_wall_finish" | "set_roof_material" | "create_from_template" | "list_components" | "list_templates";
+  | "set_wall_finish" | "set_roof_material" | "create_from_template" | "list_components" | "list_templates"
+  | "set_roof_structure" | "add_column" | "add_beam" | "update_structural_member" | "remove_structural_member";
 
 export type ViewTab = "3d" | "plan" | "elevations" | "section" | "diagrams" | "exploded" | "quotations" | "share";
 

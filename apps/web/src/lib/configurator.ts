@@ -17,7 +17,7 @@ export interface CfgConfig {
   params: CfgParams;
   windows: { product_ref: string | null };
   doors: { product_ref: string | null };
-  roof: { material_ref: string | null; color_code: string | null };
+  roof: { material_ref: string | null; color_code: string | null; structure?: string | null };
   finish: { exterior_ref: string | null; interior_ref: string | null };
   delivery_level: string;
 }
@@ -26,7 +26,7 @@ export type CfgPatch = Partial<{
   params: CfgParams;
   windows: { product_ref: string | null };
   doors: { product_ref: string | null };
-  roof: { material_ref?: string | null; color_code?: string | null };
+  roof: { material_ref?: string | null; color_code?: string | null; structure?: string | null };
   finish: { exterior_ref?: string | null; interior_ref?: string | null };
   delivery_level: string;
 }>;
@@ -75,6 +75,7 @@ export interface CfgTemplate {
   id: string; name: string; description: string; category: string; shape: string; rooms: string[]; features: string[];
   preview: { area_m2?: number; width_mm?: number; depth_mm?: number; terrace_m2?: number };
   params: CfgParamDef[];
+  roof_structure_default?: string | null;
   price_from: { net_cents: number; gross_cents: number; partial: boolean } | null;
 }
 export interface CfgColor { code: string; name: string; hex: string; hex_status?: string }
@@ -82,13 +83,14 @@ export interface CfgRoofMaterial { id: string; label: string; type: string; min_
 export interface CfgOpeningProduct { id: string; label: string; type: string; u_value?: number | null; price_known: boolean; size_range?: { min_w: number; max_w: number; min_h: number; max_h: number } }
 export interface CfgFinish { id: string; label: string; color_code: string; color_name: string; hex: string; hex_status?: string; price_known: boolean }
 export interface CfgDeliveryLevel { id: string; label: string; includes: string[]; price_status: PriceStatus }
+export interface CfgRoofStructure { id: string; label: string; description?: string; roof_types: string[] }
 export interface CfgOptions {
   manufacturer: string; currency: string; show_prices: boolean; default_template_id: string;
   steps: { id: string; label: string }[];
   price_groups: { id: string; label: string }[];
   templates: CfgTemplate[];
   profiles: { id: string; name: string; width_mm: number; height_mm: number; species: string[]; status: string }[];
-  roof: { types: { id: string; label: string }[]; pitch: { min: number; max: number; step: number; unit: string }; materials: CfgRoofMaterial[] };
+  roof: { types: { id: string; label: string }[]; pitch: { min: number; max: number; step: number; unit: string }; materials: CfgRoofMaterial[]; structures?: CfgRoofStructure[] };
   windows: CfgOpeningProduct[]; doors: CfgOpeningProduct[];
   finishes: { exterior: CfgFinish[]; interior: CfgFinish[] };
   delivery_levels: CfgDeliveryLevel[];
@@ -271,3 +273,11 @@ export function cameraFor(preset: ViewPreset, target: [number, number, number], 
   const n = Math.hypot(d[0], d[1], d[2]) || 1;
   return [target[0] + (d[0] / n) * dist, target[1] + (d[1] / n) * dist, target[2] + (d[2] / n) * dist];
 }
+
+/** Kattorakennevaihtoehdon saatavuus: kattotyyppi ei kuulu sallittuihin (orret + tasakatto) tai deltan status on unavailable. */
+export function structureAvailable(s: CfgRoofStructure, roofType: string): boolean {
+  return s.roof_types.length === 0 || s.roof_types.includes(roofType);
+}
+/** Voimassa oleva kattorakenne: valinta tai pohjamallin oletus. */
+export const effectiveStructure = (cfg: Pick<CfgConfig, "roof">, tpl: Pick<CfgTemplate, "roof_structure_default"> | undefined): string | null =>
+  cfg.roof.structure ?? tpl?.roof_structure_default ?? null;

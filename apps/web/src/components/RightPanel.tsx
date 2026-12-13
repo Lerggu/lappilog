@@ -10,6 +10,7 @@ import { FixtureEditor, FixturesSection, OpeningProducts } from "./Fixtures";
 import { FinishSection, RoofMaterialSection } from "./FinishRoof";
 import { issueHint, issueSelection, issueTitle } from "@/lib/issues";
 import { CostsView, FinishQuantities, CuttingPlanView } from "./Materials";
+import { MemberEditor, StructureSection } from "./StructurePanel";
 import { NewBuildingSection, RoofSection, RoomsSection, TerraceEditor, TerracesSection } from "./PhaseTwoPanels";
 import { removeWall, removeWallMessage } from "@/lib/tools";
 import type { CornerType, Issue } from "@/types";
@@ -108,6 +109,7 @@ function Selected() {
     );
   }
   if (selection.kind === "fixture") return <FixtureEditor key={selection.id} id={selection.id} />;
+  if (selection.kind === "member") return <MemberEditor key={selection.id} id={selection.id} />;
   if (selection.kind === "terrace") return <TerraceEditor key={selection.id} id={selection.id} />;
   if (selection.kind === "room") {
     const r = model.rooms.find((x) => x.room_id === selection.id);
@@ -253,6 +255,7 @@ export default function RightPanel() {
         <p className="text-xs text-slate-500 mt-1">{t("right.log_type_hint")}</p>
       </Section>
       <Section title={`${t("tab.roof")} (${model.roof ? t("right.planes", { n: model.roof.planes.length }) : "–"})`}><RoofSection /></Section>
+      <Section title={t("struct.title")}><StructureSection /></Section>
       <Section title={t("right.roofing")}><RoofMaterialSection /></Section>
       <Section title={`${t("right.rooms")} (${model.rooms.length})`}><RoomsSection /></Section>
       <Section title={`${t("right.fixtures")} (${model.fixtures?.length ?? 0})`}><FixturesSection /></Section>

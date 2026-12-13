@@ -119,3 +119,25 @@ export const setWallFinish = (f: { exterior_stain_ref?: string | null; interior_
   ({ tool: "set_wall_finish", args: { ...f } });
 export const setRoofMaterial = (roof_material_ref: string | null, color_code?: string): ToolCall =>
   ({ tool: "set_roof_material", args: color_code ? { roof_material_ref, color_code } : { roof_material_ref } });
+
+// ---- Kantavat rakenteet (schema 1.4; docs/API.md). Lumikuormaa ei lähetetä: vain rakennesuunnittelijan antama arvo (AI ei syötä).
+export type RoofSystem = "trusses" | "rafters" | "purlins" | "none";
+export interface RoofStructurePatch {
+  spacing_mm?: number | null; member_section?: string | null; ridge_section?: string | null; purlin_section?: string | null;
+  sheathing?: "boards" | "battens" | "none"; underlay?: "membrane" | "none";
+}
+export const setRoofStructure = (system: RoofSystem, patch: RoofStructurePatch = {}): ToolCall =>
+  ({ tool: "set_roof_structure", args: { system, ...patch } });
+
+export type MemberPurpose = "terrace_canopy" | "open_space" | "ridge_support" | "other";
+export const addColumn = (x_mm: number, y_mm: number, section_id: string, extra: { height_mm?: number | null; base_z_mm?: number; purpose?: MemberPurpose | null } = {}): ToolCall =>
+  ({ tool: "add_column", args: { x_mm, y_mm, section_id, ...extra } });
+export const addBeam = (start: { x: number; y: number }, end: { x: number; y: number }, section_id: string, extra: { top_z_mm?: number | null; support_ids?: string[]; purpose?: MemberPurpose | null } = {}): ToolCall =>
+  ({ tool: "add_beam", args: { start, end, section_id, ...extra } });
+export const updateStructuralMember = (member_id: string, patch: Record<string, unknown>): ToolCall =>
+  ({ tool: "update_structural_member", args: { member_id, ...patch } });
+export const removeStructuralMember = (member_id: string): ToolCall => ({ tool: "remove_structural_member", args: { member_id } });
+/** Pilarin/palkin lukitus: set_lock ei tunne kohdetta member, joten lukitaan polku (columns[C1] / beams[B1]; engine ops.py _t_set_lock target=field). */
+export const memberLockPath = (member_id: string): string => `${member_id.startsWith("B") ? "beams" : "columns"}[${member_id}]`;
+export const setMemberLock = (member_id: string, locked: boolean): ToolCall =>
+  ({ tool: "set_lock", args: { target: "field", path: memberLockPath(member_id), locked } });

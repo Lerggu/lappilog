@@ -13,7 +13,7 @@ export interface ChatMsg {
   id: number; role: "user" | "assistant" | "system"; text: string;
   tools?: ChatToolCall[]; pending?: PendingApproval[]; mode?: "claude" | "simulator";
 }
-export type Selection = { kind: "log" | "wall" | "opening" | "terrace" | "room" | "fixture"; id: string } | null;
+export type Selection = { kind: "log" | "wall" | "opening" | "terrace" | "room" | "fixture" | "member"; id: string } | null;
 export interface ConfirmDialog { title: string; message: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> }
 /** Kalusteen sijoitus 2D-pohjassa: valittu tuote odottaa klikkausta pohjakuvassa. */
 export interface Placing { kind: "chimney" | "sauna_heater" | "sauna_bench"; product_ref: string | null; room_id: string | null; label: string }
@@ -36,6 +36,8 @@ interface State {
   tab: ViewTab;
   colorMode: "wall" | "course";
   showRoof: boolean;
+  /** Kattorakenteen (ristikot, parret, orret) näyttö 3D:ssä; käyttäjän pilarit ja palkit näkyvät aina. */
+  showStructure: boolean;
   errorCode: string | null;
   explode: number;
   busy: boolean;
@@ -51,6 +53,9 @@ interface State {
   materialsLoading: boolean;
   chatMode: "claude" | "simulator" | null;
   placing: Placing | null;
+  /** Pilarin/palkin lisäys pohjakuvassa klikkaamalla. */
+  structTool: "column" | "beam" | null;
+  setStructTool(v: "column" | "beam" | null): void;
   setPlacing(p: Placing | null): void;
   createFromTemplate(name: string, templateId: string, params?: Record<string, number | string>): Promise<boolean>;
   init(): Promise<void>;
@@ -70,6 +75,7 @@ interface State {
   setTab(t: ViewTab): void;
   setColorMode(m: "wall" | "course"): void;
   setShowRoof(v: boolean): void;
+  setShowStructure(v: boolean): void;
   reportError(e: unknown): void;
   ask(d: ConfirmDialog): void;
   closeDialog(): void;
@@ -120,8 +126,9 @@ export const useStore = create<State>((set, get) => {
   return {
     backend: realBackend, mock: false, needsLogin: false, ready: false, projects: [], projectId: null, projectName: "",
     spec: null, model: null, materials: null, library: null, versions: [], selection: null, tab: "3d",
-    colorMode: "wall", showRoof: true, errorCode: null, explode: 0, busy: false, notice: null, error: null, chat: [], pendingLock: null, dialog: null,
-    role: null, version: null, canUndo: false, canRedo: false, materialsLoading: false, chatMode: null, placing: null,
+    colorMode: "wall", showRoof: true, showStructure: true, errorCode: null, explode: 0, busy: false, notice: null, error: null, chat: [], pendingLock: null, dialog: null,
+    role: null, version: null, canUndo: false, canRedo: false, materialsLoading: false, chatMode: null, placing: null, structTool: null,
+    setStructTool(structTool) { set({ structTool, placing: null }); if (structTool) set({ tab: "plan" }); },
     setPlacing(placing) { set({ placing }); if (placing) set({ tab: "plan" }); },
 
     async refreshMaterials() {
@@ -285,6 +292,7 @@ export const useStore = create<State>((set, get) => {
     setTab(tab) { set({ tab }); },
     setColorMode(colorMode) { set({ colorMode }); },
     setShowRoof(showRoof) { set({ showRoof }); },
+    setShowStructure(showStructure) { set({ showStructure }); },
     reportError(e) { fail(e); },
     ask(dialog) { set({ dialog }); },
     closeDialog() { set({ dialog: null }); },

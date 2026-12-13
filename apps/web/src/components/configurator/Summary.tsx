@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { fmtDateIso, fmtNumber, getLocale, intlTag, t } from "@/i18n";
 import {
-  EMPTY_QUOTE_FORM, fmtEur, monthChoices, numParam, outerAreaM2, priceView, quoteBody, trOr, validateQuote, visibleIssues,
+  EMPTY_QUOTE_FORM, effectiveStructure, fmtEur, monthChoices, numParam, outerAreaM2, priceView, quoteBody, trOr, validateQuote, visibleIssues,
   type CfgConfig, type CfgOptions, type CfgPrice, type CfgIssue, type CfgQuoteBody, type CfgTemplate, type QuoteErrorKey, type QuoteForm,
 } from "@/lib/configurator";
 import { Breakdown } from "./PriceBar";
@@ -16,6 +16,8 @@ export function summaryRows(b: Base): { id: string; label: string; value: string
   const roofType = String(c.params.roof_type ?? "");
   const mat = o.roof.materials.find((m) => m.id === c.roof.material_ref);
   const col = mat?.colors.find((x) => x.code === c.roof.color_code);
+  const structId = effectiveStructure(c, tpl);
+  const struct = o.roof.structures?.find((x) => x.id === structId);
   const win = o.windows.find((p) => p.id === c.windows.product_ref);
   const door = o.doors.find((p) => p.id === c.doors.product_ref);
   const fe = o.finishes.exterior.find((f) => f.id === c.finish.exterior_ref);
@@ -32,6 +34,7 @@ export function summaryRows(b: Base): { id: string; label: string; value: string
   rows.push(
     { id: "log", label: t("cfg.sum.log"), value: prof?.name ?? String(c.params.profile_id ?? none), step: "profile" },
     { id: "roof", label: t("cfg.sum.roof"), value: [trOr(`cfg.choice.${roofType}`, roofType), t("cfg.pitch_note", { deg: fmtNumber(numParam(c, "roof_pitch_deg", 0)) }), mat?.label ?? t("cfg.no_roof_cover"), col ? `${col.name} (${col.code})` : null].filter(Boolean).join(" · "), step: "roof" },
+    ...(struct ? [{ id: "structure", label: t("cfg.sum.structure"), value: trOr(`cfg.structure.${struct.id}`, struct.label), step: "roof" }] : []),
     { id: "windows", label: t("cfg.sum.windows"), value: win?.label ?? t("cfg.standard_option"), step: "windows_doors" },
     { id: "doors", label: t("cfg.sum.doors"), value: door?.label ?? t("cfg.standard_option"), step: "windows_doors" },
     { id: "finish", label: t("cfg.sum.finish"), value: `${t("cfg.finish_exterior")}: ${fe ? `${fe.color_name} (${fe.color_code})` : none}; ${t("cfg.finish_interior")}: ${fi ? `${fi.color_name} (${fi.color_code})` : none}`, step: "surface_treatment" },

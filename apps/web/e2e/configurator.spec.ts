@@ -129,6 +129,42 @@ test("työpöytä: malli, mitat → hinta muuttuu, varuste → delta näkyy, kum
   expect(errors).toEqual([]);
 });
 
+test("kattorakenne: kuvakortit deltoineen, vaihto muuttaa hintaa, erittelyssä Kattorakenne, rakenne näkyy katon ollessa sivussa", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await open(page);
+  await page.getByTestId("tpl-saunamokki").click();
+  await settled(page);
+  await step(page, "roof");
+  const box = page.getByTestId("roof-structures");
+  await expect(box).toBeVisible();
+  await expect(box.locator("[data-testid^=roof-structure-]:not([data-testid$=-why])")).toHaveCount(3);
+  await expect(box.getByTestId("delta").first()).toBeVisible({ timeout: 20_000 });
+  const cur = box.locator("button[aria-pressed=true]");
+  await expect(cur).toHaveCount(1);
+  const p0 = await settled(page);
+  const other = box.locator("button[aria-pressed=false]:not([disabled])").first();
+  await expect(other.getByTestId("delta")).toHaveAttribute("data-kind", /delta|quote/, { timeout: 20_000 });
+  await shot(page, "05-desktop-kattorakenne-deltoineen.png");
+  await other.click();
+  await expect.poll(() => cents(page), { timeout: 20_000 }).not.toBe(p0);
+  await settled(page);
+  // erittelyssä ryhmä Kattorakenne
+  await page.getByTestId("breakdown-toggle").click();
+  await expect(page.getByTestId("breakdown-panel").getByTestId("group-roof_structure")).toContainText("Kattorakenne");
+  await page.getByTestId("breakdown-toggle").click();
+  // viewer: katto sivuun, rakenne näkyy (kytkin päällä)
+  await expect(page.getByTestId("cfg-toggle-structure")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("cfg-toggle-roof-aside").click();
+  await page.getByTestId("cfg-view-corner").click();
+  await page.waitForTimeout(1500);
+  await shot(page, "06-desktop-katto-sivussa-rakenne-nakyy.png");
+  // kumoa palauttaa hinnan
+  await page.getByTestId("cfg-undo").click();
+  await expect.poll(() => cents(page), { timeout: 20_000 }).toBe(p0);
+  expect(errors).toEqual([]);
+});
+
 test("jaa linkki ja avaa se; tarjouspyyntö lähtee ja vahvistus näkyy", async ({ page, browser }) => {
   await open(page);
   await page.getByTestId("tpl-autotalli").click();

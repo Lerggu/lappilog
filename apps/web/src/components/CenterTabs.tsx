@@ -15,7 +15,7 @@ const View3D = dynamic(() => import("./View3D"), { ssr: false, loading: () => <d
 const TAB_KEYS: ViewTab[] = ["3d", "plan", "elevations", "section", "diagrams", "exploded", "quotations", "share"];
 
 export default function CenterTabs() {
-  const { tab, setTab, colorMode, setColorMode, explode, setExplode, model, showRoof, setShowRoof } = useStore();
+  const { tab, setTab, colorMode, setColorMode, explode, setExplode, model, showRoof, setShowRoof, showStructure, setShowStructure } = useStore();
   const maxCourse = model ? Math.max(0, ...model.logs.map((l) => l.course)) : 0;
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -27,6 +27,9 @@ export default function CenterTabs() {
           <div className="ml-auto flex items-center gap-3 pr-3 text-xs">
             {model?.roof && (
               <label className="flex items-center gap-1"><input type="checkbox" checked={showRoof} onChange={(e) => setShowRoof(e.target.checked)} data-testid="roof-toggle" />{t("tab.roof")}</label>
+            )}
+            {model?.structure && model.structure.members.some((m) => m.source === "roof") && (
+              <label className="flex items-center gap-1"><input type="checkbox" checked={showStructure} onChange={(e) => setShowStructure(e.target.checked)} data-testid="structure-toggle" />{t("struct.toggle")}</label>
             )}
             <label>{t("tab.color")}{" "}
               <select value={colorMode} onChange={(e) => setColorMode(e.target.value as "wall" | "course")} className="border rounded">
