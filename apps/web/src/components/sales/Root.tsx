@@ -17,6 +17,7 @@ import Portal from "./Portal";
 import ProductionApp from "../production/ProductionApp";
 import Claims from "../production/Claims";
 import { fetchBrand } from "@/lib/phase5";
+import Link from "next/link";
 import SettingsView from "./Settings";
 import Marketplace from "./Marketplace";
 import { BrandLogo, applyBrand, useBrand } from "../Brand";
@@ -40,6 +41,7 @@ export function LoginForm({ onDone }: { onDone: () => void }) {
         <ErrorLine msg={err} />
         <button disabled={busy} className="w-full bg-emerald-700 text-white rounded py-1 disabled:opacity-50">{t("login.signin")}</button>
         <p className="text-xs text-slate-500">{t("login.invite_only")}</p>
+        <Link href="/rakenna" data-testid="login-build-link" className="block text-center text-sm font-medium underline text-emerald-800">{t("cfg.build_link")}</Link>
         <p className="text-xs text-slate-500" data-testid="login-platform">{t("login.platform_host", { host: typeof window !== "undefined" ? window.location.host : "" })}</p>
       </form>
     </div>

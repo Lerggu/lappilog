@@ -3,7 +3,7 @@ import { AllowlistCache, apiOriginOf, buildCsp, type Fetched } from "@/lib/csp";
 import { frameAncestors } from "@/lib/brand";
 
 /**
- * Upotusreitti /embed/[slug]: organisaatiokohtainen frame-ancestors-allowlist (docs/PHASE5.md).
+ * Upotusreitit /embed/[slug] ja /rakenna/[slug] (konfiguraattori; sama allowlist): organisaatiokohtainen frame-ancestors-allowlist (docs/PHASE5.md).
  * - Allowlist haetaan API:sta ja välimuistitetaan (AllowlistCache: LRU, negatiivinen välimuisti tuntemattomille slugeille,
  *   stale-while-error: API-virheessä/429:ssä käytetään viimeisintä hyvää arvoa, SEC-045).
  * - Haku kantaa jaetun salaisuuden `X-Internal-Token` (INTERNAL_API_TOKEN, vain ympäristöstä), jolloin API ei kuristaa sitä
@@ -31,7 +31,7 @@ async function fetchAllowlist(slug: string): Promise<Fetched> {
 const allowlists = new AllowlistCache(fetchAllowlist);
 
 export async function proxy(req: NextRequest) {
-  const m = req.nextUrl.pathname.match(/^\/embed\/([^/]+)/);
+  const m = req.nextUrl.pathname.match(/^\/(?:embed|rakenna)\/([^/]+)/);
   const slug = m?.[1] ?? "";
   const origins = SLUG_RE.test(slug) ? await allowlists.get(slug) : [];
   const res = NextResponse.next();
@@ -40,4 +40,4 @@ export async function proxy(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ["/embed/:path*"] };
+export const config = { matcher: ["/embed/:path*", "/rakenna/:path*"] };

@@ -11,6 +11,7 @@ const csp = buildCsp({ apiOrigin, isDev });
 
 // Kaikilla muilla reiteillä: upotus kielletty (CSP frame-ancestors 'none' + X-Frame-Options DENY).
 // /embed/[slug]: staattinen oletus on sama 'none' (fail closed) ilman X-Frame-Options-otsikkoa; organisaatiokohtainen
+// /rakenna/[slug] (konfiguraattori valmistajan tunnuksella): sama käytäntö kuin /embed/[slug]; /rakenna (oletusvalmistaja) ei ole upotettavissa.
 // allowlist asetetaan src/proxy.ts:ssä pyyntöhetkellä (docs/PHASE5.md "Upotus ja frame-ancestors").
 const commonHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -37,8 +38,9 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/((?!embed/|embed$).*)", headers: [{ key: "Content-Security-Policy", value: csp }, { key: "X-Frame-Options", value: "DENY" }, ...commonHeaders] },
+      { source: "/((?!embed/|embed$|rakenna/).*)", headers: [{ key: "Content-Security-Policy", value: csp }, { key: "X-Frame-Options", value: "DENY" }, ...commonHeaders] },
       { source: "/embed/:path*", headers: [{ key: "Content-Security-Policy", value: csp }, ...commonHeaders] },
+      { source: "/rakenna/:path*", headers: [{ key: "Content-Security-Policy", value: csp }, ...commonHeaders] },
       { source: "/embed", headers: [{ key: "Content-Security-Policy", value: csp }, { key: "X-Frame-Options", value: "DENY" }, ...commonHeaders] },
     ];
   },

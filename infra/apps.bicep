@@ -118,6 +118,7 @@ var apiEnv = concat([
   { name: 'DATABASE_URL', secretRef: 'database-url' }
   { name: 'JWT_SECRET', secretRef: 'jwt-secret' }
   { name: 'CORS_ORIGINS', value: webUrl }
+  { name: 'CONFIGURATOR_PREWARM', value: 'true' }
 ], concat(isProd ? [] : [
   // Ensimmäinen omistajakäyttäjä (app/bootstrap.py) vain ei-tuotannossa; salasana vain Key Vaultissa.
   // Tuotantoon ei luoda automaattista omistajaa (SEC-026).

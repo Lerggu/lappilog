@@ -288,3 +288,11 @@ Hinta-arvio muutosvastauksessa tavoite < 500 ms tavalliselle mallille: mitattu 0
 - Kiukaan, piipun ja lauteen tuotevalinta tehdään pohjamallin säännöllä (kirjaston järjestys); asiakas valitsee vain kiuastyypin (`heater_type`).
 - Ei CAPTCHAa (OQ-I-008); IP-rajat ovat prosessikohtaisia; NAT-verkon takana rajoja voi nostaa ympäristömuuttujilla.
 - Tekstit (vaihtoehtojen otsikot) ovat suomeksi; sv/de/en-versiot UI:n käännöksinä.
+
+## 11. Käyttöliittymä (frontend, apps/web)
+- Reitit: `/rakenna` (oletusvalmistaja `GET /api/public/configurator`) ja `/rakenna/[slug]`; jaettu linkki `?c=<koodi>` (myös `?k=`), koodi poistetaan osoitteesta latauksen jälkeen. `/rakenna/[slug]` käyttää samaa frame-ancestors-allowlistia kuin `/embed/[slug]` (`src/proxy.ts`, vaatii upotuksen käyttöönoton); `/rakenna` on aina `frame-ancestors 'none'`. Selaimen origin (web) on oltava valmistajan `allowed_origins`-listalla tai `CORS_ORIGINS`issa; asetuskortti lisää sen automaattisesti.
+- Koodi: `src/components/configurator/` (ConfiguratorApp, useConfigurator, Steps, Viewer, PriceBar, Summary), `src/lib/configurator.ts` (tyypit, API, muotoilu), 3D-lisät `View3D` (`view`, `human`, `dims`, `lowPower`).
+- Vaiheet `options.steps`-järjestyksessä (tyhjät `layout`/`extras` piilotetaan mallin parametrien mukaan) + UI:n oma yhteenveto-vaihe (01 Luonnoksesi, 02 rakennuspaikka ja toimituskuukausi, 03 yhteystiedot, 04 suostumus ja lähetys). Deltat haetaan kun vaihe avataan ja kun `config_hash` muuttuu. Mitat: PATCH 250 ms viiveellä, pyynnöt jonossa yksi kerrallaan; `EMBED_SESSION_EXPIRED` → uusi sessio nykyisellä konfiguraatiolla.
+- Hinnat: sentit API:sta; esitys kokonaisina euroina säännöllä DISPLAY_ROUND_EUR (puolikas poispäin nollasta), erittely senttitarkasti; null → "Tarjouksella", ei koskaan 0 €; `show_prices=false` → hinnat, deltat ja lähtöhinnat piilossa.
+- Tekstit: `cfg.*`-avaimet (fi, en täydet; sv, de luonnos). Tuotteiden nimet (ikkunat, katteet, kuullotteet) näytetään API:n otsikoilla; mallien, profiilien ja parametrien nimille on omat käännökset.
+- Tunnettu aukko (backend): `GET /api/branding?slug=lappilog` palauttaa 404, koska `lappilog` on varattu slug; oletusvalmistajan brändiä ei voi hakea julkisesti, joten otsikossa näkyy `app.title`.

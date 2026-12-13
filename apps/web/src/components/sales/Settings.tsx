@@ -8,6 +8,7 @@ import {
   absoluteUrl, deleteOrgLogo, getMarketplaceProfile, getOrgBranding, getOrgEmbed, getOrgLocale, listCountries, patchMarketplaceProfile,
   patchOrgBranding, patchOrgEmbed, patchOrgLocale, uploadOrgLogo,
 } from "@/lib/phase5";
+import { getOrgConfigurator, patchOrgConfigurator, type CfgOrgSettings } from "@/lib/configurator";
 import type { OrgInfo } from "@/types";
 import type { BrandAdmin, BrandPatch, CountryProfile, EmbedSettings, MarketplaceProfile, OrgLocale } from "@/types/phase5";
 import { applyBrand } from "../Brand";
@@ -222,6 +223,48 @@ function EmbedCard({ canEdit, slug }: { canEdit: boolean; slug: string | null })
   );
 }
 
+/** Kuluttajakonfiguraattori (GET/PATCH /api/org/configurator): käyttöönotto, hintojen näkyvyys ja sallitut originit. Vain owner muokkaa. */
+function ConfiguratorCard({ canEdit, slug }: { canEdit: boolean; slug: string | null }) {
+  const [srv, setSrv] = useState<CfgOrgSettings | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  const [prices, setPrices] = useState(true);
+  const [text, setText] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [ok, setOk] = useState(false);
+  const own = typeof window !== "undefined" ? window.location.origin : "";
+  const load = (e: CfgOrgSettings) => { setSrv(e); setEnabled(e.enabled); setPrices(e.configurator_show_prices); setText(e.allowed_origins.filter((o) => o !== own).join("\n")); };
+  useEffect(() => { getOrgConfigurator().then(load).catch((e) => setErr(errMsg(e))); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const parsed = parseOrigins(text);
+  const save = () => {
+    setErr(null); setOk(false);
+    // selain kutsuu rajapintaa sovelluksen omasta originista, joten se kuuluu listaan (kuten upotuksessa)
+    const origins = Array.from(new Set([...parsed.origins, ...(own && enabled ? [own] : [])]));
+    patchOrgConfigurator({ enabled, configurator_show_prices: prices, allowed_origins: origins }).then((e) => { load(e); setOk(true); }).catch((x) => setErr(errMsg(x)));
+  };
+  const link = slug && own ? `${own}/rakenna/${slug}` : null;
+  return (
+    <Card title={t("cfg.set.title")} hint={t("cfg.set.hint")} testId="configurator-editor">
+      {!srv ? <p className="text-sm text-slate-500">{err ? "" : t("common.loading")}</p> : (
+        <>
+          <label className="flex items-center gap-2 text-sm"><input data-testid="cfg-set-enabled" type="checkbox" checked={enabled} disabled={!canEdit} onChange={(e) => { setEnabled(e.target.checked); setOk(false); }} />{t("cfg.set.enabled")}</label>
+          <label className="flex items-center gap-2 text-sm"><input data-testid="cfg-set-prices" type="checkbox" checked={prices} disabled={!canEdit} onChange={(e) => { setPrices(e.target.checked); setOk(false); }} />{t("cfg.set.show_prices")}</label>
+          <label className="block text-xs text-slate-600">{t("cfg.set.origins")}
+            <textarea data-testid="cfg-set-origins" className={`${inp} font-mono`} rows={3} value={text} disabled={!canEdit} placeholder="https://www.example.fi" onChange={(e) => { setText(e.target.value); setOk(false); }} />
+            <span className="block text-slate-500">{t("cfg.set.origins_hint")}</span>
+            {parsed.invalid.length > 0 && <span className="block text-red-700">{t("settings.origins_invalid", { list: parsed.invalid.join(", ") })}</span>}
+          </label>
+          {link && <p className="text-xs">{t("cfg.set.link")}: <a className="underline font-mono" data-testid="cfg-set-link" href={link} target="_blank" rel="noreferrer">{link}</a></p>}
+          {!slug && <p className="text-xs text-amber-800">{t("cfg.set.needs_slug")}</p>}
+          {canEdit ? <button data-testid="cfg-set-save" className={btnPrimary} disabled={parsed.invalid.length > 0} onClick={save}>{t("common.save")}</button> : <p className="text-xs text-slate-500">{t("cfg.set.owner_only")}</p>}
+        </>
+      )}
+      <ErrorLine msg={err} />
+      {ok && <Notice testId="cfg-set-saved">{t("settings.saved")}</Notice>}
+    </Card>
+  );
+}
+
 /** Hakemistoprofiili (GET/PATCH /api/org/marketplace-profile). */
 function MarketCard({ canEdit }: { canEdit: boolean }) {
   const [p, setP] = useState<MarketplaceProfile | null>(null);
@@ -277,6 +320,7 @@ export default function SettingsView({ org }: { org: OrgInfo }) {
         <>
           <BrandCard canEdit={isOwner} />
           <EmbedCard canEdit={isOwner} slug={org.slug ?? null} />
+          <ConfiguratorCard canEdit={isOwner} slug={org.slug ?? null} />
           <MarketCard canEdit={isOwner} />
         </>
       ) : <p className="text-xs text-slate-500">{t("settings.brand_owner_only")}</p>}

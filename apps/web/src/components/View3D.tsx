@@ -1,12 +1,13 @@
 "use client";
-import { Canvas, type ThreeEvent } from "@react-three/fiber";
-import { Grid, Line, OrbitControls } from "@react-three/drei";
-import { useMemo } from "react";
+import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Grid, Html, Line, OrbitControls } from "@react-three/drei";
+import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { useStore } from "@/lib/store";
 import { allWalls, logColor, modelWallIds, profileWidth, terracePolygon, topCutShape, triangulate } from "@/lib/geometry";
 import FixturesAndOpenings3D from "./Fixtures3D";
 import { FAMILY_PALETTE, stainBlend } from "@/lib/components";
+import { cameraFor, type ViewPreset } from "@/lib/configurator";
 import type { Log, RoofPlane, RoofLine, Terrace, Joint } from "@/types";
 
 const S = 0.001; // mm -> m
@@ -101,7 +102,62 @@ function XJointMarker({ joint, height }: { joint: Joint; height: number }) {
   );
 }
 
-export default function View3D({ exploded = false }: { exploded?: boolean }) {
+
+/** Konfiguraattorin lisät: kuvakulmapainikkeet, ihminen mittakaavaksi ja mittaviivat (valinnaisia; muut näkymät eivät käytä). */
+export interface View3DExtras {
+  view?: { preset: ViewPreset; nonce: number };
+  human?: boolean;
+  dims?: { width_mm: number; depth_mm: number; height_mm: number } | null;
+  /** Ulkomitan alanurkka (mm, pohjan koordinaatit) mittaviivoja varten. */
+  bounds?: { minX: number; minY: number; maxX: number; maxY: number } | null;
+  /** Säästötila: piirto vain muutoksista (frameloop demand) ja rajattu pikselitiheys; sopii kuluttajasivulle ja puhelimille. */
+  lowPower?: boolean;
+}
+
+function CameraRig({ preset, nonce, target, dist }: { preset: ViewPreset; nonce: number; target: [number, number, number]; dist: number }) {
+  const camera = useThree((s) => s.camera);
+  const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void } | null;
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const p = cameraFor(preset, target, dist);
+    camera.position.set(p[0], p[1], p[2]);
+    if (controls) { controls.target.set(target[0], target[1], target[2]); controls.update(); } else camera.lookAt(target[0], target[1], target[2]);
+    invalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- vain kuvakulman vaihto (nonce) siirtää kameraa, ei mallin muutos
+  }, [preset, nonce, controls]);
+  return null;
+}
+
+/** Ihmishahmo (1,75 m) mittakaavaksi: kapseli + pää, ei henkilötietoa. */
+function HumanScale({ at }: { at: [number, number, number] }) {
+  return (
+    <group position={at} data-human-scale="1">
+      <mesh position={[0, 0.8, 0]}><capsuleGeometry args={[0.2, 1.1, 4, 12]} /><meshStandardMaterial color="#475569" /></mesh>
+      <mesh position={[0, 1.6, 0]}><sphereGeometry args={[0.13, 16, 12]} /><meshStandardMaterial color="#cbd5e1" /></mesh>
+    </group>
+  );
+}
+
+function DimLabel({ at, text }: { at: [number, number, number]; text: string }) {
+  return <Html position={at} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}><span className="rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-medium text-slate-800 shadow whitespace-nowrap" data-testid="dim-label">{text}</span></Html>;
+}
+
+function DimLines({ b, dims }: { b: NonNullable<View3DExtras["bounds"]>; dims: NonNullable<View3DExtras["dims"]> }) {
+  const x0 = b.minX * S, x1 = b.maxX * S, zf = -b.minY * S, zb = -b.maxY * S, h = dims.height_mm * S, off = 0.5;
+  const fmt = (mm: number) => `${Math.round(mm).toLocaleString("en-US").replace(/,/g, "\u00a0")} mm`;
+  return (
+    <group>
+      <Line points={[[x0, 0.05, zf + off], [x1, 0.05, zf + off]]} color="#0f172a" lineWidth={2} />
+      <DimLabel at={[(x0 + x1) / 2, 0.25, zf + off]} text={fmt(dims.width_mm)} />
+      <Line points={[[x1 + off, 0.05, zf], [x1 + off, 0.05, zb]]} color="#0f172a" lineWidth={2} />
+      <DimLabel at={[x1 + off, 0.25, (zf + zb) / 2]} text={fmt(dims.depth_mm)} />
+      <Line points={[[x0 - off, 0, zf], [x0 - off, h, zf]]} color="#0f172a" lineWidth={2} />
+      <DimLabel at={[x0 - off, h / 2, zf]} text={fmt(dims.height_mm)} />
+    </group>
+  );
+}
+
+export default function View3D({ exploded = false, view, human = false, dims = null, bounds = null, lowPower = false }: { exploded?: boolean } & View3DExtras) {
   const { model, spec, library, selection, colorMode, explode, select, showRoof } = useStore();
   const wallIds = useMemo(() => (model ? modelWallIds(model) : []), [model]);
   const center = useMemo(() => {
@@ -130,7 +186,7 @@ export default function View3D({ exploded = false }: { exploded?: boolean }) {
   const camD = Math.max(10, (Math.max(...ext.map((p) => p.x)) - Math.min(...ext.map((p) => p.x)) + Math.max(...ext.map((p) => p.y)) - Math.min(...ext.map((p) => p.y))) * S * 0.75);
   const tx = center[0] * S, tz = -center[1] * S;
   return (
-    <Canvas shadows camera={{ position: [tx + camD * 0.6, camD * 0.5, tz + camD * 0.9], fov: 45, near: 0.1, far: 300 }}
+    <Canvas shadows frameloop={lowPower ? "demand" : "always"} dpr={lowPower ? [1, 1.5] : undefined} camera={{ position: [tx + camD * 0.6, camD * 0.5, tz + camD * 0.9], fov: 45, near: 0.1, far: 300 }}
       onPointerMissed={() => select(null)} style={{ touchAction: "none" }}>
       <color attach="background" args={["#e8eef2"]} />
       <ambientLight intensity={0.7} />
@@ -159,7 +215,10 @@ export default function View3D({ exploded = false }: { exploded?: boolean }) {
           onSelect={() => select({ kind: "terrace", id: tr.id })} />
       ))}
       {model.joints.filter((j) => j.kind === "x_joint").map((j) => <XJointMarker key={j.id} joint={j} height={xJointHeight} />)}
+      {dims && bounds && <DimLines b={bounds} dims={dims} />}
+      {human && bounds && <HumanScale at={[bounds.maxX * S + 1.6, 0, -(bounds.minY + bounds.maxY) / 2 * S]} />}
       <OrbitControls target={[tx, 1.2, tz]} makeDefault maxPolarAngle={Math.PI / 2 - 0.02} enableDamping />
+      {view && <CameraRig preset={view.preset} nonce={view.nonce} target={[tx, 1.2, tz]} dist={camD * 1.15} />}
     </Canvas>
   );
 }
