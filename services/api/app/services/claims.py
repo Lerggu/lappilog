@@ -12,8 +12,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..auth import Ctx
-from ..db.models import Claim, ClaimEvent, Order, Shipment
+from ..db.models import Claim, ClaimEvent, Order, ProductionJob, ProductionLabel, ProjectVersion, Shipment
 from ..errors import ApiError, not_found
+from . import engine as eng
 from . import production as prod
 from . import projects as psvc
 from . import sales as ss
@@ -48,6 +49,23 @@ def _validate_refs(db: Session, order: Order, shipment_id: Optional[uuid.UUID], 
     if shipment_id is not None and db.scalar(select(Shipment.id).where(Shipment.id == shipment_id,
                                                                        Shipment.order_id == order.id)) is None:
         raise not_found("Toimitusta")
+    if log_number is not None and not _log_in_order_model(db, order, log_number):
+        # BUG-043: hirsinumeron on oltava tilauksen mallissa (tuotantotyön tarrat tai tilatun version malli)
+        raise ApiError(422, "VALIDATION_ERROR", f"Hirttä numero {log_number} ei ole tilauksen mallissa.",
+                       details={"log_number": log_number})
+
+
+def _log_in_order_model(db: Session, order: Order, number: int) -> bool:
+    job_id = db.scalar(select(ProductionJob.id).where(ProductionJob.order_id == order.id, ProductionJob.status != "cancelled")
+                       .order_by(ProductionJob.created_at.desc()).limit(1))
+    if job_id is not None:
+        return db.scalar(select(ProductionLabel.id).where(ProductionLabel.job_id == job_id,
+                                                          ProductionLabel.number == number).limit(1)) is not None
+    pv = db.scalar(select(ProjectVersion).where(ProjectVersion.project_id == order.project_id,
+                                                ProjectVersion.version == order.version))
+    if pv is None:
+        return False
+    return any(l.number == number for l in eng.model_for(psvc.spec_of(pv)).logs)
 
 
 def create_claim(db: Session, ctx: Ctx, order: Order, *, description: str, shipment_id: Optional[uuid.UUID],
@@ -91,7 +109,7 @@ def load_claim(db: Session, ctx: Ctx, claim_id: str, *, lock: bool = False) -> C
     stmt = select(Claim).where(Claim.id == cid)
     stmt = stmt.where(Claim.organization_id == ctx.org_id) if ctx.is_manufacturer else stmt.where(Claim.customer_org_id == ctx.org_id)
     if lock:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     c = db.scalar(stmt)
     if c is None or (not ctx.is_manufacturer and ctx.is_reseller):
         raise not_found("Reklamaatiota")

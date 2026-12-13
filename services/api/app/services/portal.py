@@ -168,7 +168,7 @@ def create_invitation(db: Session, ctx: Ctx, *, purpose: str, kind: str, email: 
     now = _now()
     for old in db.scalars(select(PortalInvitation).where(
             PortalInvitation.organization_id == ctx.org_id, PortalInvitation.email == email,
-            PortalInvitation.accepted_at.is_(None), PortalInvitation.revoked_at.is_(None)).with_for_update()):
+            PortalInvitation.accepted_at.is_(None), PortalInvitation.revoked_at.is_(None)).with_for_update().execution_options(populate_existing=True)):
         old.revoked_at = now
         audit(db, ctx, "invitation.revoke", "invitation", str(old.id), {"reason": "superseded"})
     token = secrets.token_urlsafe(32)
@@ -190,7 +190,7 @@ def revoke_invitation(db: Session, ctx: Ctx, invitation_id: str) -> PortalInvita
     except ValueError:
         raise not_found("Kutsua") from None
     inv = db.scalar(select(PortalInvitation).where(PortalInvitation.id == iid,
-                                                   PortalInvitation.organization_id == ctx.org_id).with_for_update())
+                                                   PortalInvitation.organization_id == ctx.org_id).with_for_update().execution_options(populate_existing=True))
     if inv is None:
         raise not_found("Kutsua")
     st = invitation_status(inv)
@@ -204,7 +204,7 @@ def revoke_invitation(db: Session, ctx: Ctx, invitation_id: str) -> PortalInvita
 def _load_invitation(db: Session, token: str, *, lock: bool) -> PortalInvitation:
     stmt = select(PortalInvitation).where(PortalInvitation.token_hash == hash_token(token))
     if lock:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     inv = db.scalar(stmt)
     if inv is None:
         raise ApiError(404, "INVITATION_NOT_FOUND", "Kutsu ei kelpaa.")
@@ -299,7 +299,7 @@ def accept_invitation(db: Session, token: str, password: str, display_name: Opti
 
 def _upsert_share(db: Session, project: Project, customer_org_id: uuid.UUID, by: Optional[uuid.UUID]) -> tuple[ProjectShare, bool]:
     sh = db.scalar(select(ProjectShare).where(ProjectShare.project_id == project.id,
-                                              ProjectShare.customer_org_id == customer_org_id).with_for_update())
+                                              ProjectShare.customer_org_id == customer_org_id).with_for_update().execution_options(populate_existing=True))
     if sh is None:
         sh = ProjectShare(project_id=project.id, owner_org_id=project.organization_id,
                           customer_org_id=customer_org_id, role="customer", shared_by=by)
@@ -370,7 +370,7 @@ def revoke_share(db: Session, ctx: Ctx, project: Project, share_id: str) -> Proj
     except ValueError:
         raise not_found("Jakoa") from None
     sh = db.scalar(select(ProjectShare).where(ProjectShare.id == sid, ProjectShare.project_id == project.id,
-                                              ProjectShare.owner_org_id == ctx.org_id).with_for_update())
+                                              ProjectShare.owner_org_id == ctx.org_id).with_for_update().execution_options(populate_existing=True))
     if sh is None or sh.revoked_at is not None:
         raise not_found("Jakoa")
     sh.revoked_at = _now()
@@ -412,7 +412,7 @@ def portal_access(db: Session, ctx: Ctx, project_id: str, need: str = "read", *,
         raise not_found("Projektia")
     stmt = select(Project).where(Project.id == pid, Project.organization_id == sh.owner_org_id)
     if lock:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     project = db.scalar(stmt)
     if project is None:
         raise not_found("Projektia")

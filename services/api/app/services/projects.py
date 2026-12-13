@@ -39,7 +39,7 @@ def get_project(db: Session, ctx: Ctx, project_id: str, *, for_update: bool = Fa
         raise not_found("Projektia") from None
     q = select(Project).where(Project.id == pid, Project.organization_id == ctx.org_id)
     if for_update:
-        q = q.with_for_update()
+        q = q.with_for_update().execution_options(populate_existing=True)
     p = db.scalar(q)
     if p is None:
         raise not_found("Projektia")

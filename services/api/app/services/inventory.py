@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..auth import Ctx
+from ..config import get_settings
 from ..db.models import (InventoryItem, InventoryMovement, InventoryReservation, ProductionJob)
 from ..errors import ApiError, not_found
 from ..ratelimit import heavy_compute
@@ -25,7 +26,7 @@ from .audit import audit
 
 MOVEMENT_FI = {"receipt": "vastaanotto", "reserve": "varaus työlle", "unreserve": "varauksen purku", "issue": "otto",
                "scrap": "hylky", "return_offcut": "ylijäämän palautus"}
-MAX_ITEMS_FOR_PLAN = 2000
+MAX_ITEMS_FOR_PLAN = 2000      # SQL-haun yläraja (varastoerärivit / suunnitelma); pätkämäärän raja: INVENTORY_PLAN_MAX_PIECES
 
 
 def item_json(i: InventoryItem) -> dict[str, Any]:
@@ -56,7 +57,7 @@ def _move(db: Session, ctx: Optional[Ctx], org_id: uuid.UUID, item: InventoryIte
 
 def _lock(db: Session, ctx: Ctx, item_id: uuid.UUID) -> InventoryItem:
     i = db.scalar(select(InventoryItem).where(InventoryItem.id == item_id, InventoryItem.organization_id == ctx.org_id)
-                  .with_for_update())
+                  .with_for_update().execution_options(populate_existing=True))
     if i is None:
         raise not_found("Varastoerää")
     return i
@@ -86,52 +87,108 @@ def _raw_for(spec_manufacturer: str, kind: str, raw_id: Optional[str], profile_i
     return raw_id, profile_id
 
 
-def _find_or_create(db: Session, ctx: Ctx, kind: str, raw_id: str, profile_id: Optional[str], species: Optional[str],
-                    length_mm: float, location: Optional[str], batch: Optional[str], source: str) -> InventoryItem:
-    stmt = select(InventoryItem).where(
+def _lot_stmt(ctx: Ctx, kind: str, raw_id: str, profile_id: Optional[str], species: Optional[str], length_mm: float,
+              location: Optional[str], batch: Optional[str], source: str):
+    return select(InventoryItem).where(
         InventoryItem.organization_id == ctx.org_id, InventoryItem.kind == kind, InventoryItem.raw_material_id == raw_id,
         InventoryItem.length_mm == round(length_mm, 2),
         InventoryItem.profile_id.is_(None) if profile_id is None else InventoryItem.profile_id == profile_id,
         InventoryItem.species.is_(None) if species is None else InventoryItem.species == species,
         InventoryItem.location.is_(None) if location is None else InventoryItem.location == location,
         InventoryItem.batch.is_(None) if batch is None else InventoryItem.batch == batch,
-        InventoryItem.source == source).order_by(InventoryItem.created_at, InventoryItem.id).limit(1).with_for_update()
+        InventoryItem.source == source).order_by(InventoryItem.created_at, InventoryItem.id).limit(1) \
+        .with_for_update().execution_options(populate_existing=True)
+
+
+def _find_or_create(db: Session, ctx: Ctx, kind: str, raw_id: str, profile_id: Optional[str], species: Optional[str],
+                    length_mm: float, location: Optional[str], batch: Optional[str], source: str,
+                    *, enforce_cap: bool = False) -> InventoryItem:
+    """Hakee erän (rivilukolla) tai luo sen. BUG-037: erän tunniste on uniikki (`uq_inventory_items_lot`); rinnakkainen
+    luonti päätyy IntegrityErroriin, jolloin haetaan toisen luoma rivi (ei kaksoiseriä)."""
+    stmt = _lot_stmt(ctx, kind, raw_id, profile_id, species, length_mm, location, batch, source)
     it = db.scalar(stmt)
-    if it is None:
+    if it is not None:
+        return it
+    if enforce_cap:
+        n = db.scalar(select(func.count()).select_from(InventoryItem).where(InventoryItem.organization_id == ctx.org_id)) or 0
+        if n >= get_settings().INVENTORY_MAX_ITEMS_PER_ORG:
+            raise ApiError(409, "LIMIT", f"Varastoeriä voi olla enintään {get_settings().INVENTORY_MAX_ITEMS_PER_ORG} "
+                           "organisaatiota kohden.", details={"max_items": get_settings().INVENTORY_MAX_ITEMS_PER_ORG})
+    sp = db.begin_nested()
+    try:
         it = InventoryItem(organization_id=ctx.org_id, kind=kind, raw_material_id=raw_id, profile_id=profile_id,
                            species=species, length_mm=round(length_mm, 2), location=location, batch=batch,
                            source=source, quantity_on_hand=0, quantity_reserved=0)
         db.add(it)
         db.flush()
-    return it
+        sp.commit()
+        return it
+    except IntegrityError:
+        sp.rollback()
+        it = db.scalar(stmt)
+        if it is None:
+            raise
+        return it
+
+
+def _same_receipt(db: Session, prev: InventoryMovement, item: InventoryItem, body: dict[str, Any], raw_id: str,
+                  profile_id: Optional[str]) -> bool:
+    """BUG-036: sama idempotency_key on sallittu vain samalle sisällölle (laji, aihio/profiili, puulaji, pituus, määrä, paikka, erä)."""
+    return (prev.kind == "receipt" and prev.quantity == body["quantity"] and item.kind == body["kind"]
+            and item.raw_material_id == raw_id and item.profile_id == profile_id and item.species == body.get("species")
+            and float(item.length_mm) == round(float(body["length_mm"]), 2) and item.location == body.get("location")
+            and item.batch == body.get("batch"))
+
+
+def _dup_or_mismatch(db: Session, ctx: Ctx, key: str, body: dict[str, Any], raw_id: str, profile_id: Optional[str]):
+    prev = db.scalar(select(InventoryMovement).where(InventoryMovement.organization_id == ctx.org_id,
+                                                     InventoryMovement.idempotency_key == key))
+    if prev is None:
+        return None
+    item = load_item(db, ctx, str(prev.item_id))
+    if not _same_receipt(db, prev, item, body, raw_id, profile_id):
+        raise ApiError(409, "IDEMPOTENCY_MISMATCH", "Sama idempotency_key on jo käytetty eri sisällöllä: vastaanottoa ei "
+                       "kirjattu. Käytä uutta avainta (esim. uusi lähetenumero).", details={"idempotency_key": key})
+    return item
 
 
 def receive(db: Session, ctx: Ctx, body: dict[str, Any], manufacturer: str = "vaara") -> tuple[InventoryItem, bool]:
-    """Vastaanotto varastoon. `idempotency_key` (esim. lähetteen numero): sama avain toistettuna ei lisää saldoa."""
+    """Vastaanotto varastoon. `idempotency_key` (esim. lähetteen numero): sama avain + sama sisältö toistettuna ei lisää saldoa
+    (duplicate=true); sama avain eri sisällöllä → 409 IDEMPOTENCY_MISMATCH. Rajat: INVENTORY_MAX_QTY_PER_RECEIPT,
+    INVENTORY_MAX_PIECES_PER_ORG, INVENTORY_MAX_ITEMS_PER_ORG (409 LIMIT)."""
+    cfg = get_settings()
     key = body.get("idempotency_key")
-    if key:
-        prev = db.scalar(select(InventoryMovement).where(InventoryMovement.organization_id == ctx.org_id,
-                                                         InventoryMovement.idempotency_key == key))
-        if prev is not None:
-            return load_item(db, ctx, str(prev.item_id)), True
+    qty = body["quantity"]
     raw_id, profile_id = _raw_for(manufacturer, body["kind"], body.get("raw_material_id"), body.get("profile_id"))
-    it = _find_or_create(db, ctx, body["kind"], raw_id, profile_id, body.get("species"), body["length_mm"],
-                         body.get("location"), body.get("batch"), "purchase")
+    if key:
+        dup = _dup_or_mismatch(db, ctx, key, body, raw_id, profile_id)
+        if dup is not None:
+            return dup, True
+    if qty > cfg.INVENTORY_MAX_QTY_PER_RECEIPT:
+        raise ApiError(409, "LIMIT", f"Yhdessä vastaanotossa enintään {cfg.INVENTORY_MAX_QTY_PER_RECEIPT} kpl.",
+                       details={"max_quantity": cfg.INVENTORY_MAX_QTY_PER_RECEIPT})
+    on_hand = db.scalar(select(func.coalesce(func.sum(InventoryItem.quantity_on_hand), 0)).where(
+        InventoryItem.organization_id == ctx.org_id)) or 0
+    if on_hand + qty > cfg.INVENTORY_MAX_PIECES_PER_ORG:
+        raise ApiError(409, "LIMIT", f"Varastossa voi olla enintään {cfg.INVENTORY_MAX_PIECES_PER_ORG} pätkää yhteensä "
+                       "(organisaatiokohtainen raja).", details={"max_pieces": cfg.INVENTORY_MAX_PIECES_PER_ORG,
+                                                                  "on_hand": int(on_hand)})
     sp = db.begin_nested()
     try:
-        it.quantity_on_hand += body["quantity"]
-        _move(db, ctx, ctx.org_id, it, "receipt", body["quantity"], reason=body.get("note"), key=key)
+        it = _find_or_create(db, ctx, body["kind"], raw_id, profile_id, body.get("species"), body["length_mm"],
+                             body.get("location"), body.get("batch"), "purchase", enforce_cap=True)
+        it.quantity_on_hand += qty
+        _move(db, ctx, ctx.org_id, it, "receipt", qty, reason=body.get("note"), key=key)
         db.flush()
         sp.commit()
     except IntegrityError:
-        sp.rollback()
-        prev = db.scalar(select(InventoryMovement).where(InventoryMovement.organization_id == ctx.org_id,
-                                                         InventoryMovement.idempotency_key == key))
-        if prev is None:
+        sp.rollback()           # peruu myös tässä luodun tyhjän erärivin (BUG-037)
+        dup = _dup_or_mismatch(db, ctx, key, body, raw_id, profile_id) if key else None
+        if dup is None:
             raise
-        return load_item(db, ctx, str(prev.item_id)), True
+        return dup, True
     audit(db, ctx, "inventory.receive", "inventory_item", str(it.id),
-          {"quantity": body["quantity"], "length_mm": prod.num(it.length_mm), "raw_material_id": raw_id, "key": key})
+          {"quantity": qty, "length_mm": prod.num(it.length_mm), "raw_material_id": raw_id, "key": key})
     return it, False
 
 
@@ -191,11 +248,14 @@ def unissued_reservations(db: Session, job_id: uuid.UUID) -> list[InventoryReser
     return reservations_of(db, job_id, "reserved")
 
 
-def available_pieces(db: Session, ctx: Ctx, job: ProductionJob) -> list[InventoryPiece]:
-    """Varastoerät optimointia varten: vapaa määrä + tämän työn oma varaus. Rajattu (SCALING §3)."""
+def available_pieces(db: Session, ctx: Ctx, job: ProductionJob, min_length_mm: float = 0.0) -> list[InventoryPiece]:
+    """Varastoerät optimointia varten: vapaa määrä + tämän työn oma varaus. Rajattu (SCALING §3): vain erät, joihin mahtuu
+    lyhin hirsi (`min_length_mm`), lyhin pituus ensin, enintään MAX_ITEMS_FOR_PLAN riviä. Puulaji `any`/null = ei rajausta."""
     own = {r.item_id: r.quantity for r in reservations_of(db, job.id, "reserved")}
     cond = [InventoryItem.organization_id == ctx.org_id, InventoryItem.quantity_on_hand > 0]
-    if job.species:
+    if min_length_mm > 0:
+        cond.append(InventoryItem.length_mm >= min_length_mm)
+    if job.species and job.species != "any":
         cond.append((InventoryItem.species.is_(None)) | (InventoryItem.species == job.species))
     rows = db.scalars(select(InventoryItem).where(*cond).order_by(InventoryItem.length_mm, InventoryItem.id)
                       .limit(MAX_ITEMS_FOR_PLAN)).all()
@@ -204,7 +264,7 @@ def available_pieces(db: Session, ctx: Ctx, job: ProductionJob) -> list[Inventor
         avail = i.quantity_on_hand - i.quantity_reserved + own.get(i.id, 0)
         if avail > 0:
             out.append(InventoryPiece(id=str(i.id), raw_material_id=i.raw_material_id or "", length_mm=float(i.length_mm),
-                                      quantity=avail, profile_id=i.profile_id))
+                                      quantity=avail, profile_id=i.profile_id, kind=i.kind))
     return out
 
 
@@ -212,10 +272,13 @@ def compute_plan(db: Session, ctx: Ctx, job: ProductionJob, overrides: Optional[
     spec, model = prod.job_logs(db, job)
     lib = eng.library(spec.manufacturer)
     params = eng.cutting_params(overrides)
-    pieces = available_pieces(db, ctx, job) if use_inventory else []
-    from ..config import get_settings
+    min_len = min((l.length_mm for l in model.logs), default=0.0)
+    pieces = available_pieces(db, ctx, job, min_len) if use_inventory else []
+    cfg = get_settings()
+    # BUG-040/SEC-040: raskas laskenta heavy_compute-portin kautta; pätkiä enintään INVENTORY_PLAN_MAX_PIECES / profiiliryhmä
     with heavy_compute():
-        res = optimize_with_inventory(model.logs, lib, params, pieces, None, get_settings().MATERIALS_TIME_LIMIT_S)
+        res = optimize_with_inventory(model.logs, lib, params, pieces, None, cfg.MATERIALS_TIME_LIMIT_S,
+                                      max_pieces=cfg.INVENTORY_PLAN_MAX_PIECES)
     plan = res.plan.model_dump(mode="json")
     new_by_raw: dict[str, dict[str, Any]] = {}
     for b in res.plan.bars:
@@ -230,7 +293,8 @@ def compute_plan(db: Session, ctx: Ctx, job: ProductionJob, overrides: Optional[
                         "pieces_from_inventory": res.pieces_from_inventory, "inventory_used": res.inventory_used,
                         "to_purchase": sorted(new_by_raw.values(), key=lambda x: (x["raw_material_id"], x["length_mm"])),
                         "purchased_volume_m3": plan["purchased_volume_m3"], "nominal_volume_m3": plan["nominal_volume_m3"],
-                        "reusable_offcuts": res.reusable_offcuts},
+                        "reusable_offcuts": res.reusable_offcuts, "inventory_truncated": res.inventory_truncated,
+                        "inventory_max_pieces": cfg.INVENTORY_PLAN_MAX_PIECES},
             "issues": plan["issues"], "spec_hash": model.spec_hash, "draft": True}
 
 
@@ -266,7 +330,7 @@ def reserve_for_job(db: Session, ctx: Ctx, job: ProductionJob, overrides: Option
 def release_reservations(db: Session, ctx: Optional[Ctx], job: ProductionJob, *, reason: str = "Varaus vapautettu") -> int:
     n = 0
     for r in sorted(reservations_of(db, job.id, "reserved"), key=lambda r: str(r.item_id)):
-        it = db.scalar(select(InventoryItem).where(InventoryItem.id == r.item_id).with_for_update())
+        it = db.scalar(select(InventoryItem).where(InventoryItem.id == r.item_id).with_for_update().execution_options(populate_existing=True))
         it.quantity_reserved -= r.quantity
         _move(db, ctx, job.organization_id, it, "unreserve", r.quantity, job=job, reason=reason)
         r.status, r.updated_at = "released", prod.now()
@@ -290,7 +354,7 @@ def issue_for_job(db: Session, ctx: Ctx, job: ProductionJob) -> int:
     if not rs:
         raise ApiError(409, "NO_RESERVATION", "Työllä ei ole varattua varastoa otettavaksi.")
     for r in sorted(rs, key=lambda r: str(r.item_id)):
-        it = db.scalar(select(InventoryItem).where(InventoryItem.id == r.item_id).with_for_update())
+        it = db.scalar(select(InventoryItem).where(InventoryItem.id == r.item_id).with_for_update().execution_options(populate_existing=True))
         it.quantity_reserved -= r.quantity
         it.quantity_on_hand -= r.quantity
         _move(db, ctx, ctx.org_id, it, "issue", r.quantity, job=job)
@@ -315,17 +379,21 @@ def return_offcuts(db: Session, ctx: Ctx, job: ProductionJob) -> list[dict[str, 
         plan = compute_plan(db, ctx, job, None, False)
         job.cutting_plan = plan
     out: list[dict[str, Any]] = []
-    groups: dict[tuple[str, float], int] = {}
+    # BUG-038: ylijäämä palautuu samana lajina kuin lähde (profiilipätkä pysyy profiilina, profile_id säilyy)
+    groups: dict[tuple[str, float, str, Optional[str]], int] = {}
     for o in plan["summary"]["reusable_offcuts"]:
         length = math.floor(float(o["length_mm"]) * 10) / 10          # alas 0,1 mm: ei koskaan ylimitoitettu
         if length <= 0:
             continue
-        groups[(o["raw_material_id"], length)] = groups.get((o["raw_material_id"], length), 0) + 1
-    for (raw_id, length), n in sorted(groups.items()):
-        it = _find_or_create(db, ctx, "raw", raw_id, None, job.species, length, None, job.number, "offcut")
+        k = (o["raw_material_id"], length, o.get("kind") or "raw", o.get("profile_id"))
+        groups[k] = groups.get(k, 0) + 1
+    species = None if job.species in (None, "any") else job.species
+    for (raw_id, length, kind, profile_id), n in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2], kv[0][3] or "")):
+        it = _find_or_create(db, ctx, kind, raw_id, profile_id, species, length, None, job.number, "offcut")
         it.quantity_on_hand += n
         _move(db, ctx, ctx.org_id, it, "return_offcut", n, job=job, reason="Hyödynnettävä ylijäämä")
-        out.append({"item_id": str(it.id), "raw_material_id": raw_id, "length_mm": length, "quantity": n})
+        out.append({"item_id": str(it.id), "kind": kind, "raw_material_id": raw_id, "profile_id": profile_id,
+                    "length_mm": length, "quantity": n})
     job.offcuts_returned_at = prod.now()
     prod.job_event(db, ctx, job, "stock", "return_offcuts", data={"items": out})
     audit(db, ctx, "inventory.return_offcuts", "production_job", str(job.id), {"items": out})

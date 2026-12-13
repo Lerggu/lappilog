@@ -87,7 +87,7 @@ def create_quote_request(db: Session, ctx: Ctx, project_id: uuid.UUID, manufactu
     # BUG-025: lähdeprojektin rivi lukitaan ennen duplikaattitarkistusta → rinnakkaiset pyynnöt sarjoittuvat;
     # osittainen uniikki-indeksi uq_quote_requests_open on varmistus (IntegrityError → 409 reitillä).
     own = db.scalar(select(Project).where(Project.id == project_id, Project.organization_id == ctx.org_id)
-                    .with_for_update())
+                    .with_for_update().execution_options(populate_existing=True))
     if own is not None:
         # A) oma projekti (kuluttaja tai jälleenmyyjä) → kopio valmistajalle
         if ctx.is_manufacturer:
@@ -136,7 +136,7 @@ def create_quote_request(db: Session, ctx: Ctx, project_id: uuid.UUID, manufactu
         if sh is None:
             raise not_found("Projektia")
         target = db.scalar(select(Project).where(Project.id == project_id, Project.organization_id == sh.owner_org_id)
-                           .with_for_update())
+                           .with_for_update().execution_options(populate_existing=True))
         m_org = db.get(Organization, sh.owner_org_id)
         if target is None or m_org is None or m_org.kind != "manufacturer":
             raise ApiError(409, "NOT_SUPPORTED", "Tarjousta voi pyytää vain valmistajan jakamasta projektista.")
@@ -177,7 +177,7 @@ def load_quote_request(db: Session, ctx: Ctx, qr_id: str, *, side: str, lock: bo
     stmt = stmt.where(QuoteRequest.organization_id == ctx.org_id) if side == "manufacturer" else \
         stmt.where(QuoteRequest.requester_org_id == ctx.org_id)
     if lock:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     qr = db.scalar(stmt)
     if qr is None:
         raise not_found("Tarjouspyyntöä")
@@ -218,13 +218,13 @@ def on_quotation_event(db: Session, ctx: Ctx, project: Project, q: Quotation, ac
         for qr in db.scalars(select(QuoteRequest).where(QuoteRequest.project_id == project.id,
                                                         QuoteRequest.organization_id == project.organization_id,
                                                         QuoteRequest.status.in_(("new", "in_progress", "quoted")))
-                             .with_for_update()):
+                             .with_for_update().execution_options(populate_existing=True)):
             qr.quotation_id = q.id
             if qr.status != "quoted":
                 _qr_set(db, ctx, qr, "quoted", "quoted", quotation_id=str(q.id))
     elif action in ("accept", "reject"):
         for qr in db.scalars(select(QuoteRequest).where(QuoteRequest.quotation_id == q.id,
-                                                        QuoteRequest.status != "closed").with_for_update()):
+                                                        QuoteRequest.status != "closed").with_for_update().execution_options(populate_existing=True)):
             qr.closed_reason = "accepted" if action == "accept" else "rejected"
             _qr_set(db, ctx, qr, "closed", "close", reason=qr.closed_reason, via="quotation")
 
@@ -333,7 +333,7 @@ def load_order(db: Session, ctx: Ctx, order_id: str, *, lock: bool = False) -> O
     oid = _uuid(order_id, "Tilausta")
     stmt = select(Order).where(Order.id == oid, Order.organization_id == ctx.org_id)
     if lock:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     o = db.scalar(stmt)
     if o is None:
         raise not_found("Tilausta")
@@ -463,7 +463,7 @@ def load_shipment(db: Session, order: Order, shipment_id: str, *, lock: bool = F
     sid = _uuid(shipment_id, "Toimitusta")
     stmt = select(Shipment).where(Shipment.id == sid, Shipment.order_id == order.id)
     if lock:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     sh = db.scalar(stmt)
     if sh is None:
         raise not_found("Toimitusta")
@@ -673,7 +673,7 @@ def update_agreement(db: Session, ctx: Ctx, agreement_id: str, commission_pct: O
                      active: Optional[bool]) -> ResellerAgreement:
     aid = _uuid(agreement_id, "Sopimusta")
     a = db.scalar(select(ResellerAgreement).where(ResellerAgreement.id == aid,
-                                                  ResellerAgreement.manufacturer_org_id == ctx.org_id).with_for_update())
+                                                  ResellerAgreement.manufacturer_org_id == ctx.org_id).with_for_update().execution_options(populate_existing=True))
     if a is None:
         raise not_found("Sopimusta")
     old = (pct_str(a.commission_pct), a.active)

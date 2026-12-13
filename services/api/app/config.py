@@ -53,6 +53,15 @@ class Settings(BaseSettings):
     LOAD_MAX_WEIGHT_KG: float = 24000.0
     LOAD_MAX_VOLUME_M3: float = 80.0
 
+    # Vaihe 4 QA-korjaukset: DoS-rajat (BUG-040, SEC-040, SEC-041). Kaikki konfiguroitavia ympäristömuuttujilla.
+    INVENTORY_MAX_QTY_PER_RECEIPT: int = 10_000      # yksittäisen vastaanoton määrä (kpl)
+    INVENTORY_MAX_PIECES_PER_ORG: int = 100_000      # varastossa olevien pätkien kokonaismäärä / organisaatio
+    INVENTORY_MAX_ITEMS_PER_ORG: int = 5_000         # varastoerärivien määrä / organisaatio
+    INVENTORY_PLAN_MAX_PIECES: int = 2_000           # katkaisulaskennassa huomioitavat varastopätkät / profiiliryhmä
+    LABELS_PDF_MAX_PER_REQUEST: int = 2_000          # labels.pdf: tarroja / pyyntö (sivutus offset/limit)
+    MAX_INSPECTIONS_PER_JOB: int = 5_000             # tarkastusrivit / työ
+    MAX_DEVIATIONS_PER_JOB: int = 500                # poikkeamarivit / työ
+
     @model_validator(mode="after")
     def _defaults(self):
         dev = self.APP_ENV in ("dev", "test")

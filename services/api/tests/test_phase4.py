@@ -50,7 +50,8 @@ def make_order(client, h, pid=None, confirm=True, customer_org=None):
 
 
 def new_job(client, h, oid, **kw):
-    r = client.post(f"{J}/jobs", json={"order_id": oid, **kw}, headers=h)
+    # BUG-039: puulaji (tai 'any') on pakollinen vapautukseen; oletuksena "any" ellei testi anna omaa
+    r = client.post(f"{J}/jobs", json={"order_id": oid, "species": "any", **kw}, headers=h)
     assert r.status_code == 201, r.text
     return r.json()
 
@@ -665,9 +666,9 @@ def test_draft_exports_csv_json_stamped_and_deterministic(client, mfr, unblocked
 
 # ------------------------------------------------------------------ pakkaus ja kuormat
 
-def test_packing_loads_and_shipment_link(client, mfr, unblocked):
-    pid, oid = make_order(client, mfr["h"])
-    job = new_job(client, mfr["h"], oid)
+def test_packing_loads_and_shipment_link(client, mfr, green):
+    # BUG-042: toimitukset luodaan vain vapautetulle työlle
+    pid, oid, job, mach = released_job(client, mfr["h"])
     jid = job["id"]
     assert client.get(f"{J}/jobs/{jid}/packing-plan", headers=mfr["h"]).status_code == 404
     pk = client.post(f"{J}/jobs/{jid}/packing-plan", json={"max_logs_per_bundle": 7}, headers=mfr["h"]).json()

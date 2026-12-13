@@ -46,15 +46,20 @@ def export(project_id: str, kind: str, ctx: Ctx = Depends(get_ctx), db: Session 
     if kind == "logs.csv":
         body = logs_csv(model)
     elif kind == "model.json":
-        body = json.dumps(model.model_dump(mode="json"), ensure_ascii=False, indent=1).encode("utf-8")
+        dump = model.model_dump(mode="json")
+        if not ctx.can_see_internal:      # SEC-038: ei sisäisiä kustannuksia (cost_eur) muille kuin owner/designer
+            for lg in dump.get("logs", []):
+                lg.pop("cost_eur", None)
+        body = json.dumps(dump, ensure_ascii=False, indent=1).encode("utf-8")
     else:
         mats = eng.materials_for(spec, model, eng.pricing(db, ctx.org_id, spec.manufacturer))
         if kind == "cutting.csv":
             body = cutting_csv(mats["cutting_plan"])
         elif kind == "report.pdf":
             with heavy_compute():
+                # SEC-038: sisäinen kustannus/kate vain valmistajan owner/designer (Ctx.can_see_internal, D-011)
                 body = report_pdf(project_name=p.name, version=pv.version, spec=spec, model=model, lib=lib,
-                                  materials=mats)
+                                  materials=mats, internal=ctx.can_see_internal)
         else:
             po = db.scalar(select(PurchaseOrder).where(PurchaseOrder.project_id == p.id,
                                                        PurchaseOrder.organization_id == ctx.org_id,

@@ -15,6 +15,7 @@ from .machines import MachineProfileSpec
 from .qc import Tolerances
 
 CheckStatus = Literal["ok", "failed", "unverified", "manual"]
+MACHINING_KINDS = ("joinery_cnc", "other")      # BUG-035: työstövalidoinnin sallitut konelajit
 
 
 class Check(BaseModel):
@@ -91,6 +92,13 @@ def validate_for_production(model: GeneratedModel, library: Library, machine: Op
                                 message=f"Koneprofiili '{machine.name}' on vahvistamaton: rajoja ei voi pitää luotettavina."))
         else:
             checks.append(Check(code="MACHINE_PROFILE", status="ok", message=f"Koneprofiili '{machine.name}' vahvistettu."))
+        # konelaji (BUG-035): työstövalidointi vaatii työstökoneen; pakkaus-, katkaisu- ja höylauskone ei kelpaa
+        if machine.kind in MACHINING_KINDS:
+            checks.append(Check(code="MACHINE_KIND", status="ok", message=f"Koneen laji '{machine.kind}' sopii työstövalidointiin."))
+        else:
+            checks.append(Check(code="MACHINE_KIND", status="failed",
+                                message=f"Koneen laji '{machine.kind}' ei sovellu työstövalidointiin (sallitut: "
+                                        f"{', '.join(MACHINING_KINDS)})."))
         # pituus
         if machine.max_length_mm is None:
             checks.append(Check(code="MACHINE_MAX_LENGTH", status="unverified", message="Koneen maksimipituus puuttuu."))

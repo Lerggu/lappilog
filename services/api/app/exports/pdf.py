@@ -300,7 +300,8 @@ def plan_drawing(spec: BuildingSpec, lib: Library, max_w_mm: float = 180, max_h_
 # ------------------------------------------------------------------ suunnitelmaraportti
 
 def report_pdf(*, project_name: str, version: int, spec: BuildingSpec, model: GeneratedModel, lib: Library,
-               materials: dict[str, Any]) -> bytes:
+               materials: dict[str, Any], internal: bool = False) -> bytes:
+    """`internal=False` (oletus, SEC-038): vain asiakashinta; sisäinen kustannus, rivit ja kate vain valmistajan owner/designer."""
     S = _styles()
     buf = io.BytesIO()
     frame = _Frame("AI Log Designer – suunnitelmaraportti", project_name, version, spec.status.value, STAMP_DESIGN,
@@ -374,7 +375,7 @@ def report_pdf(*, project_name: str, version: int, spec: BuildingSpec, model: Ge
               P(f"Aihioita {len(plan['bars'])} kpl (naiivi ratkaisu {plan['baseline_bars']} kpl). "
                 f"Terä {fmt(plan['params']['kerf_mm'], 1)} mm, päätyvara {fmt(plan['params']['end_allowance_mm'], 1)} mm."
                 + (f" Säästö {fmt(plan['savings_eur'])} € ({fmt(plan['savings_pct'], 1)} %) ESIMERKKIHINNOIN."
-                   if plan.get("savings_eur") is not None else ""), S["body"]),
+                   if internal and plan.get("savings_eur") is not None else ""), S["body"]),
               _table([[T(c) for c in r] for r in cut], [100 * mm, 30 * mm], font_size=8, align_right_from=1)]
     bar_rows = [["Nro", "Raaka-aine", "Profiili", "Kpl", "Käytetty mm", "Jäännös mm", "Hyödynnettävä"]]
     for bi, b in enumerate(plan["bars"], start=1):
@@ -394,16 +395,22 @@ def report_pdf(*, project_name: str, version: int, spec: BuildingSpec, model: Ge
         if costs["contains_example_prices"]:
             story.append(P("ESIMERKKIHINNAT – ei Vaaran hinnasto. Rivit, joissa merkintä ESIMERKKIHINTA, eivät ole "
                            "todellisia hintoja.", S["warn"]))
-        rows = [["Luokka", "Kuvaus", "Määrä", "Yks.", "€/yks.", "Yhteensä €", "Huom."]]
-        for l in costs["internal_lines"]:
-            rows.append([l["category"], l["description"], fmt(l["quantity"], 2), l["unit"],
-                         fmt(l["unit_price_eur"], 2), fmt(l["total_eur"], 2),
-                         "ESIMERKKIHINTA" if l["is_example_price"] else ""])
-        rows += [["", "Sisäinen kustannus yhteensä", "", "", "", fmt(costs["internal_total_eur"], 2), ""],
-                 ["", f"Asiakashinta alv 0 % (kate {fmt(costs['margin_pct'], 1)} %)", "", "", "",
-                  fmt(costs["customer_total_excl_vat_eur"], 2), ""],
-                 ["", f"Asiakashinta sis. alv {fmt(costs['vat_pct'], 1)} %", "", "", "",
-                  fmt(costs["customer_total_incl_vat_eur"], 2), ""]]
+        if internal:
+            rows = [["Luokka", "Kuvaus", "Määrä", "Yks.", "€/yks.", "Yhteensä €", "Huom."]]
+            for l in costs["internal_lines"]:
+                rows.append([l["category"], l["description"], fmt(l["quantity"], 2), l["unit"],
+                             fmt(l["unit_price_eur"], 2), fmt(l["total_eur"], 2),
+                             "ESIMERKKIHINTA" if l["is_example_price"] else ""])
+            rows += [["", "Sisäinen kustannus yhteensä", "", "", "", fmt(costs["internal_total_eur"], 2), ""],
+                     ["", f"Asiakashinta alv 0 % (kate {fmt(costs['margin_pct'], 1)} %)", "", "", "",
+                      fmt(costs["customer_total_excl_vat_eur"], 2), ""],
+                     ["", f"Asiakashinta sis. alv {fmt(costs['vat_pct'], 1)} %", "", "", "",
+                      fmt(costs["customer_total_incl_vat_eur"], 2), ""]]
+        else:      # luottamusraja (D-011): vain asiakashinta
+            rows = [["Luokka", "Kuvaus", "Määrä", "Yks.", "€/yks.", "Yhteensä €", "Huom."],
+                    ["", "Asiakashinta alv 0 %", "", "", "", fmt(costs["customer_total_excl_vat_eur"], 2), ""],
+                    ["", f"Asiakashinta sis. alv {fmt(costs['vat_pct'], 1)} %", "", "", "",
+                     fmt(costs["customer_total_incl_vat_eur"], 2), ""]]
         story.append(_table([[T(c) for c in r] for r in rows],
                             [22 * mm, 58 * mm, 16 * mm, 10 * mm, 18 * mm, 24 * mm, 32 * mm], font_size=6.8,
                             align_right_from=2))

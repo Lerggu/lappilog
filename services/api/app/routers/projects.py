@@ -258,7 +258,7 @@ def approve_purchase_order(po_id: str, ctx: Ctx = Depends(require_owner), db: Se
     except ValueError:
         raise not_found("Tilausluonnosta") from None
     po = db.scalar(select(PurchaseOrder).where(PurchaseOrder.id == pid, PurchaseOrder.organization_id == ctx.org_id)
-                   .with_for_update())
+                   .with_for_update().execution_options(populate_existing=True))
     if po is None:
         raise not_found("Tilausluonnosta")
     if po.status in ("approved", "sent"):

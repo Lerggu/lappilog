@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import Ctx
 from ..config import get_settings
-from ..db.models import Order, ProductionJob, ProductionLoad
+from ..db.models import Order, ProductionJob, ProductionLoad, Project
 from ..errors import ApiError
 from . import production as prod
 from . import sales as ss
@@ -95,14 +95,21 @@ def loads_json(db: Session, job: ProductionJob, notes: Optional[list[str]] = Non
 
 
 def link_shipments(db: Session, ctx: Ctx, job: ProductionJob) -> list[dict[str, Any]]:
-    """Luo kustakin kuormasta vaiheen 3 toimituksen (planned). Toimitus ei lähde mihinkään: lähetys on erillinen toimenpide."""
+    """Luo kustakin kuormasta vaiheen 3 toimituksen (planned). Toimitus ei lähde mihinkään: lähetys on erillinen toimenpide.
+    BUG-042: toimitukset näkyvät asiakkaalle, joten työn on oltava vapautettu/käynnissä/valmis (ei luonnos/peruttu/pysäytetty)
+    eikä suunnitelma saa olla muuttunut."""
+    if job.status not in ("released", "in_progress", "completed"):
+        raise prod.invalid("link_shipments", job.status, ("released", "in_progress", "completed"))
+    from . import projects as psvc
+    if job.status != "completed" and psvc.version_row(db, db.get(Project, job.project_id)).spec_hash != job.spec_hash:
+        raise ApiError(409, "STALE", "Suunnitelma on muuttunut työn vapautuksen jälkeen; työ on pysäytettävä.")
     rows = list(db.scalars(select(ProductionLoad).where(ProductionLoad.job_id == job.id).order_by(ProductionLoad.load_no)
-                           .with_for_update()))
+                           .with_for_update().execution_options(populate_existing=True)))
     if not rows:
         raise ApiError(409, "NO_LOAD_PLAN", "Kuormasuunnitelmaa ei ole: luo se ensin.")
     if any(r.over_limit for r in rows):
         raise ApiError(409, "LOAD_OVER_LIMIT", "Kuormasuunnitelmassa on rajan ylittäviä kuormia: korjaa ne ensin.")
-    order = db.scalar(select(Order).where(Order.id == job.order_id).with_for_update())
+    order = db.scalar(select(Order).where(Order.id == job.order_id).with_for_update().execution_options(populate_existing=True))
     out = []
     for r in rows:
         if r.shipment_id is None:

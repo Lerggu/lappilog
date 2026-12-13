@@ -1,8 +1,7 @@
 """QA-katselmointi vaihe 4 (docs/QA_PHASE4.md): vapautusportti, roolit, IDOR, varasto, skannaus, kuormat, PDF, reklamaatiot.
 
-Jokainen testi viittaa löydökseen (BUG-0xx / SEC-0xx). Vahvistetut, vielä korjaamattomat virheet on merkitty
-`xfail(strict=True)`: testi kuvaa ODOTETUN (turvallisen) käytöksen ja kääntyy vihreäksi (XPASS -> virhe), kun korjaus tulee;
-poista silloin xfail-merkintä. Ajo:
+Jokainen testi viittaa löydökseen (BUG-0xx / SEC-0xx). Kaikki löydökset on korjattu (docs/QA_PHASE4.md, korjausajo 2026-12-13):
+xfail-merkinnät on poistettu ja testit kuvaavat korjattua, turvallista käytöstä. Ajo:
   cd services/api && TEST_DATABASE_URL=postgresql+psycopg://postgres@localhost:55432/lappilog_qa4 \
     TEST_MIGRATION_DATABASE_URL=postgresql+psycopg://postgres@localhost:55432/lappilog_qa4_mig \
     .venv/bin/pytest -q tests/qa_probes/test_qa4_phase4.py
@@ -38,7 +37,6 @@ def outsider(client):
 
 # ------------------------------------------------------------------ vapautusportti (§14, D-014)
 
-@pytest.mark.xfail(strict=True, reason="BUG-033: portti ei tarkista, että validoinnissa käytetty kone on edelleen vahvistettu")
 def test_release_refused_after_machine_limits_changed(client, mfr, green):
     """Validointi hyväksytään vahvistetulla koneella; koneen rajat muutetaan (-> unverified); vapautuksen pitäisi estyä."""
     pid, oid = make_order(client, mfr["h"])
@@ -51,7 +49,6 @@ def test_release_refused_after_machine_limits_changed(client, mfr, green):
     assert rel.status_code == 409, "vapautus onnistui vaikka koneen rajat muuttuivat validoinnin jälkeen"
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-034: hyväksynnän peruutus vapautuksen jälkeen ei pysäytä työtä")
 def test_revoking_approval_after_release_stops_production(client, mfr, green):
     pid, oid, job, mach = released_job(client, mfr["h"])
     jid = job["id"]
@@ -120,7 +117,6 @@ def test_manufacturing_files_never_returned_and_gate_body_extra_forbidden(client
     assert client.put(f"{J}/jobs/{job['id']}", json={"status": "released"}, headers=mfr["h"]).status_code in (404, 405)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-044: _job_act lukitsee työn uudelleenlatauksella, mutta ORM:n identiteettikartta säilyttää vanhan tilan -> rinnakkainen release toimii useasti")
 def test_concurrent_double_release_single_effect(client, mfr, green):
     pid, oid = make_order(client, mfr["h"])
     job = new_job(client, mfr["h"], oid)
@@ -142,7 +138,6 @@ def test_concurrent_double_release_single_effect(client, mfr, green):
     assert n == 1
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-044: peruttu työ herää henkiin, jos cancel ehtii release-pyynnön lukituksen ohi (vanhentunut status)")
 def test_release_after_concurrent_cancel_is_refused(client, mfr, green):
     """Deterministinen toisto: release-pyyntö lataa työn (draft), odottaa projektilukkoa; sillä välin työ perutaan (commit)."""
     from sqlalchemy import update
@@ -166,7 +161,6 @@ def test_release_after_concurrent_cancel_is_refused(client, mfr, green):
     assert out[0].status_code == 409 and fin["status"] == "cancelled", (out[0].status_code, fin["status"])
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-035: validointi hyväksytään koneelle, jonka laji ei ole työstökone (esim. packing)")
 def test_validation_with_packing_machine_cannot_open_gate(client, mfr, green):
     pid, oid = make_order(client, mfr["h"])
     job = new_job(client, mfr["h"], oid)
@@ -271,7 +265,6 @@ def test_cross_org_machine_in_assign_and_validation(client, mfr, green):
     assert r.status_code == 404
 
 
-@pytest.mark.xfail(strict=True, reason="SEC-038: report.pdf sisältää sisäisen kustannuksen ja katteen kaikille organisaation rooleille (myös production/viewer)")
 def test_report_pdf_for_production_role_has_no_internal_costs(client, mfr, green):
     """Tuotantorooli ei saa nähdä sisäistä kustannusta / katetta (D-011)."""
     pid, oid = make_order(client, mfr["h"])
@@ -305,7 +298,6 @@ def test_qr_token_unguessable_no_pii_and_url_contents(client, mfr, green):
 
 # ------------------------------------------------------------------ varasto
 
-@pytest.mark.xfail(strict=True, reason="BUG-036: sama idempotency_key eri sisällöllä palauttaa hiljaa vanhan erän (vastaanotto katoaa)")
 def test_receive_idempotency_key_reuse_with_different_payload_is_rejected(client, mfr):
     a = receive(client, mfr["h"], qty=5, length=6000, idempotency_key="LAHETE-QA-1")
     r = client.post(f"{J}/inventory/receive", json={"kind": "raw", "raw_material_id": "vaara-raw-210x288", "length_mm": 9000,
@@ -330,7 +322,6 @@ def test_receive_idempotency_concurrent_same_key_counts_once(client, mfr):
     assert sum(1 for _, d, _ in res if d is False) == 1, res
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-037: rinnakkainen ensivastaanotto luo kaksoiseriä (ei uniikkirajoitetta erän tunnisteelle) ja tyhjiä rivejä")
 def test_concurrent_first_receive_creates_no_duplicate_items(client, mfr):
     res = []
 
@@ -384,7 +375,6 @@ def test_two_jobs_cannot_over_reserve_same_stock(client, mfr, green):
     assert all(s in (200, 409) for s in res), res
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-038: profiilierän (valmis profiili) ylijäämä palautuu varastoon raaka-aihiona (kind=raw, profile_id=null)")
 def test_returned_offcut_of_profile_stock_keeps_profile(client, mfr, green):
     pid, oid, job, mach = released_job(client, mfr["h"])
     jid = job["id"]
@@ -449,19 +439,52 @@ def test_stock_reserve_requires_released_job_and_species_filter(client, mfr, gre
     print("species-null job uses pine stock:", plan["summary"]["inventory_bars_used"])
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-040: optimize_with_inventory rakentaa instanssilistan koko saldosta (O(saldo x hirret)); saldolle ei ylärajaa")
 def test_inventory_quantity_accumulation_does_not_blow_up_plan(client, mfr, green):
-    """BUG-040 (DoS): saldon kasvattaminen toistuvilla vastaanotoilla hidastaa katkaisusuunnitelmaa (instanssilista)."""
+    """BUG-040 (DoS): varaston kokonaismäärälle on organisaatiokohtainen yläraja (409 LIMIT) ja katkaisulaskenta käsittelee
+    enintään INVENTORY_PLAN_MAX_PIECES pätkää; suunnitelma pysyy nopeana."""
     pid, oid, job, mach = released_job(client, mfr["h"])
     jid = job["id"]
-    for i in range(100):
-        receive(client, mfr["h"], length=500, qty=10_000, location="DOS")      # 1 000 000 pätkää, liian lyhyitä
+    from app.config import get_settings
+    cap = get_settings().INVENTORY_MAX_PIECES_PER_ORG
+    n_ok = 0
+    for i in range(cap // 10_000 + 3):
+        r = client.post(f"{J}/inventory/receive", json={"kind": "raw", "raw_material_id": "vaara-raw-210x288", "length_mm": 6000,
+                                                        "quantity": 10_000, "location": "DOS"}, headers=mfr["h"])
+        if r.status_code == 409:
+            assert r.json()["detail"]["code"] == "LIMIT", r.text
+            break
+        assert r.status_code in (200, 201), r.text
+        n_ok += 1
+    assert 1 <= n_ok <= cap // 10_000 + 1, n_ok            # raja pysäytti kasvun (vähintään muu varasto voi olla jo mukana)
     t0 = time.time()
     r = client.get(f"{J}/jobs/{jid}/cutting-plan", headers=mfr["h"])
     dt = time.time() - t0
-    print(f"cutting-plan with 1M pieces: {r.status_code} {dt:.1f}s")
-    assert r.status_code == 200
-    assert dt < 8, f"suunnitelman laskenta kesti {dt:.1f} s miljoonalla varastopätkällä (48 hirttä)"
+    assert r.status_code == 200 and dt < 8, f"suunnitelman laskenta kesti {dt:.1f} s"
+    assert r.json()["summary"]["inventory_max_pieces"] == get_settings().INVENTORY_PLAN_MAX_PIECES
+    # yksittäinen vastaanotto yli rajan -> 422 (skeema) tai 409
+    big = client.post(f"{J}/inventory/receive", json={"kind": "raw", "raw_material_id": "vaara-raw-210x288", "length_mm": 6000,
+                                                      "quantity": 10_001}, headers=mfr["h"])
+    assert big.status_code == 422
+
+
+def test_engine_stock_optimizer_caps_pieces_deterministically():
+    """BUG-040: moottori käyttää enintään max_pieces varastopätkää (lyhimmät sopivat ensin), tulos deterministinen,
+    liian lyhyet pätkät ohitetaan eikä instansseja luoda koko saldosta."""
+    from logengine import fixtures
+    from logengine.optimize import InventoryPiece, optimize_with_inventory
+    from app.services import engine as eng
+    spec = fixtures.test_building()
+    model = eng.model_for(spec)
+    lib = eng.library(spec.manufacturer)
+    params = eng.cutting_params(None)
+    inv = [InventoryPiece(id="short", raw_material_id="vaara-raw-210x288", length_mm=300.0, quantity=1_000_000),
+           InventoryPiece(id="mid", raw_material_id="vaara-raw-210x288", length_mm=6000.0, quantity=1_000_000)]
+    t0 = time.time()
+    a = optimize_with_inventory(model.logs, lib, params, inv, None, 1.0, max_pieces=50)
+    b = optimize_with_inventory(model.logs, lib, params, inv, None, 1.0, max_pieces=50)
+    assert time.time() - t0 < 8
+    assert a.model_dump() == b.model_dump() and a.inventory_truncated is True
+    assert a.inventory_bars_used <= 50 and "short" not in a.inventory_used
 
 
 # ------------------------------------------------------------------ skannaus, laatu, valmistuminen
@@ -555,8 +578,7 @@ def test_quality_tolerance_missing_passes_quality_scan_documented(client, mfr, g
 
 def test_packing_and_loads_on_full_test_building(client, mfr, green):
     pid = new_project(client, mfr["h"])           # 6 x 8 m test_building
-    pid, oid = make_order(client, mfr["h"], pid)
-    job = new_job(client, mfr["h"], oid)
+    pid, oid, job, _m = released_job(client, mfr["h"], pid)      # BUG-042: link-shipments vaatii vapautetun työn
     jid = job["id"]
     ls = labels(client, mfr["h"], jid)
     n = len(ls)
@@ -597,7 +619,6 @@ def test_link_shipments_idempotent_and_blocks_replan(client, mfr, green):
     assert code(client.post(f"{J}/jobs/{jid}/load-plan", json={}, headers=mfr["h"])) == "LOADS_LINKED"
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-041: nippu voi ylittää max_bundle_volume_m3-rajan (yksittäinen hirsi) ilman lippua/huomiota")
 def test_bundle_volume_limit_flags_single_log_over_limit(client, mfr, green):
     pid, oid = make_order(client, mfr["h"])
     job = new_job(client, mfr["h"], oid)
@@ -607,7 +628,6 @@ def test_bundle_volume_limit_flags_single_log_over_limit(client, mfr, green):
     assert not over or pk["notes"], "nippu ylittää tilavuusrajan ilman huomautusta"
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-042: link-shipments luo asiakkaalle näkyviä toimituksia myös luonnos-/peruttu-/pysäytetylle työlle")
 def test_link_shipments_requires_active_job(client, mfr, green):
     pid, oid = make_order(client, mfr["h"])
     job = new_job(client, mfr["h"], oid)         # draft
@@ -660,19 +680,42 @@ def test_pdfs_build_with_hostile_project_name_and_exports_are_stamped(client, mf
     assert client.get(f"{J}/jobs/{jid}/export/..%2f..%2fetc", headers=mfr["h"]).status_code == 404
 
 
-@pytest.mark.xfail(strict=True, reason="SEC-040: labels.pdf 5000 tarralla ~17 s CPU + 10 MB, ei heavy_compute-porttia")
-def test_labels_pdf_worst_case_cost_5000_labels():
-    """SEC-040 (DoS): labels.pdf on rajattu vain 5000 hirteen/työ eikä kulje heavy_compute-portin kautta."""
-    from app.exports.production_pdf import labels_pdf
+def test_labels_pdf_worst_case_cost_and_cap():
+    """SEC-040 (DoS): labels_pdf rajaa tarrojen määrän (MAX_LABELS_PER_PDF) ja piirtää QR:n vektoripolkuna: enimmäismäärä < 8 s."""
+    from app.exports.production_pdf import MAX_LABELS_PER_PDF, labels_pdf
     import secrets
-    data = [{"number": i + 1, "log_id": f"L{i}", "wall_id": "W1", "floor_id": "F0", "course": i % 20, "assembly_order": i,
-             "token": secrets.token_urlsafe(9)} for i in range(5000)]
+
+    def data(n):
+        return [{"number": i + 1, "log_id": f"L{i}", "wall_id": "W1", "floor_id": "F0", "course": i % 20, "assembly_order": i,
+                 "token": secrets.token_urlsafe(9)} for i in range(n)]
     t0 = time.time()
-    pdf = labels_pdf(job_number="TYO-1", project_name="x", version=1, labels=data, base_url="https://x.example", draft=True)
+    pdf = labels_pdf(job_number="TYO-1", project_name="x", version=1, labels=data(MAX_LABELS_PER_PDF),
+                     base_url="https://x.example", draft=True)
     dt = time.time() - t0
-    print(f"labels_pdf 5000 labels: {dt:.1f}s, {len(pdf)} bytes")
     assert pdf.startswith(b"%PDF")
-    assert dt < 8, f"5000 tarraa kesti {dt:.1f} s synkronisessa pyynnössä"
+    assert dt < 8, f"{MAX_LABELS_PER_PDF} tarraa kesti {dt:.1f} s"
+    with pytest.raises(ValueError):
+        labels_pdf(job_number="TYO-1", project_name="x", version=1, labels=data(MAX_LABELS_PER_PDF + 1),
+                   base_url="https://x.example", draft=True)
+
+
+def test_labels_pdf_route_is_paged_and_heavy_gated(client, mfr, green, monkeypatch):
+    pid, oid, job, mach = released_job(client, mfr["h"])
+    jid = job["id"]
+    n = job["labels_total"]
+    r = client.get(f"{J}/jobs/{jid}/labels.pdf?limit=10&offset=5", headers=mfr["h"])
+    assert r.status_code == 200 and r.headers["X-Total-Count"] == str(n)
+    assert r.headers["X-Labels-Count"] == "10" and r.headers["X-Labels-Offset"] == "5"
+    assert client.get(f"{J}/jobs/{jid}/labels.pdf?limit=2001", headers=mfr["h"]).status_code == 422
+    # heavy_compute-portti: ruuhkassa 503 BUSY
+    from app.ratelimit import heavy_compute as real
+    from app.errors import ApiError
+    import app.routers.production_ops as ops
+
+    def busy():
+        raise ApiError(503, "BUSY", "varattu")
+    monkeypatch.setattr(ops, "heavy_compute", busy)
+    assert client.get(f"{J}/jobs/{jid}/labels.pdf", headers=mfr["h"]).status_code == 503
 
 
 def test_list_limits_enforced(client, mfr, green):
@@ -733,7 +776,6 @@ def test_claim_not_before_dispatch_and_viewer_cannot_file(client, mfr, green):
     assert client.post(f"/api/portal/orders/{oid}/claims", json={"description": "xxxx"}, headers=mfr["h"]).status_code == 403
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-043: reklamaation log_number ja shipment_id eivät validoidu tilauksen tuotantotyötä vasten (log_number)")
 def test_claim_log_number_must_exist_on_order(client, mfr, green):
     pid, oid, a, a_org = _delivered_customer_order(client, mfr)
     new_job(client, mfr["h"], oid)
@@ -786,7 +828,6 @@ def test_idor_with_valid_bodies_all_404(client, mfr, green):
     assert not bad, bad
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-045: start_step sallii myöhemmän vaiheen aloituksen, kun jokin aiempi vaihe on in_progress")
 def test_step_start_out_of_order_is_rejected(client, mfr, green):
     """BUG-045-ehdokas: start_step sallii myöhemmän vaiheen aloituksen, kun jokin aiempi on in_progress."""
     pid, oid, job, mach = released_job(client, mfr["h"])

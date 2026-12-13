@@ -87,7 +87,7 @@ def load(db: Session, ctx: Ctx, project: Project, quotation_id: str, *, for_upda
     stmt = select(Quotation).where(Quotation.id == qid, Quotation.project_id == project.id,
                                    Quotation.organization_id == ctx.org_id)
     if for_update:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     q = db.scalar(stmt)
     if q is None:
         raise not_found("Tarjousta")
@@ -220,7 +220,7 @@ def create_quotation(db: Session, ctx: Ctx, project: Project, pv: ProjectVersion
     prev = None
     if supersedes_id is not None:
         prev = db.scalar(select(Quotation).where(Quotation.id == supersedes_id, Quotation.project_id == project.id,
-                                                 Quotation.organization_id == ctx.org_id).with_for_update())
+                                                 Quotation.organization_id == ctx.org_id).with_for_update().execution_options(populate_existing=True))
         if prev is None:
             raise not_found("Korvattavaa tarjousta")
         if prev.status in ("accepted", "rejected", "superseded"):

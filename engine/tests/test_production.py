@@ -78,6 +78,18 @@ def test_validation_machine_limits_and_unverified(model):
     assert any(c.code == "MACHINE_CROSS_SECTION" and c.status == "failed" for c in rep.checks)
 
 
+def test_validation_requires_machining_machine_kind(model):
+    """BUG-035: pakkaus-, katkaisu- ja höyläyskone ei kelpaa työstövalidointiin; joinery_cnc ja other kelpaavat."""
+    m, lib = model
+    tol = Tolerances(confirmed=True, length_mm=1, source="t")
+    for kind in ("packing", "saw", "planer"):
+        rep = validate_for_production(m, lib, _verified(kind=kind), tol, blocking_reasons=[])
+        assert rep.status == "failed" and any(c.code == "MACHINE_KIND" and c.status == "failed" for c in rep.checks), kind
+    for kind in ("joinery_cnc", "other"):
+        rep = validate_for_production(m, lib, _verified(kind=kind), tol, blocking_reasons=[])
+        assert rep.status == "passed" and any(c.code == "MACHINE_KIND" and c.status == "ok" for c in rep.checks), kind
+
+
 def test_validation_deterministic(model):
     m, lib = model
     a = validate_for_production(m, lib, _verified(), None).model_dump_json()
@@ -126,6 +138,15 @@ def test_bundles_in_assembly_order_and_weight_unknown(model):
     assert plan_bundles(m.logs, max_logs_per_bundle=10) == plan             # determinismi
     with pytest.raises(ValueError):
         plan_bundles(m.logs, max_logs_per_bundle=0)
+
+
+def test_bundle_single_log_over_volume_limit_is_flagged():
+    """BUG-041: yksittäinen hirsi, joka ylittää tilavuusrajan, tekee nipusta over_limit + huomautus."""
+    logs = [mk_log(i + 1, P110, 3000.0) for i in range(3)]
+    plan = plan_bundles(logs, max_logs_per_bundle=5, max_bundle_volume_m3=logs[0].volume_m3 / 2)
+    assert len(plan.bundles) == 3 and all(b.over_limit for b in plan.bundles) and any("ylittää" in n for n in plan.notes)
+    ok = plan_bundles(logs, max_logs_per_bundle=5, max_bundle_volume_m3=logs[0].volume_m3 * 10)
+    assert not any(b.over_limit for b in ok.bundles) and ok.notes == []
 
 
 def test_bundle_limits_with_weights():
@@ -209,5 +230,25 @@ def test_inventory_reusable_offcuts_listed():
     logs = [mk_log(1, P110, 3000.0)]
     res = optimize_with_inventory(logs, LIB, PR, [InventoryPiece(id="L", raw_material_id=RAW110, length_mm=12200)], None, 1.0)
     assert res.new_bars == 0 and res.inventory_bars[0].offcut_reusable
-    assert res.reusable_offcuts == [{"source": "inventory", "bar_id": "L#1", "raw_material_id": RAW110,
-                                     "length_mm": round(12200 - 40 - 5 - 3000, 2)}]
+    assert res.reusable_offcuts == [{"source": "inventory", "bar_id": "L#1", "raw_material_id": RAW110, "kind": "raw",
+                                     "profile_id": None, "length_mm": round(12200 - 40 - 5 - 3000, 2)}]
+
+
+def test_inventory_profile_offcut_keeps_kind_and_profile():
+    """BUG-038: profiilipätkän ylijäämä on edelleen profiilia (kind=profile, profile_id säilyy)."""
+    logs = [mk_log(1, P110, 3000.0)]
+    inv = [InventoryPiece(id="PR", raw_material_id=RAW110, length_mm=12200, profile_id=P110, kind="profile")]
+    res = optimize_with_inventory(logs, LIB, PR, inv, None, 1.0)
+    off = [o for o in res.reusable_offcuts if o["source"] == "inventory"]
+    assert off and off[0]["kind"] == "profile" and off[0]["profile_id"] == P110
+
+
+def test_inventory_max_pieces_is_deterministic_and_skips_too_short():
+    """BUG-040: laskenta ei rakenna instansseja koko saldosta; lyhimmät sopivat ensin, liian lyhyet ohitetaan."""
+    logs = [mk_log(i, P110, 3000.0) for i in range(1, 6)]
+    inv = [InventoryPiece(id="tiny", raw_material_id=RAW110, length_mm=500.0, quantity=5_000_000),
+           InventoryPiece(id="big", raw_material_id=RAW110, length_mm=12200.0, quantity=5_000_000)]
+    a = optimize_with_inventory(logs, LIB, PR, inv, None, 1.0, max_pieces=3)
+    b = optimize_with_inventory(logs, LIB, PR, inv, None, 1.0, max_pieces=3)
+    assert a.model_dump() == b.model_dump() and a.inventory_truncated is True
+    assert "tiny" not in a.inventory_used and a.inventory_bars_used <= 3

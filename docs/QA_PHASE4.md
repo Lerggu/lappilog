@@ -188,3 +188,28 @@ varaston rinnakkaisuus (ei negatiivista saldoa), skannauksen idempotenssi, rekla
 
 ## Lopullinen ajo
 `cd services/api && TEST_DATABASE_URL=…/lappilog_qa4 TEST_MIGRATION_DATABASE_URL=…/lappilog_qa4_mig .venv/bin/pytest -q tests` (koko sarja probeineen): **511 passed, 15 xfailed, 1 warning** (317 s) = 482 lähtötasoa + 29 uutta probea; 15 xfailia vastaavat löydöksiä BUG-033…038, 040…045, SEC-038, SEC-040 (BUG-044 kahdella testillä; BUG-039, SEC-039 ja SEC-041 ovat dokumentoivia/ei xfail-testiä).
+
+## Korjausajo 2026-12-13 (backend-developer)
+
+Kaikki löydökset BUG-033…045 ja SEC-038…041 on korjattu; xfail-merkinnät on poistettu `qa_probes/test_qa4_phase4.py`:stä (46 testiä, kaikki
+vihreitä) ja uudet regressiotestit ovat `tests/test_qa4_fixes.py`:ssä, `tests/test_migrations_seed.py`:ssä (0007) ja moottorin
+`tests/test_production.py`:ssä. Päätökset ja rajapintamuutokset: docs/PRODUCTION.md ja docs/API.md "Vaihe 4".
+
+| Tunniste | Korjaus |
+|---|---|
+| BUG-044 | Kaikki lukitsevat lataukset `with_for_update().execution_options(populate_existing=True)` (työt, tilaukset, toimitukset, reklamaatiot, poikkeamat, projektit, jne.): tila luetaan lukituksen jälkeen |
+| SEC-038 | `report.pdf` `internal=ctx.can_see_internal`; muille vain asiakashinta (ei kustannusrivejä, katetta, säästöä); `model.json` ilman `cost_eur` |
+| BUG-034 | `revoke_approval` lukitsee projektin ja pysäyttää samalle hashille vapautetut työt (`auto_hold`) |
+| BUG-033 | `update_machine` mitätöi koneeseen sidotut validoinnit + pysäyttää työt; portti `VALIDATION_MACHINE_CHANGED` |
+| BUG-035 | Validoinnin `MACHINE_KIND`-tarkistus (vain `joinery_cnc`/`other`) |
+| BUG-038 | `reusable_offcuts` kuljettaa `kind`+`profile_id`; `return-offcuts` palauttaa saman lajin |
+| BUG-040/SEC-040 | Konfiguroitavat rajat (per vastaanotto, per org, erärivit), moottorin `max_pieces`, `inventory_truncated`; `labels.pdf` heavy_compute + 2 000 tarraa/pyyntö + sivutus + vektori-QR |
+| BUG-036 | 409 `IDEMPOTENCY_MISMATCH` |
+| BUG-037 | Uniikki erä-indeksi (0007) + IntegrityError → yhdistä; tyhjä rivi peruuntuu savepointilla |
+| BUG-042 | `link-shipments` vain released/in_progress/completed (+ STALE) |
+| BUG-041 | `Bundle.over_limit` + huomautus |
+| BUG-043 | `log_number` validoidaan työn tarroja / tilatun version mallia vasten (422) |
+| BUG-045 | `start_step`: aiempien ei-ohitettujen vaiheiden oltava vähintään `in_progress` (tai `done`) |
+| SEC-041 | Migraatio 0007: append-only-triggerit (6 taulua), enimmäismäärät tarkastuksille (5 000) ja poikkeamille (500) / työ |
+| BUG-039 | Portti `SPECIES_MISSING`; `species` ∈ pine/spruce/any |
+| SEC-039 | `complete` vaatii `acknowledge_missing_tolerances=true`, kun toleranssit puuttuvat (409 `TOLERANCES_UNACKNOWLEDGED`); kuittaus auditoidaan |

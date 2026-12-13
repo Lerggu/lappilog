@@ -108,7 +108,7 @@ def load_machine(db: Session, ctx: Ctx, machine_id: str, *, lock: bool = False) 
     stmt = select(MachineProfile).where(MachineProfile.id == uid(machine_id, "Konetta"),
                                         MachineProfile.organization_id == ctx.org_id)
     if lock:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     m = db.scalar(stmt)
     if m is None:
         raise not_found("Konetta")
@@ -166,9 +166,33 @@ def update_machine(db: Session, ctx: Ctx, m: MachineProfile, changes: dict[str, 
         if want == "unverified":
             m.verification_source = None
     m.updated_at = now()
+    # BUG-033: validointi on tehty koneen silloisilla rajoilla; tekninen muutos, vahvistuksen poisto tai käytöstä poisto
+    # mitätöi koneeseen sidotut validoinnit ja pysäyttää niiden varassa vapautetut työt.
+    held = 0
+    if tech_changed or want == "unverified" or m.active is False:
+        held = _invalidate_machine_validations(db, m)
     audit(db, ctx, "machine.update", "machine_profile", str(m.id),
-          {"fields": sorted(k for k in changes), "status": m.status, "reset_to_unverified": tech_changed and want != "verified"})
+          {"fields": sorted(k for k in changes), "status": m.status, "reset_to_unverified": tech_changed and want != "verified",
+           "jobs_held": held})
     return m
+
+
+def _invalidate_machine_validations(db: Session, m: MachineProfile) -> int:
+    t = now()
+    vals = db.scalars(select(ProductionValidation).where(ProductionValidation.machine_profile_id == m.id,
+                                                         ProductionValidation.invalidated_at.is_(None))
+                      .with_for_update().execution_options(populate_existing=True)).all()
+    if not vals:
+        return 0
+    for v in vals:
+        v.invalidated_at = t
+    ids = [str(v.id) for v in vals]
+    jobs = db.scalars(select(ProductionJob).where(
+        ProductionJob.project_id.in_(sorted({v.project_id for v in vals})), ProductionJob.status.in_(("released", "in_progress")),
+        ProductionJob.release_snapshot["validation_id"].astext.in_(ids)).order_by(ProductionJob.id).with_for_update()
+        .execution_options(populate_existing=True)).all()
+    return auto_hold(db, jobs, "Validoinnissa käytetyn koneen tiedot muuttuivat", {"machine_profile_id": str(m.id)},
+                     "machine_profile_id", str(m.id))
 
 
 # ------------------------------------------------------------------ hyväksynnät (§14)
@@ -199,7 +223,7 @@ def create_approval(db: Session, ctx: Ctx, project: Project, kind: str, approver
     pv = psvc.version_row(db, project)
     for old in db.scalars(select(DesignApproval).where(DesignApproval.project_id == project.id,
                                                        DesignApproval.kind == kind,
-                                                       DesignApproval.invalidated_at.is_(None)).with_for_update()):
+                                                       DesignApproval.invalidated_at.is_(None)).with_for_update().execution_options(populate_existing=True)):
         if old.spec_hash == pv.spec_hash:
             old.invalidated_at, old.invalidated_reason = now(), "Korvattu uudemmalla hyväksynnällä"
     a = DesignApproval(organization_id=ctx.org_id, project_id=project.id, version=pv.version, spec_hash=pv.spec_hash,
@@ -214,14 +238,25 @@ def create_approval(db: Session, ctx: Ctx, project: Project, kind: str, approver
 
 
 def revoke_approval(db: Session, ctx: Ctx, approval_id: str, reason: Optional[str]) -> DesignApproval:
-    a = db.scalar(select(DesignApproval).where(DesignApproval.id == uid(approval_id, "Hyväksyntää"),
-                                               DesignApproval.organization_id == ctx.org_id).with_for_update())
-    if a is None:
+    """Peruu hyväksynnän. BUG-034: samalle spec_hashille vapautetut/käynnissä olevat työt pysäytetään (`on_hold`,
+    `auto_hold`), koska ilman voimassa olevaa rakenne- ja valmistusteknistä hyväksyntää työ ei saa edetä (§14, D-014)."""
+    a0 = db.scalar(select(DesignApproval).where(DesignApproval.id == uid(approval_id, "Hyväksyntää"),
+                                                DesignApproval.organization_id == ctx.org_id))
+    if a0 is None:
         raise not_found("Hyväksyntää")
+    psvc.get_project(db, ctx, str(a0.project_id), for_update=True)          # lukitusjärjestys: projekti → hyväksyntä → työ
+    a = db.scalar(select(DesignApproval).where(DesignApproval.id == a0.id).with_for_update()
+                  .execution_options(populate_existing=True))
     if a.invalidated_at is not None:
         raise ApiError(409, "INVALID_STATE", "Hyväksyntä on jo mitätöity.")
     a.invalidated_at, a.invalidated_reason = now(), (reason or "Peruttu käsin")[:200]
-    audit(db, ctx, "approval.revoke", "design_approval", str(a.id), {"kind": a.kind, "reason": a.invalidated_reason})
+    held = auto_hold(db, db.scalars(select(ProductionJob).where(
+        ProductionJob.project_id == a.project_id, ProductionJob.spec_hash == a.spec_hash,
+        ProductionJob.status.in_(("released", "in_progress"))).order_by(ProductionJob.id).with_for_update()
+        .execution_options(populate_existing=True)).all(),
+        f"Hyväksyntä ({a.kind}) peruttu", {"approval_id": str(a.id), "kind": a.kind}, "approval_id", str(a.id))
+    audit(db, ctx, "approval.revoke", "design_approval", str(a.id),
+          {"kind": a.kind, "reason": a.invalidated_reason, "jobs_held": held})
     return a
 
 
@@ -247,15 +282,28 @@ def on_spec_changed(db: Session, project: Project, version: int, spec_hash: Opti
                .values(invalidated_at=t))
     jobs = db.scalars(select(ProductionJob).where(ProductionJob.project_id == project.id,
                                                   ProductionJob.status.in_(("released", "in_progress")),
-                                                  ProductionJob.spec_hash != spec_hash).with_for_update()).all()
+                                                  ProductionJob.spec_hash != spec_hash).with_for_update()
+                      .execution_options(populate_existing=True)).all()
+    auto_hold(db, jobs, reason, {"version": version}, "project_version", version)
+
+
+def auto_hold(db: Session, jobs, reason: str, data: dict[str, Any], audit_key: str = "reason", audit_val: Any = None) -> int:
+    """Pysäyttää vapautetut/käynnissä olevat työt (on_hold, `auto_hold`-tapahtuma + audit). Käyttö: suunnitelman muutos,
+    hyväksynnän peruutus (BUG-034), validoinnissa käytetyn koneen muutos (BUG-033). Vapautus vaatii portin uudelleen."""
+    t = now()
+    n = 0
     for j in jobs:
+        if j.status not in ("released", "in_progress"):
+            continue
         before = j.status
         j.status, j.hold_reason, j.updated_at = "on_hold", f"{reason}: vapautus on mitätöity", t
         db.add(ProductionEvent(job_id=j.id, organization_id=j.organization_id, kind="job", action="auto_hold",
-                               from_status=before, to_status="on_hold", note=j.hold_reason, data={"version": version}))
+                               from_status=before, to_status="on_hold", note=j.hold_reason, data=data))
         db.add(AuditLog(organization_id=j.organization_id, user_id=None, action="production_job.auto_hold",
                         entity_type="production_job", entity_id=str(j.id),
-                        data={"from": before, "to": "on_hold", "project_version": version}))
+                        data={"from": before, "to": "on_hold", audit_key: audit_val if audit_val is not None else reason}))
+        n += 1
+    return n
 
 
 # ------------------------------------------------------------------ validointi
@@ -300,7 +348,7 @@ def run_validation(db: Session, ctx: Ctx, project: Project, machine_id: Optional
 
 def approve_validation(db: Session, ctx: Ctx, validation_id: str, confirm_manual: bool) -> ProductionValidation:
     v = db.scalar(select(ProductionValidation).where(ProductionValidation.id == uid(validation_id, "Validointia"),
-                                                     ProductionValidation.organization_id == ctx.org_id).with_for_update())
+                                                     ProductionValidation.organization_id == ctx.org_id).with_for_update().execution_options(populate_existing=True))
     if v is None:
         raise not_found("Validointia")
     project = psvc.get_project(db, ctx, str(v.project_id))
@@ -339,6 +387,8 @@ def release_reasons(db: Session, job: ProductionJob, order: Order, project: Proj
     def add(code: str, message: str, **details: Any) -> None:
         out.append({"code": code, "message": message, **({"details": details} if details else {})})
 
+    if job.species is None:                    # BUG-039: pintapuu on tilauksen ominaisuus (§2): valinta tai "any" (mikä tahansa)
+        add("SPECIES_MISSING", "Puulaji puuttuu: valitse pine | spruce tai 'any' (mikä tahansa puulaji) ennen vapautusta.")
     if order.status not in ("confirmed", "in_production"):
         add("ORDER_NOT_CONFIRMED", f"Tilaus ei ole vahvistettu (tila: {order.status}).", status=order.status)
     cur = psvc.version_row(db, project)
@@ -351,7 +401,16 @@ def release_reasons(db: Session, job: ProductionJob, order: Order, project: Proj
         add("PRODUCTION_BLOCKED", "Malli on production_blocked: simuloidut tai puuttuvat tekniset tiedot (D-013, §14).",
             reasons=blocked)
     if not stale:
-        if valid_validation(db, job.project_id, job.spec_hash) is None:
+        val_ok = valid_validation(db, job.project_id, job.spec_hash)
+        if val_ok is not None:
+            # BUG-033: validoinnissa käytetyn koneen on edelleen oltava vahvistettu ja käytössä
+            mp = (db.get(MachineProfile, val_ok.machine_profile_id, populate_existing=True)
+                  if val_ok.machine_profile_id else None)
+            if mp is None or mp.status != "verified" or not mp.active:
+                add("VALIDATION_MACHINE_CHANGED", "Validoinnissa käytetty kone on muuttunut, poistettu tai vahvistamaton: "
+                    "vahvista kone ja aja validointi uudelleen.", machine_profile_id=str(val_ok.machine_profile_id)
+                    if val_ok.machine_profile_id else None)
+        if val_ok is None:
             last = db.scalar(select(ProductionValidation.status).where(
                 ProductionValidation.project_id == job.project_id, ProductionValidation.spec_hash == job.spec_hash,
                 ProductionValidation.invalidated_at.is_(None)).order_by(ProductionValidation.created_at.desc()).limit(1))
@@ -388,7 +447,7 @@ def load_job(db: Session, ctx: Ctx, job_id: str, *, lock: bool = False) -> Produ
     stmt = select(ProductionJob).where(ProductionJob.id == uid(job_id, "Tuotantotyötä"),
                                        ProductionJob.organization_id == ctx.org_id)
     if lock:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     j = db.scalar(stmt)
     if j is None:
         raise not_found("Tuotantotyötä")
@@ -518,16 +577,30 @@ def job_detail(db: Session, job: ProductionJob) -> dict[str, Any]:
     return out
 
 
-def job_transition(db: Session, ctx: Ctx, job: ProductionJob, action: str, note: Optional[str]) -> ProductionJob:
+def tolerances_missing(db: Session, job: ProductionJob) -> bool:
+    """SEC-039: toleranssit puuttuvat/vahvistamatta (OQ-V-006) tai jokin työn tarkastus on `tolerance_missing`."""
+    tol = load_tolerances(db.get(Project, job.project_id).manufacturer)
+    if tol is None or not getattr(tol, "confirmed", False):
+        return True
+    return db.scalar(select(QualityInspection.id).where(QualityInspection.job_id == job.id,
+                                                       QualityInspection.status == "tolerance_missing").limit(1)) is not None
+
+
+def job_transition(db: Session, ctx: Ctx, job: ProductionJob, action: str, note: Optional[str],
+                   extra: Optional[dict[str, Any]] = None) -> ProductionJob:
+    """`extra`: release → `species` (pine | spruce | any), complete → `acknowledge_missing_tolerances` (bool)."""
+    extra = extra or {}
     allowed, target = JOB_TRANSITIONS[action]
     if job.status not in allowed:
         raise invalid(action, job.status, allowed)
+    if action == "release" and extra.get("species"):
+        job.species = extra["species"]
     if action in ("cancel", "hold") and (note is None or len(note.strip()) < 3):
         raise ApiError(422, "VALIDATION_ERROR", "Syy (note, vähintään 3 merkkiä) vaaditaan.")
     before, t = job.status, now()
     snapshot = None
     if action == "release":
-        order = db.scalar(select(Order).where(Order.id == job.order_id).with_for_update())
+        order = db.scalar(select(Order).where(Order.id == job.order_id).with_for_update().execution_options(populate_existing=True))
         project = db.get(Project, job.project_id)
         reasons = release_reasons(db, job, order, project)
         if reasons:
@@ -541,6 +614,7 @@ def job_transition(db: Session, ctx: Ctx, job: ProductionJob, action: str, note:
         snapshot = {"validation_id": str(val.id), "approvals": {k: str(a.id) for k, a in ap.items()},
                     "order_id": str(order.id), "spec_hash": job.spec_hash}
         job.release_snapshot, job.released_by, job.released_at, job.hold_reason = snapshot, ctx.user_id, t, None
+    ack_tol = False
     if action == "complete":
         steps = steps_of(db, [job.id]).get(job.id, [])
         open_steps = [s.kind for s in steps if s.status not in ("done", "skipped")]
@@ -553,6 +627,12 @@ def job_transition(db: Session, ctx: Ctx, job: ProductionJob, action: str, note:
         from .inventory import unissued_reservations
         if unissued_reservations(db, job.id):
             raise ApiError(409, "STOCK_NOT_ISSUED", "Varastovaraus on ottamatta (issue) tai vapauttamatta.")
+        if tolerances_missing(db, job):          # SEC-039: laatua ei ole voitu varmentaa mittatoleransseilla → kuittaus
+            if not extra.get("acknowledge_missing_tolerances"):
+                raise ApiError(409, "TOLERANCES_UNACKNOWLEDGED", "Toleranssit puuttuvat tai ovat vahvistamatta (OQ-V-006): "
+                               "mittatarkastusta ei ole voitu arvioida. Valmistuminen vaatii kuittauksen "
+                               "acknowledge_missing_tolerances=true.", details={"requires": "acknowledge_missing_tolerances"})
+            ack_tol = True
         job.completed_at = t
     if action == "hold":
         job.hold_reason = note.strip()
@@ -561,10 +641,11 @@ def job_transition(db: Session, ctx: Ctx, job: ProductionJob, action: str, note:
         from .inventory import release_reservations
         release_reservations(db, ctx, job, reason="Työ peruttu")
     job.status, job.updated_at = target, t
-    job_event(db, ctx, job, "job", action, frm=before, to=target, note=note, data=snapshot or {})
+    flags = {"acknowledged_missing_tolerances": True} if ack_tol else {}
+    job_event(db, ctx, job, "job", action, frm=before, to=target, note=note, data={**(snapshot or {}), **flags})
     audit(db, ctx, f"production_job.{action}", "production_job", str(job.id),
           {"number": job.number, "from": before, "to": target, **({"note": note} if note else {}),
-           **({"snapshot": snapshot} if snapshot else {})})
+           **({"snapshot": snapshot} if snapshot else {}), **flags})
     return job
 
 
@@ -573,7 +654,7 @@ def cancel_jobs_for_order(db: Session, ctx: Ctx, order: Order, note: str) -> int
     n = 0
     for j in db.scalars(select(ProductionJob).where(ProductionJob.order_id == order.id,
                                                     ProductionJob.status.in_(("draft", "released", "in_progress", "on_hold")))
-                        .with_for_update()):
+                        .with_for_update().execution_options(populate_existing=True)):
         job_transition(db, ctx, j, "cancel", note)
         n += 1
     return n
@@ -605,7 +686,7 @@ def load_step(db: Session, job: ProductionJob, kind: str, *, lock: bool = False)
         raise not_found("Työvaihetta")
     stmt = select(ProductionStep).where(ProductionStep.job_id == job.id, ProductionStep.kind == kind)
     if lock:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     s = db.scalar(stmt)
     if s is None:
         raise not_found("Työvaihetta")
@@ -635,9 +716,11 @@ def start_step(db: Session, ctx: Ctx, job: ProductionJob, kind: str) -> Producti
     step = load_step(db, job, kind, lock=True)
     if step.status != "pending":
         raise invalid("start_step", step.status, ("pending",))
-    prev = [s for s in steps_of(db, [job.id])[job.id] if s.seq < step.seq and s.status not in ("done", "skipped")]
-    if prev and all(p.status == "pending" for p in prev):
-        raise ApiError(409, "PREVIOUS_STEP_MISSING", "Edellistä työvaihetta ei ole aloitettu.",
+    # BUG-045: kaikkien aiempien ei-ohitettujen vaiheiden on oltava vähintään käynnissä (in_progress) tai valmiita (done);
+    # vaiheet voivat limittyä (hirsikohtainen skannausjärjestys valvoo edelleen), mutta vaihetta ei voi hypätä yli.
+    prev = [s for s in steps_of(db, [job.id])[job.id] if s.seq < step.seq and s.status == "pending"]
+    if prev:
+        raise ApiError(409, "PREVIOUS_STEP_MISSING", "Aiempia työvaiheita ei ole aloitettu.",
                        details={"previous_steps": [p.kind for p in prev]})
     _begin(db, ctx, job, step)
     audit(db, ctx, "production_step.start", "production_step", str(step.id), {"job": job.number, "step": kind})
@@ -692,7 +775,7 @@ def assign_machine(db: Session, ctx: Ctx, job: ProductionJob, kind: str, machine
         step.machine_profile_id, step.queue_position = None, None
     else:
         m = db.scalar(select(MachineProfile).where(MachineProfile.id == machine_id,
-                                                   MachineProfile.organization_id == ctx.org_id).with_for_update())
+                                                   MachineProfile.organization_id == ctx.org_id).with_for_update().execution_options(populate_existing=True))
         if m is None or not m.active:
             raise not_found("Konetta")
         if m.kind not in STEP_MACHINE_KINDS[kind]:
@@ -776,7 +859,7 @@ def scan(db: Session, ctx: Ctx, code: str, step_kind: str, note: Optional[str]) 
                                                     ProductionLabel.organization_id == ctx.org_id))
     if label is None:
         raise not_found("Hirren tunnistetta")
-    job = db.scalar(select(ProductionJob).where(ProductionJob.id == label.job_id).with_for_update())
+    job = db.scalar(select(ProductionJob).where(ProductionJob.id == label.job_id).with_for_update().execution_options(populate_existing=True))
     _require_active(db, job)
     step = load_step(db, job, step_kind, lock=True)
     if step.status == "skipped":

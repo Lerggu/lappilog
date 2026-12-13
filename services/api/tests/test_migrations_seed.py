@@ -185,3 +185,38 @@ def test_0006_phase4_tables_roles_and_downgrade():
     command.upgrade(cfg, "head")
     assert phase4 <= set(inspect(eng).get_table_names())
     eng.dispose()
+
+
+def test_0007_merges_duplicate_lots_adds_unique_index_and_triggers_and_downgrades():
+    """BUG-037/SEC-041: 0007 yhdistää kaksoiserät (saldot, tapahtumat, varaukset), lisää uniikin indeksin ja append-only-triggerit."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    reset_db(MIG_DB)
+    cfg = alembic_cfg(MIG_DB)
+    command.upgrade(cfg, "0006")
+    eng = create_engine(MIG_DB)
+    i1, i2, org = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
+    with eng.begin() as c:
+        c.execute(text("insert into organizations (id, name, kind) values (:o,'M','manufacturer')"), {"o": org})
+        for i, q in ((i1, 2), (i2, 3)):
+            c.execute(text("insert into inventory_items (id, organization_id, kind, raw_material_id, length_mm, quantity_on_hand, source)"
+                           " values (:i,:o,'raw','vaara-raw-210x288',6000,:q,'purchase')"), {"i": i, "o": org, "q": q})
+            c.execute(text("insert into inventory_movements (id, organization_id, item_id, kind, quantity, on_hand_after, reserved_after)"
+                           " values (gen_random_uuid(),:o,:i,'receipt',:q,:q,0)"), {"i": i, "o": org, "q": q})
+    command.upgrade(cfg, "0007")
+    with eng.connect() as c:
+        rows = c.execute(text("select quantity_on_hand from inventory_items")).all()
+        assert [r[0] for r in rows] == [5]
+        assert c.scalar(text("select count(distinct item_id) from inventory_movements")) == 1
+        with pytest.raises(DBAPIError):
+            c.execute(text("delete from inventory_movements"))
+        c.rollback()
+        with pytest.raises(DBAPIError):
+            c.execute(text("insert into inventory_items (id, organization_id, kind, raw_material_id, length_mm, source)"
+                           " values (gen_random_uuid(),:o,'raw','vaara-raw-210x288',6000,'purchase')"), {"o": org})
+        c.rollback()
+    command.downgrade(cfg, "0006")
+    with eng.begin() as c:
+        c.execute(text("delete from inventory_movements"))      # triggeri poistettu
+    command.upgrade(cfg, "head")
+    eng.dispose()

@@ -24,6 +24,14 @@ class InventoryPiece(BaseModel):
     length_mm: float
     quantity: int = 1
     profile_id: Optional[str] = None
+    kind: Optional[str] = None       # "raw" | "profile" (BUG-038); None -> "profile" jos profile_id, muuten "raw"
+
+    @property
+    def lot_kind(self) -> str:
+        return self.kind or ("profile" if self.profile_id else "raw")
+
+
+DEFAULT_MAX_INVENTORY_PIECES = 2000   # BUG-040: enintään näin monta varastopätkää / profiiliryhmä laskennassa
 
 
 class InventoryBar(BaseModel):
@@ -45,13 +53,19 @@ class StockAwarePlan(BaseModel):
     inventory_bars_used: int
     inventory_used: dict[str, int]   # item_id -> käytetyt kappaleet
     pieces_from_inventory: int
-    reusable_offcuts: list[dict]     # [{source: "inventory"|"new", bar_id, raw_material_id, length_mm}] palautettavissa varastoon
+    reusable_offcuts: list[dict]     # [{source: "inventory"|"new", bar_id, raw_material_id, kind, profile_id, length_mm}]
+    inventory_truncated: bool = False    # True: osa varastopätkistä jätettiin laskennan ulkopuolelle (max_pieces)
 
 
 def optimize_with_inventory(logs: list[Log], library: Library, params: CuttingParams = CuttingParams(),
                             inventory: Optional[list[InventoryPiece]] = None,
                             bar_price_eur: Optional[dict[str, float]] = None,
-                            time_limit_s: float = 5.0) -> StockAwarePlan:
+                            time_limit_s: float = 5.0,
+                            max_pieces: int = DEFAULT_MAX_INVENTORY_PIECES) -> StockAwarePlan:
+    """`max_pieces` (BUG-040): laskenta käsittelee profiiliryhmää kohden enintään näin monta varastopätkää: lyhimmät sopivat
+    ensin (pituus, id), deterministisesti; liian lyhyet (lyhin hirsi ei mahdu) ohitetaan. `inventory_truncated` kertoo rajauksesta."""
+    truncated = False
+    item_by_id = {i.id: i for i in (inventory or [])}
     inv = [i for i in (inventory or []) if i.quantity > 0 and i.length_mm > 0]
     inv_bars: list[InventoryBar] = []
     used: dict[str, int] = {}
@@ -70,10 +84,21 @@ def optimize_with_inventory(logs: list[Log], library: Library, params: CuttingPa
         cands = [i for i in inv if i.raw_material_id == raw.id and (i.profile_id in (None, prof_id))]
         if not cands:
             continue
+        group_logs = groups[prof_id]
+        min_units = min(piece_units(l.length_mm, params.kerf_mm) for l in group_logs)
+        # vain pätkät, joihin mahtuu vähintään lyhin hirsi; lyhin sopiva ensin; määrä rajattu (max_pieces)
+        fit = sorted((it for it in cands if bar_capacity_units(it.length_mm, params.end_allowance_mm) >= min_units),
+                     key=lambda it: (it.length_mm, it.id))
+        budget = max(0, max_pieces)
         instances: list[tuple[float, str, int]] = []
-        for it in cands:
-            for n in range(1, it.quantity + 1):
+        for it in fit:
+            take = min(it.quantity, budget - len(instances))
+            for n in range(1, take + 1):
                 instances.append((it.length_mm, it.id, n))
+            if len(instances) >= budget:
+                break
+        if sum(it.quantity for it in fit) > len(instances):
+            truncated = True
         instances.sort()
         remaining = sorted(groups[prof_id], key=lambda l: (-l.length_mm, l.id))
         remaining = [l for l in remaining if l.id not in placed]
@@ -111,12 +136,15 @@ def optimize_with_inventory(logs: list[Log], library: Library, params: CuttingPa
     reusable: list[dict] = []
     for b in inv_bars:
         if b.offcut_reusable:
+            src = item_by_id.get(b.inventory_item_id)
             reusable.append({"source": "inventory", "bar_id": b.id, "raw_material_id": b.raw_material_id,
+                             "kind": src.lot_kind if src else "raw", "profile_id": src.profile_id if src else None,
                              "length_mm": round(b.offcut_mm, 2)})
     for b in plan.bars:
         if b.offcut_reusable:
             reusable.append({"source": "new", "bar_id": b.id, "raw_material_id": b.raw_material_id,
-                             "length_mm": round(b.offcut_mm, 2)})
+                             "kind": "raw", "profile_id": None, "length_mm": round(b.offcut_mm, 2)})
     return StockAwarePlan(plan=plan, inventory_bars=inv_bars, new_bars=len(plan.bars),
                           inventory_bars_used=len(inv_bars), inventory_used=dict(sorted(used.items())),
-                          pieces_from_inventory=sum(len(b.pieces) for b in inv_bars), reusable_offcuts=reusable)
+                          pieces_from_inventory=sum(len(b.pieces) for b in inv_bars), reusable_offcuts=reusable,
+                          inventory_truncated=truncated)

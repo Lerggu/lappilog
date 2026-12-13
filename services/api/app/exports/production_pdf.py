@@ -20,6 +20,7 @@ from reportlab.platypus import Spacer
 from .pdf import FONT, FONT_B, T, P, _Frame, _doc, _styles, _table
 
 STAMP = "LUONNOS – ei valmistukseen"
+MAX_LABELS_PER_PDF = 2000      # SEC-040: enimmäismäärä tarroja / PDF (sivutus offset/limit reitillä)
 
 
 def qr_matrix(content: str) -> list[list[int]]:
@@ -29,14 +30,25 @@ def qr_matrix(content: str) -> list[list[int]]:
 
 
 def _draw_qr(c: canvas.Canvas, content: str, x: float, y: float, size: float) -> None:
+    """Vektoripiirto: peräkkäiset tummat moduulit samalla rivillä yhdistetään yhdeksi suorakulmioksi ja kaikki
+    suorakulmiot täytetään yhtenä polkuna (SEC-040: ~5-10 x nopeampi kuin yksi rect per moduuli)."""
     m = qr_matrix(content)
     n = len(m)
     cell = size / n
     c.setFillColor(colors.black)
+    path = c.beginPath()
     for r, row in enumerate(m):
-        for col, bit in enumerate(row):
-            if bit:
-                c.rect(x + col * cell, y + size - (r + 1) * cell, cell + 0.01, cell + 0.01, stroke=0, fill=1)
+        yy = y + size - (r + 1) * cell
+        col = 0
+        while col < n:
+            if row[col]:
+                start = col
+                while col < n and row[col]:
+                    col += 1
+                path.rect(x + start * cell, yy, (col - start) * cell + 0.01, cell + 0.01)
+            else:
+                col += 1
+    c.drawPath(path, stroke=0, fill=1)
 
 
 def _label(c: canvas.Canvas, x: float, y: float, w: float, h: float, lines: list[str], url: str, draft: bool) -> None:
@@ -67,6 +79,8 @@ def _label(c: canvas.Canvas, x: float, y: float, w: float, h: float, lines: list
 def labels_pdf(*, job_number: str, project_name: str, version: int, labels: list[dict[str, Any]], base_url: str,
                draft: bool, layout: str = "a4") -> bytes:
     """labels: [{number, log_id, wall_id, floor_id, course, assembly_order, token}]. layout: a4 (3×8 / sivu) | roll (60×35 mm)."""
+    if len(labels) > MAX_LABELS_PER_PDF:
+        raise ValueError(f"enintään {MAX_LABELS_PER_PDF} tarraa / PDF")
     buf = io.BytesIO()
 
     class _L:       # label_lines käyttää vain näitä kenttiä

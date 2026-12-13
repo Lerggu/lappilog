@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..auth import Ctx
+from ..config import get_settings
 from ..db.models import Project, ProductionJob, ProductionLabel, QualityDeviation, QualityInspection
 from ..errors import ApiError, not_found
 from . import production as prod
@@ -55,6 +56,9 @@ def create_inspection(db: Session, ctx: Ctx, job: ProductionJob, step: str, log_
         raise ApiError(422, "VALIDATION_ERROR", f"step on {' | '.join(CHECKLISTS)}.")
     if job.status not in ("released", "in_progress", "on_hold"):
         raise prod.invalid("inspect", job.status, ("released", "in_progress", "on_hold"))
+    n = db.scalar(select(func.count()).select_from(QualityInspection).where(QualityInspection.job_id == job.id)) or 0
+    if n >= get_settings().MAX_INSPECTIONS_PER_JOB:           # SEC-041
+        raise ApiError(409, "LIMIT", f"Työllä voi olla enintään {get_settings().MAX_INSPECTIONS_PER_JOB} tarkastusta.")
     label = label_by_number(db, job, log_number) if log_number is not None else None
     tol = load_tolerances(db.get(Project, job.project_id).manufacturer)
     status, rows = evaluate_inspection(step, items, tol)
@@ -87,6 +91,9 @@ def create_deviation(db: Session, ctx: Ctx, job: ProductionJob, step: str, log_n
         raise ApiError(422, "VALIDATION_ERROR", f"step on {' | '.join(CHECKLISTS)}.")
     if job.status in ("cancelled", "completed"):
         raise prod.invalid("report_deviation", job.status, ("draft", "released", "in_progress", "on_hold"))
+    n = db.scalar(select(func.count()).select_from(QualityDeviation).where(QualityDeviation.job_id == job.id)) or 0
+    if n >= get_settings().MAX_DEVIATIONS_PER_JOB:             # SEC-041
+        raise ApiError(409, "LIMIT", f"Työllä voi olla enintään {get_settings().MAX_DEVIATIONS_PER_JOB} poikkeamaa.")
     label = label_by_number(db, job, log_number) if log_number is not None else None
     d = QualityDeviation(organization_id=ctx.org_id, job_id=job.id, step_kind=step, label_id=label.id if label else None,
                          description=description, severity=severity, status="open", reported_by=ctx.user_id)
@@ -102,7 +109,7 @@ def create_deviation(db: Session, ctx: Ctx, job: ProductionJob, step: str, log_n
 def deviation_transition(db: Session, ctx: Ctx, deviation_id: str, action: str, note: Optional[str]) -> QualityDeviation:
     """Poikkeaman käsittely (valmistajan owner/designer): rework | reject | resolve. Päätös on aina ihmisen."""
     d = db.scalar(select(QualityDeviation).where(QualityDeviation.id == prod.uid(deviation_id, "Poikkeamaa"),
-                                                 QualityDeviation.organization_id == ctx.org_id).with_for_update())
+                                                 QualityDeviation.organization_id == ctx.org_id).with_for_update().execution_options(populate_existing=True))
     if d is None:
         raise not_found("Poikkeamaa")
     allowed, target = DEV_TRANSITIONS[action]

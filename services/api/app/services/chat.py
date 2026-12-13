@@ -64,7 +64,7 @@ def chat(db: Session, ctx: Ctx, project_id: str, message: str) -> dict[str, Any]
     project = svc.get_project(db, ctx, project_id)
     _check_quota(db, ctx)
     conv = db.scalar(select(AIConversation).where(AIConversation.project_id == project.id,
-                                                  AIConversation.user_id == ctx.user_id).with_for_update())
+                                                  AIConversation.user_id == ctx.user_id).with_for_update().execution_options(populate_existing=True))
     if conv is None:
         conv = AIConversation(organization_id=ctx.org_id, project_id=project.id, user_id=ctx.user_id, messages=[])
         db.add(conv)

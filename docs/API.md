@@ -268,6 +268,8 @@ määrät, m³; "LUONNOS – ei lähetetty"). CSV: pilkkuerotin, desimaalipiste,
 `Content-Disposition: attachment` ja `X-Project-Version`. Vienti kirjataan `documents`-tauluun ja audit-lokiin
 kerran per käyttäjä + versio + muoto + sisältö (toistuvat lataukset eivät kirjoita kantaan, SEC-015).
 `report.pdf` ja katkaisuoptimointi kulkevat raskaan laskennan samanaikaisuusrajan kautta (503 `BUSY`).
+Luottamusraja (SEC-038, D-011): `report.pdf` näyttää sisäisen kustannuksen, kustannusrivit, katteen ja säästön euroina vain valmistajan
+owner/designer-roolille; muille (viewer, production) vain asiakashinnan (alv 0 % ja sis. alv). `model.json` jättää pois `cost_eur`.
 
 ## Kirjasto ja muut
 `GET /api/library/{manufacturer}` (kirjautunut) → `{manufacturer, version, profiles, raw_materials, _meta}` (profiileissa
@@ -393,24 +395,25 @@ Leima luonnoksille: **"LUONNOS – ei valmistukseen"** (`stamp`).
 |---|---|---|---|
 | POST | /api/production/projects/{pid}/approvals | O | `{kind, approver_name, qualification? (pakollinen structural), note?}` → 201; korvaa saman lajin aiemman voimassa olevan |
 | GET | /api/production/projects/{pid}/approvals | S | kaikki (myös mitätöidyt), `valid`-lippu |
-| POST | /api/production/approvals/{id}/revoke | O | `{reason?}`; jo mitätöity → 409 `INVALID_STATE` |
+| POST | /api/production/approvals/{id}/revoke | O | `{reason?}`; jo mitätöity → 409 `INVALID_STATE`. Pysäyttää (`on_hold`, tapahtuma `auto_hold`) samalle `spec_hash`ille vapautetut/käynnissä olevat työt (BUG-034) |
 | POST | /api/production/projects/{pid}/validations | E | `{machine_profile_id?}` → 201; ajaa engine-validoinnin nykyiselle versiolle (ei hyväksy) |
 | GET | /api/production/projects/{pid}/validations | S | |
 | POST | /api/production/validations/{id}/approve | O | `{confirm_manual_checks?}`; 409 `VALIDATION_NOT_PASSED` (status ≠ passed), 409 `STALE`, 422 `MANUAL_CHECKS_REQUIRED` |
 Suunnitelman muutos (mikä tahansa uusi versio, undo/redo/palautus) mitätöi hyväksynnät ja validoinnit ja asettaa vapautetut työt tilaan `on_hold` (`hold_reason`).
+Sama koskee validoinnissa käytetyn koneen muutosta (`PATCH /machines/{id}`: tekninen muutos, `status: unverified`, `active: false` → koneeseen sidotut validoinnit mitätöidään, vapautetut työt `on_hold`; BUG-033). Validointi vaatii työstökoneen: `kind` ∈ `joinery_cnc | other`, muuten tarkistus `MACHINE_KIND` = failed (BUG-035).
 
 ### Tuotantotyöt
-`ProductionJob`: `{id, number (TYO-vvvv-nnnn), status: draft|released|in_progress|on_hold|completed|cancelled, status_label, order_id, order_number, project_id, version, spec_hash, stale, note, planned_start, species: pine|spruce|null, released_at, hold_reason, cancel_reason, completed_at, created_at, updated_at}`; listassa lisäksi `current_step`;
+`ProductionJob`: `{id, number (TYO-vvvv-nnnn), status: draft|released|in_progress|on_hold|completed|cancelled, status_label, order_id, order_number, project_id, version, spec_hash, stale, note, planned_start, species: pine|spruce|any|null, released_at, hold_reason, cancel_reason, completed_at, created_at, updated_at}`; listassa lisäksi `current_step`;
 yksityiskohdassa lisäksi `steps[]`, `labels_total`, `stock {cutting_plan_saved, issued_at, offcuts_returned_at}`, `packing_plan_saved`, `open_deviations` sekä (tiloissa draft/on_hold) `release_check {ready, reasons[{code, message, details?}]}`.
 `Step`: `{id, kind: cutting|planing|machining|quality|packing|loading, label, seq, status: pending|in_progress|done|skipped, status_label, machine_profile_id, machine_name, queue_position, estimated_minutes, estimate_basis: "simulated", progress {done, total}, started_at, finished_at, skip_reason}`.
 | Metodi | Polku | Rooli | Kuvaus |
 |---|---|---|---|
-| POST | /api/production/jobs | E | `{order_id, note?, planned_start?, species?}` → 201 `draft` + 6 vaihetta + QR-tarrat; sallittu myös vahvistamattomalle tilaukselle; 409 `JOB_EXISTS` (aktiivinen työ jo) / `INVALID_STATE` (tilaus peruttu) |
+| POST | /api/production/jobs | E | `{order_id, note?, planned_start?, species? (pine\|spruce\|any)}` → 201 `draft` + 6 vaihetta + QR-tarrat; sallittu myös vahvistamattomalle tilaukselle; 409 `JOB_EXISTS` (aktiivinen työ jo) / `INVALID_STATE` (tilaus peruttu) |
 | GET | /api/production/jobs?status=&order_id= | S | lista |
 | GET | /api/production/jobs/{id} | S | yksityiskohta |
-| POST | /api/production/jobs/{id}/release | O | draft/on_hold → released. **Portti:** 409 `PRODUCTION_BLOCKED` (malli estää) tai `RELEASE_BLOCKED`, `details.reasons[]` koodeineen: `ORDER_NOT_CONFIRMED, STALE, PRODUCTION_BLOCKED, VALIDATION_NOT_APPROVED, APPROVAL_MISSING_STRUCTURAL, APPROVAL_MISSING_MANUFACTURING, CUSTOMER_APPROVAL_MISSING`. Ei ohituskenttää |
+| POST | /api/production/jobs/{id}/release | O | `{note?, species? (pine\|spruce\|any)}`; draft/on_hold → released. **Portti:** 409 `PRODUCTION_BLOCKED` (malli estää) tai `RELEASE_BLOCKED`, `details.reasons[]` koodeineen: `ORDER_NOT_CONFIRMED, STALE, PRODUCTION_BLOCKED, VALIDATION_NOT_APPROVED, VALIDATION_MACHINE_CHANGED, APPROVAL_MISSING_STRUCTURAL, APPROVAL_MISSING_MANUFACTURING, CUSTOMER_APPROVAL_MISSING, SPECIES_MISSING`. `species` asettaa puulajin ennen porttia (`any` = mikä tahansa). Ei ohituskenttää. Rinnakkaiset kutsut: 1 × 200, muut 409 `INVALID_STATE` (BUG-044) |
 | POST | /api/production/jobs/{id}/hold, /cancel | O | `{note}` pakollinen (≥ 3 merkkiä); cancel purkaa varaukset |
-| POST | /api/production/jobs/{id}/complete | O | in_progress → completed; 409 `INCOMPLETE` (`details.open_steps`), `OPEN_DEVIATIONS`, `STOCK_NOT_ISSUED` |
+| POST | /api/production/jobs/{id}/complete | O | `{note?, acknowledge_missing_tolerances?: bool=false}`; in_progress → completed; 409 `INCOMPLETE` (`details.open_steps`), `OPEN_DEVIATIONS`, `STOCK_NOT_ISSUED`, `TOLERANCES_UNACKNOWLEDGED` (toleranssit puuttuvat/vahvistamatta tai tarkastus `tolerance_missing`, eikä `acknowledge_missing_tolerances=true`; kuittaus kirjataan auditiin, SEC-039) |
 | GET | /api/production/jobs/{id}/events | S | tapahtumaloki `[{id, kind: job|step|scan|stock|quality|logistics, action, from_status, to_status, step, note, data, user_id, created_at}]` |
 | POST | /api/production/jobs/{id}/manufacturing-files | O | `{format: btlx|dxf|step|ifc|cnc}` → **aina virhe**: 409 `PRODUCTION_BLOCKED`/`RELEASE_BLOCKED` (portti kiinni, `JOB_NOT_RELEASED` jos työ ei vapautettu) tai 501 `NOT_IMPLEMENTED` (portti auki, adapteria ei ole, `details.adapters: []`) |
 Tilauksen peruutus (`POST /api/orders/{id}/cancel`) peruu sen aktiiviset tuotantotyöt.
@@ -418,7 +421,7 @@ Tilauksen peruutus (`POST /api/orders/{id}/cancel`) peruu sen aktiiviset tuotant
 ### Vaiheet ja konejonot
 | Metodi | Polku | Rooli | Kuvaus |
 |---|---|---|---|
-| POST | /api/production/jobs/{id}/steps/{kind}/start | S | pending → in_progress; 409 `JOB_NOT_ACTIVE`, `STALE`, `PREVIOUS_STEP_MISSING` |
+| POST | /api/production/jobs/{id}/steps/{kind}/start | S | pending → in_progress; 409 `JOB_NOT_ACTIVE`, `STALE`, `PREVIOUS_STEP_MISSING` (kaikkien aiempien ei-ohitettujen vaiheiden oltava vähintään `in_progress`/`done`, BUG-045) |
 | POST | .../steps/{kind}/finish | S | vaatii kaikki hirret skannattu, muuten 409 `INCOMPLETE {done,total}` |
 | POST | .../steps/{kind}/skip | E | `{note}`; vain planing/machining (muuten 409 `NOT_SKIPPABLE`) |
 | POST | .../steps/{kind}/assign | E | `{machine_profile_id: uuid\|null, position?}` → asettaa/siirtää/poistaa jonosta; konelajin oltava vaiheelle sopiva (422) |
@@ -429,7 +432,7 @@ Vastaus kaikissa vaihetoiminnoissa = `ProductionJob`-yksityiskohta. Kestot ovat 
 | Metodi | Polku | Rooli | Kuvaus |
 |---|---|---|---|
 | GET | /api/production/jobs/{id}/labels?limit(≤500)&offset | S | `[{id, log_id, number, floor_id, wall_id, course, assembly_order, profile_id, length_mm, token, qr_url}]` asennusjärjestyksessä; `qr_url = {PUBLIC_BASE_URL}/q/{token}` (12 merkin satunnainen token; ei henkilötietoja) |
-| GET | /api/production/jobs/{id}/labels.pdf?layout=a4\|roll | S | PDF: a4 = 3×8 tarraa/sivu, roll = 60×35 mm/tarra; QR + hirsinumero, seinä, kerros, kerta, asennusjärjestys, projekti+versio; leima luonnostilassa |
+| GET | /api/production/jobs/{id}/labels.pdf?layout=a4\|roll&offset=&limit=(≤2000) | S | `heavy_compute`-portin takana (503 `BUSY`); enintään 2 000 tarraa / pyyntö (`LABELS_PDF_MAX_PER_REQUEST`), sivutus `offset`/`limit`; otsakkeet `X-Total-Count`, `X-Labels-Offset`, `X-Labels-Count` (SEC-040). PDF: a4 = 3×8 tarraa/sivu, roll = 60×35 mm/tarra; QR + hirsinumero, seinä, kerros, kerta, asennusjärjestys, projekti+versio; leima luonnostilassa |
 | POST | /api/production/scan | S | `{code (URL tai token), step, note?}` → `{duplicate, label{…ilman tokenia}, step, step_status, progress{done,total}, job{id,number,status}}`. Idempotentti. Virheet: 404 (tuntematon), 409 `JOB_NOT_ACTIVE, STALE, PREVIOUS_STEP_MISSING (details.missing_steps), OPEN_DEVIATION, INSPECTION_REQUIRED (quality-vaihe), STEP_SKIPPED` |
 Frontend: QR-URL osoittaa `/q/{token}`-sivuun (tuotantokäyttäjän skannaussivu, jatkotyö) joka kutsuu `POST /scan` valitulla vaiheella.
 
@@ -439,31 +442,31 @@ Frontend: QR-URL osoittaa `/q/{token}`-sivuun (tuotantokäyttäjän skannaussivu
 | Metodi | Polku | Rooli | Kuvaus |
 |---|---|---|---|
 | GET | /api/production/inventory/items?raw_material_id=&profile_id=&species=&location=&min_length_mm=&available_only= | S | |
-| POST | /api/production/inventory/receive | S | `{kind, raw_material_id\|profile_id, species?, length_mm (100–30000), quantity (1–10000), location?, batch?, note?, idempotency_key?}` → 201 (200 + `duplicate: true`, kun avain on jo käytetty); yhdistyy samaan erään; tuntematon tunniste → 422 |
+| POST | /api/production/inventory/receive | S | `{kind, raw_material_id\|profile_id, species?, length_mm (100–30000), quantity (1–10000), location?, batch?, note?, idempotency_key?}` → 201 (200 + `duplicate: true`, kun avain on jo käytetty samalla sisällöllä); yhdistyy samaan erään; tuntematon tunniste → 422; sama avain eri sisällöllä → 409 `IDEMPOTENCY_MISMATCH` (BUG-036); organisaation raja ylittyy (`INVENTORY_MAX_PIECES_PER_ORG` / `_ITEMS_PER_ORG`, määrä > `INVENTORY_MAX_QTY_PER_RECEIPT`) → 409 `LIMIT` (BUG-040) |
 | GET | /api/production/inventory/items/{id}, /inventory/movements?item_id=&job_id= | S | |
 | POST | /api/production/inventory/items/{id}/scrap | E | `{quantity, reason}`; vain vapaata saldoa → muuten 409 `INSUFFICIENT_STOCK` |
 | GET | /api/production/jobs/{id}/cutting-plan?use_inventory=true&kerf_mm=&end_allowance_mm=&min_reusable_offcut_mm=&stock_length_mm= | S | Luonnos, ei varaa. `{use_inventory, params, inventory_bars[{id, inventory_item_id, raw_material_id, profile_id, stock_length_mm, pieces[{log_id,length_mm,offset_mm}], waste_mm, offcut_mm, offcut_reusable}], new_bars[StockBar], summary{logs, new_bars, inventory_bars_used, pieces_from_inventory, inventory_used{item_id: kpl}, to_purchase[{raw_material_id,length_mm,quantity,volume_m3}], purchased_volume_m3, nominal_volume_m3, reusable_offcuts[{source: inventory\|new, bar_id, raw_material_id, length_mm}]}, issues[], spec_hash, draft, stamp}`. Deterministinen |
 | GET | /api/production/jobs/{id}/stock | S | `{reservations[{item_id, quantity, status: reserved\|issued\|released}], plan, issued_at, offcuts_returned_at}` |
-| POST | .../stock/reserve | E | body = valinnaiset leikkuuparametrit; laskee suunnitelman varastolla ja varaa; vain released/in_progress; 409 `ALREADY_RESERVED`, `INSUFFICIENT_STOCK` |
+| POST | .../stock/reserve | E | body = valinnaiset leikkuuparametrit; laskee suunnitelman varastolla ja varaa; vain released/in_progress; 409 `ALREADY_RESERVED`, `INSUFFICIENT_STOCK`; vastauksen `summary.reusable_offcuts[]` sisältää `kind`, `profile_id`; `summary.inventory_truncated`, `summary.inventory_max_pieces` (BUG-038/040) |
 | POST | .../stock/release-reservation | E | → `{released_items}` |
 | POST | .../stock/issue | E | otto; 409 `CUTTING_NOT_STARTED`, `NO_RESERVATION` → `{issued_items}` |
-| POST | .../stock/return-offcuts | E | hyödynnettävä ylijäämä uusina eriksi (`source=offcut`, batch = työn numero) → `{returned[{item_id, raw_material_id, length_mm, quantity}]}`; 409 `CUTTING_NOT_DONE`, `ALREADY_RETURNED` |
+| POST | .../stock/return-offcuts | E | hyödynnettävä ylijäämä uusina eriksi (`source=offcut`, batch = työn numero) → `{returned[{item_id, kind: raw\|profile, raw_material_id, profile_id\|null, length_mm, quantity}]}` (profiilipätkän ylijäämä pysyy profiilina, BUG-038); 409 `CUTTING_NOT_DONE`, `ALREADY_RETURNED` |
 
 ### Laadunvalvonta
 | Metodi | Polku | Rooli | Kuvaus |
 |---|---|---|---|
 | GET | /api/production/checklists | S | `[{step, label, items[{code, label, type: measure\|check, tolerance_field?}]}]` |
-| POST | /api/production/jobs/{id}/inspections | S | `{step, log_number?, items[{code, expected_mm?, measured_mm?, ok?, note?}], note?}` → 201 `{id, step, log_number, status: passed\|failed\|tolerance_missing\|incomplete, items[{code,label,type,result: pass\|fail\|tolerance_missing\|not_measured, expected_mm, measured_mm, tolerance_mm, deviation_mm, message}], tolerance_missing, deviation\|null}`. Toleranssi on null kunnes valmistaja vahvistaa → mittaus-item `tolerance_missing` ("toleranssi puuttuu"); `failed` avaa poikkeaman |
+| POST | /api/production/jobs/{id}/inspections | S | `{step, log_number?, items[{code, expected_mm?, measured_mm?, ok?, note?}], note?}` → 201 `{id, step, log_number, status: passed\|failed\|tolerance_missing\|incomplete, items[{code,label,type,result: pass\|fail\|tolerance_missing\|not_measured, expected_mm, measured_mm, tolerance_mm, deviation_mm, message}], tolerance_missing, deviation\|null}`. Toleranssi on null kunnes valmistaja vahvistaa → mittaus-item `tolerance_missing` ("toleranssi puuttuu"); `failed` avaa poikkeaman; enintään 5 000 tarkastusta / työ (409 `LIMIT`, SEC-041) |
 | GET | /api/production/jobs/{id}/inspections?step= | S | |
-| POST/GET | /api/production/jobs/{id}/deviations | S | POST `{step, log_number?, description, severity: minor\|major\|critical}`; GET `?status=open\|rework\|rejected\|resolved` |
+| POST/GET | /api/production/jobs/{id}/deviations | S | POST `{step, log_number?, description, severity: minor\|major\|critical}` (enintään 500 poikkeamaa / työ, 409 `LIMIT`); GET `?status=open\|rework\|rejected\|resolved` |
 | POST | /api/production/deviations/{id}/disposition | E | `{action: rework\|reject\|resolve, note}` (perustelu pakollinen); `Deviation`: `{id, job_id, step, log_number, inspection_id, description, severity, status, status_label, disposition_note, resolution_note, created_at, updated_at}` |
 
 ### Pakkaus, kuormat, kokoonpano, luonnosviennit
 | Metodi | Polku | Rooli | Kuvaus |
 |---|---|---|---|
-| POST/GET | /api/production/jobs/{id}/packing-plan | E / S | POST `{max_logs_per_bundle?=20, max_bundle_volume_m3?, max_bundle_weight_kg?}` → `{bundles[{number, floor_id, log_ids[], log_numbers[], assembly_from, assembly_to, max_length_mm, volume_m3, weight_kg\|null}], logs_total, volume_m3, weight_kg\|null, draft, notes[], params, stamp, weight_note}`; paino null (tiheys puuttuu) → `draft: true` |
+| POST/GET | /api/production/jobs/{id}/packing-plan | E / S | POST `{max_logs_per_bundle?=20, max_bundle_volume_m3?, max_bundle_weight_kg?}` → `{bundles[{number, floor_id, log_ids[], log_numbers[], assembly_from, assembly_to, max_length_mm, volume_m3, weight_kg\|null, over_limit}], logs_total, volume_m3, weight_kg\|null, draft, notes[], params, stamp, weight_note}`; `over_limit: true` = yksittäinen hirsi ylittää nipun tilavuus-/painorajan (+ huomautus `notes`issa, BUG-041); paino null (tiheys puuttuu) → `draft: true` |
 | POST/GET | /api/production/jobs/{id}/load-plan | E / S | POST `{max_length_mm?, max_weight_kg?, max_volume_m3?}` (puuttuva → asetukset `LOAD_MAX_*`, **esimerkkiarvoja**) → `{loads[{id, load_no, bundle_numbers[], logs_count, max_length_mm, volume_m3, weight_kg\|null, over_limit, shipment_id\|null}], limits, limits_source: request\|mixed\|default_example, draft, stamp, notes[]}` |
-| POST | /api/production/jobs/{id}/load-plan/link-shipments | E | luo kustakin kuormasta vaiheen 3 toimituksen (`planned`, `tracking_note` "Kuorma n/N", näkyy asiakkaalle) → 201 `{loads[]}`; idempotentti; 409 `NO_LOAD_PLAN`, `LOAD_OVER_LIMIT`, `INVALID_STATE` (tilaus ei vahvistettu); linkityksen jälkeen 409 `LOADS_LINKED` |
+| POST | /api/production/jobs/{id}/load-plan/link-shipments | E | luo kustakin kuormasta vaiheen 3 toimituksen (`planned`, `tracking_note` "Kuorma n/N", näkyy asiakkaalle) → 201 `{loads[]}`; idempotentti; 409 `NO_LOAD_PLAN`, `LOAD_OVER_LIMIT`, `INVALID_STATE` (tilaus ei vahvistettu tai työ ei ole released/in_progress/completed, BUG-042), `STALE`; linkityksen jälkeen 409 `LOADS_LINKED` |
 | GET | /api/production/jobs/{id}/assembly | S | `{stamp, job_number, version, sequence[{floor_id, courses[{course, walls[{wall_id, logs[{number, log_id, assembly_order, length_mm, segment}]}]}]}]}` |
 | GET | /api/production/jobs/{id}/assembly-instructions.pdf | S | kokoonpano-ohje (kerrokset, hirsikerrat, hirsinumerot); leima |
 | GET | /api/production/jobs/{id}/export/{kind} | S | `kind` ∈ `cutting.csv, machining.csv, packing.csv, cutting.json, machining.json` – **luonnos**: CSV:ssä `stamp`-sarake joka rivillä, JSON:ssa `stamp` + `draft: true`; ei BTLx/DXF/STEP/IFC (404). Leikkuusuunnitelma = tallennettu varaus tai ilman varastoa laskettu |
@@ -473,7 +476,7 @@ Kaikki lataukset: `Content-Disposition: attachment`, `X-Project-Version`, `Cache
 `Claim`: `{id, number (REK-vvvv-nnnn), order_id, order_number, shipment_id, log_number, description, status: open|in_progress|resolved|rejected, status_label, resolution, created_at, updated_at, resolved_at, events?[{id, from_status, to_status, note, created_at}]}`; valmistajan (owner/designer) näkymässä lisäksi `internal_notes`, `customer_org_id`, `filed_via` (staff|customer). Asiakas ei koskaan näe sisäisiä kenttiä.
 | Metodi | Polku | Rooli | Kuvaus |
 |---|---|---|---|
-| POST | /api/portal/orders/{order_id}/claims | asiakasorganisaation customer/owner/designer | `{description (3–2000), shipment_id?, log_number?}` → 201. Vain **omalle** tilaukselle (`customer_org_id`, jaettu projekti; muuten 404); tilauksen oltava toimitettu tai jokin toimitus lähetetty/toimitettu (409 `NOT_DELIVERED`); viewer/valmistaja/jälleenmyyjä 403; enintään 50/tilaus |
+| POST | /api/portal/orders/{order_id}/claims | asiakasorganisaation customer/owner/designer | `{description (3–2000), shipment_id?, log_number?}` → 201 (`log_number` validoidaan tilauksen tuotantotyön tarroja / tilatun version mallia vasten, muuten 422 `VALIDATION_ERROR`, BUG-043). Vain **omalle** tilaukselle (`customer_org_id`, jaettu projekti; muuten 404); tilauksen oltava toimitettu tai jokin toimitus lähetetty/toimitettu (409 `NOT_DELIVERED`); viewer/valmistaja/jälleenmyyjä 403; enintään 50/tilaus |
 | POST | /api/claims | E | valmistaja kirjaa (`{order_id, description, shipment_id?, log_number?, internal_notes?}`); ei vaadi toimitusta; ei luonnos/peruttu-tilaukselle (409) |
 | GET | /api/claims?status=&order_id= | kaikki | valmistaja: kaikki; asiakas: oman organisaationsa (customer-näkymä); jälleenmyyjä: tyhjä |
 | GET | /api/claims/{id} | kaikki | yksityiskohta + `events[]`; ei omaa → 404 |

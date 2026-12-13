@@ -22,6 +22,7 @@ class Bundle(BaseModel):
     max_length_mm: float
     volume_m3: float
     weight_kg: Optional[float]       # None, jos jonkin hirren paino puuttuu
+    over_limit: bool = False         # BUG-041: nippu ylittää tilavuus-/painorajan jo yksinäänkin (yksittäinen hirsi)
 
 
 class PackingPlan(BaseModel):
@@ -48,13 +49,19 @@ def plan_bundles(logs: list[Log], *, max_logs_per_bundle: int = 20, max_bundle_v
     def wt(ls):
         return None if any(l.weight_kg is None for l in ls) else sum(l.weight_kg for l in ls)
 
+    def _over(ls) -> bool:
+        w = wt(ls)
+        return bool((max_bundle_volume_m3 is not None and vol(ls) > max_bundle_volume_m3 + 1e-12)
+                    or (max_bundle_weight_kg is not None and w is not None and w > max_bundle_weight_kg + 1e-9))
+
     def flush():
         if not cur:
             return
         bundles.append(Bundle(number=len(bundles) + 1, floor_id=cur[0].floor_id, log_ids=[l.id for l in cur],
                               log_numbers=[l.number for l in cur], assembly_from=cur[0].assembly_order,
                               assembly_to=cur[-1].assembly_order, max_length_mm=max(l.length_mm for l in cur),
-                              volume_m3=round(vol(cur), 6), weight_kg=None if wt(cur) is None else round(wt(cur), 3)))
+                              volume_m3=round(vol(cur), 6), weight_kg=None if wt(cur) is None else round(wt(cur), 3),
+                              over_limit=_over(cur)))
         cur.clear()
 
     for lg in ordered:
@@ -67,6 +74,10 @@ def plan_bundles(logs: list[Log], *, max_logs_per_bundle: int = 20, max_bundle_v
                 flush()
         cur.append(lg)
     flush()
+    over = [b.number for b in bundles if b.over_limit]
+    if over:
+        notes.append("Nippu ylittää tilavuus- tai painorajan jo yksinäänkin (yksittäinen hirsi ei mahdu rajaan): nipun numerot "
+                     + ", ".join(str(n) for n in over[:50]) + (" …" if len(over) > 50 else "") + ".")
     if max_bundle_weight_kg is not None and any(l.weight_kg is None for l in ordered):
         notes.append("Nippujen painorajaa ei voitu tarkistaa: hirsien paino puuttuu (tiheys null, OQ-V-004).")
     tw = None if any(b.weight_kg is None for b in bundles) or not bundles else round(sum(b.weight_kg for b in bundles), 3)

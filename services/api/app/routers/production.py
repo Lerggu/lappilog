@@ -198,11 +198,21 @@ class JobIn(In):
     order_id: uuid.UUID
     note: Optional[Note] = None
     planned_start: Optional[date] = None
-    species: Optional[Literal["pine", "spruce"]] = Field(None, description="Pintapuulaji (rajaa varastoerät)")
+    species: Optional[Literal["pine", "spruce", "any"]] = Field(
+        None, description="Pintapuulaji (rajaa varastoerät); 'any' = mikä tahansa. Pakollinen vapautukseen (SPECIES_MISSING)")
 
 
 class JobNoteIn(In):
     note: Optional[Note] = None
+
+
+class JobReleaseIn(JobNoteIn):
+    species: Optional[Literal["pine", "spruce", "any"]] = Field(None, description="Asettaa/muuttaa työn puulajin ennen porttia")
+
+
+class JobCompleteIn(JobNoteIn):
+    acknowledge_missing_tolerances: bool = Field(
+        False, description="Kuittaus, kun toleranssit puuttuvat/vahvistamatta (SEC-039); kirjataan auditiin")
 
 
 @router.post("/jobs", status_code=201)
@@ -230,22 +240,24 @@ def get_job(job_id: str, ctx: Ctx = Depends(require_production_staff), db: Sessi
     return prod.job_detail(db, prod.load_job(db, ctx, job_id))
 
 
-def _job_act(action: str, job_id: str, note: Optional[str], ctx: Ctx, db: Session):
+def _job_act(action: str, job_id: str, note: Optional[str], ctx: Ctx, db: Session, extra: Optional[dict] = None):
     j0 = prod.load_job(db, ctx, job_id)
     psvc.get_project(db, ctx, str(j0.project_id), for_update=True)       # lukitusjärjestys: projekti → tilaus → työ
+    # BUG-044: lukitseva lataus päivittää jo ladatun olion (populate_existing) → tila luetaan lukituksen jälkeen
     j = prod.load_job(db, ctx, job_id, lock=True)
-    prod.job_transition(db, ctx, j, action, note)
+    prod.job_transition(db, ctx, j, action, note, extra)
     db.commit()
     return prod.job_detail(db, j)
 
 
 @router.post("/jobs/{job_id}/release")
-def release_job(job_id: str, body: JobNoteIn = Body(default_factory=JobNoteIn),
+def release_job(job_id: str, body: JobReleaseIn = Body(default_factory=JobReleaseIn),
                 ctx: Ctx = Depends(require_manufacturer_owner), db: Session = Depends(get_db)):
     """draft | on_hold → released (vain owner). Portti: tilaus vahvistettu, malli ei production_blocked, validointi
     hyväksytty, rakennesuunnittelijan + valmistusteknisen hyväksyntä voimassa, tarjous hyväksytty, ei muutoksia.
-    Muuten 409 `PRODUCTION_BLOCKED` (jos malli estää) tai `RELEASE_BLOCKED`, `details.reasons[]`. Ei ohitettavissa."""
-    return _job_act("release", job_id, body.note, ctx, db)
+    Muuten 409 `PRODUCTION_BLOCKED` (jos malli estää) tai `RELEASE_BLOCKED`, `details.reasons[]` (mm. `SPECIES_MISSING`,
+    `VALIDATION_MACHINE_CHANGED`). Ei ohitettavissa."""
+    return _job_act("release", job_id, body.note, ctx, db, {"species": body.species})
 
 
 @router.post("/jobs/{job_id}/hold")
@@ -254,9 +266,11 @@ def hold_job(job_id: str, body: JobNoteIn, ctx: Ctx = Depends(require_manufactur
 
 
 @router.post("/jobs/{job_id}/complete")
-def complete_job(job_id: str, body: JobNoteIn = Body(default_factory=JobNoteIn),
+def complete_job(job_id: str, body: JobCompleteIn = Body(default_factory=JobCompleteIn),
                  ctx: Ctx = Depends(require_manufacturer_owner), db: Session = Depends(get_db)):
-    return _job_act("complete", job_id, body.note, ctx, db)
+    """in_progress → completed. Kun toleranssit puuttuvat/vahvistamatta: 409 `TOLERANCES_UNACKNOWLEDGED`, ellei
+    `acknowledge_missing_tolerances=true` (kirjataan auditiin ja työn tapahtumalokiin)."""
+    return _job_act("complete", job_id, body.note, ctx, db, {"acknowledge_missing_tolerances": body.acknowledge_missing_tolerances})
 
 
 @router.post("/jobs/{job_id}/cancel")

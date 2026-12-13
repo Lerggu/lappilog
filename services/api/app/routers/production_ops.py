@@ -17,6 +17,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..db.models import ProductionLabel, Project
 from ..errors import ApiError, not_found
+from ..ratelimit import heavy_compute
 from ..exports import production_csv as pcsv
 from ..exports import production_pdf as ppdf
 from ..services import inventory as inv
@@ -38,7 +39,7 @@ class ReceiveIn(In):
     profile_id: Optional[Annotated[str, StringConstraints(max_length=100)]] = None
     species: Optional[Literal["pine", "spruce"]] = None
     length_mm: Annotated[float, Field(ge=100, le=30_000)]
-    quantity: Annotated[int, Field(ge=1, le=10_000)]
+    quantity: Annotated[int, Field(ge=1, le=10_000)]      # lisäksi INVENTORY_MAX_QTY_PER_RECEIPT / _PIECES_PER_ORG (409 LIMIT)
     location: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]] = None
     batch: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]] = None
     note: Optional[Note] = None
@@ -317,22 +318,32 @@ def _attach(body: bytes, ctype: str, filename: str, version: int) -> RawResponse
 
 
 @router.get("/jobs/{job_id}/labels.pdf")
-def labels_pdf(job_id: str, layout: Literal["a4", "roll"] = "a4", ctx: Ctx = Depends(require_production_staff),
-               db: Session = Depends(get_db)):
+def labels_pdf(job_id: str, layout: Literal["a4", "roll"] = "a4", offset: int = Query(0, ge=0, le=100_000),
+               limit: Optional[int] = Query(None, ge=1, le=ppdf.MAX_LABELS_PER_PDF),
+               ctx: Ctx = Depends(require_production_staff), db: Session = Depends(get_db)):
     """QR-tarrat PDF:nä (a4: 3×8 / sivu, roll: 60×35 mm / tarra). QR = `{PUBLIC_BASE_URL}/q/<token>` – ei henkilötietoja.
-    Luonnostilassa (työ ei vapautettu) jokaisessa tarrassa leima "LUONNOS – ei valmistukseen"."""
+    Luonnostilassa (työ ei vapautettu) jokaisessa tarrassa leima "LUONNOS – ei valmistukseen".
+    SEC-040: raskas → `heavy_compute`-portti (503 BUSY ruuhkassa); enintään `LABELS_PDF_MAX_PER_REQUEST` (oletus 2000) tarraa /
+    pyyntö, sivutus `offset`/`limit` (assembly_order, number); vastauksessa X-Total-Count, X-Labels-Offset, X-Labels-Count."""
     j = prod.load_job(db, ctx, job_id)
     p = db.get(Project, j.project_id)
+    cap = min(get_settings().LABELS_PDF_MAX_PER_REQUEST, ppdf.MAX_LABELS_PER_PDF)
+    lim = min(limit or cap, cap)
+    total = prod.label_total(db, j.id)
     labels = db.scalars(select(ProductionLabel).where(ProductionLabel.job_id == j.id)
-                        .order_by(ProductionLabel.assembly_order, ProductionLabel.number)).all()
+                        .order_by(ProductionLabel.assembly_order, ProductionLabel.number).limit(lim).offset(offset)).all()
     data = [{"number": l.number, "log_id": l.log_id, "wall_id": l.wall_id, "floor_id": l.floor_id, "course": l.course,
              "assembly_order": l.assembly_order, "token": l.token} for l in labels]
     draft = j.status not in ("released", "in_progress", "completed")
-    pdf = ppdf.labels_pdf(job_number=j.number, project_name=p.name, version=j.version, labels=data,
-                          base_url=get_settings().PUBLIC_BASE_URL, draft=draft, layout=layout)
-    audit(db, ctx, "production.labels_pdf", "production_job", str(j.id), {"layout": layout, "labels": len(data), "draft": draft})
+    with heavy_compute():
+        pdf = ppdf.labels_pdf(job_number=j.number, project_name=p.name, version=j.version, labels=data,
+                              base_url=get_settings().PUBLIC_BASE_URL, draft=draft, layout=layout)
+    audit(db, ctx, "production.labels_pdf", "production_job", str(j.id),
+          {"layout": layout, "labels": len(data), "offset": offset, "total": total, "draft": draft})
     db.commit()
-    return _attach(pdf, "application/pdf", f"{_safe(j.number)}-tarrat-{layout}.pdf", j.version)
+    r = _attach(pdf, "application/pdf", f"{_safe(j.number)}-tarrat-{layout}.pdf", j.version)
+    r.headers.update({"X-Total-Count": str(total), "X-Labels-Offset": str(offset), "X-Labels-Count": str(len(data))})
+    return r
 
 
 @router.get("/jobs/{job_id}/assembly-instructions.pdf")

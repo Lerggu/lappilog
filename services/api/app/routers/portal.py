@@ -128,7 +128,7 @@ def _load_visible(db: Session, a: ps.PortalAccess, quotation_id: str, *, lock: b
                                    Quotation.customer_org_id == a.share.customer_org_id,
                                    ps.visible_quotation_filter())
     if lock:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     q = db.scalar(stmt)
     if q is None:
         raise not_found("Tarjousta")

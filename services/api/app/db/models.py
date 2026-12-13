@@ -678,6 +678,10 @@ class ProductionEvent(Base):
 class InventoryItem(Base):
     __tablename__ = "inventory_items"
     __table_args__ = (Index("ix_inventory_items_lookup", "organization_id", "raw_material_id", "length_mm"),
+                      # BUG-037: erän tunniste uniikki (NULLit yhdistetty coalesce-lausekkeilla; migraatio 0007)
+                      Index("uq_inventory_items_lot", "organization_id", "kind", text("coalesce(raw_material_id, '')"),
+                            text("coalesce(profile_id, '')"), text("coalesce(species, '')"), "length_mm",
+                            text("coalesce(location, '')"), text("coalesce(batch, '')"), "source", unique=True),
                       CheckConstraint("quantity_on_hand >= 0", name="ck_inventory_items_on_hand"),
                       CheckConstraint("quantity_reserved >= 0 and quantity_reserved <= quantity_on_hand",
                                       name="ck_inventory_items_reserved"),
