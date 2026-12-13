@@ -25,3 +25,6 @@
 - Tontti ja sijoittelu, asemapiirros (D-020). Tervaksen mallistoa vastaavat 6 pohjamallia, muokattava sauna (lauteet, ikkunat).
 - Dokumentit (§10): IFC4-vienti ja alustavat lupapiirustukset (D-021, docs/DOCUMENTS.md).
 - Testit: engine 1236, API 758, web vitest 234, e2e vihreä.
+
+## 2026-12-13 – Esittelysivusto
+- Julkinen esittelysivu `/esittely` (docs/ESITTELYSIVU.md): hero, näin se toimii, 10 näkymän esittely oikeilla kuvakaappauksilla, ominaisuudet, kohderyhmät, piirustukset, hyväksyntäketju, materiaalikirjasto, UKK. E2E 2/2 läpi.
