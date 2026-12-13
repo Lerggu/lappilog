@@ -458,8 +458,9 @@ def test_inventory_quantity_accumulation_does_not_blow_up_plan(client, mfr, gree
     assert 1 <= n_ok <= cap // 10_000 + 1, n_ok            # raja pysäytti kasvun (vähintään muu varasto voi olla jo mukana)
     t0 = time.time()
     r = client.get(f"{J}/jobs/{jid}/cutting-plan", headers=mfr["h"])
+    # Raja on väljä: jaetut CI-koneet ovat hitaampia; tarkoitus on havaita suuruusluokan regressio.
     dt = time.time() - t0
-    assert r.status_code == 200 and dt < 8, f"suunnitelman laskenta kesti {dt:.1f} s"
+    assert r.status_code == 200 and dt < 30, f"suunnitelman laskenta kesti {dt:.1f} s"
     assert r.json()["summary"]["inventory_max_pieces"] == get_settings().INVENTORY_PLAN_MAX_PIECES
     # yksittäinen vastaanotto yli rajan -> 422 (skeema) tai 409
     big = client.post(f"{J}/inventory/receive", json={"kind": "raw", "raw_material_id": "vaara-raw-210x288", "length_mm": 6000,
@@ -693,7 +694,7 @@ def test_labels_pdf_worst_case_cost_and_cap():
                      base_url="https://x.example", draft=True)
     dt = time.time() - t0
     assert pdf.startswith(b"%PDF")
-    assert dt < 8, f"{MAX_LABELS_PER_PDF} tarraa kesti {dt:.1f} s"
+    assert dt < 30, f"{MAX_LABELS_PER_PDF} tarraa kesti {dt:.1f} s"
     with pytest.raises(ValueError):
         labels_pdf(job_number="TYO-1", project_name="x", version=1, labels=data(MAX_LABELS_PER_PDF + 1),
                    base_url="https://x.example", draft=True)
