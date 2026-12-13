@@ -170,8 +170,10 @@ test("jaa linkki ja avaa se; tarjouspyyntö lähtee ja vahvistus näkyy", async 
   await page.getByTestId("tpl-autotalli").click();
   await expect(page.getByTestId("tpl-autotalli")).toHaveAttribute("aria-pressed", "true");
   await step(page, "size");
+  const before = await settled(page);
   await page.getByTestId("param-width_mm-inc").click();
-  await expect.poll(async () => (await page.getByTestId("price-gross").getAttribute("data-cents")) && (await page.getByText("Päivitetään…").count()), { timeout: 15_000 }).toBe(0);
+  // odota, että hinta on päivittynyt muutoksen jälkeen (muuten luettaisiin vanha hinta ennen "Päivitetään…"-tilaa)
+  await expect.poll(async () => (await page.getByText("Päivitetään…").count()) === 0 && (await cents(page)) !== before, { timeout: 15_000 }).toBe(true);
   const price = await settled(page);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
   await page.getByTestId("cfg-share").click();
