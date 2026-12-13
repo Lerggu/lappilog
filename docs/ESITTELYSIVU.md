@@ -2,12 +2,13 @@
 
 Julkinen markkinointisivu tuotteelle (Lappilog AI Log Designer). Staattinen Next.js-sivu, ei vaadi API:a eikä kirjautumista.
 
-- Reitti: `apps/web/src/app/esittely/page.tsx` (+ `site.css`, vain tämän sivun tyylit)
-- Komponentit: `apps/web/src/components/site/` (`Showcase` = näkymävälilehdet, ainoa asiakaskomponentti; `CabinIllustration` = koodilla piirretty SVG-kuvitus)
+- Reitti: `apps/web/src/app/esittely/page.tsx` (metatiedot, fontti, `site.css`); sisältö `components/site/SiteContent.tsx`
+- Komponentit: `apps/web/src/components/site/` (`SiteContent`, `Showcase` = näkymävälilehdet, `CabinIllustration` = koodilla piirretty SVG-kuvitus)
+- Tekstit: sanastot `src/messages/*.json`, avaimet `site.*` (fi lähde, en tarkastamaton käännös, sv/de luonnoskäännöksiä); kielivalitsin ylä- tai alapalkissa. Kovakoodattu suomi on kielletty (`src/i18n/hardcoded.test.ts`).
 - Kuvat: `apps/web/public/esittely/*.webp`, sovelluksen todellisia kuvakaappauksia ja lupapiirustusvientejä (lähde `/mnt/project-files/lappilog/screenshots/`, `exports/`), muunnettu WebP:ksi 1600 px leveyteen.
 - Fontit: Geist (leipäteksti) ja Fraunces (otsikot), `next/font` → itse isännöity, CSP ei muutu.
 - Metatiedot ja Open Graph -kuva; `metadataBase` = `SITE_URL` tai staging-osoite.
-- Testit: `apps/web/e2e/esittely.spec.ts` (välilehdet, UKK, CTA-linkit, kuvat latautuvat, ei vaakavieritystä puhelimella).
+- Testit: `apps/web/e2e/esittely.spec.ts` (välilehdet, UKK, CTA-linkit, kuvat latautuvat, ei vaakavieritystä puhelimella, kielivalinta).
 
 Sisältöperiaatteet:
 - Hinnat ja kuvien luvut ovat esimerkkejä; sivulla ei luvata määräystenmukaisuutta eikä korvata suunnittelijaa (CLAUDE.md §14).

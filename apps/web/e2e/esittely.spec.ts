@@ -32,3 +32,12 @@ test("esittelysivu: puhelinnäkymä ilman vaakavieritystä", async ({ page }) =>
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("esittelysivu: kielivalinta vaihtaa tekstit", async ({ page }) => {
+  await page.goto("/esittely");
+  await page.getByTestId("lang-select").first().selectOption("en");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Your log house designed");
+  await expect(page.getByRole("tab", { name: "Cutting and waste" })).toBeVisible();
+  await page.getByTestId("lang-select").first().selectOption("fi");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Hirsitalo suunniteltuna");
+});

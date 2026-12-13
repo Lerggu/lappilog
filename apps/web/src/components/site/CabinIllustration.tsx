@@ -13,7 +13,7 @@ function pts(ps: P[]): string {
   return ps.map((p) => iso(p).map((v) => v.toFixed(2)).join(",")).join(" ");
 }
 
-export default function CabinIllustration({ className }: { className?: string }) {
+export default function CabinIllustration({ className, label }: { className?: string; label: string }) {
   const W = 220; // x (pitkä sivu)
   const D = 150; // y (pääty)
   const n = 9; // hirsikerrat
@@ -59,7 +59,7 @@ export default function CabinIllustration({ className }: { className?: string })
   const drop = (o / (D / 2)) * R;
 
   return (
-    <svg viewBox="-190 -270 430 470" className={className} role="img" aria-label="Kuvitus: hirsimökki lumisella harjakatolla">
+    <svg viewBox="-190 -270 430 470" className={className} role="img" aria-label={label}>
       <defs>
         <clipPath id="gableClip"><polygon points={gable} /></clipPath>
         <linearGradient id="snow" x1="0" x2="0" y1="0" y2="1">
