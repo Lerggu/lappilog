@@ -1,0 +1,17 @@
+# Esittelysivu (/esittely)
+
+Julkinen markkinointisivu tuotteelle (Lappilog AI Log Designer). Staattinen Next.js-sivu, ei vaadi API:a eikä kirjautumista.
+
+- Reitti: `apps/web/src/app/esittely/page.tsx` (+ `site.css`, vain tämän sivun tyylit)
+- Komponentit: `apps/web/src/components/site/` (`Showcase` = näkymävälilehdet, ainoa asiakaskomponentti; `CabinIllustration` = koodilla piirretty SVG-kuvitus)
+- Kuvat: `apps/web/public/esittely/*.webp`, sovelluksen todellisia kuvakaappauksia ja lupapiirustusvientejä (lähde `/mnt/project-files/lappilog/screenshots/`, `exports/`), muunnettu WebP:ksi 1600 px leveyteen.
+- Fontit: Geist (leipäteksti) ja Fraunces (otsikot), `next/font` → itse isännöity, CSP ei muutu.
+- Metatiedot ja Open Graph -kuva; `metadataBase` = `SITE_URL` tai staging-osoite.
+- Testit: `apps/web/e2e/esittely.spec.ts` (välilehdet, UKK, CTA-linkit, kuvat latautuvat, ei vaakavieritystä puhelimella).
+
+Sisältöperiaatteet:
+- Hinnat ja kuvien luvut ovat esimerkkejä; sivulla ei luvata määräystenmukaisuutta eikä korvata suunnittelijaa (CLAUDE.md §14).
+- VAARA Stabil mainitaan materiaalikirjastona; sivu ei esiinny valmistajan palveluna (ei yhteistyösopimusta, §18).
+- Paketit (Kuluttaja, Professional, Manufacturer, White label, §15) ilman hintoja; hinnoittelu tulee liiketoimintamallityöstä.
+
+Avoinna: yhteydenottolomake tai -osoite ("Pyydä esittely"), oma verkkotunnus, ja tuleeko sivusta juuripolku `/` (nyt `/` = sovellus).

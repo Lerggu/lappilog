@@ -1,0 +1,8 @@
+/* Esittelysivun (/esittely) omat tyylit; eivät vaikuta sovellukseen. */
+.font-display { font-family: var(--font-fraunces), Georgia, "Times New Roman", serif; font-optical-sizing: auto; }
+.site-root { font-family: var(--font-geist-sans), system-ui, sans-serif; }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes aurora { 0%, 100% { transform: translateX(-4%) skewY(-4deg); opacity: .55; } 50% { transform: translateX(4%) skewY(-2deg); opacity: .8; } }
+.aurora { animation: aurora 14s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .aurora { animation: none; } }
+html:has(.site-root) { scroll-behavior: smooth; }
