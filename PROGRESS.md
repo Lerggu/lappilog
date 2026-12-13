@@ -13,3 +13,8 @@
 
 - 2026-12-12 Vaihe 2 (ammattisuunnittelu) toteutettu luonnostilassa: L/T/U-muodot, väliseinät T- ja X-liitoksin, katot (harja siivittäin, pulpetti, tasakatto) pinta-aloineen, terassit, huonealat, julkisivut mittaviivoin ja otsikkolohkoin, pysty- ja vaakaleikkaukset, tarjoukset v2 (tilakone, kate, ALV, asiakas/sisäinen PDF). Riippumaton QA (BUG-013…022) ja tietoturva (SEC-025…031) katselmoitu ja korjattu. Testit: engine 567, API 376, web 56 + e2e.
 - 2026-12-13 Komponenttikirjastot (ikkunat, ovet, vuorilaudat, savupiiput, kiukaat, lauteet, Tikkurilan kuullotteet, katteet), 9 pohjamallia, vaihe 3 (myynti ja hankinta) ja vaihe 4 (teollinen valmistus) toteutettu, katselmoitu (QA BUG-023…045, SEC-035…041) ja korjattu. Testit: engine 848, API 555, web 138 + e2e.
+
+## 2026-12-13 – Vaihe 5 valmis luonnostilassa (commitit 05f2e75, 4443823, 719f13f)
+- Kielet fi/en (sv, de luonnoksina, 1 621 avainta), maaprofiilit FI/SE/NO/DE/AT/EE, ALV (FI vahvistettu), white label -brändäys, upotettava suunnittelija liideineen, markkinapaikan perusta.
+- QA (docs/QA_PHASE5.md): 0 kriittistä/korkeaa, 4 keskitasoa; kaikki korjattu paitsi omistajapäätöksiä vaativat (OQ-I-006…009).
+- Testit: engine 854, API 638, web vitest 187, e2e vihreä. CI ja Staging vihreät.
