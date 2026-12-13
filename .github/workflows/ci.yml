@@ -60,6 +60,8 @@ jobs:
           cache-dependency-path: |
             engine/pyproject.toml
             services/api/pyproject.toml
+      - name: PDF-tekstin poiminta testeille (pdftotext)
+        run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
       - name: API:n testit (Postgres-palvelukontti)
         run: |
           psql -h localhost -U postgres -c "create database lappilog_mig"
