@@ -360,7 +360,8 @@
     "verified",
     "preliminary",
     "simulated",
-    "missing"
+    "missing",
+    "user_entered"
    ],
    "title": "DataStatus",
    "type": "string"
@@ -2040,6 +2041,18 @@
      },
      "title": "Span Tables",
      "type": "array"
+    },
+    "truss_rules": {
+     "additionalProperties": true,
+     "default": {},
+     "title": "Truss Rules",
+     "type": "object"
+    },
+    "snow_rules": {
+     "additionalProperties": true,
+     "default": {},
+     "title": "Snow Rules",
+     "type": "object"
     },
     "load_issues": {
      "default": [],

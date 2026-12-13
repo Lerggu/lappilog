@@ -51,6 +51,9 @@ def _canonical_dict(spec: BuildingSpec) -> dict:
     eff = effective_schema_version(spec)
     if d.get("schema_version") in _NORMALIZED_VERSIONS:
         d["schema_version"] = eff
+    st = d.get("roof", {}).get("structure") if isinstance(d.get("roof"), dict) else None
+    if isinstance(st, dict) and st.get("snow_load_country") is None:
+        st.pop("snow_load_country", None)        # lumikuorman maakoodi (myöhempi lisäys): None → hash ennallaan
     if not uses_structure(spec):
         if isinstance(d.get("roof"), dict) and d["roof"].get("structure") is None:
             d["roof"].pop("structure", None)

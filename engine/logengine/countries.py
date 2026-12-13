@@ -57,3 +57,24 @@ def standard_vat_pct(code: Optional[str]) -> Optional[Decimal]:
 def currency_of(code: Optional[str]) -> str:
     c = get_country(code)
     return c["currency"] if c else INTERNAL_CURRENCY
+
+
+def ground_snow_load_values(code: Optional[str]) -> Optional[list[float]]:
+    """Maan kansallisen liitteen sallitut maan ominaislumikuorman s_k arvot (kN/m²) tai None, jos maalle ei ole
+    lähteellistä arvojoukkoa (profiilin `snow_load.characteristic_ground_values_kn_m2`). Ohjelma ei päättele arvoa
+    paikkakunnasta: käyttäjä/suunnittelija valitsee arvon kartasta ja antaa lähteen."""
+    c = get_country(code)
+    if c is None:
+        return None
+    vals = (c.get("snow_load") or {}).get("characteristic_ground_values_kn_m2")
+    if not isinstance(vals, list) or not vals:
+        return None
+    return [float(v) for v in vals]
+
+
+def ground_snow_load_source(code: Optional[str]) -> Optional[dict[str, Any]]:
+    c = get_country(code)
+    if c is None:
+        return None
+    src = (c.get("snow_load") or {}).get("characteristic_ground_values_source")
+    return src if isinstance(src, dict) else None

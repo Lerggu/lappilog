@@ -24,10 +24,11 @@ from typing import TYPE_CHECKING, Optional
 
 from pydantic import ValidationError
 
+from .countries import ground_snow_load_values
 from .geometry.polygons import exterior_loop, point_in_polygon
 from .geometry.rounding import fmt_mm, r1
-from .model import (BuildingSpec, DataStatus, Issue, Library, Point3, RoofResult, RoofStructureSystem, RoofType,
-                    Severity, SizingCheck, SpanTable, StructuralItem, StructuralLibrary, StructuralMember,
+from .model import (BuildingSpec, DataStatus, Issue, Library, Point3, RoofResult, RoofSnowLoad, RoofStructureSystem,
+                    RoofType, Severity, SizingCheck, SpanTable, StructuralItem, StructuralLibrary, StructuralMember,
                     StructuralSection, StructureMaterial, StructureResult, TrussScheduleRow)
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -81,7 +82,10 @@ def load_structural(base_dir: Path) -> StructuralLibrary:
         sheathing=items("sheathing", StructuralItem), underlays=items("underlays", StructuralItem),
         system_defaults=defaults,
         spacing_choices_mm=[float(x) for x in data.get("spacing_choices_mm") or [] if isinstance(x, (int, float))],
-        span_tables=items("span_tables", SpanTable), load_issues=issues)
+        span_tables=items("span_tables", SpanTable),
+        truss_rules=dict(data["truss_rules"]) if isinstance(data.get("truss_rules"), dict) else {},
+        snow_rules=dict(data["snow_rules"]) if isinstance(data.get("snow_rules"), dict) else {},
+        load_issues=issues)
 
 
 def structural_of(lib: Library) -> StructuralLibrary:
@@ -316,7 +320,7 @@ def _gable_rect(c: _Ctx, R: _Roof, sys_: RoofStructureSystem, rect: "_Rect", end
         c.trusses.append(TrussScheduleRow(
             wing_id=wid, truss_type="gable", count=len(pos), span_mm=r1(v1 - v0), pitch_deg=R.pitch,
             spacing_mm=spacing, actual_spacing_mm=r1((pos[-1] - pos[0]) / (len(pos) - 1)) if len(pos) > 1 else 0.0,
-            overhang_mm=r1(R.o), top_chord_length_mm=r1((half + R.o) / cos_p),
+            overhang_mm=r1(R.o), top_chord_length_mm=r1((half + R.o) / cos_p), height_mm=r1(zr - R.T),
             note="Ristikkovalmistaja mitoittaa (ei rakennelaskentaa mallissa)."
                  + (" Laaksojen täytekehät ja siiven liittymä valmistajan suunnittelemia." if ends[0] == "junction"
                     or ends[1] == "junction" else "")))
@@ -455,7 +459,7 @@ def _shed(c: _Ctx, R: _Roof, sys_: RoofStructureSystem, rect: "_Rect", spacing: 
         c.trusses.append(TrussScheduleRow(
             wing_id=wid, truss_type="mono", count=len(pos), span_mm=r1(v1 - v0), pitch_deg=R.pitch, spacing_mm=spacing,
             actual_spacing_mm=r1((pos[-1] - pos[0]) / (len(pos) - 1)) if len(pos) > 1 else 0.0, overhang_mm=r1(R.o),
-            top_chord_length_mm=r1((v1 - v0 + 2 * R.o) / cos_p),
+            top_chord_length_mm=r1((v1 - v0 + 2 * R.o) / cos_p), height_mm=r1((v1 - v0) * R.tan),
             note="Pulpettiristikko; ristikkovalmistaja mitoittaa (ei rakennelaskentaa mallissa)."))
         return
     if sys_ == RoofStructureSystem.rafters:
@@ -659,6 +663,150 @@ def _sizing(c: _Ctx, snow: Optional[float]) -> None:
                     f"{fmt_mm(s.allowed_span_mm or 0)} mm.", s.target)
 
 
+# ------------------------------------------------------------------ lumikuorma (alustava, ei mitoitus)
+
+def _num(v) -> Optional[float]:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def snow_shape_mu1(pitch_deg: float, rules: dict) -> Optional[float]:
+    """Muotokerroin μ1 harja- ja pulpettikatolle (SFS-EN 1991-1-3 §5.3.2, taulukko 5.2) kirjaston snow_rules.mu1
+    -parametreilla: α ≤ full_until_deg → flat_value; full_until_deg < α < zero_from_deg → lineaarinen;
+    α ≥ zero_from_deg → 0. Puuttuva/virheellinen sääntö → None (arvoa ei keksitä)."""
+    m = rules.get("mu1") if isinstance(rules, dict) else None
+    if not isinstance(m, dict):
+        return None
+    flat, a0, a1 = _num(m.get("flat_value")), _num(m.get("full_until_deg")), _num(m.get("zero_from_deg"))
+    if flat is None or a0 is None or a1 is None or a1 <= a0:
+        return None
+    a = float(pitch_deg)
+    if a <= a0:
+        return flat
+    if a >= a1:
+        return 0.0
+    return flat * (a1 - a) / (a1 - a0)
+
+
+def _rule_value(rules: dict, key: str) -> Optional[float]:
+    v = rules.get(key)
+    return _num(v.get("value")) if isinstance(v, dict) else _num(v)
+
+
+def roof_snow_load(sk: Optional[float], pitch_deg: Optional[float], rules: dict, *, source_sk: Optional[str] = None,
+                   country: Optional[str] = None) -> Optional[RoofSnowLoad]:
+    """s = μ1 · Ce · Ct · s_k. None, jos s_k, kaltevuus tai kirjaston sääntö puuttuu."""
+    if sk is None or pitch_deg is None or not rules:
+        return None
+    mu = snow_shape_mu1(pitch_deg, rules)
+    ce, ct = _rule_value(rules, "ce_default"), _rule_value(rules, "ct_default")
+    if mu is None or ce is None or ct is None:
+        return None
+    src = rules.get("source") if isinstance(rules.get("source"), dict) else {}
+    return RoofSnowLoad(
+        ground_kn_m2=float(sk), ground_source=source_sk, country=country, pitch_deg=float(pitch_deg),
+        mu1=round(mu, 4), ce=ce, ct=ct, roof_kn_m2=round(mu * ce * ct * float(sk), 3),
+        method="s = μ1 · Ce · Ct · s_k (kinostumaton tapaus, μ1 kaltevuuden mukaan); alustava, ei mitoitus",
+        source=str(src.get("standard")) if src.get("standard") else None)
+
+
+def _fmt_kn(v: float) -> str:
+    return f"{v:.2f}".replace(".", ",")
+
+
+def _g(v: float) -> str:
+    return f"{v:g}".replace(".", ",")
+
+
+# ------------------------------------------------------------------ NR-ristikoiden sääntötarkistus (ei mitoitus)
+
+def _by_span(rows, span: float) -> Optional[float]:
+    """Ensimmäinen rivi, jonka max_span_mm ≥ jänneväli (None = loput). Rivit järjestetään rajan mukaan."""
+    if not isinstance(rows, list):
+        return None
+    ok = [r for r in rows if isinstance(r, dict) and _num(r.get("value")) is not None
+          and (r.get("max_span_mm") is None or _num(r.get("max_span_mm")) is not None)]
+    ok.sort(key=lambda r: (r.get("max_span_mm") is None, _num(r.get("max_span_mm")) or 0.0))
+    for r in ok:
+        m = _num(r.get("max_span_mm"))
+        if m is None or span <= m + 1e-6:
+            return _num(r.get("value"))
+    return None
+
+
+def _nr_source(tr: dict) -> str:
+    src = tr.get("source") if isinstance(tr.get("source"), dict) else {}
+    parts = [src.get("publisher"), src.get("title"), (f"v{src['version']}" if src.get("version") else None),
+             src.get("date")]
+    return ", ".join(str(p) for p in parts if p) or "NR-ohje"
+
+
+def _nr_trusses(c: _Ctx, sk: Optional[float], rsl: Optional[RoofSnowLoad]) -> None:
+    """Täydentää ristikkorivit NR-ohjeen vähimmäismitoilla, korkeudella ja kaksiosaisuudella sekä varoittaa
+    sääntöjen ylityksistä. Ei estä luonnosta; ristikkovalmistaja mitoittaa."""
+    tr = c.sl.truss_rules or {}
+    names = {t.get("id"): t.get("name_fi") for t in tr.get("truss_types") or [] if isinstance(t, dict)}
+    src = _nr_source(tr) if tr else ""
+    lumber = tr.get("typical_lumber") if isinstance(tr.get("typical_lumber"), dict) else {}
+    hp = tr.get("single_piece_max_height_mm") if isinstance(tr.get("single_piece_max_height_mm"), dict) else {}
+    h_lo, h_hi = _num(hp.get("min")), _num(hp.get("max"))
+    for row in c.trusses:
+        row.ground_snow_load_kn_m2 = sk
+        row.roof_snow_load_kn_m2 = rsl.roof_kn_m2 if rsl is not None else None
+        if not tr:
+            continue
+        row.type_name_fi = names.get(row.truss_type)
+        L = float(row.span_mm)
+        row.min_thickness_mm = _by_span(tr.get("min_thickness_mm"), L)
+        row.min_chord_height_mm = _by_span(tr.get("min_chord_height_mm"), L)
+        row.min_web_height_mm = _by_span(tr.get("min_web_height_mm"), L)
+        ent = f"{c.spec.id}:truss:{row.wing_id}"
+        dims = [f"paksuus ≥ {fmt_mm(row.min_thickness_mm)} mm" if row.min_thickness_mm is not None else None,
+                f"paarteet ja reunasauvat ≥ {fmt_mm(row.min_chord_height_mm)} mm"
+                if row.min_chord_height_mm is not None else None,
+                f"uumasauvat ≥ {fmt_mm(row.min_web_height_mm)} mm" if row.min_web_height_mm is not None else None]
+        braced = _num(tr.get("braced_web_min_height_mm"))
+        if braced is not None:
+            dims.append(f"nurjahdustuettu uumasauva {fmt_mm(braced)} mm")
+        if any(dims):
+            c.issue("NR_TRUSS_MIN_DIMENSIONS", Severity.info,
+                    f"Siiven {row.wing_id} {row.type_name_fi or 'ristikot'} (jänneväli {fmt_mm(L)} mm): NR-ohjeen "
+                    f"vähimmäismitat {', '.join(d for d in dims if d)} ({src}). Ristikkovalmistaja mitoittaa; "
+                    "tieto välitetään tilausluonnokseen.", ent)
+        if row.min_thickness_mm is not None and row.min_chord_height_mm is not None and (
+                c.render_w + 1e-6 < row.min_thickness_mm or c.render_h + 1e-6 < row.min_chord_height_mm):
+            c.issue("NR_TRUSS_RENDER_BELOW_MIN", Severity.warning,
+                    f"Ristikon piirtomitta {fmt_mm(c.render_w)} × {fmt_mm(c.render_h)} mm (rakennekirjasto "
+                    f"truss_render) alittaa NR-ohjeen vähimmäismitan ({fmt_mm(row.min_thickness_mm)} × "
+                    f"{fmt_mm(row.min_chord_height_mm)} mm); 3D-kuva on vain kaavio.", ent)
+        if row.height_mm is not None and h_lo is not None and h_hi is not None:
+            if row.height_mm > h_hi + 1e-6:
+                row.two_part = True
+                c.issue("NR_TRUSS_TWO_PART", Severity.warning,
+                        f"Siiven {row.wing_id} ristikon korkeus noin {fmt_mm(row.height_mm)} mm ylittää yksiosaisen "
+                        f"ristikon enimmäiskorkeuden (noin {fmt_mm(h_lo)}–{fmt_mm(h_hi)} mm, {src}): ristikko "
+                        "tehdään kahdessa osassa (esim. pukkiristikolla); ratkaisu ristikkovalmistajalta.", ent)
+            elif row.height_mm > h_lo + 1e-6:
+                row.two_part = None
+                c.issue("NR_TRUSS_HEIGHT_LIMIT", Severity.info,
+                        f"Siiven {row.wing_id} ristikon korkeus noin {fmt_mm(row.height_mm)} mm on yksiosaisen "
+                        f"ristikon raja-alueella ({fmt_mm(h_lo)}–{fmt_mm(h_hi)} mm): kaksiosaisuus "
+                        "ristikkovalmistajalta.", ent)
+            else:
+                row.two_part = False
+        lmax, lfj = _num(lumber.get("max_length_mm")), _num(lumber.get("max_length_finger_jointed_mm"))
+        tcl = float(row.top_chord_length_mm)
+        if lfj is not None and tcl > lfj + 1e-6:
+            c.issue("NR_TRUSS_CHORD_LENGTH", Severity.warning,
+                    f"Siiven {row.wing_id} yläpaarteen pituus {fmt_mm(tcl)} mm ylittää sormijatketun sahatavaran "
+                    f"tyypillisen enimmäispituuden {fmt_mm(lfj)} mm ({src}): paarre jatkettava; ristikkovalmistajan "
+                    "ratkaisu.", ent)
+        elif lmax is not None and tcl > lmax + 1e-6:
+            c.issue("NR_TRUSS_CHORD_JOINT", Severity.info,
+                    f"Siiven {row.wing_id} yläpaarre {fmt_mm(tcl)} mm on pidempi kuin sahatavaran tyypillinen "
+                    f"enimmäispituus {fmt_mm(lmax)} mm: paarre sormijatkettu (enintään {fmt_mm(lfj or 0)} mm) tai "
+                    "jatkettu naulalevyllä ristikkovalmistajan suunnitelman mukaan.", ent)
+
+
 # ------------------------------------------------------------------ materiaalit
 
 def _materials(c: _Ctx, roof: Optional[RoofResult], st) -> list[StructureMaterial]:
@@ -804,6 +952,37 @@ def compute_structure(spec: BuildingSpec, lib: Library, floors: list["FloorPrep"
                 c.issue("STRUCTURE_SETTLEMENT_NOTE", Severity.info,
                         "Kattorakenteen liitokset hirsiseinään on tehtävä hirren liikkeen sallivina (painumaton ≠ "
                         "liikkumaton, CLAUDE.md §2); liitosdetaljit ovat luonnosmääriä.", spec.id)
+    rsl: Optional[RoofSnowLoad] = None
+    if snow is not None and st is not None:
+        country = st.snow_load_country
+        if country is None:
+            c.issue("SNOW_LOAD_COUNTRY_UNKNOWN", Severity.info,
+                    "Lumikuorman s_k maata ei ole merkitty (snow_load_country): arvoa ei ole tarkistettu kansallisen "
+                    "liitteen arvojoukkoa vasten.", spec.id)
+        else:
+            vals = ground_snow_load_values(country)
+            if vals is None:
+                c.issue("SNOW_LOAD_NATIONAL_VALUES_MISSING", Severity.info,
+                        f"Maalle {country} ei ole kirjattu lähteellistä maan ominaislumikuorman arvojoukkoa; s_k = "
+                        f"{_fmt_kn(snow)} kN/m² on käyttäjän antama ja tarkistamaton.", spec.id)
+            elif not any(abs(v - snow) < 1e-9 for v in vals):
+                c.issue("SNOW_LOAD_NOT_IN_NATIONAL_SET", Severity.warning,
+                        f"s_k = {_fmt_kn(snow)} kN/m² ei ole maan {country} kansallisen liitteen arvo "
+                        f"({', '.join(_fmt_kn(v) for v in vals)} kN/m²).", spec.id)
+        if roof is not None:
+            rsl = roof_snow_load(snow, float(roof.pitch_deg), c.sl.snow_rules, source_sk=st.snow_load_source,
+                                 country=country)
+            if rsl is not None:
+                c.issue("ROOF_SNOW_LOAD_PRELIMINARY", Severity.warning,
+                        f"Katon lumikuorma (alustava) s = μ1 · Ce · Ct · s_k = {_g(rsl.mu1)} · {_g(rsl.ce)} · {_g(rsl.ct)} · "
+                        f"{_fmt_kn(snow)} = {_fmt_kn(rsl.roof_kn_m2)} kN/m² (kaltevuus {_g(rsl.pitch_deg)}°, "
+                        f"SFS-EN 1991-1-3 taulukko 5.2). Kinostumaton tapaus; ei mitoitus: kinostumat, lumiesteet ja "
+                        "epäsymmetrinen kuorma rakennesuunnittelijalta.", spec.id)
+            else:
+                c.issue("ROOF_SNOW_RULES_MISSING", Severity.info,
+                        "Katon lumikuormaa ei laskettu: rakennekirjastossa ei ole muotokerroinsääntöä (snow_rules).",
+                        spec.id)
+    _nr_trusses(c, snow, rsl)
     if spec.columns or spec.beams:
         _user_members(c, floors, roof, T)
     if c.members or (st is not None and st.system != RoofStructureSystem.none):
@@ -816,8 +995,9 @@ def compute_structure(spec: BuildingSpec, lib: Library, floors: list["FloorPrep"
         system=st.system if st is not None else None, spacing_mm=spacing,
         sheathing=st.sheathing if st is not None else None, underlay=st.underlay if st is not None else None,
         members=c.members, trusses=c.trusses, materials=_materials(c, roof, st), sizing=c.sizing,
-        snow_load_kn_m2=snow, snow_load_status=DataStatus.preliminary if snow is not None else DataStatus.missing,
-        snow_load_source=st.snow_load_source if st is not None else None, library_version=c.sl.version,
+        snow_load_kn_m2=snow, snow_load_status=DataStatus.user_entered if snow is not None else DataStatus.missing,
+        snow_load_source=st.snow_load_source if st is not None else None, roof_snow_load=rsl,
+        library_version=c.sl.version,
         status=DataStatus.simulated,
         notes=["Luonnos: ei rakennelaskentaa. Mitoitus = rakennesuunnittelija; ristikot = ristikkovalmistaja."])
     return StructureOutput(result=result, issues=c.issues)

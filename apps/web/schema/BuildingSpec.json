@@ -778,7 +778,7 @@
       }
      ],
      "default": null,
-     "description": "Maanpinnan lumikuorma s_k kN/m\u00b2 VAIN rakennesuunnittelijan/viranomaisen antamana; None = ei tiedossa",
+     "description": "Maan ominaislumikuorma s_k kN/m\u00b2 VAIN k\u00e4ytt\u00e4j\u00e4n/suunnittelijan sy\u00f6tt\u00e4m\u00e4n\u00e4 (status user_entered); None = ei tiedossa. Suomessa arvo luetaan YM:n asetuksen (6/16) kartasta; ohjelma ei p\u00e4\u00e4ttele sit\u00e4.",
      "title": "Snow Load Kn M2"
     },
     "snow_load_source": {
@@ -793,6 +793,19 @@
      ],
      "default": null,
      "title": "Snow Load Source"
+    },
+    "snow_load_country": {
+     "anyOf": [
+      {
+       "pattern": "^[A-Z]{2}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Snow Load Country"
     }
    },
    "required": [

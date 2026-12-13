@@ -69,7 +69,7 @@ AI_DENIED_ARGS: dict[str, frozenset[str]] = {
     # Ulkoseinän poisto muuttaa rakennuksen muodon: vain käyttäjän vahvistuksella käyttöliittymässä.
     "remove_wall": frozenset({"allow_exterior"}),
     # Lumikuorma on rakennesuunnittelijan/viranomaisen antama tieto (CLAUDE.md §14, §18): AI ei keksi eikä aseta sitä.
-    "set_roof_structure": frozenset({"snow_load_kn_m2", "snow_load_source"}),
+    "set_roof_structure": frozenset({"snow_load_kn_m2", "snow_load_source", "snow_load_country"}),
 }
 # Lisäksi asiakkaan kanavassa: kate, ALV ja sisäiset huomautukset ovat myyjän päätöksiä (sisäinen vs. asiakashinta).
 CHANNEL_DENIED_ARGS: dict[str, dict[str, frozenset[str]]] = {

@@ -21,7 +21,8 @@ from typing import Any, Callable, Literal, Optional
 
 from .components import components_of
 from .fittings import DEFAULT_RULES
-from .model import BuildingSpec, ChimneyProduct, Library, SaunaHeaterProduct, Wall
+from .model import BuildingSpec, ChimneyProduct, Library, SaunaHeaterProduct, StructuralSection, Wall
+from .structure import structural_of
 
 M = 5.0   # mm, kalusteiden etäisyys huoneen pinnasta (lauteen huonetoleranssi on 10 mm)
 
@@ -44,11 +45,14 @@ class TemplateParam:
     max: Optional[float] = None
     choices: tuple[str, ...] = ()
     unit: str = "mm"
+    step: Optional[float] = None             # moduulijako: arvo = min + k · step (esim. 2 400 mm)
 
     def describe(self) -> dict:
         d: dict[str, Any] = {"name": self.name, "label": self.label, "kind": self.kind, "default": self.default}
         if self.kind == "number":
             d.update(min=self.min, max=self.max, unit=self.unit)
+            if self.step is not None:
+                d["step"] = self.step
         elif self.kind == "choice":
             d["choices"] = list(self.choices)
         else:
@@ -90,8 +94,17 @@ class Template:
 
 # ------------------------------------------------------------------ yhteiset parametrit
 
-def _num(name: str, label: str, default: float, lo: float, hi: float, unit: str = "mm") -> TemplateParam:
-    return TemplateParam(name, label, "number", default, lo, hi, unit=unit)
+def _num(name: str, label: str, default: float, lo: float, hi: float, unit: str = "mm",
+         step: Optional[float] = None) -> TemplateParam:
+    return TemplateParam(name, label, "number", default, lo, hi, unit=unit, step=step)
+
+
+MODULE_MM = 2400.0   # moduulijako (Vieskan Elementin hallien tapaan 2,4 m); vain pohjamallien mittaparametreille
+
+
+def _mod(name: str, label: str, default: float, lo: float, hi: float) -> TemplateParam:
+    """Moduulimitta: min, max ja oletus ovat moduulin monikertoja; arvo = min + k · 2 400 mm."""
+    return _num(name, f"{label}, moduuli 2 400 mm", default, lo, hi, step=MODULE_MM)
 
 
 P_PROFILE = TemplateParam("profile_id", "Ulkoseinän hirsiprofiili (kirjaston id)", "profile", "vaara-stabil-202x260")
@@ -521,6 +534,74 @@ def _office(p: dict, b: Builder) -> None:
     _front_terrace(b, p)
 
 
+def _open_side_defaults(b: Builder) -> tuple[StructuralSection, StructuralSection, float]:
+    """Katoksen avoimen sivun pilari- ja palkkipoikkileikkaus sekä pilariväli rakennekirjastosta
+    (system_defaults.open_side, luonnosoletus). Puuttuva → TemplateError (ei keksitä)."""
+    sl = structural_of(b.lib)
+    d = sl.system_defaults.get("open_side") or {}
+    secs = {x.id: x for x in sl.sections}
+    cs, bs, sp = d.get("column_section"), d.get("beam_section"), d.get("column_spacing_mm")
+    if cs not in secs or bs not in secs or not isinstance(sp, (int, float)) or sp <= 0:
+        raise TemplateError("Rakennekirjastossa ei ole katoksen avoimen sivun luonnosoletuksia "
+                            "(system_defaults.open_side: column_section, beam_section, column_spacing_mm).",
+                            "template_id")
+    return secs[cs], secs[bs], float(sp)
+
+
+def _katos(p: dict, b: Builder) -> None:
+    """Katos: hirsinen takaseinä (pohjoinen), avoin etusivu ja päädyt. Katto alkuperäisen suorakaiteen mukaan
+    (remove_wall keep_roof_outline), etusivulla pilarit moduulijaolla ja yhtenäinen palkki (purpose open_space);
+    ristikot tai parret tukeutuvat takaseinään ja palkkiin."""
+    csec, bsec, sp = _open_side_defaults(b)
+    W, D = float(p["width_mm"]), float(p["depth_mm"])
+    _require(p.get("roof_type") != "flat" or D <= W,
+             "Tasakattoisen katoksen syvyys ei saa ylittää leveyttä: tasakaton ristikot/vasat kulkevat lyhyemmän sivun "
+             "suuntaan, ja niiden on tukeuduttava takaseinään ja etupalkkiin.", "depth_mm")
+    _create(b, p, ridge="x")
+    b.tool("set_roof_type", {"type": p.get("roof_type", "gable"), "gable_logs": False})   # avoimet päädyt
+    t = b.t
+    for axis, coord, at in (("x", t / 2, W / 2), ("y", W - t / 2, D / 2), ("y", t / 2, D / 2)):
+        w = b.wall(axis, coord, at)
+        b.tool("remove_wall", {"wall_id": w.id, "allow_exterior": True, "keep_roof_outline": True})
+    back = b.wall("x", D - t / 2, W / 2)
+    # takaseinä koko leveydelle (vapaat päät ulkomittaan asti, katon siiven reunaan)
+    b.tool("update_wall", {"wall_id": back.id, "start": {"x": W, "y": D - t / 2}, "end": {"x": 0.0, "y": D - t / 2}})
+    n = max(1, int(math.ceil(W / sp - 1e-9)))
+    cw = float(csec.width_mm)
+    yc = round(max(cw, float(bsec.width_mm)) / 2, 1)
+    ids = []
+    for k in range(n + 1):
+        x = min(max(W * k / n, cw / 2), W - cw / 2)
+        cid = f"C{k + 1}"
+        b.tool("add_column", {"id": cid, "x_mm": round(x, 1), "y_mm": yc, "section_id": csec.id,
+                              "purpose": "open_space"})
+        ids.append(cid)
+    b.tool("add_beam", {"id": "B1", "start": {"x": 0.0, "y": yc}, "end": {"x": W, "y": yc}, "section_id": bsec.id,
+                        "support_ids": ids, "purpose": "open_space"})
+    b.rect_room("R1", "Katos", "katos", 0.0, 0.0, W, D - t)
+    b.notes.append(f"avoin etusivu: {len(ids)} pilaria ({csec.id}) ja palkki B1 ({bsec.id}) rakennekirjaston "
+                   "luonnosoletuksilla; jäykistys ja mitoitus rakennesuunnittelijalta")
+
+
+def _hall(p: dict, b: Builder) -> None:
+    """Pieni konehalli / autotallihalli: hirsirunko, harja syvyyssuunnassa (päädyt edessä ja takana), leveä nosto-
+    tai liukuovi etupäädyssä, sivuovi ja kaksi ikkunaa. Ovituotetta ei valita (kirjastossa ei halliovia)."""
+    _create(b, p, ridge="y")
+    X0, Y0, X1, Y1, x0, y0, x1, y1 = _box(b, p)
+    dw, dh = float(p["door_width_mm"]), float(p["door_height_mm"])
+    _require(dw <= X1 - X0 - 1200, f"Hallin oven leveys {dw:.0f} mm ei mahdu päätyseinään (sisäleveys "
+                                   f"{X1 - X0:.0f} mm, 600 mm molemmin puolin).", "door_width_mm")
+    _require(dh <= float(p["target_wall_height_mm"]) - 400,
+             f"Hallin oven korkeus {dh:.0f} mm on liian suuri seinäkorkeudelle "
+             f"{float(p['target_wall_height_mm']):.0f} mm (vähintään 400 mm oven yläpuolelle); nosta seinää "
+             "(target_wall_height_mm) tai madalla ovea.", "door_height_mm")
+    b.rect_room("R1", "Halli", "autotalli", X0, Y0, X1, Y1)
+    b.door("D1", "x", y0, float(p["width_mm"]) / 2, dw, dh)
+    b.door("D2", "y", x1, Y0 + 300 + 450 + 300, 900, 2000)
+    b.window("O1", "y", x0, (Y0 + Y1) / 2, 1200, 600, 1500)
+    b.window("O2", "y", x1, Y0 + (Y1 - Y0) * 2 / 3, 1200, 600, 1500)
+
+
 TEMPLATES: dict[str, Template] = {t.id: t for t in [
     Template(
         "rantasauna", "Pieni rantasauna",
@@ -596,6 +677,32 @@ TEMPLATES: dict[str, Template] = {t.id: t for t in [
         (_num("width_mm", "Leveys (ulkomitta)", 4000, 3000, 6000), _num("depth_mm", "Syvyys (ulkomitta)", 3500, 3000, 5000),
          P_TERRACE(1500), P_HEIGHT(2600), P_PITCH(25), P_ROOF("gable"), P_PROFILE),
         ("Työhuone",), _office, features=("terassi",), roof_structure="rafters"),
+    # Moduulimitoitetut mallit (2,4 m) Vieskan Elementin hallien ja katosten tapaan; omat esimerkkihinnat.
+    Template(
+        "katos", "Katos (avoin, hirsinen takaseinä)",
+        "Avoin katos: hirsinen takaseinä, etusivulla liimapuupilarit 2,4 m:n moduulijaolla ja palkki, "
+        "kattoristikot. Mitat moduulijaolla 2,4 m. Pilarit ja palkki rakennekirjaston luonnosoletuksilla "
+        "(ei mitoitettu).", "outbuilding",
+        (_mod("width_mm", "Leveys (ulkomitta)", 7200, 4800, 14400), _mod("depth_mm", "Syvyys (ulkomitta)", 4800, 2400, 7200),
+         P_HEIGHT(2600, 2400, 3200), P_PITCH(20, 10, 35), P_ROOF("gable", ("gable", "flat")), P_PROFILE_SMALL),
+        ("Katos",), _katos, features=("avoin etusivu", "pilarit"), roof_structure="trusses"),
+    Template(
+        "varasto", "Varasto (moduulimitoitus)",
+        "Hirsinen varasto 2,4 m:n moduulijaolla: yksi tila ja pariovi etusivulla. Kevyempi hirsiprofiili "
+        "oletuksena.", "storage",
+        (_mod("width_mm", "Leveys (ulkomitta)", 4800, 2400, 9600), _mod("depth_mm", "Syvyys (ulkomitta)", 2400, 2400, 4800),
+         _num("door_width_mm", "Oven (pariovi) leveys", 1500, 1000, 2400),
+         P_HEIGHT(2400, 2200, 3000), P_PITCH(20, 10, 35), P_ROOF("gable"), P_PROFILE_SMALL),
+        ("Varasto",), _woodshed, roof_structure="rafters"),
+    Template(
+        "konehalli", "Pieni konehalli / autotallihalli",
+        "Hirsirunkoinen pieni konehalli tai autotallihalli 2,4 m:n moduulijaolla: leveä halliovi etupäädyssä, "
+        "sivuovi ja kaksi ikkunaa, kattoristikot. Ovituotetta ei valita (kirjastossa ei halliovia).", "garage",
+        (_mod("width_mm", "Leveys (ulkomitta)", 7200, 4800, 12000), _mod("depth_mm", "Syvyys (ulkomitta)", 9600, 7200, 14400),
+         _num("door_width_mm", "Hallin oven leveys", 3000, 2400, 4000),
+         _num("door_height_mm", "Hallin oven korkeus", 3000, 2100, 3000),
+         P_HEIGHT(3600, 3400, 4200), P_PITCH(20, 10, 35), P_ROOF("gable"), P_PROFILE),
+        ("Halli",), _hall, features=("halliovi", "sivuovi"), roof_structure="trusses"),
 ]}
 
 UNSUPPORTED_TEMPLATES = [
@@ -618,6 +725,14 @@ def list_templates(category: Optional[str] = None) -> dict[str, Any]:
     return {"total": len(items), "items": items, "unsupported": UNSUPPORTED_TEMPLATES}
 
 
+def on_step(p: TemplateParam, v: float) -> bool:
+    """Onko arvo parametrin moduulijaon mukainen (min + k · step, toleranssi 0,5 mm)? Ilman askelta aina True."""
+    if p.step is None or p.min is None:
+        return True
+    k = (v - p.min) / p.step
+    return abs(k - round(k)) * p.step <= 0.5
+
+
 def resolve_params(t: Template, given: dict[str, Any], lib: Library) -> dict[str, Any]:
     """Oletukset + annetut parametrit; tuntematon parametri, rajojen ulkopuolinen arvo tai tuntematon profiili →
     TemplateError."""
@@ -636,6 +751,10 @@ def resolve_params(t: Template, given: dict[str, Any], lib: Library) -> dict[str
             if (p.min is not None and v < p.min) or (p.max is not None and v > p.max):
                 raise TemplateError(f"Parametri {k} = {v:g} on sallitun alueen {p.min:g}–{p.max:g} ulkopuolella "
                                     f"(pohjamalli {t.id}; mallikohtaiset rajat: list_templates).", k)
+            if not on_step(p, float(v)):
+                raise TemplateError(f"Parametri {k} = {v:g} ei ole moduulijaon mukainen: pohjamallissa {t.id} arvo on "
+                                    f"{p.min:g} + k · {p.step:g} mm (esim. "
+                                    + ", ".join(f"{p.min + i * p.step:g}" for i in range(3)) + ").", k)
             out[k] = float(v)
         elif p.kind == "choice":
             if v not in p.choices:

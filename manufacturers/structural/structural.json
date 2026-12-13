@@ -1,7 +1,7 @@
 {
   "_meta": {
     "description": "Kantavien rakenteiden luonnoskirjasto (kattoristikot, kattoparret, harjapalkki, orret, pilarit, palkit, liitosdetaljit, aluslaudoitus ja aluskate). Ks. docs/GEOMETRY_ENGINE.md 'Kantavat rakenteet'.",
-    "library_version": "structural-0.1-draft",
+    "library_version": "structural-0.2-draft",
     "checked": "2026-12-13",
     "reviewer": null,
     "status_values": {
@@ -13,7 +13,7 @@
     "warning": "EI RAKENNELASKENTAA. Kirjasto sisältää vain poikkileikkausten nimellismitat ja luonnosmääräsäännöt. Lujuus-, jäykkyys- ja kuormitustiedot puuttuvat tarkoituksella (null). Mitoitus = rakennesuunnittelija; kattoristikot mitoittaa ristikkovalmistaja (CLAUDE.md §14).",
     "span_table_note": "span_tables on tyhjä: julkista, nimettyä ja tarkistettua jännevälitaulukkoa ei ole vielä viety kirjastoon (OPEN_QUESTIONS.md OQ-ST-001). Moottori tukee taulukkoa muodossa span_table_format; ilman taulukkoa sallittu jänneväli on null ja malli varoittaa (STRUCTURE_SIZING_REQUIRED)."
   },
-  "library_version": "structural-0.1-draft",
+  "library_version": "structural-0.2-draft",
   "sections": [
     {"id": "c24-48x98",  "name": "Sahatavara C24 48 × 98",  "kind": "sawn", "material": "C24", "width_mm": 48, "height_mm": 98,  "status": "preliminary", "source": "Yleinen höylätyn/sahatun rakennepuun kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["rafter", "joist", "verge_rafter", "beam"]},
     {"id": "c24-48x148", "name": "Sahatavara C24 48 × 148", "kind": "sawn", "material": "C24", "width_mm": 48, "height_mm": 148, "status": "preliminary", "source": "Yleinen kaupallinen mittasarja (nimellismitta); toimittajan vahvistettava", "uses": ["rafter", "joist", "verge_rafter", "beam"]},
@@ -59,11 +59,55 @@
     "rafters":  {"spacing_mm": 900,  "member_section": "c24-48x198", "ridge_section": "gl30c-90x270", "verge_section": "c24-48x148"},
     "purlins":  {"spacing_mm": 1200, "purlin_section": "gl30c-115x270", "ridge_section": "gl30c-115x270"},
     "joists":   {"spacing_mm": 600,  "member_section": "c24-48x223"},
+    "open_side": {"column_section": "gl30c-140x140", "beam_section": "gl30c-115x270", "column_spacing_mm": 2400, "_note": "Katoksen avoimen sivun luonnosoletus (pohjamalli katos): pilarit moduulijaolla + yhtenäinen palkki. EI mitoitettu; vaatii rakennesuunnittelijan mitoituksen ja jäykistyssuunnitelman."},
     "truss_render": {"width_mm": 48, "height_mm": 148, "_note": "Vain 3D-piirtoon: ristikon paarteiden piirtopaksuus. Todelliset mitat ristikkovalmistajalta."}
   },
   "spacing_choices_mm": [600, 900, 1200],
   "span_table_format": {
     "_note": "Taulukko: {id, name, source, status (verified|preliminary), member_kind (rafter|joist|purlin|ridge_beam|beam), rows: [{section_id, spacing_mm, snow_load_kn_m2, max_span_mm}]}. Haku: sama poikkileikkaus, taulukon jako ≥ todellinen jako ja taulukon lumikuorma ≥ annettu (pienin tällainen). Lähteettömiä tai simuloituja taulukoita ei käytetä."
   },
-  "span_tables": []
+  "span_tables": [],
+  "snow_rules": {
+    "_note": "Katon lumikuorma s = μ1 · Ce · Ct · s_k. ALUSTAVA tieto ristikkovalmistajalle ja rakennesuunnittelijalle; ei mitoitus. Vain kinostumaton tapaus (μ1 koko katolle); kinostuma, epäsymmetrinen kuormitus, lumiesteet, korkeuserot ja liukuva lumi eivät ole mukana.",
+    "status": "source_published",
+    "source": {
+      "standard": "SFS-EN 1991-1-3 (Eurokoodi 1: Rakenteiden kuormat. Osa 1-3: Lumikuormat), §5.3.2 ja taulukko 5.2 (muotokerroin μ1, pulpetti- ja harjakatto)",
+      "recorded_on": "2026-12-13",
+      "recorded_from": "Omistajan toimeksianto (julkiset lähteet) 2026-12-13",
+      "agent_verified": false,
+      "verification_note": "Standardin tekstiä ei ladattu (maksullinen standardi); kerroinsääntö tarkistettava standardista ja kansallisesta liitteestä (OQ-ST-007)."
+    },
+    "mu1": {"flat_value": 0.8, "full_until_deg": 30, "zero_from_deg": 60, "rule": "0° ≤ α ≤ 30° → 0,8; 30° < α < 60° → 0,8 · (60 − α) / 30; α ≥ 60° → 0"},
+    "ce_default": {"value": 1.0, "status": "preliminary", "note": "Tuulensuojaisuuskerroin Ce oletus 1,0 (normaali maasto); suunnittelija vahvistaa."},
+    "ct_default": {"value": 1.0, "status": "preliminary", "note": "Lämpökerroin Ct oletus 1,0; suunnittelija vahvistaa."}
+  },
+  "truss_rules": {
+    "_note": "NR-ristikoiden (naulalevyrakenteiden) julkiset vähimmäismitat ja rajat. Malli EI mitoita ristikoita: säännöillä tarkistetaan luonnos (varoitukset, ei estoa) ja ne välitetään tilausluonnokseen. Ristikkovalmistaja mitoittaa.",
+    "status": "source_published",
+    "source": {
+      "publisher": "Rakennustieto Oy",
+      "title": "Naulalevyrakenteiden suunnitteluohje",
+      "version": "1.0",
+      "date": "2024-03-25",
+      "url": "https://tiedostot.rakennustieto.fi/Naulalevyrakenteiden%20suunnitteluohje_250324.pdf",
+      "recorded_on": "2026-12-13",
+      "recorded_from": "Omistajan toimeksianto (julkiset lähteet) 2026-12-13",
+      "agent_verified": false,
+      "verification_note": "PDF:ää ei voitu ladata kehitysympäristöstä 2026-12-13 (verkkorajaus); arvot ja liitteen 1 mittasuositukset tarkistettava ohjeesta (OQ-ST-008). Liitteen 1 arvoja ei ole viety kirjastoon."
+    },
+    "min_thickness_mm": [{"max_span_mm": 18000, "value": 42}, {"max_span_mm": null, "value": 45}],
+    "min_chord_height_mm": [{"max_span_mm": 5000, "value": 68}, {"max_span_mm": null, "value": 90}],
+    "min_web_height_mm": [{"max_span_mm": 5000, "value": 58}, {"max_span_mm": null, "value": 68}],
+    "braced_web_min_height_mm": 120,
+    "typical_lumber": {"thickness_mm": 42, "height_min_mm": 72, "height_max_mm": 223, "max_length_mm": 6000, "max_length_finger_jointed_mm": 15000},
+    "strength_class_range": {"min": "C18", "max": "C35", "also": ["C40"], "note": "Ohjeen mukaan lujuusluokat C18–C35 (C40). Käytettävä luokka ristikkovalmistajalta."},
+    "single_piece_max_height_mm": {"min": 3300, "max": 3800, "note": "Yksiosaisen ristikon korkeus enintään noin 3 300–3 800 mm (kuljetus); korkeammat kahdessa osassa."},
+    "span_basis": "L = ristikon jänneväli (mallissa tukiseinien/palkin ulkopintojen väli).",
+    "truss_types": [
+      {"id": "gable", "name_fi": "harjaristikko", "status": "source_published", "note": "Nimetty NR-ohjeessa."},
+      {"id": "piggyback", "name_fi": "pukkiristikko", "status": "source_published", "note": "Nimetty NR-ohjeessa. Mallissa vain kaksiosaisen (korkean) ristikon yläosan merkintänä tilausluonnoksessa; geometriaa ei mallinneta. Käyttötapa tarkistettava ohjeesta (OQ-ST-008)."},
+      {"id": "mono", "name_fi": "pulpettiristikko", "status": "preliminary", "note": "Pulpettikatolle; nimeä ei ole tarkistettu ladatusta ohjeesta."},
+      {"id": "flat", "name_fi": "tasakattoristikko", "status": "preliminary", "note": "Aiempi luonnostuki; julkista lähdettä ei ole tarkistettu (OQ-ST-008)."}
+    ]
+  }
 }

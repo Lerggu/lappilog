@@ -77,10 +77,25 @@ def purchase_order_data(spec: BuildingSpec, model: GeneratedModel, plan: dict, l
             {"key": m.key, "group": m.group, "category": m.category, "ref": m.ref, "description": m.description,
              "quantity": m.quantity, "unit": m.unit, "count": m.count, "volume_m3": m.volume_m3, "pieces": m.pieces,
              "status": m.status.value} for m in st.materials if m.category != "truss"]
+        rsl = st.roof_snow_load
         out["truss_order"] = [
-            {"wing_id": t.wing_id, "truss_type": t.truss_type, "count": t.count, "span_mm": t.span_mm,
-             "pitch_deg": t.pitch_deg, "spacing_mm": t.spacing_mm, "overhang_mm": t.overhang_mm,
-             "top_chord_length_mm": t.top_chord_length_mm, "status": t.status.value} for t in st.trusses]
+            {"wing_id": t.wing_id, "truss_type": t.truss_type, "type_name_fi": t.type_name_fi, "count": t.count,
+             "span_mm": t.span_mm, "pitch_deg": t.pitch_deg, "spacing_mm": t.spacing_mm, "overhang_mm": t.overhang_mm,
+             "top_chord_length_mm": t.top_chord_length_mm, "height_mm": t.height_mm, "two_part": t.two_part,
+             "min_thickness_mm": t.min_thickness_mm, "min_chord_height_mm": t.min_chord_height_mm,
+             "min_web_height_mm": t.min_web_height_mm,
+             # lumikuorma ristikkovalmistajalle: s_k (käyttäjän syöttämä) ja katon s (alustava, ei mitoitus)
+             "ground_snow_load_kn_m2": t.ground_snow_load_kn_m2, "roof_snow_load_kn_m2": t.roof_snow_load_kn_m2,
+             "status": t.status.value} for t in st.trusses]
+        out["snow_load"] = {
+            "ground_kn_m2": st.snow_load_kn_m2, "ground_status": st.snow_load_status.value,
+            "ground_source": st.snow_load_source, "country": rsl.country if rsl is not None else None,
+            "roof_kn_m2": rsl.roof_kn_m2 if rsl is not None else None, "mu1": rsl.mu1 if rsl is not None else None,
+            "ce": rsl.ce if rsl is not None else None, "ct": rsl.ct if rsl is not None else None,
+            "roof_status": rsl.status.value if rsl is not None else "missing",
+            "note": ("Alustava tieto ristikkovalmistajalle (SFS-EN 1991-1-3 taulukko 5.2, kinostumaton tapaus); ei "
+                     "mitoitus." if rsl is not None else "Lumikuorma puuttuu: ristikkovalmistaja/rakennesuunnittelija "
+                     "tarvitsee rakennuspaikan s_k:n.")}
         out["structural_note"] = ("Kantavat rakenteet (sahatavara, liimapuu, kiinnikkeet, aluslaudoitus, aluskate) ja "
                                   "kattoristikot tilataan erikseen, ei Vaaran hirsitoimituksena. Ristikkovalmistaja "
                                   "mitoittaa ristikot; muut osat vaativat rakennesuunnittelijan mitoituksen. LUONNOS.")

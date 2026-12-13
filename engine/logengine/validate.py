@@ -246,7 +246,13 @@ def prepare(spec: BuildingSpec, lib: Library, params: LogRuleParams = DEFAULT_PA
         # BUG-017: avoin tai muu kuin yksi suljettu ulkokehä näkyy issuena (ei vain työkalun viestissä).
         loop = exterior_loop([((g.wall.start.x, g.wall.start.y), (g.wall.end.x, g.wall.end.y), g.thickness)
                               for g in ext0])
-        if loop is None:
+        if loop is None and spec.roof.wings and any(b.purpose == "open_space" for b in spec.beams):
+            # Tarkoituksella avoin sivu (esim. katos): katto siipien mukaan, avoin sivu palkilla (open_space).
+            _issue(issues, "OPEN_SIDES_BY_DESIGN", Severity.info,
+                   "Ulkokehä on tarkoituksella avoin (katos tms.): katto lasketaan katon siipien mukaan ja avoin sivu "
+                   "on tuettu palkilla (purpose open_space). Huoneiden ja terassien sijaintia ei tarkisteta; "
+                   "jäykistys ja tuenta vaativat rakennesuunnittelijan mitoituksen.", spec.id)
+        elif loop is None:
             _issue(issues, "EXTERIOR_PERIMETER_OPEN", Severity.warning,
                    "Ulkoseinät eivät muodosta yhtä suljettua akselinsuuntaista kehää (esim. ulkoseinä poistettu); "
                    "huoneiden, väliseinien ja terassien sijaintia rakennukseen nähden ei tarkisteta.", spec.id)

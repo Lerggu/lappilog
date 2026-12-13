@@ -25,6 +25,7 @@ BASE = BuildingSpec(id="tpl", floors=[])
 LAYOUT_PREFIXES = ("OPENING_", "HEATER_", "BENCH_", "FIXTURE_", "CHIMNEY_", "ROOF_", "TERRACE", "ROOM",
                    "EXTERIOR", "COMPONENT_UNKNOWN", "DUPLICATE")
 SAUNAS = [t.id for t in TEMPLATES.values() if "kiuas" in t.features]
+OPEN_SIDED = {"katos": True}       # avoin sivu (remove_wall keep_roof_outline + pilarit ja palkki)
 
 
 def make(tid: str, lib=LIB, **params):
@@ -71,8 +72,14 @@ def test_template_generates_without_errors(tid):
     assert [r.name for r in s.floors[0].rooms] == list(t.rooms)
     # esikatselun ala = ulkoääriviivan ala
     from logengine.ops import _outlines   # sisäinen apu: ulkoääriviiva
-    outer = _outlines(s, LIB)[0]
-    assert abs(abs(polygon_area(outer)) / 1e6 - t.preview()["area_m2"]) < 0.05
+    if OPEN_SIDED.get(tid):
+        # avoin katos: ulkokehä ei ole suljettu → esikatselun ala = katon siiven (ulkomittojen) ala
+        assert _outlines(s, LIB) is None and len(s.roof.wings) == 1
+        w = s.roof.wings[0]
+        assert abs((w.x1 - w.x0) * (w.y1 - w.y0) / 1e6 - t.preview()["area_m2"]) < 0.05
+    else:
+        outer = _outlines(s, LIB)[0]
+        assert abs(abs(polygon_area(outer)) / 1e6 - t.preview()["area_m2"]) < 0.05
     if "terassi" in t.features and t.defaults().get("terrace_depth_mm", 1):
         assert s.terraces and m.terraces
     assert m.roof is not None
@@ -137,7 +144,10 @@ def test_template_param_bounds_generate(tid, params):
         out = make(tid, **params)
     m = generate_model(out.spec, LIB)
     assert layout_problems(m) == [], params
-    if "width_mm" in params and TEMPLATES[tid].shape == "rectangle":
+    if "width_mm" in params and OPEN_SIDED.get(tid):
+        w = out.spec.roof.wings[0]
+        assert abs(w.x1 - w.x0 - params["width_mm"]) < 0.2
+    elif "width_mm" in params and TEMPLATES[tid].shape == "rectangle":
         xs = [p.x for w in out.spec.floors[0].walls if w.kind.value == "exterior" for p in (w.start, w.end)]
         t = next(p.width_mm for p in LIB.profiles if p.id == out.spec.floors[0].walls[0].profile_id)
         assert abs(max(xs) - min(xs) + t - params["width_mm"]) < 0.2

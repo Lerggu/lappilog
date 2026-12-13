@@ -55,7 +55,31 @@
       "snow_load": {
         "value": null,
         "status": "missing",
-        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä.",
+        "characteristic_ground_values_kn_m2": [
+          2.0,
+          2.5,
+          2.75,
+          3.0,
+          3.5
+        ],
+        "characteristic_ground_values_status": "source_published",
+        "characteristic_ground_values_source": {
+          "publisher": "Ympäristöministeriö",
+          "title": "Ympäristöministeriön asetus lumikuormista (Kansallinen liite standardiin SFS-EN 1991-1-3), 6/16, voimaan 1.1.2017",
+          "standard": "SFS-EN 1991-1-3 + Suomen kansallinen liite",
+          "map_note": "Maan ominaislumikuorma s_k luetaan asetuksen kartasta rakennuspaikan mukaan; ohjelma ei päättele arvoa paikkakunnasta.",
+          "recorded_on": "2026-12-13",
+          "recorded_from": "Omistajan toimeksianto (julkiset lähteet) 2026-12-13",
+          "agent_verified": false,
+          "verification_note": "Asetuksen tekstiä ei voitu ladata kehitysympäristöstä 2026-12-13; arvojoukko tarkistettava asetuksesta (OPEN_QUESTIONS OQ-ST-002)."
+        },
+        "entry": {
+          "by": "user_or_designer",
+          "status": "user_entered",
+          "source_required": true,
+          "note": "Käyttäjä tai suunnittelija syöttää s_k:n ja lähteen (esim. 'YM 6/16 kartta, Rovaniemi'); AI ei aseta arvoa."
+        }
       },
       "wind_load": {
         "value": null,
@@ -110,7 +134,10 @@
       "snow_load": {
         "value": null,
         "status": "missing",
-        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä.",
+        "characteristic_ground_values_kn_m2": null,
+        "characteristic_ground_values_status": "missing",
+        "characteristic_ground_values_source": null
       },
       "wind_load": {
         "value": null,
@@ -163,7 +190,10 @@
       "snow_load": {
         "value": null,
         "status": "missing",
-        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä.",
+        "characteristic_ground_values_kn_m2": null,
+        "characteristic_ground_values_status": "missing",
+        "characteristic_ground_values_source": null
       },
       "wind_load": {
         "value": null,
@@ -218,7 +248,10 @@
       "snow_load": {
         "value": null,
         "status": "missing",
-        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä.",
+        "characteristic_ground_values_kn_m2": null,
+        "characteristic_ground_values_status": "missing",
+        "characteristic_ground_values_source": null
       },
       "wind_load": {
         "value": null,
@@ -273,7 +306,10 @@
       "snow_load": {
         "value": null,
         "status": "missing",
-        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä.",
+        "characteristic_ground_values_kn_m2": null,
+        "characteristic_ground_values_status": "missing",
+        "characteristic_ground_values_source": null
       },
       "wind_load": {
         "value": null,
@@ -326,7 +362,10 @@
       "snow_load": {
         "value": null,
         "status": "missing",
-        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä."
+        "note": "Tarkistettava kansallisesta liitteestä (EN 1991-1-3 National Annex) ja viranomaisen/rakennesuunnittelijan antamista arvoista. Ei arvoa tässä.",
+        "characteristic_ground_values_kn_m2": null,
+        "characteristic_ground_values_status": "missing",
+        "characteristic_ground_values_source": null
       },
       "wind_load": {
         "value": null,

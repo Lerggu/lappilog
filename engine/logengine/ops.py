@@ -33,6 +33,7 @@ from .components import (FIXTURE_CATEGORY, OPENING_CATEGORY, find_component, fin
                          list_components as _list_components)
 from .fittings import FIXTURE_PARAMS
 from .library import load_library
+from .countries import get_country, ground_snow_load_source, ground_snow_load_values
 from .model import (Beam, BuildingSpec, Column, CornerType, DesignStatus, DoorProduct, Finish, Fixture, FixtureKind,
                     Floor, Footprint, FootprintShape, Issue, Library, Opening, OpeningKind, Point2, Roof,
                     RoofingProduct, RoofStructure, RoofStructureSystem, RoofType, RoofWing, Room, Severity, Terrace,
@@ -252,6 +253,10 @@ class RemoveWallArgs(_A):
     allow_exterior: bool = Field(False, description=(
         "Ulkoseinän poisto avaa ulkokehän; se sallitaan vain, kun tämä on true (käyttäjän nimenomainen pyyntö). "
         "Pohjamuoto (footprint) muuttuu vapaaksi. Muuta mieluummin rakennuksen muotoa tai mittoja."))
+    keep_roof_outline: bool = Field(False, description=(
+        "Avoin sivu (esim. katos): katto säilyy alkuperäisen suorakaiteen mukaisena (katon siipi tallennetaan). "
+        "Vaatii allow_exterior: true ja suorakulmaisen rakennuksen. Avoin sivu tuetaan pilareilla ja palkilla "
+        "(add_column, add_beam purpose open_space); vaatii rakennesuunnittelijan mitoituksen."))
 
 
 class UpdateWallArgs(_A):
@@ -312,6 +317,8 @@ class SetRoofTypeArgs(_A):
     shed_high_side: Optional[Literal["min", "max"]] = Field(
         None, description="Pulpetti: korkea räystäs harjaa vastaan kohtisuoran akselin pienemmällä (min) tai suuremmalla "
                           "(max, oletus) koordinaatilla")
+    gable_logs: Optional[bool] = Field(None, description=(
+        "Päätykolmiot hirttä (true, oletus) vai muuta rakennetta / avoin pääty (false, esim. katos)"))
 
 
 class SetRoofOverhangArgs(_A):
@@ -510,8 +517,13 @@ class SetRoofStructureArgs(_A):
         None, description="Aluslaudoitus (boards), ruoteet (battens) tai ei (none); puuttuva = ennallaan/oletus boards")
     underlay: Optional[Literal["membrane", "none"]] = Field(None, description="Aluskate (membrane) tai ei (none)")
     snow_load_kn_m2: Optional[float] = Field(None, gt=0, le=10, description=(
-        "Maanpinnan lumikuorma kN/m² VAIN rakennesuunnittelijan/viranomaisen antamana (vaatii snow_load_source)"))
+        "Maan ominaislumikuorma s_k kN/m² VAIN käyttäjän/suunnittelijan syöttämänä (vaatii snow_load_source). "
+        "Suomessa arvo valitaan YM:n asetuksen 6/16 kartasta joukosta 2.0, 2.5, 2.75, 3.0, 3.5; ohjelma ei päättele "
+        "arvoa paikkakunnasta. null yhdessä snow_load_source: null kanssa poistaa arvon."))
     snow_load_source: Optional[str] = Field(None, min_length=1, max_length=200)
+    snow_load_country: Optional[str] = Field(None, pattern=r"^[A-Z]{2}$", description=(
+        "Maa (ISO 3166-1 alpha-2), jonka kansallisen liitteen arvojoukkoa vasten s_k tarkistetaan; null = projektin "
+        "maa"))
 
 
 class AddColumnArgs(_A):
@@ -578,6 +590,7 @@ class CreateFromTemplateArgs(_A):
     main_depth_mm: Optional[float] = Field(None, ge=500, le=30000)
     wing_width_mm: Optional[float] = Field(None, ge=500, le=30000)
     door_width_mm: Optional[float] = Field(None, ge=500, le=6000)
+    door_height_mm: Optional[float] = Field(None, ge=1500, le=6000)
     heater_type: Optional[Literal["wood", "electric"]] = None
 
 
@@ -1292,6 +1305,19 @@ def _t_remove_wall(s: BuildingSpec, a: RemoveWallArgs, lib: Library, ctx: dict) 
         raise ToolError("LOCKED_FIELD", f"Pohjamuoto (footprint) on lukittu; ulkoseinää {w.id} ei voi poistaa. "
                                         "Vahvista muutos (confirm_locked).",
                         details={"locked": [f"floors[{f.id}].walls[{w.id}] (ominaisuus footprint on lukittu)"]})
+    if a.keep_roof_outline and not ext:
+        raise ToolError("VALIDATION_ERROR", "keep_roof_outline koskee vain ulkoseinän poistoa.",
+                        details=[{"loc": ["keep_roof_outline"], "type": "not_allowed"}])
+    keep_wing: Optional[RoofWing] = None
+    if a.keep_roof_outline and not s.roof.wings:
+        rect = _rect(s, lib, required=False)
+        if rect is None:
+            raise ToolError("VALIDATION_ERROR", "Katon ääriviivan säilytys (keep_roof_outline) vaatii suorakulmaisen "
+                                                "rakennuksen (tasan neljä ulkoseinää).",
+                            details=[{"loc": ["keep_roof_outline"], "type": "not_rectangle"}])
+        keep_wing = RoofWing(id="A", x0=_r(rect.x0 - rect.t["W"] / 2), y0=_r(rect.y0 - rect.t["S"] / 2),
+                             x1=_r(rect.x1 + rect.t["E"] / 2), y1=_r(rect.y1 + rect.t["N"] / 2),
+                             ridge_axis=s.roof.ridge_axis, role="main")
     ops = [o.id for o in f.openings if o.wall_id == w.id]
     if ops and not a.remove_openings:
         raise ToolError("VALIDATION_ERROR", f"Seinällä {w.id} on aukkoja ({', '.join(ops)}); poista ne ensin tai anna "
@@ -1300,6 +1326,10 @@ def _t_remove_wall(s: BuildingSpec, a: RemoveWallArgs, lib: Library, ctx: dict) 
     f.openings = [o for o in f.openings if o.wall_id != w.id]
     msg = f"Poistettiin {'väliseinä' if w.kind == WallKind.interior else 'ulkoseinä'} {w.id}"
     msg += f" ja sen aukot {', '.join(ops)}." if ops else "."
+    if keep_wing is not None:
+        s.roof = s.roof.model_copy(update={"wings": [keep_wing]})
+        msg += (" Katon ääriviiva säilytettiin (siipi A); avoin sivu on tuettava pilareilla ja palkilla "
+                "(rakennesuunnittelijan mitoitus).")
     if ext:
         msg += " Huom: ulkokehä on nyt avoin."
         if s.footprint is not None and w.id in s.footprint.wall_ids:
@@ -1500,6 +1530,8 @@ def _t_set_roof_type(s: BuildingSpec, a: SetRoofTypeArgs, lib: Library, ctx: dic
         upd["overhang_mm"] = a.overhang_mm
     if a.shed_high_side is not None:
         upd["shed_high_side"] = a.shed_high_side
+    if a.gable_logs is not None:
+        upd["gable_logs"] = a.gable_logs
     s.roof = s.roof.model_copy(update=upd)
     names = {RoofType.gable: "harjakatto", RoofType.shed: "pulpettikatto", RoofType.flat: "tasakatto"}
     msg = f"Kattotyypiksi asetettiin {names[a.type]}."
@@ -1814,14 +1846,48 @@ def _check_section(lib: Library, sid: str, uses: tuple[str, ...], what: str, loc
     return sec
 
 
+def _check_snow_load(new: RoofStructure, a: SetRoofStructureArgs, ctx: dict) -> RoofStructure:
+    """Maan ominaislumikuorma s_k (OQ-ST-002): käyttäjän/suunnittelijan syöttämä arvo lähteineen. Maa = argumentti,
+    aiempi arvo tai projektin maa (apply_tool country). Jos maaprofiilissa on lähteellinen arvojoukko (FI: YM 6/16),
+    arvon on kuuluttava siihen. Ohjelma ei päättele arvoa paikkakunnasta."""
+    def _kn(x: float) -> str:
+        return f"{x:g}".replace(".", ",")
+
+    if new.snow_load_kn_m2 is None:
+        return new.model_copy(update={"snow_load_country": None}) if new.snow_load_country is not None else new
+    if not {"snow_load_kn_m2", "snow_load_country"} & a.model_fields_set:
+        return new        # arvo ei muutu tässä kutsussa (vanha arvo säilyy; generointi varoittaa tarvittaessa)
+    country = a.snow_load_country or ctx.get("country") or new.snow_load_country
+    if country is None:
+        raise ToolError("VALIDATION_ERROR", "Lumikuorman tarkistukseen tarvitaan maa: anna snow_load_country "
+                                            "(esim. FI) tai aseta projektille maa.",
+                        details=[{"loc": ["snow_load_country"], "type": "missing"}])
+    country = country.upper()
+    if get_country(country) is None:
+        raise ToolError("VALIDATION_ERROR", f"Maata {country} ei ole maaprofiileissa; lumikuormaa ei voi tarkistaa.",
+                        details=[{"loc": ["snow_load_country"], "type": "unknown_country"}])
+    vals = ground_snow_load_values(country)
+    v = float(new.snow_load_kn_m2)
+    if vals is not None and not any(abs(x - v) < 1e-9 for x in vals):
+        src = ground_snow_load_source(country) or {}
+        raise ToolError("VALIDATION_ERROR",
+                        f"Maan ominaislumikuorma s_k = {_kn(v)} kN/m² ei ole maan {country} kansallisen liitteen arvo. "
+                        f"Sallitut arvot: {', '.join(_kn(x) for x in vals)} kN/m²"
+                        + (f" ({src.get('title')})" if src.get("title") else "")
+                        + ". Lue arvo rakennuspaikan mukaan kartasta; ohjelma ei päättele sitä paikkakunnasta.",
+                        details=[{"loc": ["snow_load_kn_m2"], "type": "snow_load_not_allowed",
+                                  "allowed": vals, "country": country}])
+    return new.model_copy(update={"snow_load_country": country})
+
+
 def _t_set_roof_structure(s: BuildingSpec, a: SetRoofStructureArgs, lib: Library, ctx: dict) -> str:
     given = a.model_fields_set - {"system"}
     cur = s.roof.structure
     if cur is not None and cur.system == a.system:
         base = cur.model_copy()
     else:   # järjestelmä vaihtuu: järjestelmäkohtaiset valinnat palaavat oletuksiin, yleiset säilyvät
-        keep = {k: getattr(cur, k) for k in ("sheathing", "underlay", "snow_load_kn_m2", "snow_load_source")} \
-            if cur is not None else {}
+        keep = {k: getattr(cur, k) for k in ("sheathing", "underlay", "snow_load_kn_m2", "snow_load_source",
+                                             "snow_load_country")} if cur is not None else {}
         base = RoofStructure(system=a.system, **keep)
     upd: dict[str, Any] = {}
     for k in sorted(given):
@@ -1848,12 +1914,17 @@ def _t_set_roof_structure(s: BuildingSpec, a: SetRoofStructureArgs, lib: Library
     if (new.snow_load_kn_m2 is None) != (new.snow_load_source is None):
         raise ToolError("VALIDATION_ERROR", "Lumikuorma (snow_load_kn_m2) ja sen lähde (snow_load_source, esim. "
                                             "rakennesuunnittelija tai rakennusvalvonta) annetaan yhdessä.")
+    new = _check_snow_load(new, a, ctx)
     s.roof = s.roof.model_copy(update={"structure": new})
     sp = f" k{_fmt(new.spacing_mm)}" if new.spacing_mm is not None else " (k-jako kirjaston luonnosoletus)"
     msg = f"Kattorakenteeksi asetettiin {SYSTEM_NAMES_FI[a.system.value]}"
     if a.system == RoofStructureSystem.none:
         return msg + " (vain luonnos: kantavia osia ei mallinneta)."
     msg += sp + "."
+    if new.snow_load_kn_m2 is not None and {"snow_load_kn_m2", "snow_load_country"} & a.model_fields_set:
+        sk = f"{new.snow_load_kn_m2:g}".replace(".", ",")
+        msg += (f" Maan ominaislumikuorma s_k = {sk} kN/m² ({new.snow_load_country}, käyttäjän syöttämä; lähde: "
+                f"{new.snow_load_source}).")
     if a.system == RoofStructureSystem.trusses:
         msg += " Ristikot mitoittaa ristikkovalmistaja; malli antaa määrän, jännevälin, kaltevuuden ja k-välin."
     return msg + " Ei rakennelaskentaa: vaatii rakennesuunnittelijan mitoituksen."
@@ -2413,7 +2484,7 @@ def blocked_error(name: str, production_blocked: bool) -> ToolError:
 
 
 def apply_tool(spec: BuildingSpec, name: str, args: dict | None, *, confirm_locked: bool = False,
-               library: Library | None = None) -> ToolOutcome:
+               library: Library | None = None, country: Optional[str] = None) -> ToolOutcome:
     """Soveltaa muokkaavan työkalun. Ei muuta `spec`-syötettä. Nostaa ToolErrorin."""
     td = TOOLS.get(name)
     if td is None:
@@ -2426,7 +2497,7 @@ def apply_tool(spec: BuildingSpec, name: str, args: dict | None, *, confirm_lock
     lib = library or _default_library(spec.manufacturer)
 
     work = spec.model_copy(deep=True)
-    ctx: dict[str, Any] = {"confirm_locked": confirm_locked, "issues": []}
+    ctx: dict[str, Any] = {"confirm_locked": confirm_locked, "issues": [], "country": country}
     summary = _IMPL[name](work, parsed, lib, ctx)
     try:
         new = BuildingSpec.model_validate(work.model_dump(mode="json"))

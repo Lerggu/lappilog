@@ -497,8 +497,10 @@ kustannusarvion. Sallittu jänneväli haetaan VAIN kirjaston julkisesta, nimetys
 (`span_tables`, tällä hetkellä tyhjä → OQ-ST-001); muuten `allowed_span_mm = null`, `result = "not_checked"` ja
 `STRUCTURE_SIZING_REQUIRED` (blocks_production: luonnostelu sallittu, tuotanto estetty). Kattoristikot mitoittaa
 ristikkovalmistaja: malli antaa vain määrän, jännevälin, kaltevuuden, k-välin ja räystään tilausluonnokseen
-(`STRUCTURE_TRUSS_DESIGN_BY_MANUFACTURER`, blocks_production). Lumikuorma vain rakennesuunnittelijan/viranomaisen
-antamana (`snow_load_kn_m2` + `snow_load_source`); maaprofiilissa arvo on null → `SNOW_LOAD_UNKNOWN` (warning).
+(`STRUCTURE_TRUSS_DESIGN_BY_MANUFACTURER`, blocks_production). Maan ominaislumikuorma s_k vain käyttäjän/suunnittelijan
+syöttämänä lähteineen (`snow_load_kn_m2` + `snow_load_source`, FI-arvojoukko YM 6/16); puuttuu → `SNOW_LOAD_UNKNOWN`
+(warning). Katon lumikuorma s = μ1·Ce·Ct·s_k on alustava tieto (ks. "Lumikuorma"); NR-ristikot tarkistetaan julkisia
+vähimmäismittoja vasten (ks. "NR-ristikot", varoitukset, ei estoa).
 Kattorakenteen muutos on tavallinen speksimuutos: `apply_tool` palauttaa tilan `draft`-tilaan ja muuttunut `spec_hash`
 mitätöi spec_hash-kohtaiset hyväksynnät (D-014).
 
@@ -511,6 +513,9 @@ mitätöi spec_hash-kohtaiset hyväksynnät (D-014).
 | `sheathing[]`, `underlays[]` | aluslaudoitus (m², hukka 10 %), ruoteet (jm, jako 350 mm), tuuletusrimat (jm = kantavien osien lappeenpituus), aluskate (m², limitys 10 %); kaikki `simulated` |
 | `system_defaults` | järjestelmäkohtaiset LUONNOSoletukset (`simulated`): trusses k900 (päätyräystään parret c24-48x148), rafters k900 c24-48x198 + harjapalkki gl30c-90x270, purlins orsiväli 1 200 mm lappeen suunnassa gl30c-115x270 (myös harjaorsi), joists (tasakatto) k600 c24-48x223, `truss_render` (ristikon piirtopaksuus 48 × 148, vain 3D) |
 | `span_tables[]` | `{id, name, source, status (verified\|preliminary), member_kind, rows[{section_id, spacing_mm, snow_load_kn_m2, max_span_mm}]}`. Haku: sama poikkileikkaus, taulukon jako ≥ todellinen ja lumikuorma ≥ annettu (pienin tällainen rivi). Lähteettömiä/simuloituja taulukoita ei käytetä. **Tyhjä** |
+| `snow_rules` | Katon lumikuorman muotokerroin μ1 (`mu1: {flat_value 0.8, full_until_deg 30, zero_from_deg 60}`) ja `ce_default`/`ct_default` 1,0 (preliminary). Lähde SFS-EN 1991-1-3 §5.3.2 taulukko 5.2, `status: source_published`, `agent_verified: false` (standardia ei ladattu). Puuttuva → katon lumikuormaa ei lasketa (`ROOF_SNOW_RULES_MISSING`) |
+| `truss_rules` | NR-ristikoiden vähimmäismitat ja rajat (Rakennustieto, *Naulalevyrakenteiden suunnitteluohje* v1.0, 25.3.2024, `status: source_published`, `agent_verified: false`, ks. lähdeluettelo `manufacturers/structural/README.md`): `min_thickness_mm` 42 (L ≤ 18 m) / 45; `min_chord_height_mm` (paarteet ja reunasauvat) 68 (L ≤ 5 m) / 90; `min_web_height_mm` 58 (L ≤ 5 m) / 68; `braced_web_min_height_mm` 120; `typical_lumber` 42 × 72–223 mm, pituus ≤ 6 000 mm (sormijatkettuna 15 000 mm); `strength_class_range` C18–C35 (C40); `single_piece_max_height_mm` 3 300–3 800; `truss_types` harjaristikko, pukkiristikko (nimetty ohjeessa), pulpetti- ja tasakattoristikko (preliminary). Liitteen 1 mittasuosituksia EI ole viety (ohjetta ei voitu ladata) |
+| `system_defaults.open_side` | Katoksen avoimen sivun luonnosoletus (pohjamalli `katos`): pilari `gl30c-140x140`, palkki `gl30c-115x270`, pilariväli 2 400 mm (simulated, ei mitoitettu) |
 
 Puuttuva tiedosto → tyhjä kirjasto (`STRUCTURE_DEFAULTS_MISSING`, osia ei muodosteta). Kirjaston `version#digest` kuuluu
 `spec_hash`iin vain rakenteita käyttävillä spekseillä.
@@ -518,7 +523,9 @@ Puuttuva tiedosto → tyhjä kirjasto (`STRUCTURE_DEFAULTS_MISSING`, osia ei muo
 ### Speksi (schema 1.4, taaksepäin yhteensopiva)
 
 - `Roof.structure: RoofStructure | null` = `{system, spacing_mm?, member_section?, ridge_section?, purlin_section?,
-  sheathing: boards|battens|none = boards, underlay: membrane|none = membrane, snow_load_kn_m2?, snow_load_source?}`.
+  sheathing: boards|battens|none = boards, underlay: membrane|none = membrane, snow_load_kn_m2?, snow_load_source?,
+  snow_load_country?}`. `snow_load_kn_m2` = maan ominaislumikuorma s_k (käyttäjän/suunnittelijan syöttämä, ks. "Lumikuorma");
+  `snow_load_country = null` jätetään kanonisesta JSONista pois (aiempien 1.4-speksien hash ennallaan).
   `system`: `trusses` (NR-ristikot), `rafters` (kattoparret + harjapalkki; pulpetissa parret ilman harjapalkkia;
   tasakatossa vasat), `purlins` (orret hirsipäätyjen varassa; ei tasakatolle), `none` (ei kantavaa rakennetta, vain
   luonnos). `null`-kentät = kirjaston oletus.
@@ -566,15 +573,20 @@ Hirsirungon sisällä oleva pilari → kiinnike `settlement_adjuster` + info `ST
    "bottom_chord": [{"x": 0, "y": 226, "z": 2500}, {"x": 6000, "y": 226, "z": 2500}], "span_mm": 6000, "volume_m3": null, "…": "…"}
  ],
  "trusses": [{"wing_id": "A", "truss_type": "gable", "count": 10, "span_mm": 6000, "pitch_deg": 30, "spacing_mm": 900,
-              "actual_spacing_mm": 838.7, "overhang_mm": 500, "top_chord_length_mm": 4041.5, "status": "simulated", "note": "…"}],
+              "actual_spacing_mm": 838.7, "overhang_mm": 500, "top_chord_length_mm": 4041.5, "status": "simulated", "note": "…",
+              "type_name_fi": "harjaristikko", "height_mm": 1732.1, "two_part": false, "min_thickness_mm": 42,
+              "min_chord_height_mm": 90, "min_web_height_mm": 68, "ground_snow_load_kn_m2": 2.75, "roof_snow_load_kn_m2": 2.2}],
  "materials": [{"key": "roof:sawn:c24-48x198", "group": "roof", "category": "sawn", "ref": "c24-48x198",
                 "description": "Sahatavara C24 48 × 198 (kattoparsi)", "quantity": 80.83, "unit": "jm", "count": 20,
                 "volume_m3": 0.7682, "pieces": [{"length_mm": 4041.5, "count": 20}], "span_mm": null, "status": "simulated", "note": "…"}],
  "sizing": [{"target": "A:rafter", "member_kind": "rafter", "section_id": "c24-48x198", "span_mm": 2899, "spacing_mm": 900,
              "snow_load_kn_m2": null, "allowed_span_mm": null, "table_id": null, "result": "not_checked",
              "note": "Vaatii rakennesuunnittelijan mitoituksen …"}],
- "snow_load_kn_m2": null, "snow_load_status": "missing", "snow_load_source": null,
- "library_version": "structural-0.1-draft", "status": "simulated", "notes": ["…"]}
+ "snow_load_kn_m2": 2.75, "snow_load_status": "user_entered", "snow_load_source": "YM 6/16 kartta, Rovaniemi",
+ "roof_snow_load": {"ground_kn_m2": 2.75, "ground_status": "user_entered", "ground_source": "YM 6/16 kartta, Rovaniemi",
+                    "country": "FI", "pitch_deg": 30, "mu1": 0.8, "ce": 1.0, "ct": 1.0, "roof_kn_m2": 2.2,
+                    "status": "preliminary", "method": "s = μ1 · Ce · Ct · s_k …", "source": "SFS-EN 1991-1-3 …"},
+ "library_version": "structural-0.2-draft", "status": "simulated", "notes": ["…"]}
 ```
 
 Piirto-ohje (frontend):
@@ -606,7 +618,48 @@ Piirto-ohje (frontend):
 | `STRUCTURE_RIDGE_SUPPORT`, `STRUCTURE_PURLINS_NEED_GABLE`, `STRUCTURE_WING_PURLIN_SUPPORT` | warning | tuenta puuttuu (ei hirsipäätyä / siiven liittymä) |
 | `STRUCTURE_SUPPORT_UNKNOWN`, `STRUCTURE_SUPPORT_MISSING`, `STRUCTURE_COLUMN_HEIGHT_INVALID`, `STRUCTURE_HEIGHT_UNKNOWN`, `STRUCTURE_SECTION_UNKNOWN`, `STRUCTURE_DEFAULTS_MISSING` | warning | pilari-/palkkitiedot tai kirjasto puutteellisia |
 | `STRUCTURE_GEOMETRY_SIMULATED`, `STRUCTURE_SETTLEMENT_NOTE`, `STRUCTURE_SETTLEMENT_ALLOWANCE`, `STRUCTURE_VALLEY_SIMPLIFIED`, `STRUCTURAL_LIBRARY_ISSUE` | info | luonnoshuomautukset |
+| `ROOF_SNOW_LOAD_PRELIMINARY` | warning | s_k annettu ja katto muodostettu: katon lumikuorma s = μ1·Ce·Ct·s_k kN/m² (alustava, ei mitoitus) |
+| `SNOW_LOAD_NOT_IN_NATIONAL_SET` | warning | (käsin muokattu speksi) s_k ei kuulu maan kansallisen liitteen arvojoukkoon |
+| `SNOW_LOAD_COUNTRY_UNKNOWN`, `SNOW_LOAD_NATIONAL_VALUES_MISSING`, `ROOF_SNOW_RULES_MISSING` | info | s_k:n maa puuttuu / maalle ei lähteellistä arvojoukkoa / kirjastosta puuttuu μ1-sääntö |
+| `NR_TRUSS_TWO_PART` | warning | ristikon korkeus > 3 800 mm (`two_part = true`, kaksiosainen esim. pukkiristikolla) |
+| `NR_TRUSS_CHORD_LENGTH`, `NR_TRUSS_RENDER_BELOW_MIN` | warning | yläpaarre > 15 000 mm / ristikon piirtomitta alle NR-vähimmäismitan |
+| `NR_TRUSS_MIN_DIMENSIONS`, `NR_TRUSS_HEIGHT_LIMIT`, `NR_TRUSS_CHORD_JOINT` | info | NR-vähimmäismitat jännevälille / korkeus 3 300–3 800 mm (`two_part = null`) / yläpaarre > 6 000 mm |
+| `OPEN_SIDES_BY_DESIGN` | info (validate) | ulkokehä avoin, mutta katon siivet annettu ja palkki `purpose = open_space` (katos); korvaa `EXTERIOR_PERIMETER_OPEN`-varoituksen |
 | `STRUCTURE_PRICE_MISSING` | warning (kustannuksissa) | hinta puuttuu (esim. ristikko > 10 m) → rivi 0 €, konfiguraattorissa "tarjouksella" |
+
+### Lumikuorma (OQ-ST-002 osittain ratkaistu)
+
+- **Maan ominaislumikuorma s_k** (`roof.structure.snow_load_kn_m2`) on aina käyttäjän tai suunnittelijan syöttämä arvo
+  lähteineen (`snow_load_source`, status `user_entered`). Ohjelma **ei päättele** arvoa paikkakunnasta, eikä AI, upotus tai
+  konfiguraattori voi asettaa sitä (`policy.AI_DENIED_ARGS`: `snow_load_kn_m2`, `snow_load_source`, `snow_load_country`).
+- **Kansallinen arvojoukko** luetaan maaprofiilista (`manufacturers/countries/country_profiles.json` →
+  `snow_load.characteristic_ground_values_kn_m2`): FI = 2,0 / 2,5 / 2,75 / 3,0 / 3,5 kN/m² (YM:n asetus lumikuormista 6/16,
+  SFS-EN 1991-1-3:n kansallinen liite, voimaan 1.1.2017; arvo luetaan asetuksen kartasta). Muilla mailla `null` → arvo
+  hyväksytään tarkistamattomana (`SNOW_LOAD_NATIONAL_VALUES_MISSING`, info).
+- **Työkalu** `set_roof_structure`: maa = `snow_load_country` → projektin maa (`apply_tool(country=…)`: projektin tai
+  organisaation maa) → aiempi arvo. Maa puuttuu kokonaan → `VALIDATION_ERROR` (`loc: snow_load_country`); tuntematon maa
+  → `VALIDATION_ERROR`; arvo kansallisen joukon ulkopuolelta → `VALIDATION_ERROR` (`details[0].allowed`). Arvo ja lähde
+  annetaan ja poistetaan yhdessä; poisto poistaa myös maan. Kutsu, joka ei koske lumikuormaa, säilyttää arvon tarkistamatta
+  sitä uudelleen.
+- **Katon lumikuorma** `StructureResult.roof_snow_load` (`RoofSnowLoad`): s = μ1 · Ce · Ct · s_k, Ce = Ct = 1,0
+  (kirjaston oletus), μ1 harja- ja pulpettikatolle SFS-EN 1991-1-3 §5.3.2 taulukon 5.2 mukaan: 0° ≤ α ≤ 30° → 0,8;
+  30° < α < 60° → 0,8 · (60 − α) / 30; α ≥ 60° → 0 (tasakatto α = 0 → 0,8). Status `preliminary`: vain kinostumaton
+  tapaus, ei kinostumia, lumiesteitä, epäsymmetristä kuormaa eikä mitoitusta. Pyöristys μ1 4 desimaalia, s 3 desimaalia.
+  Näkyy varoituksena `ROOF_SNOW_LOAD_PRELIMINARY`. s_k puuttuu → `SNOW_LOAD_UNKNOWN` kuten ennen.
+- **Ristikkovalmistajalle** jokainen `trusses[]`-rivi saa `ground_snow_load_kn_m2` ja `roof_snow_load_kn_m2`;
+  tilausluonnoksen `truss_order[]` ja `snow_load`-lohko välittävät ne (ks. docs/API.md).
+
+### NR-ristikot (sääntötarkistus, ei mitoitusta)
+
+Rakennekirjaston `truss_rules` (lähde: Rakennustieto, *Naulalevyrakenteiden suunnitteluohje* v1.0, 25.3.2024).
+Jokainen `trusses[]`-rivi täydennetään: `type_name_fi` (harjaristikko / pulpettiristikko / tasakattoristikko),
+`min_thickness_mm`, `min_chord_height_mm`, `min_web_height_mm` jännevälin L mukaan (raja L ≤ arvo → rivin arvo),
+`height_mm` = luonnoskorkeus (kattolinjan nousu alapaarteen tasosta harjalla: harja (L/2)·tan α, pulpetti L·tan α,
+tasakatto `null`) ja `two_part` (≤ 3 300 → false, 3 300–3 800 → null = valmistaja ratkaisee, > 3 800 → true).
+Varoitukset/infot ks. Issuet; **mikään NR-sääntö ei estä luonnosta**, ja `STRUCTURE_TRUSS_DESIGN_BY_MANUFACTURER` +
+`STRUCTURE_SIZING_REQUIRED` estävät tuotannon kuten ennen. Pukkiristikko (nimetty ohjeessa) näkyy vain kaksiosaisuuden
+huomautuksessa; geometriaa ei mallinneta. Saksi- ja ullakkoristikoita ei ole (julkista lähdettä ei tarkistettu, OQ-ST-008).
+Puuttuva `truss_rules` → kentät `null`, ei NR-issueita (arvoja ei keksitä).
 
 ### Määrät ja kustannukset
 
@@ -624,11 +677,17 @@ merkitty). `system = none` tai ei rakennetta → `items.roof` kuten ennen.
 
 | Työkalu | Argumentit | Huom. |
 |---|---|---|
-| `set_roof_structure` | `system`, `spacing_mm?` (300–2400), `member_section?`, `ridge_section?`, `purlin_section?`, `sheathing?`, `underlay?`, `snow_load_kn_m2?` + `snow_load_source?` (yhdessä) | järjestelmän vaihto palauttaa järjestelmäkohtaiset kentät oletuksiin (laudoitus, aluskate ja lumikuorma säilyvät); ristikoille ei poikkileikkauksia; orret eivät tasakatolle; poikkileikkauksen `uses` tarkistetaan |
+| `set_roof_structure` | `system`, `spacing_mm?` (300–2400), `member_section?`, `ridge_section?`, `purlin_section?`, `sheathing?`, `underlay?`, `snow_load_kn_m2?` + `snow_load_source?` (yhdessä), `snow_load_country?` (ISO-2; oletus projektin maa) | järjestelmän vaihto palauttaa järjestelmäkohtaiset kentät oletuksiin (laudoitus, aluskate ja lumikuorma säilyvät); ristikoille ei poikkileikkauksia; orret eivät tasakatolle; poikkileikkauksen `uses` tarkistetaan |
 | `add_column` | `x_mm, y_mm, section_id` (uses column), `base_z_mm?`=0, `height_mm?`, `purpose?`, `id?` | id `C<n>` |
 | `add_beam` | `start, end, section_id` (uses beam), `top_z_mm?`, `support_ids?` (pilarit/seinät, ≤ 10), `purpose?`, `id?` | pituus 100–30 000 mm; id `B<n>` |
 | `update_structural_member` | `member_id` + pilarin (`x_mm, y_mm, base_z_mm, height_mm, section_id, purpose`) tai palkin (`start, end, top_z_mm, section_id, support_ids, purpose`) kentät | muu kenttä → VALIDATION_ERROR; generoituja `RS-…`-osia ei muuteta (NOT_FOUND) |
 | `remove_structural_member` | `member_id` | pilari poistetaan myös palkkien tuista |
+
+Avoin sivu (katos): `remove_wall` + `allow_exterior: true` + `keep_roof_outline: true` tallentaa ennen ensimmäistä
+poistoa suorakulmaisen rungon ulkoääriviivan katon siiveksi `A` (`roof.wings`), jolloin katto ja kattorakenne
+lasketaan edelleen; ei-suorakulmainen runko ilman siipiä → `VALIDATION_ERROR`. Avoin sivu tuetaan pilareilla ja
+palkilla (`purpose: open_space`) → `OPEN_SIDES_BY_DESIGN` (info) `EXTERIOR_PERIMETER_OPEN`-varoituksen sijaan.
+`set_roof_type` sai valinnaisen `gable_logs`-kentän (false = päädyt eivät ole hirttä, esim. avoin katos).
 
 Rajat: 60 pilaria, 60 palkkia (`LIMITS`). Lukitus: `Column.locked`/`Beam.locked`, `locked_fields`-polut
 `columns[C1]`, `beams[B1]`, `roof.structure`; `Roof.locked` lukitsee myös kattorakenteen. `create_building` poistaa
@@ -652,6 +711,9 @@ T1, FX1 kiuas, FX2 savupiippu, FX3 laude).
 | `puuvaja` | Varasto / puuvaja | storage | varasto; pariovi | width 4000 (2700–7000), depth 2500 (2000–4500), door_width 1800 (1000–3000); profiili 134 × 210 |
 | `autotalli` | Autotalli (1 auto) | garage | autotalli; nosto-/pariovi leveänä aukkona (2500 × 2100), sivuovi, ikkuna | width 4200 (3600–6000), depth 6500 (5500–8000), door_width 2500 (2200–3000), korkeus 2700 (2500–3200) |
 | `tyohuonemaja` | Toimisto-/työhuonemaja | office | työhuone, 3 ikkunaa; terassi | width 4000 (3000–6000), depth 3500 (3000–5000), terrace_depth 1500 |
+| `katos` | Katos (avoin, hirsinen takaseinä) | outbuilding | katos-huone (alue); takaseinä hirttä, etusivu ja päädyt avoimia; pilarit `C1…` moduulijaolla + palkki `B1` (open_space); ristikot | width 7200 (4800–14400), depth 4800 (2400–7200), **askel 2 400**; korkeus 2600 (2400–3200), kaltevuus 20° (10–35), roof_type gable/flat (tasakatto vain depth ≤ width); profiili 134 × 210 |
+| `varasto` | Varasto (moduulimitoitus) | storage | varasto; pariovi | width 4800 (2400–9600), depth 2400 (2400–4800), **askel 2 400**; door_width 1500 (1000–2400), korkeus 2400 (2200–3000), kaltevuus 20°; profiili 134 × 210; parret |
+| `konehalli` | Pieni konehalli / autotallihalli | garage | halli; halliovi etupäädyssä, sivuovi, 2 ikkunaa; ristikot | width 7200 (4800–12000), depth 9600 (7200–14400), **askel 2 400**; door_width 3000 (2400–4000), door_height 3000 (2100–3000, ≥ 400 mm seinän yläpinnasta), korkeus 3600 (3400–4200), kaltevuus 20° (10–35) |
 
 Kaikilla lisäksi `target_wall_height_mm`, `roof_pitch_deg`, `roof_type` (gable/shed/flat; L: gable/flat) ja
 `profile_id` (kirjaston profiili; oletus 202 × 260, aitta ja puuvaja 134 × 210); saunoilla `heater_type` (wood/electric,
@@ -671,13 +733,24 @@ pihasauna `iki-original-iki`, piippu `schiedel-saunapiippu-115`; sähkökiukaist
 (tiedossa olevat tilavuusalueet ≤ 10 m³ tai suojaetäisyydet puuttuvat).
 
 **Työkalut.** `list_templates` (compute; `category?`) → `{total, items[{id, name, description, category, defaults,
-params[{name, label, kind number|choice|profile, default, min, max, unit | choices}], preview{area_m2 (ulkomitoin),
+params[{name, label, kind number|choice|profile, default, min, max, unit, step? | choices}], preview{area_m2 (ulkomitoin),
 area_basis, rooms, width_mm, depth_mm, shape, features, terrace_m2?}}], unsupported[]}` (`ops.run_list_templates(args)`).
 `create_from_template` (mutate; `template_id`, `name?`, `width_mm?`, `depth_mm?`, `target_wall_height_mm?`,
 `roof_pitch_deg?`, `roof_type?`, `profile_id?`, `terrace_depth_mm?`, `sauna_width_mm?`, `sauna_depth_mm?`,
 `wet_width_mm?`, `wash_width_mm?`, `bedroom_width_mm?`, `main_depth_mm?`, `wing_width_mm?`, `door_width_mm?`,
-`heater_type?`): korvaa rakennuksen kuten `create_building` (säilyttää id:n, valmistajan, `locked_fields`in ja
+`door_height_mm?`, `heater_type?`): korvaa rakennuksen kuten `create_building` (säilyttää id:n, valmistajan, `locked_fields`in ja
 `finish`in); mallille kuulumaton parametri → `VALIDATION_ERROR`; lukitut kohteet → `LOCKED_FIELD` ilman vahvistusta.
+
+**Moduulimitoitus (katos, varasto, konehalli).** Vieskan Elementin hallien ja katosten tapaan leveys ja syvyys
+2 400 mm:n askelin: `TemplateParam.step` (näkyy `list_templates`- ja konfiguraattorin `params[].step`-kentässä; muilla
+malleilla ei kenttää / konfiguraattorissa 100). Arvon on oltava `min + k · step` (toleranssi 0,5 mm), muuten
+`VALIDATION_ERROR` ("ei ole moduulijaon mukainen", `loc` = parametri). Hinnat ovat omia esimerkkihintoja
+(`pricing.json`), ei Vieskan hintoja. Katos rakennetaan työkaluilla `create_building` → `set_roof_type(gable_logs=false)`
+→ `remove_wall(keep_roof_outline)` × 3 → `update_wall` (takaseinä ulkomittaan 0…W) → `add_column` × n → `add_beam` →
+`create_room`; pilari- ja palkkipoikkileikkaus ja pilariväli rakennekirjaston `system_defaults.open_side`-oletuksista
+(puuttuu → `VALIDATION_ERROR`). Katoksen jäykistys, pilarien perustukset ja palkin mitoitus vaativat
+rakennesuunnittelijan (`STRUCTURE_SIZING_REQUIRED`). Pulpettikattoa ei tarjota katokselle: yksi räystäsjohde (takaseinä)
+ei saa korotusta pulpettisäännöllä (R-10b), joten parsien tuenta jäisi virheelliseksi.
 
 **Ei tuettu: grillikota.** 6-/8-kulmainen kota vaatii vinoja seiniä, viistonurkkia ja aumakaton; moottori tukee vain
 akselinsuuntaisia seiniä, joten mallia ei ole (`list_templates.unsupported`).

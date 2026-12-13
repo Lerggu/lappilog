@@ -103,10 +103,11 @@ export type PurlinSection = string | null;
 export type Sheathing = "boards" | "battens" | "none";
 export type Underlay = "membrane" | "none";
 /**
- * Maanpinnan lumikuorma s_k kN/m² VAIN rakennesuunnittelijan/viranomaisen antamana; None = ei tiedossa
+ * Maan ominaislumikuorma s_k kN/m² VAIN käyttäjän/suunnittelijan syöttämänä (status user_entered); None = ei tiedossa. Suomessa arvo luetaan YM:n asetuksen (6/16) kartasta; ohjelma ei päättele sitä.
  */
 export type SnowLoadKnM2 = number | null;
 export type SnowLoadSource = string | null;
+export type SnowLoadCountry = string | null;
 export type Locked3 = boolean;
 export type Type = "plinth" | "slab" | "strip";
 export type Id7 = string;
@@ -205,7 +206,7 @@ export type EffectiveCourseHeightMm = number;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Walls1 = WallResult[];
 export type Id11 = string;
 export type Number = number;
@@ -289,14 +290,14 @@ export type LengthMm5 = number;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus1 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus1 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Note = string;
 export type Rafters = RafterLayout[];
 export type GableWallIds = string[];
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus2 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus2 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type RoomId1 = string;
 export type FloorId1 = string;
 export type Name2 = string;
@@ -316,7 +317,7 @@ export type Unit1 = "m2" | "jm" | "kpl";
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus3 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus3 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Note1 = string;
 export type Materials = TerraceMaterial[];
 export type Terraces1 = TerraceResult[];
@@ -339,7 +340,7 @@ export type ConnectsTo = string | null;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus4 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus4 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Notes = string[];
 export type Fixtures1 = FixtureResult[];
 export type OpeningId = string;
@@ -351,7 +352,7 @@ export type FrameDepthMm = number | null;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus5 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus5 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Side = "exterior" | "interior";
 export type TrimRef = string;
 export type WidthMm2 = number | null;
@@ -364,7 +365,7 @@ export type TotalLengthMm = number;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus6 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus6 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Trims = OpeningTrimResult[];
 export type OpeningDetails = OpeningDetailResult[];
 export type ComponentCatalog = string | null;
@@ -382,7 +383,7 @@ export type Coats = number;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus7 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus7 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type CoverageM2PerL = number | null;
 export type CoverageRangeM2PerL = number[] | null;
 export type Liters = number | null;
@@ -393,7 +394,7 @@ export type Packs = {
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus8 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus8 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Notes1 = string[];
 export type Surfaces = FinishSurface[];
 export type ProductRef5 = string;
@@ -408,7 +409,7 @@ export type WastePct = number;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus9 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus9 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type AreaM25 = number | null;
 export type WeightKg1 = number | null;
 export type PitchDeg2 = number | null;
@@ -417,7 +418,7 @@ export type MaxPitchDeg = number | null;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus10 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus10 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type SpacingMm2 = number | null;
 export type Sheathing1 = string | null;
 export type Underlay1 = string | null;
@@ -451,7 +452,7 @@ export type DependsOn = string[];
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus11 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus11 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Members = StructuralMember[];
 export type WingId4 = string;
 export type TrussType = "gable" | "mono" | "flat";
@@ -465,8 +466,16 @@ export type TopChordLengthMm = number;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus12 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus12 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Note2 = string;
+export type TypeNameFi = string | null;
+export type HeightMm5 = number | null;
+export type TwoPart = boolean | null;
+export type MinThicknessMm = number | null;
+export type MinChordHeightMm = number | null;
+export type MinWebHeightMm = number | null;
+export type GroundSnowLoadKnM2 = number | null;
+export type RoofSnowLoadKnM2 = number | null;
 export type Trusses = TrussScheduleRow[];
 export type Key = string;
 export type Group = "roof" | "columns_beams";
@@ -484,7 +493,7 @@ export type SpanMm2 = number | null;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus13 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus13 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Note3 = string;
 export type Materials1 = StructureMaterial[];
 export type Target = string;
@@ -502,13 +511,31 @@ export type SnowLoadKnM22 = number | null;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus14 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus14 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type SnowLoadSource1 = string | null;
+export type GroundKnM2 = number;
+/**
+ * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
+ */
+export type DataStatus15 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
+export type GroundSource = string | null;
+export type Country = string | null;
+export type PitchDeg5 = number;
+export type Mu1 = number;
+export type Ce = number;
+export type Ct = number;
+export type RoofKnM2 = number;
+/**
+ * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
+ */
+export type DataStatus16 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
+export type Method = string;
+export type Source1 = string | null;
 export type LibraryVersion1 = string | null;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus15 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus17 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Notes2 = string[];
 export type Manufacturer1 = string;
 export type Version = string;
@@ -516,30 +543,30 @@ export type Id19 = string;
 export type ProductCode = string | null;
 export type Name3 = string;
 export type WidthMm4 = number;
-export type HeightMm5 = number;
+export type HeightMm6 = number;
 export type Value = number | null;
 export type Unit3 = string | null;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus16 = "verified" | "preliminary" | "simulated" | "missing";
-export type Source1 = string | null;
+export type DataStatus18 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
+export type Source2 = string | null;
 export type Note5 = string | null;
 export type RawMaterialId1 = string;
 export type Species = string[];
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus17 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus19 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Profiles = LogProfile[];
 export type Id20 = string;
 export type WidthMm5 = number;
-export type HeightMm6 = number;
+export type HeightMm7 = number;
 export type StandardLengthsMm = number[];
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
-export type DataStatus18 = "verified" | "preliminary" | "simulated" | "missing";
+export type DataStatus20 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type RawMaterials = RawMaterialProfile[];
 export type Version1 = string;
 export type Digest = string;
@@ -559,7 +586,7 @@ export type PriceStatus = string | null;
 export type PriceUnit = string | null;
 export type Type2 = string | null;
 export type WidthMm6 = number | null;
-export type HeightMm7 = number | null;
+export type HeightMm8 = number | null;
 export type MinW = number | null;
 export type MaxW = number | null;
 export type MinH = number | null;
@@ -577,7 +604,7 @@ export type PriceStatus1 = string | null;
 export type PriceUnit1 = string | null;
 export type Type3 = string | null;
 export type WidthMm7 = number | null;
-export type HeightMm8 = number | null;
+export type HeightMm9 = number | null;
 export type FrameDepthMm2 = number | null;
 export type UValue1 = number | null;
 export type Doors = DoorProduct[];
@@ -627,7 +654,7 @@ export type RoomMinM3 = number | null;
 export type RoomMaxM3 = number | null;
 export type WidthMm9 = number | null;
 export type DepthMm1 = number | null;
-export type HeightMm9 = number | null;
+export type HeightMm10 = number | null;
 export type StonesKg = number | null;
 export type ClearanceSideMm = number | null;
 export type ClearanceFrontMm = number | null;
@@ -705,9 +732,9 @@ export type Name5 = string | null;
 export type Kind5 = "sawn" | "glulam";
 export type Material1 = string | null;
 export type WidthMm10 = number;
-export type HeightMm10 = number;
+export type HeightMm11 = number;
 export type Status8 = string | null;
-export type Source10 = string | null;
+export type Source11 = string | null;
 export type Uses = string[];
 export type Sections = StructuralSection[];
 export type Id30 = string;
@@ -725,7 +752,7 @@ export type Underlays = StructuralItem[];
 export type SpacingChoicesMm = number[];
 export type Id31 = string;
 export type Name7 = string | null;
-export type Source11 = string | null;
+export type Source12 = string | null;
 export type Status10 = string | null;
 export type MemberKind1 = string;
 export type SectionId4 = string;
@@ -866,6 +893,7 @@ export interface RoofStructure {
   underlay: Underlay;
   snow_load_kn_m2: SnowLoadKnM2;
   snow_load_source: SnowLoadSource;
+  snow_load_country: SnowLoadCountry;
 }
 export interface Foundation {
   type: Type;
@@ -1266,8 +1294,9 @@ export interface StructureResult {
   snow_load_kn_m2: SnowLoadKnM22;
   snow_load_status: DataStatus14;
   snow_load_source: SnowLoadSource1;
+  roof_snow_load: RoofSnowLoad | null;
   library_version: LibraryVersion1;
-  status: DataStatus15;
+  status: DataStatus17;
   notes: Notes2;
 }
 /**
@@ -1317,6 +1346,14 @@ export interface TrussScheduleRow {
   top_chord_length_mm: TopChordLengthMm;
   status: DataStatus12;
   note: Note2;
+  type_name_fi: TypeNameFi;
+  height_mm: HeightMm5;
+  two_part: TwoPart;
+  min_thickness_mm: MinThicknessMm;
+  min_chord_height_mm: MinChordHeightMm;
+  min_web_height_mm: MinWebHeightMm;
+  ground_snow_load_kn_m2: GroundSnowLoadKnM2;
+  roof_snow_load_kn_m2: RoofSnowLoadKnM2;
 }
 /**
  * Määrärivi materiaaliluetteloon ja hankintaan. ref = poikkileikkaus-, kiinnike-, laudoitus- tai ristikkotyyppi.
@@ -1352,6 +1389,25 @@ export interface SizingCheck {
   result: Result;
   note: Note4;
 }
+/**
+ * Katon lumikuorma s = μ1 · Ce · Ct · s_k (SFS-EN 1991-1-3 §5.3.2, taulukko 5.2). ALUSTAVA tieto
+ * ristikkovalmistajalle ja rakennesuunnittelijalle: ei mitoitus, ei kinostumaa eikä epäsymmetrisiä
+ * kuormitustapauksia.
+ */
+export interface RoofSnowLoad {
+  ground_kn_m2: GroundKnM2;
+  ground_status: DataStatus15;
+  ground_source: GroundSource;
+  country: Country;
+  pitch_deg: PitchDeg5;
+  mu1: Mu1;
+  ce: Ce;
+  ct: Ct;
+  roof_kn_m2: RoofKnM2;
+  status: DataStatus16;
+  method: Method;
+  source: Source1;
+}
 export interface Library {
   manufacturer: Manufacturer1;
   version: Version;
@@ -1365,33 +1421,33 @@ export interface LogProfile {
   product_code: ProductCode;
   name: Name3;
   width_mm: WidthMm4;
-  height_mm: HeightMm5;
+  height_mm: HeightMm6;
   effective_course_height: SourcedValue;
   raw_material_id: RawMaterialId1;
   species: Species;
   density_kg_m3: SourcedValue1;
-  status: DataStatus17;
+  status: DataStatus19;
 }
 export interface SourcedValue {
   value: Value;
   unit: Unit3;
-  status: DataStatus16;
-  source: Source1;
+  status: DataStatus18;
+  source: Source2;
   note: Note5;
 }
 export interface SourcedValue1 {
   value: Value;
   unit: Unit3;
-  status: DataStatus16;
-  source: Source1;
+  status: DataStatus18;
+  source: Source2;
   note: Note5;
 }
 export interface RawMaterialProfile {
   id: Id20;
   width_mm: WidthMm5;
-  height_mm: HeightMm6;
+  height_mm: HeightMm7;
   standard_lengths_mm: StandardLengthsMm;
-  status: DataStatus18;
+  status: DataStatus20;
 }
 /**
  * Komponenttikirjasto. `version` = luettujen tiedostojen versiot; `digest` = sisällön sha256 (spec_hash).
@@ -1429,7 +1485,7 @@ export interface WindowProduct {
   price_unit: PriceUnit;
   type: Type2;
   width_mm: WidthMm6;
-  height_mm: HeightMm7;
+  height_mm: HeightMm8;
   size_range: SizeRange | null;
   frame_depth_mm: FrameDepthMm1;
   u_value: UValue;
@@ -1454,7 +1510,7 @@ export interface DoorProduct {
   price_unit: PriceUnit1;
   type: Type3;
   width_mm: WidthMm7;
-  height_mm: HeightMm8;
+  height_mm: HeightMm9;
   size_range: SizeRange | null;
   frame_depth_mm: FrameDepthMm2;
   u_value: UValue1;
@@ -1511,7 +1567,7 @@ export interface SaunaHeaterProduct {
   room_max_m3: RoomMaxM3;
   width_mm: WidthMm9;
   depth_mm: DepthMm1;
-  height_mm: HeightMm9;
+  height_mm: HeightMm10;
   stones_kg: StonesKg;
   clearance_side_mm: ClearanceSideMm;
   clearance_front_mm: ClearanceFrontMm;
@@ -1605,6 +1661,8 @@ export interface StructuralLibrary {
   system_defaults: SystemDefaults;
   spacing_choices_mm: SpacingChoicesMm;
   span_tables: SpanTables;
+  truss_rules: TrussRules;
+  snow_rules: SnowRules;
   load_issues: LoadIssues1;
 }
 export interface StructuralSection {
@@ -1613,9 +1671,9 @@ export interface StructuralSection {
   kind: Kind5;
   material: Material1;
   width_mm: WidthMm10;
-  height_mm: HeightMm10;
+  height_mm: HeightMm11;
   status: Status8;
-  source: Source10;
+  source: Source11;
   uses: Uses;
 }
 /**
@@ -1640,7 +1698,7 @@ export interface SystemDefaults {
 export interface SpanTable {
   id: Id31;
   name: Name7;
-  source: Source11;
+  source: Source12;
   status: Status10;
   member_kind: MemberKind1;
   rows: Rows;
@@ -1650,4 +1708,10 @@ export interface SpanTableRow {
   spacing_mm: SpacingMm6;
   snow_load_kn_m2: SnowLoadKnM23;
   max_span_mm: MaxSpanMm;
+}
+export interface TrussRules {
+  [k: string]: unknown;
+}
+export interface SnowRules {
+  [k: string]: unknown;
 }

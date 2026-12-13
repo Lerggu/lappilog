@@ -361,10 +361,12 @@ def test_sizing_requires_engineer_without_table():
 
 
 def test_snow_load_from_designer():
-    s = with_system("rafters", snow_load_kn_m2=2.5, snow_load_source="Rakennesuunnittelija (testi)")
+    s = with_system("rafters", snow_load_kn_m2=2.5, snow_load_source="Rakennesuunnittelija (testi)",
+                    snow_load_country="FI")
     m = generate_model(s, LIB)
     assert "SNOW_LOAD_UNKNOWN" not in codes(m.issues)
-    assert m.structure.snow_load_kn_m2 == 2.5 and m.structure.snow_load_status.value == "preliminary"
+    # OQ-ST-002: s_k on käyttäjän/suunnittelijan syöttämä (user_entered), lähde tallennettu
+    assert m.structure.snow_load_kn_m2 == 2.5 and m.structure.snow_load_status.value == "user_entered"
     assert m.structure.snow_load_source == "Rakennesuunnittelija (testi)"
     assert all(c.snow_load_kn_m2 == 2.5 for c in m.structure.sizing if c.member_kind == "rafter")
 
@@ -384,7 +386,7 @@ def test_span_table_lookup_with_test_table(tmp_path):
     d.mkdir()
     (d / "structural.json").write_text(json.dumps(data), encoding="utf-8")
     lib = load_library(structural_dir=d)
-    snow = {"snow_load_kn_m2": 2.0, "snow_load_source": "testi"}
+    snow = {"snow_load_kn_m2": 2.0, "snow_load_source": "testi", "snow_load_country": "FI"}
     m = generate_model(tool(fx.test_building(), "set_roof_structure", {"system": "rafters", **snow}, library=lib), lib)
     chk = next(c for c in m.structure.sizing if c.target == "A:rafter")
     assert (chk.result, chk.allowed_span_mm, chk.table_id) == ("within_table", 3500, "TEST-TABLE")
@@ -477,7 +479,8 @@ def test_columns_cost_category():
 
 def test_templates_have_default_structure():
     from logengine.templates import TEMPLATES
-    want = {"rantasauna": "purlins", "aitta": "purlins", "autotalli": "trusses"}
+    want = {"rantasauna": "purlins", "aitta": "purlins", "autotalli": "trusses", "katos": "trusses",
+            "konehalli": "trusses"}
     for tid in TEMPLATES:
         s = template(tid)
         assert s.roof.structure is not None, tid

@@ -194,7 +194,8 @@ def run_tool(db: Session, ctx: Ctx, project_id: str, name: str, raw_args: Option
                                             "(confirm_replace: true). Muutoksen voi kumota.")
 
     if td.kind == "mutate":
-        out = apply_tool(spec, name, args, confirm_locked=confirm, library=eng.library(spec.manufacturer))
+        out = apply_tool(spec, name, args, confirm_locked=confirm, library=eng.library(spec.manufacturer),
+                         country=project.country or ctx.org.country)   # lumikuorman kansallinen arvojoukko
         model = eng.model_for(out.spec)
         if not out.changed_paths:
             ev = _event(db, ctx, project, tool=name, kind="mutate", source=source, args=args,

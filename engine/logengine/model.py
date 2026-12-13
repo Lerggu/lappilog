@@ -53,6 +53,7 @@ class DataStatus(str, Enum):
     preliminary = "preliminary"    # julkinen lähde, ei valmistajan vahvistusta
     simulated = "simulated"        # simulaatioarvo, ei saa käyttää tuotannossa
     missing = "missing"            # arvo puuttuu (null)
+    user_entered = "user_entered"  # käyttäjän/suunnittelijan syöttämä arvo, lähde tallennettu (esim. lumikuorma sk)
 
 
 class Severity(str, Enum):
@@ -264,8 +265,12 @@ class RoofStructure(_M):
     sheathing: Literal["boards", "battens", "none"] = "boards"   # aluslaudoitus / ruoteet / ei
     underlay: Literal["membrane", "none"] = "membrane"           # aluskate
     snow_load_kn_m2: Optional[float] = Field(None, gt=0, le=10, description=(
-        "Maanpinnan lumikuorma s_k kN/m² VAIN rakennesuunnittelijan/viranomaisen antamana; None = ei tiedossa"))
+        "Maan ominaislumikuorma s_k kN/m² VAIN käyttäjän/suunnittelijan syöttämänä (status user_entered); "
+        "None = ei tiedossa. Suomessa arvo luetaan YM:n asetuksen (6/16) kartasta; ohjelma ei päättele sitä."))
     snow_load_source: Optional[str] = Field(None, max_length=200)
+    # Maa, jonka kansallisen liitteen arvojoukkoa vasten s_k tarkistettiin (ISO 3166-1 alpha-2). None jätetään
+    # kanonisesta JSONista pois (spec_hash ennallaan aiemmille spekseille).
+    snow_load_country: Optional[str] = Field(None, pattern=r"^[A-Z]{2}$")
 
 
 Roof.model_rebuild()
@@ -563,6 +568,10 @@ class StructuralLibrary(_CM):
     system_defaults: dict[str, dict[str, object]] = {}
     spacing_choices_mm: list[float] = []
     span_tables: list[SpanTable] = []
+    # NR-ristikoiden julkiset vähimmäismitat ja rajat (Rakennustieto, Naulalevyrakenteiden suunnitteluohje 2024)
+    truss_rules: dict[str, object] = {}
+    # Katon lumikuorman muotokerroin μ1 ja Ce/Ct-oletukset (SFS-EN 1991-1-3 §5.3.2 taulukko 5.2)
+    snow_rules: dict[str, object] = {}
     load_issues: list[str] = []
 
 
@@ -892,6 +901,33 @@ class TrussScheduleRow(_M):
     top_chord_length_mm: float       # yhden lappeen yläpaarre räystäineen
     status: DataStatus = DataStatus.simulated
     note: str = ""
+    # NR-ohjeen tarkistus (rakennekirjaston truss_rules; ei mitoitusta). None = sääntöä ei ole kirjastossa.
+    type_name_fi: Optional[str] = None         # harjaristikko / pulpettiristikko / tasakattoristikko
+    height_mm: Optional[float] = None          # luonnoskorkeus: kattolinjan nousu alapaarteen tasosta harjalla
+    two_part: Optional[bool] = None            # True = yli yksiosaisen enimmäiskorkeuden; None = raja-alueella
+    min_thickness_mm: Optional[float] = None   # NR-ohjeen vähimmäispaksuus jännevälille
+    min_chord_height_mm: Optional[float] = None
+    min_web_height_mm: Optional[float] = None
+    ground_snow_load_kn_m2: Optional[float] = None   # s_k (user_entered) ristikkovalmistajalle
+    roof_snow_load_kn_m2: Optional[float] = None     # s = μ1·Ce·Ct·s_k (alustava)
+
+
+class RoofSnowLoad(_M):
+    """Katon lumikuorma s = μ1 · Ce · Ct · s_k (SFS-EN 1991-1-3 §5.3.2, taulukko 5.2). ALUSTAVA tieto
+    ristikkovalmistajalle ja rakennesuunnittelijalle: ei mitoitus, ei kinostumaa eikä epäsymmetrisiä
+    kuormitustapauksia."""
+    ground_kn_m2: float                       # s_k
+    ground_status: DataStatus = DataStatus.user_entered
+    ground_source: Optional[str] = None
+    country: Optional[str] = None
+    pitch_deg: float
+    mu1: float
+    ce: float
+    ct: float
+    roof_kn_m2: float                         # s
+    status: DataStatus = DataStatus.preliminary
+    method: str = ""
+    source: Optional[str] = None
 
 
 class StructureMaterial(_M):
@@ -938,6 +974,7 @@ class StructureResult(_M):
     snow_load_kn_m2: Optional[float] = None
     snow_load_status: DataStatus = DataStatus.missing
     snow_load_source: Optional[str] = None
+    roof_snow_load: Optional[RoofSnowLoad] = None   # katon lumikuorma (alustava); None kun s_k tai katto puuttuu
     library_version: Optional[str] = None
     status: DataStatus = DataStatus.simulated
     notes: list[str] = []

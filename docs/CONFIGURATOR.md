@@ -169,6 +169,7 @@ alkaa oletusmallilla (`options.default_template_id`). Jaetun linkin tuote, jota 
 }
 ```
 - `params[].step_id` kertoo, missä vaiheessa kontrolli näytetään (`size`, `layout`, `profile`, `roof`, `extras`). Luvut: liukusäädin min/max/`step`; `choice`: valintanapit.
+- **Moduulimitoitetut mallit** `katos` (avoin katos, hirsinen takaseinä, pilarit + palkki + ristikot), `varasto` ja `konehalli` (pieni konehalli / autotallihalli): `width_mm`/`depth_mm` `step: 2400` (min ja max ovat 2 400:n monikertoja). Arvo, joka ei ole `min + k · 2400`, hylätään 422 `CONFIG_INVALID` (`loc: params`); pohjamallin vaihdossa sellaista arvoa ei siirretä uuteen malliin. UI: liukusäädin pyöristää askeleeseen (`snapParam`), käännösavaimet `cfg.tpl.katos|varasto|konehalli`, `cfg.param.door_height_mm`, `cfg.feature.*`. Katoksella ei ole ikkunoita eikä ovia (tuotevalinnat eivät vaikuta); tasakattoinen katos vaatii syvyys ≤ leveys. Hinnat omasta esimerkkihinnastosta (ei Vieskan Elementin hintoja). Lumikuormaa ei voi asettaa konfiguraattorissa (vain projektin työkalusta käyttäjän/suunnittelijan syöttämänä).
   `kind: "profile"`: valinta `profiles[]`-listasta. Mallikohtaiset rajat ovat aina `templates[].params[]`; UI ei saa käyttää kovakoodattuja rajoja.
 - `price_known` kertoo vain, onko tuotteelle hinta kirjastossa (ei hintaa → valinta on "tarjouksella"). Raakahintoja ei palauteta.
 - Hiirellä/kosketuksella muutettavat mitat: lähetä PATCH vasta kun arvo on vakiintunut (esim. 250 ms viive); jokainen onnistunut PATCH palauttaa uuden mallin ja hinnan.

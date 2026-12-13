@@ -178,7 +178,11 @@ Sama haku on AI:lle ja käyttöliittymälle työkaluna `list_components` (comput
 ### Pohjamallit
 | Metodi | Polku | Kuvaus |
 |---|---|---|
-| GET | /api/templates | `?category=` (sauna\|outbuilding\|cottage\|garage\|storage\|office) → `{total, items: [{id, name, description, category, defaults, params: [{name, label, kind, default, min, max, unit \| choices}], preview: {area_m2, area_basis, rooms, width_mm, depth_mm, shape, features, terrace_m2}}], unsupported: [{id, name, reason}]}`; kaikki kirjautuneet (myös viewer) |
+| GET | /api/templates | `?category=` (sauna\|outbuilding\|cottage\|garage\|storage\|office) → `{total, items: [{id, name, description, category, defaults, params: [{name, label, kind, default, min, max, unit, step? \| choices}], preview: {area_m2, area_basis, rooms, width_mm, depth_mm, shape, features, terrace_m2}}], unsupported: [{id, name, reason}]}`; kaikki kirjautuneet (myös viewer) |
+
+Moduulimitoitetut mallit `katos`, `varasto` ja `konehalli`: `width_mm`/`depth_mm` `step: 2400` (arvo = min + k · 2 400;
+muu → 422 `VALIDATION_ERROR` "ei ole moduulijaon mukainen"). `konehalli` lisäksi `door_height_mm`. Katos: hirsinen
+takaseinä, avoin etusivu pilareilla ja palkilla (docs/GEOMETRY_ENGINE.md "Pohjamallit").
 
 Uusi projekti pohjamallista: `POST /api/projects {name, from_template, template_params?}`. Olemassa olevan suunnitelman
 korvaus: työkalu `create_from_template` (mutate) hylätään 409 `CONFIRM_REQUIRED`, jos suunnitelmassa on jo seiniä, aukkoja,
@@ -221,10 +225,11 @@ Muutos → 409 `LOCKED_FIELD`, ellei bodyssa ole `"confirm_locked": true` (vain 
 | set_log_profile | mutate | `wall_id` (id tai `all_exterior`/`all_interior`), `profile_id`; suorakaiteen ulkomitat säilytetään |
 | add_window | mutate | `wall_id, offset_mm, width_mm?`=1200, `height_mm?`=1200, `sill_mm?`=900, `product_ref?, id?` |
 | add_door | mutate | `wall_id, offset_mm, width_mm?`=1000, `height_mm?`=2100, `sill_mm?`=0, `product_ref?, id?` |
+| remove_wall | mutate | `wall_id`, `remove_openings?`=true, `allow_exterior?`=false (ulkoseinä vain käyttäjän vahvistuksella; AI:lta hylätään), `keep_roof_outline?`=false (avoin sivu, esim. katos: suorakaiteen ulkoääriviiva tallennetaan katon siiveksi `A`, joten katto säilyy; vaatii `allow_exterior` ja suorakulmaisen rungon) |
 | move_opening | mutate | `opening_id, offset_mm, wall_id?` |
 | update_opening | mutate | `opening_id, width_mm?, height_mm?, sill_mm?, offset_mm?, product_ref?` |
 | remove_opening | mutate | `opening_id` |
-| set_roof_type | mutate | `type` gable\|shed\|flat, `ridge_axis?, overhang_mm?` |
+| set_roof_type | mutate | `type` gable\|shed\|flat, `ridge_axis?, overhang_mm?, shed_high_side?, gable_logs?` (false = päädyt eivät ole hirttä, esim. avoin katos; null = ennallaan) |
 | set_roof_pitch | mutate | `pitch_deg` (0 < x < 60) |
 | add_terrace | mutate | `polygon` **tai** `x_mm, y_mm, width_mm, depth_mm`; `level_mm?, id?` |
 | set_corner_type | mutate | `corner_type` (cross\|short\|miter\|dovetail\|city), `corner_overhang_mm?` (vain cross) |
@@ -235,7 +240,7 @@ Muutos → 409 `LOCKED_FIELD`, ellei bodyssa ole `"confirm_locked": true` (vain 
 | remove_fixture | mutate | `fixture_id` |
 | set_wall_finish | mutate | `exterior_stain_ref?, interior_stain_ref?` (finishes; null poistaa) |
 | set_roof_material | mutate | `roof_material_ref` (roofing; null poistaa), `color_code?` |
-| set_roof_structure | mutate | `system` trusses\|rafters\|purlins\|none (schema 1.4; docs/GEOMETRY_ENGINE.md "Kantavat rakenteet"), `spacing_mm?` 300–2400 (k-jako; null = kirjaston luonnosoletus), `member_section?, ridge_section?, purlin_section?` (rakennekirjaston id, `uses`-tarkistus → 422), `sheathing?` boards\|battens\|none, `underlay?` membrane\|none, `snow_load_kn_m2?` (0–10, vaatii `snow_load_source`; **AI:n kutsu hylätään** `ARG_NOT_ALLOWED` (skeemasta piilotettu)). Orret vain harja-/pulpettikatolla (tasakatto → 422). Upotuksessa ja konfiguraattorissa vain `system` |
+| set_roof_structure | mutate | `system` trusses\|rafters\|purlins\|none (schema 1.4; docs/GEOMETRY_ENGINE.md "Kantavat rakenteet"), `spacing_mm?` 300–2400 (k-jako; null = kirjaston luonnosoletus), `member_section?, ridge_section?, purlin_section?` (rakennekirjaston id, `uses`-tarkistus → 422), `sheathing?` boards\|battens\|none, `underlay?` membrane\|none, `snow_load_kn_m2?` = maan ominaislumikuorma s_k (0–10, vaatii `snow_load_source`; status `user_entered`), `snow_load_country?` (ISO-2; oletus projektin maa, muuten organisaation maa). Jos maaprofiilissa on kansallinen arvojoukko (FI: 2,0 / 2,5 / 2,75 / 3,0 / 3,5 kN/m², YM 6/16), muu arvo → 422 `VALIDATION_ERROR` (`details[0].allowed`); maa ilman arvojoukkoa → hyväksytään tarkistamattomana (info). **AI:n kutsu lumikenttiin hylätään** `ARG_NOT_ALLOWED` (skeemasta piilotettu). Orret vain harja-/pulpettikatolla (tasakatto → 422). Upotuksessa ja konfiguraattorissa vain `system` |
 | add_column | mutate | `x_mm, y_mm, section_id` (uses: column), `base_z_mm?`=0, `height_mm?` (null = automaattinen: tuettavan palkin alapinta / kattolinja / seinän yläpinta), `purpose?` terrace_canopy\|open_space\|ridge_support\|other, `id?` – ei upotuksessa/konfiguraattorissa |
 | add_beam | mutate | `start{x,y}, end{x,y}, section_id` (uses: beam), `top_z_mm?` (null = ulkoseinien yläpinta), `support_ids?` (pilarit/seinät, ≤ 10; tuntematon id → 422), `purpose?, id?` – ei upotuksessa/konfiguraattorissa |
 | update_structural_member | mutate | `member_id` (C…/B…) + pilarille `x_mm?, y_mm?, base_z_mm?, height_mm?` tai palkille `start?, end?, top_z_mm?, support_ids?`; `section_id?, purpose?`; lukitus `columns[C1]`/`beams[B1]` → 409 |
@@ -253,7 +258,7 @@ Muutos → 409 `LOCKED_FIELD`, ellei bodyssa ole `"confirm_locked": true` (vain 
 | export_manufacturing_data | blocked | `format?` json\|csv\|btlx\|dxf\|step\|ifc |
 
 Automaattiset tunnisteet: seinä `W<n>`, ikkuna `O<n>`, ovi `D<n>`, huone `R<n>`, terassi `T<n>`, pilari `C<n>`, palkki `B<n>` (seuraava vapaa).
-Kantavat rakenteet (schema 1.4): pilareita ja palkkeja enintään 60 kpl kumpaakin (`LIMIT_EXCEEDED`); `create_building` tyhjentää ne. Moottori ei mitoita: sallittu jänneväli vain julkisesta, nimetystä taulukosta, muuten `null` + `STRUCTURE_SIZING_REQUIRED` (estää tuotannon); lumikuorma `null` → `SNOW_LOAD_UNKNOWN`; ristikot mitoittaa ristikkovalmistaja. Tulokset `model.structure` (muoto: docs/GEOMETRY_ENGINE.md). Tilausluonnoksen `data` sisältää rakenteiden ollessa mallissa lisäksi `structural_lines[]` (`key, group, category, ref, description, quantity, unit, count, volume_m3, pieces, status`), `truss_order[]` (`wing_id, truss_type, count, span_mm, pitch_deg, spacing_mm, overhang_mm, top_chord_length_mm, status`) ja `structural_note` – ne tilataan erikseen, ei Vaaran hirsitoimituksena.
+Kantavat rakenteet (schema 1.4): pilareita ja palkkeja enintään 60 kpl kumpaakin (`LIMIT_EXCEEDED`); `create_building` tyhjentää ne. Moottori ei mitoita: sallittu jänneväli vain julkisesta, nimetystä taulukosta, muuten `null` + `STRUCTURE_SIZING_REQUIRED` (estää tuotannon); lumikuorma `null` → `SNOW_LOAD_UNKNOWN`, annettuna `model.structure.roof_snow_load` + varoitus `ROOF_SNOW_LOAD_PRELIMINARY`; NR-ristikkosäännöt → `NR_TRUSS_*`-varoitukset (ei estoa); ristikot mitoittaa ristikkovalmistaja. Tulokset `model.structure` (muoto: docs/GEOMETRY_ENGINE.md). Tilausluonnoksen `data` sisältää rakenteiden ollessa mallissa lisäksi `structural_lines[]` (`key, group, category, ref, description, quantity, unit, count, volume_m3, pieces, status`), `truss_order[]` (`wing_id, truss_type, type_name_fi, count, span_mm, pitch_deg, spacing_mm, overhang_mm, top_chord_length_mm, height_mm, two_part, min_thickness_mm, min_chord_height_mm, min_web_height_mm, ground_snow_load_kn_m2, roof_snow_load_kn_m2, status`; NR-vähimmäismitat Rakennustiedon NR-ohjeesta 2024, lumikuorma ristikkovalmistajaa varten), `snow_load` (`ground_kn_m2, ground_status` user_entered\|missing`, ground_source, country, roof_kn_m2, mu1, ce, ct, roof_status` preliminary\|missing`, note`; katon s = μ1·Ce·Ct·s_k on alustava, ei mitoitus) ja `structural_note` – ne tilataan erikseen, ei Vaaran hirsitoimituksena.
 `create_project` (§12) on `POST /api/projects`.
 
 ## Chat

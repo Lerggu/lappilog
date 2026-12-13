@@ -24,7 +24,8 @@
     "verified",
     "preliminary",
     "simulated",
-    "missing"
+    "missing",
+    "user_entered"
    ],
    "title": "DataStatus",
    "type": "string"
@@ -1207,6 +1208,95 @@
    "title": "RoofResult",
    "type": "object"
   },
+  "RoofSnowLoad": {
+   "additionalProperties": false,
+   "description": "Katon lumikuorma s = \u03bc1 \u00b7 Ce \u00b7 Ct \u00b7 s_k (SFS-EN 1991-1-3 \u00a75.3.2, taulukko 5.2). ALUSTAVA tieto\nristikkovalmistajalle ja rakennesuunnittelijalle: ei mitoitus, ei kinostumaa eik\u00e4 ep\u00e4symmetrisi\u00e4\nkuormitustapauksia.",
+   "properties": {
+    "ground_kn_m2": {
+     "title": "Ground Kn M2",
+     "type": "number"
+    },
+    "ground_status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "user_entered"
+    },
+    "ground_source": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Ground Source"
+    },
+    "country": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Country"
+    },
+    "pitch_deg": {
+     "title": "Pitch Deg",
+     "type": "number"
+    },
+    "mu1": {
+     "title": "Mu1",
+     "type": "number"
+    },
+    "ce": {
+     "title": "Ce",
+     "type": "number"
+    },
+    "ct": {
+     "title": "Ct",
+     "type": "number"
+    },
+    "roof_kn_m2": {
+     "title": "Roof Kn M2",
+     "type": "number"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "preliminary"
+    },
+    "method": {
+     "default": "",
+     "title": "Method",
+     "type": "string"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source"
+    }
+   },
+   "required": [
+    "ground_kn_m2",
+    "pitch_deg",
+    "mu1",
+    "ce",
+    "ct",
+    "roof_kn_m2"
+   ],
+   "title": "RoofSnowLoad",
+   "type": "object"
+  },
   "RoofStructureSystem": {
    "description": "Kattorakenteen j\u00e4rjestelm\u00e4 (docs/GEOMETRY_ENGINE.md \"Kantavat rakenteet\"). Arvot ovat pysyvi\u00e4 tunnisteita.",
    "enum": [
@@ -1982,6 +2072,17 @@
      "default": null,
      "title": "Snow Load Source"
     },
+    "roof_snow_load": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/RoofSnowLoad"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
     "library_version": {
      "anyOf": [
       {
@@ -2185,6 +2286,102 @@
      "default": "",
      "title": "Note",
      "type": "string"
+    },
+    "type_name_fi": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Type Name Fi"
+    },
+    "height_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Height Mm"
+    },
+    "two_part": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Two Part"
+    },
+    "min_thickness_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Min Thickness Mm"
+    },
+    "min_chord_height_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Min Chord Height Mm"
+    },
+    "min_web_height_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Min Web Height Mm"
+    },
+    "ground_snow_load_kn_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Ground Snow Load Kn M2"
+    },
+    "roof_snow_load_kn_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Roof Snow Load Kn M2"
     }
    },
    "required": [

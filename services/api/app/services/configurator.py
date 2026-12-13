@@ -184,7 +184,7 @@ def _template(template_id: Any) -> tpl.Template:
 def _ok_param(p: tpl.TemplateParam, v: Any) -> bool:
     if p.kind == "number":
         return isinstance(v, (int, float)) and not isinstance(v, bool) and (p.min is None or v >= p.min) \
-            and (p.max is None or v <= p.max)
+            and (p.max is None or v <= p.max) and tpl.on_step(p, float(v))
     if p.kind == "choice":
         return v in p.choices
     return isinstance(v, str)
@@ -650,7 +650,7 @@ def _param_json(p: tpl.TemplateParam) -> dict[str, Any]:
     d = p.describe()
     d["step_id"] = PARAM_STEP.get(p.name, "layout")
     if p.kind == "number":
-        d["step"] = 1 if p.unit == "deg" else 100
+        d["step"] = p.step if p.step is not None else (1 if p.unit == "deg" else 100)   # moduulijako (2 400 mm)
     elif p.kind == "choice":
         d["choices"] = [{"id": c, "label": CHOICE_LABELS.get(c, c)} for c in p.choices]
     return d
