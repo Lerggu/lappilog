@@ -48,7 +48,10 @@ class Organization(Base):
                       CheckConstraint("slug is null or slug ~ '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$'",
                                       name="ck_organizations_slug"),
                       Index("uq_organizations_slug", "slug", unique=True, postgresql_where=text("slug is not null")),
+                      # SEC-042: uniikkius vain vahvistetuille verkkotunnuksille; vahvistamaton väite ei varaa tunnusta
                       Index("uq_organizations_custom_domain", "custom_domain", unique=True,
+                            postgresql_where=text("custom_domain is not null and custom_domain_verified")),
+                      Index("ix_organizations_custom_domain", "custom_domain",
                             postgresql_where=text("custom_domain is not null")))
     id: Mapped[uuid.UUID] = _pk()
     name: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -65,6 +68,19 @@ class Organization(Base):
     slug: Mapped[Optional[str]] = mapped_column(String(63))
     custom_domain: Mapped[Optional[str]] = mapped_column(String(253))
     custom_domain_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # SEC-042: DNS TXT -vahvistuksen satunnainen tunniste (arvo `<prefix>=<token>`); luodaan verkkotunnusta asetettaessa
+    custom_domain_token: Mapped[Optional[str]] = mapped_column(String(64))
+    custom_domain_claimed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
+
+class SlugReservation(Base):
+    """SEC-043: vapautunut slug on varattu entiselle omistajalle karenssin ajan (upotusosoitteen kaappauksen esto)."""
+    __tablename__ = "slug_reservations"
+    slug: Mapped[str] = mapped_column(String(63), primary_key=True)
+    organization_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"),
+                                                       nullable=False, index=True)
+    reserved_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = _created()
 
 
@@ -914,6 +930,7 @@ class EmbedSession(Base):
     """Anonyymi luonnossessio. Token vain SHA-256-tiivisteenä; projekti kuuluu valmistajan organisaatiolle (source=embed)."""
     __tablename__ = "embed_sessions"
     __table_args__ = (Index("ix_embed_sessions_org_created", "organization_id", "created_at"),
+                      Index("ix_embed_sessions_org_origin_created", "organization_id", "origin", "created_at"),
                       Index("ix_embed_sessions_expires", "expires_at"),
                       UniqueConstraint("token_hash"))
     id: Mapped[uuid.UUID] = _pk()
@@ -934,6 +951,7 @@ class EmbedLead(Base):
     """Tarjouspyyntö upotetusta suunnittelijasta (liidi valmistajalle). Ei hintoja eikä kustannuksia (D-011)."""
     __tablename__ = "embed_leads"
     __table_args__ = (Index("ix_embed_leads_queue", "organization_id", "status", "created_at"),
+                      Index("ix_embed_leads_retention", "created_at", postgresql_where=text("anonymized_at is null")),
                       UniqueConstraint("session_id"),
                       CheckConstraint("status in ('new','in_progress','closed')", name="ck_embed_leads_status"))
     id: Mapped[uuid.UUID] = _pk()
@@ -954,6 +972,8 @@ class EmbedLead(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="new", server_default="new")
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # SEC-049: henkilötiedot poistettu (owner-poisto tai säilytysaika); rivi säilyy välityskirjausta varten
+    anonymized_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 class ManufacturerProfile(Base):

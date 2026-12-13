@@ -1624,6 +1624,7 @@
   "comproof.other": "sonstige",
   "fixture.sauna_heater": "Ofen",
   "fixture.chimney": "Schornstein",
-  "fixture.sauna_bench": "Bänke"
+  "fixture.sauna_bench": "Bänke",
+  "login.platform_host": "Sie melden sich bei Lappilog unter {host} an. Prüfen Sie die Adresse, bevor Sie Ihr Passwort eingeben."
  }
 }

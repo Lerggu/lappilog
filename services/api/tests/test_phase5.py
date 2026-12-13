@@ -401,7 +401,7 @@ def test_branding_validation(client, mfr, db):
         assert r.status_code == 422, (b, r.text)
     ok = client.patch("/api/org/branding", json={
         "slug": s, "primary_color": "#1A2B3C", "secondary_color": "#ffffff", "accent_color": "#00FF00",
-        "brand_name": "Lapin Hirsi", "logo_url": "https://cdn.example.com/logo.png", "custom_domain": "Suunnittele.Example.FI",
+        "brand_name": "Lapin Hirsi", "custom_domain": "Suunnittele.Example.FI",
         "email_signature": "Terveisin,\nLapin Hirsi <info@example.fi>"}, headers=h)
     assert ok.status_code == 200, ok.text
     j = ok.json()
@@ -413,7 +413,14 @@ def test_branding_validation(client, mfr, db):
     # uniikkius
     h3 = login(client, *make_user("owner")[:2])
     assert code(client.patch("/api/org/branding", json={"slug": s}, headers=h3)) == "SLUG_TAKEN"
-    assert code(client.patch("/api/org/branding", json={"custom_domain": "suunnittele.example.fi"}, headers=h3)) == "DOMAIN_TAKEN"
+    # SEC-042: vahvistamaton väite ei varaa verkkotunnusta; vahvistettu varaa
+    assert client.patch("/api/org/branding", json={"custom_domain": "suunnittele.example.fi"}, headers=h3).status_code == 200
+    db.execute(text("update organizations set custom_domain_verified = true where id = :o"), {"o": mfr["org_id"]})
+    db.commit()
+    h4 = login(client, *make_user("owner")[:2])
+    assert code(client.patch("/api/org/branding", json={"custom_domain": "suunnittele.example.fi"}, headers=h4)) == "DOMAIN_TAKEN"
+    db.execute(text("update organizations set custom_domain_verified = false where id = :o"), {"o": mfr["org_id"]})
+    db.commit()
     # vain omistaja kirjoittaa; designer lukee mutta ei kirjoita
     email, pw, _ = make_user("designer", org_id=mfr["org_id"])
     hd = login(client, email, pw)
@@ -449,9 +456,9 @@ def test_logo_upload_validation_and_serving(client, mfr):
     r = client.get(f"/api/public/orgs/{s}/logo")
     assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content[:4] == b"\x89PNG"
     assert r.headers["X-Content-Type-Options"] == "nosniff" and "sandbox" in r.headers["Content-Security-Policy"]
-    # ulkoinen osoite korvaa ladatun
-    assert client.patch("/api/org/branding", json={"logo_url": "https://cdn.example.com/a.png"}, headers=h).json()["logo_uploaded"] is False
-    assert client.get(f"/api/public/orgs/{s}/logo").status_code == 404
+    # BUG-052: ulkoista logo_url:ia ei tueta; ladattu logo säilyy
+    assert client.patch("/api/org/branding", json={"logo_url": "https://cdn.example.com/a.png"}, headers=h).status_code == 422
+    assert client.get(f"/api/public/orgs/{s}/logo").status_code == 200
     assert client.delete("/api/org/branding/logo", headers=h).json()["logo_url"] is None
 
 
@@ -461,7 +468,7 @@ def test_public_branding_exposes_only_public_fields(client, mfr, db):
     dom = f"{s}.example.org"
     client.patch("/api/org/branding", json={
         "slug": s, "brand_name": "Julkinen Nimi", "primary_color": "#112233", "custom_domain": dom,
-        "email_signature": "SALAINEN-ALLEKIRJOITUS", "logo_url": "https://cdn.example.com/l.png"}, headers=h)
+        "email_signature": "SALAINEN-ALLEKIRJOITUS"}, headers=h)
     # julkaisematon → 404 (ei eroa tuntemattomasta)
     assert client.get(f"/api/public/orgs/{s}/branding").status_code == 404
     assert client.get(f"/api/branding?slug={s}").status_code == 404
@@ -560,10 +567,10 @@ def test_cors_allowlist_per_org(client, mfr_embed):
     assert no.status_code == 403 and code(no) == "ORIGIN_NOT_ALLOWED" and "Access-Control-Allow-Origin" not in no.headers
     # ei Origin-otsaketta → session aloitus kielletty
     assert code(client.post(url, json={})) == "ORIGIN_NOT_ALLOWED"
-    # pois käytöstä → allowlist tyhjä (preflight 403) ja reitit 403 EMBED_DISABLED
+    # pois käytöstä → allowlist tyhjä (preflight 403) ja reitit 404 (SEC-044: ei eroa tuntemattomasta)
     client.patch("/api/org/embed", json={"enabled": False}, headers=mfr_embed["h"])
     assert client.options(url, headers={"Origin": ORIGIN, **pre}).status_code == 403
-    assert code(start_session(client, s)) == "EMBED_DISABLED"
+    assert code(start_session(client, s)) == "NOT_FOUND"
     # julkinen brändäys: avoin GET-CORS; muut reitit käyttävät CORS_ORIGINS-listaa (ei jokeria)
     r = client.options("/api/branding", headers={"Origin": "https://random.example.net", "Access-Control-Request-Method": "GET"})
     assert r.status_code == 204 and r.headers["Access-Control-Allow-Origin"] == "*" and "POST" not in r.headers["Access-Control-Allow-Methods"]

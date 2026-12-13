@@ -8,13 +8,14 @@ IP-kohtainen sessiorajoitus, organisaatiokohtainen päiväkiintiö, sessio vanhe
 from __future__ import annotations
 
 import hashlib
+import hmac
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from logengine.ops import TOOLS, ToolError
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from ..ai import policy
@@ -41,9 +42,18 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def hash_ip(ip: str) -> str:
-    """IP vain tiivisteenä (väärinkäytön selvittelyyn, ei suoraan henkilötietona)."""
-    return hashlib.sha256(("embed-ip:" + ip).encode()).hexdigest()
+DEV_IP_SALT = "dev-only-embed-ip-salt"
+
+
+def hash_ip(ip: str) -> Optional[str]:
+    """SEC-049: IP vain suolattuna HMAC-tiivisteenä (väärinkäytön selvittelyyn; osoiteavaruus ei ole läpikäytävissä ilman
+    suolaa). Suola ympäristömuuttujasta `EMBED_IP_HASH_SALT` (Key Vault). Ilman suolaa: ei-tuotannossa kehityssuola,
+    tuotannossa ei tallenneta mitään (null)."""
+    st = get_settings()
+    salt = st.EMBED_IP_HASH_SALT or (DEV_IP_SALT if st.is_dev else "")
+    if not salt:
+        return None
+    return hmac.new(salt.encode(), ("embed-ip:" + ip).encode(), hashlib.sha256).hexdigest()
 
 
 def embed_ctx(org: Organization, lang: str) -> Ctx:
@@ -64,11 +74,25 @@ def _limits(sess: EmbedSession) -> dict[str, Any]:
             "tool_calls_per_minute": s.EMBED_TOOL_CALLS_PER_MINUTE_PER_SESSION or None}
 
 
+def _day_start() -> datetime:
+    return _now().replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 def create_session(db: Session, org: Organization, *, ip: str, origin: str, lang: str,
                    from_template: Optional[str]) -> tuple[EmbedSession, str, Project]:
+    from ..ratelimit import check_embed_org_ip_rate
     s = get_settings()
+    # SEC-046: yksi origin tai yksi IP ei voi tyhjentää koko organisaation päiväkiintiötä
+    if s.EMBED_SESSIONS_PER_DAY_PER_ORIGIN > 0:
+        start = _day_start()
+        n = db.scalar(select(func.count()).select_from(EmbedSession).where(
+            EmbedSession.organization_id == org.id, EmbedSession.origin == origin, EmbedSession.created_at >= start)) or 0
+        if n >= s.EMBED_SESSIONS_PER_DAY_PER_ORIGIN:
+            raise too_many("Tämän sivuston päiväkiintiö upotetulle suunnittelijalle on täynnä. Yritä huomenna uudelleen.",
+                           (start + timedelta(days=1) - _now()).total_seconds(), code="EMBED_LIMIT")
+    check_embed_org_ip_rate(str(org.id), ip)
     if s.EMBED_SESSIONS_PER_DAY_PER_ORG > 0:
-        start = _now().replace(hour=0, minute=0, second=0, microsecond=0)
+        start = _day_start()
         n = db.scalar(select(func.count()).select_from(EmbedSession).where(
             EmbedSession.organization_id == org.id, EmbedSession.created_at >= start)) or 0
         if n >= s.EMBED_SESSIONS_PER_DAY_PER_ORG:
@@ -131,6 +155,11 @@ def run_tool(db: Session, org: Organization, sess: EmbedSession, name: str, args
         raise ApiError(403, "FORBIDDEN", f"Työkalu {name} ei ole käytettävissä upotetussa suunnittelijassa.")
     if sess.locked_at is not None:
         raise ApiError(409, "EMBED_SESSION_LOCKED", "Sessio on lukittu, koska tarjouspyyntö on jo lähetetty.")
+    # BUG-046: hyväksyntäargumentit (confirm_replace, confirm_locked) ovat kirjautuneen käyttäjän toimia, ei anonyymin
+    if isinstance(args, dict):
+        bad = sorted(set(args) & set(policy.APPROVAL_ARGS))
+        if bad:
+            raise ApiError(403, "ARG_NOT_ALLOWED", f"Kenttiä {', '.join(bad)} ei voi asettaa upotetussa suunnittelijassa.")
     cap = get_settings().EMBED_TOOL_CALLS_PER_SESSION
     if cap > 0 and sess.tool_calls >= cap:
         raise ApiError(429, "EMBED_LIMIT", f"Session työkalukutsuraja ({cap}) on täynnä.")
@@ -145,12 +174,27 @@ def run_tool(db: Session, org: Organization, sess: EmbedSession, name: str, args
     return res
 
 
+def count_failed_call(db: Session, session_id: uuid.UUID) -> None:
+    """BUG-047: epäonnistunut työkalukutsu kuluttaa session kutsukattoa. Kutsutaan rollbackin jälkeen omassa
+    transaktiossaan (atomaarinen kasvatus; ei lukkoa)."""
+    db.execute(update(EmbedSession).where(EmbedSession.id == session_id).values(tool_calls=EmbedSession.tool_calls + 1))
+    db.commit()
+
+
 def submit_lead(db: Session, org: Organization, sess: EmbedSession, *, name: str, email: str, phone: Optional[str],
                 message: Optional[str], country: Optional[str], language: Optional[str], ip: str) -> EmbedLead:
-    from ..ratelimit import check_embed_lead_rate
+    from ..ratelimit import check_embed_lead_day_rate, check_embed_lead_rate
     if sess.locked_at is not None:
         raise ApiError(409, "EMBED_SESSION_LOCKED", "Tästä sessiosta on jo lähetetty tarjouspyyntö.")
     s = get_settings()
+    if s.EMBED_LEADS_PER_DAY_PER_ORIGIN > 0:       # SEC-046: yksi upottava sivusto ei täytä koko liidikiintiötä
+        start = _day_start()
+        n = db.scalar(select(func.count()).select_from(EmbedLead).join(EmbedSession, EmbedSession.id == EmbedLead.session_id)
+                      .where(EmbedLead.organization_id == org.id, EmbedSession.origin == sess.origin,
+                             EmbedLead.created_at >= start)) or 0
+        if n >= s.EMBED_LEADS_PER_DAY_PER_ORIGIN:
+            raise too_many("Tämän sivuston tarjouspyyntöjen päiväkiintiö on täynnä.", 3600, code="EMBED_LIMIT")
+    check_embed_lead_day_rate(str(org.id), ip)
     if s.EMBED_MAX_LEADS_PER_DAY_PER_ORG > 0:
         start = _now().replace(hour=0, minute=0, second=0, microsecond=0)
         n = db.scalar(select(func.count()).select_from(EmbedLead).where(
@@ -189,3 +233,31 @@ def purge_expired(db: Session, *, limit: int = 500) -> int:
     db.execute(delete(Project).where(Project.id.in_(pids), Project.source == "embed"))   # CASCADE poistaa sessiot
     db.commit()
     return len(ids)
+
+
+ANON_NAME = "[poistettu]"
+ANON_EMAIL = "poistettu@invalid.example"
+
+
+def anonymize_lead(db: Session, lead: EmbedLead) -> None:
+    """SEC-049: poistaa liidin henkilötiedot (nimi, sähköposti, puhelin, viesti) ja session ip_hash-arvon. Rivi säilyy
+    (välityskirjaus, audit-viittaukset); korjaus ei muokkaa audit-tauluja."""
+    lead.contact_name, lead.contact_email = ANON_NAME, ANON_EMAIL
+    lead.contact_phone = lead.message = None
+    lead.anonymized_at = _now()
+    if lead.session_id is not None:
+        db.execute(update(EmbedSession).where(EmbedSession.id == lead.session_id).values(ip_hash=None))
+
+
+def purge_leads(db: Session, *, limit: int = 500) -> int:
+    """SEC-049: anonymisoi liidit, jotka ovat vanhempia kuin `LEAD_RETENTION_MONTHS` (0 = ei tee mitään)."""
+    months = get_settings().LEAD_RETENTION_MONTHS
+    if months <= 0:
+        return 0
+    cutoff = _now() - timedelta(days=int(months * 30.4375))
+    rows = db.scalars(select(EmbedLead).where(EmbedLead.created_at < cutoff, EmbedLead.anonymized_at.is_(None))
+                      .order_by(EmbedLead.created_at).limit(limit).with_for_update(skip_locked=True)).all()
+    for l in rows:
+        anonymize_lead(db, l)
+    db.commit()
+    return len(rows)

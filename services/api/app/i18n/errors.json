@@ -100,7 +100,10 @@
   "CONSENT_REQUIRED": "Suostumus yhteystietojen käsittelyyn vaaditaan.",
   "SLUG_TAKEN": "Tunnus (slug) on jo käytössä.",
   "DOMAIN_TAKEN": "Verkkotunnus on jo toisen organisaation käytössä.",
-  "LOGO_INVALID": "Logo ei kelpaa (tyyppi tai koko)."
+  "LOGO_INVALID": "Logo ei kelpaa (tyyppi tai koko).",
+  "ARG_NOT_ALLOWED": "Tätä kenttää ei voi asettaa tässä kanavassa.",
+  "DNS_LOOKUP_FAILED": "DNS-haku epäonnistui. Yritä myöhemmin uudelleen.",
+  "DOMAIN_VERIFICATION_UNAVAILABLE": "Automaattinen verkkotunnuksen vahvistus ei ole vielä käytössä."
  },
  "en": {
   "UNAUTHORIZED": "Sign-in required or the session has expired.",
@@ -186,7 +189,10 @@
   "CONSENT_REQUIRED": "Consent to process contact details is required.",
   "SLUG_TAKEN": "The slug is already in use.",
   "DOMAIN_TAKEN": "The domain is already used by another organisation.",
-  "LOGO_INVALID": "The logo is invalid (type or size)."
+  "LOGO_INVALID": "The logo is invalid (type or size).",
+  "ARG_NOT_ALLOWED": "This field cannot be set in this channel.",
+  "DNS_LOOKUP_FAILED": "DNS lookup failed. Try again later.",
+  "DOMAIN_VERIFICATION_UNAVAILABLE": "Automatic domain verification is not available yet."
  },
  "sv": {
   "UNAUTHORIZED": "Inloggning krävs eller sessionen har gått ut.",

@@ -1624,6 +1624,7 @@
   "comproof.other": "muu",
   "fixture.sauna_heater": "Kiuas",
   "fixture.chimney": "Savupiippu",
-  "fixture.sauna_bench": "Lauteet"
+  "fixture.sauna_bench": "Lauteet",
+  "login.platform_host": "Kirjaudut Lappilog-palveluun osoitteessa {host}. Tarkista osoite ennen salasanan antamista."
  }
 }

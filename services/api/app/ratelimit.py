@@ -211,6 +211,9 @@ public_window = SlidingWindow()
 embed_session_window = SlidingWindow()
 embed_tool_window = SlidingWindow()
 embed_lead_window = SlidingWindow()
+embed_api_window = SlidingWindow()
+embed_org_ip_window = SlidingWindow()
+embed_lead_day_window = SlidingWindow()
 
 
 def _check(window: SlidingWindow, key: str, lim: int, secs: int, message: str, code: str = "RATE_LIMITED") -> None:
@@ -242,6 +245,25 @@ def check_embed_lead_rate(ip: str) -> None:
     _check(embed_lead_window, "el:" + ip, lim, 3600, f"Tarjouspyyntöjä voi lähettää enintään {lim} tunnissa.")
 
 
+def check_embed_api_rate(ip: str) -> None:
+    """BUG-053: upotussession reitit (token vaaditaan) omalla ämpärillään, ei julkisella sivulatausrajalla."""
+    _check(embed_api_window, "ea:" + ip, get_settings().EMBED_API_REQUESTS_PER_MINUTE_PER_IP, 60,
+           "Liian monta pyyntöä. Yritä hetken kuluttua uudelleen.")
+
+
+def check_embed_org_ip_rate(org_id: str, ip: str) -> None:
+    """SEC-046: yksi IP (IPv6 /64) ei voi käyttää organisaation päiväkiintiötä loppuun: sessiot per IP per org per vrk."""
+    lim = get_settings().EMBED_SESSIONS_PER_DAY_PER_IP_PER_ORG
+    _check(embed_org_ip_window, f"eo:{org_id}:{ip}", lim, 86400, f"Sessioita voi luoda tästä osoitteesta enintään {lim} vuorokaudessa.",
+           code="EMBED_LIMIT")
+
+
+def check_embed_lead_day_rate(org_id: str, ip: str) -> None:
+    lim = get_settings().EMBED_LEADS_PER_DAY_PER_IP
+    _check(embed_lead_day_window, f"ed:{org_id}:{ip}", lim, 86400, f"Tarjouspyyntöjä voi lähettää tästä osoitteesta enintään {lim} vuorokaudessa.",
+           code="EMBED_LIMIT")
+
+
 def reset_all() -> None:
     """Testeille: tyhjentää rajoittimien tilan."""
     login_limiter.reset()
@@ -254,3 +276,6 @@ def reset_all() -> None:
     embed_session_window.clear()
     embed_tool_window.clear()
     embed_lead_window.clear()
+    embed_api_window.clear()
+    embed_org_ip_window.clear()
+    embed_lead_day_window.clear()

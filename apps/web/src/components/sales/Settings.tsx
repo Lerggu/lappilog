@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { LOCALES, LOCALE_NAME, isDraftTranslation, languageName, regionName, t } from "@/i18n";
 import { LanguageSwitcher, useLocale } from "@/i18n/react";
-import { DEFAULT_PRIMARY, DEFAULT_SECONDARY, isHexColor, isValidDomain, normalizeHex, parseOrigins, safeLogoUrl, sanitizeBrand } from "@/lib/brand";
+import { DEFAULT_PRIMARY, DEFAULT_SECONDARY, isHexColor, isValidDomain, normalizeHex, parseOrigins, sanitizeBrand } from "@/lib/brand";
 import { COUNTRY_OPTIONS } from "@/lib/marketplace";
 import {
   absoluteUrl, deleteOrgLogo, getMarketplaceProfile, getOrgBranding, getOrgEmbed, getOrgLocale, listCountries, patchMarketplaceProfile,
@@ -92,13 +92,13 @@ function LocaleCard({ org, isOwner }: { org: OrgInfo; isOwner: boolean }) {
 /** Brändi (GET/PATCH /api/org/branding, logo POST/DELETE). Muokkaus: valmistajan owner. */
 function BrandCard({ canEdit }: { canEdit: boolean }) {
   const [srv, setSrv] = useState<BrandAdmin | null>(null);
-  const [f, setF] = useState({ slug: "", brand_name: "", custom_domain: "", primary_color: "", secondary_color: "", logo_url: "", published: false });
+  const [f, setF] = useState({ slug: "", brand_name: "", custom_domain: "", primary_color: "", secondary_color: "", published: false });
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const load = (b: BrandAdmin) => {
     setSrv(b);
-    setF({ slug: b.slug ?? "", brand_name: b.brand_name ?? "", custom_domain: b.custom_domain ?? "", primary_color: b.primary_color ?? "", secondary_color: b.secondary_color ?? "", logo_url: b.logo_url ?? "", published: b.published });
+    setF({ slug: b.slug ?? "", brand_name: b.brand_name ?? "", custom_domain: b.custom_domain ?? "", primary_color: b.primary_color ?? "", secondary_color: b.secondary_color ?? "", published: b.published });
   };
   useEffect(() => { getOrgBranding().then(load).catch((e) => setErr(errMsg(e))); }, []);
   if (!srv) return <Card title={t("settings.brand")} testId="brand-editor"><ErrorLine msg={err} />{!err && <p className="text-sm text-slate-500">{t("common.loading")}</p>}</Card>;
@@ -106,12 +106,11 @@ function BrandCard({ canEdit }: { canEdit: boolean }) {
   const colorBad = (v: string) => !!v && !isHexColor(v);
   const slugBad = !!f.slug && !SLUG_RE.test(f.slug);
   const domainBad = !!f.custom_domain && !isValidDomain(f.custom_domain);
-  const logoBad = !!f.logo_url && !(f.logo_url.startsWith("https://") && safeLogoUrl(f.logo_url));
   const needSlug = f.published && !f.slug;
-  const hasErr = colorBad(f.primary_color) || colorBad(f.secondary_color) || slugBad || domainBad || logoBad || needSlug;
+  const hasErr = colorBad(f.primary_color) || colorBad(f.secondary_color) || slugBad || domainBad || needSlug;
   const prim = f.primary_color && isHexColor(f.primary_color) ? normalizeHex(f.primary_color) : DEFAULT_PRIMARY;
   const sec = f.secondary_color && isHexColor(f.secondary_color) ? normalizeHex(f.secondary_color) : DEFAULT_SECONDARY;
-  const logoSrc = srv.logo_uploaded && srv.logo_path ? absoluteUrl(srv.logo_path) : f.logo_url && !logoBad ? f.logo_url : null;
+  const logoSrc = srv.logo_uploaded && srv.logo_path ? absoluteUrl(srv.logo_path) : null;
   const onFile = (file: File | undefined) => {
     if (!file) return;
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { setErr(t("settings.logo_type")); return; }
@@ -132,7 +131,6 @@ function BrandCard({ canEdit }: { canEdit: boolean }) {
     diff("custom_domain", f.custom_domain, srv.custom_domain, (s) => s.trim().toLowerCase() || null);
     diff("primary_color", f.primary_color, srv.primary_color, (s) => (s ? normalizeHex(s) : null));
     diff("secondary_color", f.secondary_color, srv.secondary_color, (s) => (s ? normalizeHex(s) : null));
-    diff("logo_url", f.logo_url, srv.logo_url, (s) => s.trim() || null);
     if (f.published !== srv.published) patch.published = f.published;
     setBusy(true); setErr(null); setOk(false);
     patchOrgBranding(patch).then((b) => {
@@ -160,10 +158,8 @@ function BrandCard({ canEdit }: { canEdit: boolean }) {
           <span>{t("settings.logo")}</span>
           <span className="flex gap-2 items-center">
             <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => onFile(e.target.files?.[0])} aria-label={t("settings.logo_file")} disabled={!canEdit || busy} />
-            <input className={`${inp} ${logoBad ? "border-red-500" : ""}`} value={f.logo_url} placeholder="https://…/logo.png" onChange={(e) => set({ logo_url: e.target.value })} aria-label={t("settings.logo_url")} disabled={!canEdit} />
             {(srv.logo_uploaded || srv.logo_url) && canEdit && <button className="text-xs underline whitespace-nowrap" onClick={removeLogo}>{t("settings.logo_remove")}</button>}
           </span>
-          {logoBad && <span className="text-red-700 block">{t("settings.logo_invalid")}</span>}
         </div>
       </div>
       <div className="border rounded p-2" data-testid="brand-preview">

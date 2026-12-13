@@ -118,7 +118,6 @@ def test_embed_state_has_no_internal_identifiers(client, mfr_embed, nolimits):
     assert str(mfr_embed["org_id"]) not in str(j)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-046: embed-reitti sallii confirm_locked/confirm_replace (source='ui'); anonyymille ne pitäisi hylätä")
 def test_embed_rejects_confirm_args(client, mfr_embed, nolimits):
     s = mfr_embed["slug"]
     tok = start_session(client, s).json()["session_token"]
@@ -128,7 +127,6 @@ def test_embed_rejects_confirm_args(client, mfr_embed, nolimits):
     assert r.status_code in (403, 422), (r.status_code, r.text[:200])      # todellisuus: 200, suunnitelma korvattu
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-047: epäonnistuneet työkalukutsut eivät kasvata tool_calls-laskuria (rollback), joten session kutsukatto ei rajaa niitä")
 def test_failed_tool_calls_count_against_session_cap(client, mfr_embed, nolimits, monkeypatch):
     nolimits.EMBED_TOOL_CALLS_PER_SESSION  # noqa: B018
     monkeypatch.setattr(nolimits, "EMBED_TOOL_CALLS_PER_SESSION", 3)
@@ -166,7 +164,6 @@ def test_public_endpoints_leak_no_org_id_email_or_internal(client, mfr_embed, db
         assert not [k for k in keys_in(r.json()) if re.search(r"cost|price|margin|email|org_id|member|verified", k, re.I)], url
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-048: /api/countries on Cache-Control: public mutta sisältö riippuu Accept-Languagesta ilman Vary-otsaketta")
 def test_countries_cache_varies_on_accept_language(client):
     r = client.get("/api/countries", headers={"Accept-Language": "de"})
     assert "max-age" in r.headers.get("cache-control", "")
@@ -231,7 +228,6 @@ def test_unverified_domain_not_resolvable_publicly(client, mfr):
     assert client.get(f"/api/branding?domain={d}").status_code == 404
 
 
-@pytest.mark.xfail(strict=True, reason="SEC-042: vahvistamaton custom_domain-väite varaa verkkotunnuksen (DOMAIN_TAKEN) oikealta omistajalta")
 def test_unverified_domain_claim_does_not_block_real_owner(client, mfr):
     d = f"squat{uuid.uuid4().hex[:8]}.example.fi"
     assert client.patch("/api/org/branding", json={"custom_domain": d}, headers=mfr["h"]).status_code == 200
@@ -240,7 +236,6 @@ def test_unverified_domain_claim_does_not_block_real_owner(client, mfr):
     assert client.patch("/api/org/branding", json={"custom_domain": d}, headers=h2).status_code == 200
 
 
-@pytest.mark.xfail(strict=True, reason="SEC-043: varatut tunnukset (api, admin, www, embed, app…) ovat otettavissa slugiksi (brändin kaappaus)")
 def test_reserved_slugs_rejected(client, mfr):
     for s in ("api", "admin", "www", "embed", "login"):
         assert client.patch("/api/org/branding", json={"slug": s}, headers=mfr["h"]).status_code == 422, s
@@ -255,7 +250,6 @@ def test_slug_unique_case_insensitive(client, mfr):
     assert r.status_code == 409 and code(r) == "SLUG_TAKEN"
 
 
-@pytest.mark.xfail(strict=True, reason="SEC-044: tuntemattoman ja olemassa olevan (julkaisemattoman) slugin ero (404 vs 403 EMBED_DISABLED) paljastaa organisaation")
 def test_embed_unknown_vs_unpublished_slug_indistinguishable(client, mfr):
     s = slug()
     client.patch("/api/org/branding", json={"slug": s}, headers=mfr["h"])          # ei julkaistu, ei upotusta
@@ -283,7 +277,6 @@ def test_lead_requires_consent_and_validates_contact(client, mfr_embed, nolimits
     assert client.post(url, json=lead_body(), headers=eh(tok)).status_code == 201
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-049: consent hyväksyy pydantic-koersion ('yes', 1, 'on'); suostumuksen pitäisi olla tiukasti boolean true")
 def test_consent_must_be_strict_boolean(client, mfr_embed, nolimits):
     s = mfr_embed["slug"]
     tok = start_session(client, s).json()["session_token"]
@@ -381,19 +374,27 @@ def test_vat_priority_and_bounds(client, mfr):
 
 # ------------------------------------------------------------------ nopeusrajat, DoS, ylläpito
 
-@pytest.mark.xfail(strict=True, reason="SEC-045: kaikki frame-ancestors-haut (Next proxy -> API) tulevat samasta IP:stä; julkinen IP-raja (120/min) nääntyy yhden hyökkääjän slug-tulvasta -> kaikki upotukset fail closed")
 def test_embed_config_not_starvable_by_shared_ip_quota(client, mfr_embed, monkeypatch):
     from app.config import get_settings
-    monkeypatch.setattr(get_settings(), "PUBLIC_REQUESTS_PER_MINUTE_PER_IP", 30)
+    st = get_settings()
+    monkeypatch.setattr(st, "PUBLIC_REQUESTS_PER_MINUTE_PER_IP", 30)
+    monkeypatch.setattr(st, "INTERNAL_API_TOKEN", "test-internal-token-not-a-secret")   # SEC-045: allowlist-reitti
     s = mfr_embed["slug"]
     xff = {"X-Forwarded-For": "10.0.0.7"}                 # Next-palvelimen osoite (sama kaikille pyynnöille)
+    auth = {**xff, "X-Internal-Token": "test-internal-token-not-a-secret"}
     for _ in range(40):                                    # hyökkääjän /embed/<satunnainen> -sivupyynnöt
         client.get(f"/api/public/orgs/{slug()}/embed", headers=xff)
-    r = client.get(f"/api/public/orgs/{s}/embed", headers=xff)
-    assert r.status_code == 200, r.status_code             # todellisuus: 429 -> proxy asettaa frame-ancestors 'none'
+    # tavallinen julkinen raja on täynnä, mutta proxyn sisäinen kutsu (jaettu salaisuus) menee läpi
+    assert client.get(f"/api/public/orgs/{s}/embed", headers=xff).status_code == 429
+    r = client.get(f"/api/public/orgs/{s}/embed", headers=auth)
+    assert r.status_code == 200, r.status_code
+    # väärä salaisuus ei ohita rajaa
+    assert client.get(f"/api/public/orgs/{s}/embed", headers={**xff, "X-Internal-Token": "wrong"}).status_code == 429
+    # ilman asetettua ympäristömuuttujaa tyhjä otsake ei anna ohitusta
+    monkeypatch.setattr(st, "INTERNAL_API_TOKEN", "")
+    assert client.get(f"/api/public/orgs/{s}/embed", headers={**xff, "X-Internal-Token": ""}).status_code == 429
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-050: IP-rajat avaimena täysi IPv6-osoite; yksi /64-lohko ohittaa sessiorajan (10/h) ja kuluttaa organisaation päiväkiintiön")
 def test_session_rate_limit_aggregates_ipv6_prefix(client, mfr_embed, monkeypatch):
     from app.config import get_settings
     monkeypatch.setattr(get_settings(), "EMBED_SESSIONS_PER_DAY_PER_ORG", 0)
@@ -403,7 +404,6 @@ def test_session_rate_limit_aggregates_ipv6_prefix(client, mfr_embed, monkeypatc
     assert 429 in res, res
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-051: embed_cleanup-ajastettua työtä ei ole infra/-määrityksissä; vanhentuneet sessiot ja luonnosprojektit kertyvät rajatta")
 def test_embed_cleanup_is_scheduled_in_infra():
     root = Path(__file__).resolve().parents[4]
     txt = "".join(p.read_text() for p in list((root / "infra").rglob("*.bicep")) + list((root / ".github").rglob("*.yml")))

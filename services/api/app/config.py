@@ -74,6 +74,27 @@ class Settings(BaseSettings):
     LOGO_MAX_BYTES: int = 200_000                     # ladatun logon enimmäiskoko (purettuna)
     PUBLIC_LIST_MAX_LIMIT: int = 100                  # valmistajahakemiston sivukoko enintään
 
+    # Vaihe 5 QA-korjaukset (docs/QA_PHASE5.md): kaikki rajat konfiguroitavia ympäristömuuttujilla, 0 = ei rajaa.
+    # BUG-053: upotusreitit (tila, työkalut, työkalukutsu) eivät kuluta julkista sivulatausrajaa vaan omaa ämpäriään.
+    EMBED_API_REQUESTS_PER_MINUTE_PER_IP: int = 600   # upotussession reitit (token vaaditaan) per IP per minuutti
+    EMBED_SESSIONS_PER_DAY_PER_IP_PER_ORG: int = 30   # SEC-046: yksi IP (IPv6 /64) voi käyttää enintään tämän verran org:n päiväkiintiöstä
+    EMBED_SESSIONS_PER_DAY_PER_ORIGIN: int = 250      # SEC-046: yksi upottava origin (kannasta) enintään tämän verran org:n päiväkiintiöstä
+    EMBED_LEADS_PER_DAY_PER_IP: int = 10              # SEC-046: liidit per IP per vuorokausi
+    EMBED_LEADS_PER_DAY_PER_ORIGIN: int = 100         # SEC-046: liidit per upottava origin / UTC-vuorokausi (kannasta)
+    # SEC-045: jaettu salaisuus Next-proxyn sisäiselle frame-ancestors-haulle (otsake X-Internal-Token). Tyhjä = ei
+    # allowlist-reittiä (kaikki kutsut kuluttavat normaalia IP-rajaa). Arvo vain ympäristöstä / Key Vaultista.
+    INTERNAL_API_TOKEN: str = ""
+    # SEC-043: vapautuneen slugin karenssi (vrk); slugin vaihtanut organisaatio saa sen takaisin karenssin aikana.
+    SLUG_QUARANTINE_DAYS: int = 90
+    # SEC-049: liidin henkilötietojen säilytysaika (kk) → anonymisointi siivousajossa; 0 = ei automaattista. ESIMERKKIARVO,
+    # omistaja vahvistaa (OPEN_QUESTIONS.md OQ-I-005).
+    LEAD_RETENTION_MONTHS: int = 24
+    # SEC-049: suola/avain ip_hashille (HMAC-SHA256). Vain ympäristöstä / Key Vaultista, ei repoon. Tyhjä: ei-tuotannossa
+    # kiinteä kehityssuola, tuotannossa ip_hash jätetään tallentamatta (null).
+    EMBED_IP_HASH_SALT: str = ""
+    # SEC-042: DNS TXT -vahvistuksen nimi- ja arvoetuliite.
+    DOMAIN_VERIFY_PREFIX: str = "_lappilog-verify"
+
     @model_validator(mode="after")
     def _defaults(self):
         dev = self.APP_ENV in ("dev", "test")

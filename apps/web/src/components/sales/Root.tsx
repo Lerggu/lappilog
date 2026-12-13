@@ -40,6 +40,7 @@ export function LoginForm({ onDone }: { onDone: () => void }) {
         <ErrorLine msg={err} />
         <button disabled={busy} className="w-full bg-emerald-700 text-white rounded py-1 disabled:opacity-50">{t("login.signin")}</button>
         <p className="text-xs text-slate-500">{t("login.invite_only")}</p>
+        <p className="text-xs text-slate-500" data-testid="login-platform">{t("login.platform_host", { host: typeof window !== "undefined" ? window.location.host : "" })}</p>
       </form>
     </div>
   );

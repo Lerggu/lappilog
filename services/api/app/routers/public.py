@@ -6,10 +6,11 @@ upotusreitit organisaation sallituilla origin-osoitteilla (`PublicCORS`, app/mai
 """
 from __future__ import annotations
 
+import secrets
 from typing import Annotated, Any, Literal, Optional
 
 from fastapi import APIRouter, Body, Depends, Header, Query, Request, Response
-from pydantic import Field, StringConstraints, field_validator
+from pydantic import Field, StrictBool, StringConstraints, field_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -18,7 +19,8 @@ from ..db import get_db
 from ..db.models import ManufacturerProfile, OrgBranding, OrgEmbedSettings, Organization
 from ..errors import ApiError, not_found
 from ..i18n import LANGS, resolve_language
-from ..ratelimit import check_embed_session_rate, check_public_rate
+from ..config import get_settings
+from ..ratelimit import check_embed_api_rate, check_embed_session_rate, check_public_rate
 from ..services import embed as esvc
 from ..services import intl as isvc
 from ..validation import In
@@ -36,6 +38,26 @@ def _public(request: Request) -> str:
     return ip
 
 
+def _public_internal(request: Request) -> str:
+    """SEC-045: Next-proxyn sisäinen frame-ancestors-haku. Kun `INTERNAL_API_TOKEN` on asetettu ja pyyntö kantaa sen
+    otsakkeessa `X-Internal-Token` (vakioaikavertailu), julkinen IP-raja ohitetaan; muuten normaali raja. Ilman
+    ympäristömuuttujaa reittiä ei ole. Reitti palauttaa vain julkista tietoa (sama kuin ilman tunnusta)."""
+    ip = _client_ip(request)
+    token = get_settings().INTERNAL_API_TOKEN
+    given = request.headers.get("x-internal-token")
+    if token and given and secrets.compare_digest(given.encode(), token.encode()):
+        return ip
+    check_public_rate(ip)
+    return ip
+
+
+def _embed_api(request: Request) -> str:
+    """BUG-053: upotussession reitit (token vaaditaan) omalla IP-ämpärillään; eivät kuluta julkista sivulatausrajaa."""
+    ip = _client_ip(request)
+    check_embed_api_rate(ip)
+    return ip
+
+
 def _lang(request: Request, org_lang: Optional[str] = None) -> str:
     lang = resolve_language(explicit=request.query_params.get("lang"),
                             accept_language=request.headers.get("accept-language"), org_lang=org_lang)
@@ -43,8 +65,10 @@ def _lang(request: Request, org_lang: Optional[str] = None) -> str:
     return lang
 
 
-def _cache(response: Response, seconds: int = 60) -> None:
+def _cache(response: Response, seconds: int = 60, *, vary_lang: bool = False) -> None:
     response.headers["Cache-Control"] = f"public, max-age={seconds}"
+    if vary_lang:     # BUG-048: sisältö riippuu Accept-Languagesta → jaettu välimuisti ei saa sekoittaa kieliä
+        response.headers["Vary"] = "Accept-Language"
 
 
 # ------------------------------------------------------------------ kielet ja maat
@@ -59,8 +83,10 @@ def i18n_info(request: Request, response: Response, _ip: str = Depends(_public))
 @router.get("/api/countries")
 def countries(request: Request, response: Response, _ip: str = Depends(_public)):
     """Maaprofiilit (valuutta, ALV-vakiokanta lähteineen ja statuksineen, formaatit). Ei rakennusmääräyksiä."""
-    _cache(response, 300)
-    return isvc.countries_json(_lang(request))
+    lang = _lang(request)
+    _cache(response, 300, vary_lang=True)
+    response.headers["Content-Language"] = lang
+    return isvc.countries_json(lang)
 
 
 @router.get("/api/countries/{code}")
@@ -68,8 +94,10 @@ def country(code: str, request: Request, response: Response, _ip: str = Depends(
     from logengine.countries import get_country
     if get_country(code) is None:
         raise not_found("Maaprofiilia")
-    _cache(response, 300)
-    return isvc.country_json(code.upper(), _lang(request))
+    lang = _lang(request)
+    _cache(response, 300, vary_lang=True)
+    response.headers["Content-Language"] = lang
+    return isvc.country_json(code.upper(), lang)
 
 
 # ------------------------------------------------------------------ brändäys
@@ -125,7 +153,7 @@ def org_logo(slug: str, _ip: str = Depends(_public), db: Session = Depends(get_d
 
 
 @router.get("/api/public/orgs/{slug}/embed")
-def org_embed(slug: str, response: Response, _ip: str = Depends(_public), db: Session = Depends(get_db)):
+def org_embed(slug: str, response: Response, _ip: str = Depends(_public_internal), db: Session = Depends(get_db)):
     """Upotuksen julkinen konfiguraatio frontendille: `csp_frame_ancestors` asetetaan upotussivun Content-Security-Policy-
     otsakkeeseen (Next.js), `cors_allowed_origins` kertoo API:n sallitut origin-osoitteet. Pois käytöstä → frame-ancestors 'none'."""
     try:
@@ -224,12 +252,13 @@ def _embed_org(request: Request, db: Session, slug: str) -> tuple[Organization, 
     except ValueError:
         raise not_found("Organisaatiota") from None
     org = db.scalar(select(Organization).where(Organization.slug == slug))
-    _lang(request, org.language if org else None)
-    if org is None:
+    es = isvc.get_embed(db, org.id) if org is not None else None
+    # SEC-044: tuntematon ja käyttöön ottamaton (julkaisematon/pois käytöstä) organisaatio ovat erottamattomia: sama 404
+    # (myös viestin kieli, joten organisaation kieltä ei käytetä ennen tätä tarkistusta).
+    if org is None or es is None or not es.enabled or org.kind != "manufacturer":
+        _lang(request)
         raise not_found("Organisaatiota")
-    es = isvc.get_embed(db, org.id)
-    if es is None or not es.enabled or org.kind != "manufacturer":
-        raise ApiError(403, "EMBED_DISABLED", "Upotettu suunnittelija ei ole käytössä.")
+    _lang(request, org.language)
     origin = request.headers.get("origin")
     if origin is not None and origin not in es.allowed_origins:
         raise ApiError(403, "ORIGIN_NOT_ALLOWED", "Origin ei ole sallittu tälle upotukselle.")
@@ -267,7 +296,7 @@ def embed_create_session(slug: str, request: Request, body: SessionIn = Body(def
 
 
 @router.get("/api/public/embed/{slug}/session")
-def embed_state(slug: str, request: Request, token: Optional[str] = SessionHeader, _ip: str = Depends(_public),
+def embed_state(slug: str, request: Request, token: Optional[str] = SessionHeader, _ip: str = Depends(_embed_api),
                 db: Session = Depends(get_db)):
     org, _es = _embed_org(request, db, slug)
     sess = _session(request, db, org, token)
@@ -275,7 +304,7 @@ def embed_state(slug: str, request: Request, token: Optional[str] = SessionHeade
 
 
 @router.get("/api/public/embed/{slug}/session/tools")
-def embed_tools(slug: str, request: Request, token: Optional[str] = SessionHeader, _ip: str = Depends(_public),
+def embed_tools(slug: str, request: Request, token: Optional[str] = SessionHeader, _ip: str = Depends(_embed_api),
                 db: Session = Depends(get_db)):
     """Upotetussa suunnittelijassa sallitut työkalut (JSON Schema). Ei laskenta-, tarjous- eikä tuotantotyökaluja."""
     org, _es = _embed_org(request, db, slug)
@@ -285,10 +314,21 @@ def embed_tools(slug: str, request: Request, token: Optional[str] = SessionHeade
 
 @router.post("/api/public/embed/{slug}/session/tools/{tool_name}")
 def embed_call_tool(slug: str, tool_name: str, request: Request, args: Optional[dict[str, Any]] = Body(None),
-                    token: Optional[str] = SessionHeader, _ip: str = Depends(_public), db: Session = Depends(get_db)):
+                    token: Optional[str] = SessionHeader, _ip: str = Depends(_embed_api), db: Session = Depends(get_db)):
     org, _es = _embed_org(request, db, slug)
     sess = _session(request, db, org, token, lock=True)
-    res = esvc.run_tool(db, org, sess, tool_name, args)    # virhe → ei commitia (sessio sulkeutuu rollbackiin)
+    sid = sess.id
+    try:
+        res = esvc.run_tool(db, org, sess, tool_name, args)    # virhe → muutokset rollbackiin
+    except ApiError as e:
+        db.rollback()
+        if e.status_code != 429:          # BUG-047: epäonnistunut kutsu kuluttaa silti session kutsukattoa
+            esvc.count_failed_call(db, sid)
+        raise
+    except Exception:
+        db.rollback()
+        esvc.count_failed_call(db, sid)
+        raise
     db.commit()
     return res
 
@@ -300,7 +340,7 @@ class LeadIn(In):
     message: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]] = None
     country: Optional[str] = Field(None, max_length=2)
     language: Optional[Literal["fi", "sv", "en", "de"]] = None
-    consent: bool = Field(False, description="Suostumus yhteystietojen käsittelyyn (pakollinen true)")
+    consent: StrictBool = Field(False, description="Suostumus yhteystietojen käsittelyyn (pakollinen true)")
 
     @field_validator("email")
     @classmethod

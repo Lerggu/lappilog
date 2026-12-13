@@ -1624,6 +1624,7 @@
   "comproof.other": "other",
   "fixture.sauna_heater": "Heater",
   "fixture.chimney": "Chimney",
-  "fixture.sauna_bench": "Benches"
+  "fixture.sauna_bench": "Benches",
+  "login.platform_host": "You are signing in to Lappilog at {host}. Check the address before entering your password."
  }
 }

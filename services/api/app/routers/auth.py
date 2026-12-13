@@ -35,6 +35,21 @@ def _me(user, org, role, lang: Optional[str] = None) -> dict:
             "role": role, "lang": lang or resolve_language(user_lang=user.language, org_lang=org.language)}
 
 
+def _ip_key(ip: str) -> str:
+    """BUG-050: rajoitusavain. IPv6 → /64-etuliite (yksi liittymä saa tyypillisesti /64), IPv4-mapped → IPv4;
+    jäsentymätön arvo sellaisenaan."""
+    import ipaddress
+    try:
+        a = ipaddress.ip_address(ip.strip("[]"))
+    except ValueError:
+        return ip
+    if a.version == 6:
+        if a.ipv4_mapped is not None:
+            return str(a.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{a}/64", strict=False))
+    return str(a)
+
+
 def _client_ip(request: Request) -> str:
     """SEC-036: asiakkaan osoite. X-Forwarded-For-ketjusta luotetaan vain luotettujen proxyjen lisäämään osaan:
     ketjun lopusta `TRUSTED_PROXY_HOPS`:s osoite (ingress lisää yhteyden vastapään osoitteen loppuun; vasemmanpuoleiset
@@ -42,11 +57,11 @@ def _client_ip(request: Request) -> str:
     hops = get_settings().TRUSTED_PROXY_HOPS
     direct = request.client.host if request.client else "unknown"
     if hops <= 0:
-        return direct[:64]
+        return _ip_key(direct[:64])
     parts = [x.strip() for x in request.headers.get("x-forwarded-for", "").split(",") if x.strip()]
     if len(parts) >= hops:
-        return parts[-hops][:64]
-    return direct[:64]
+        return _ip_key(parts[-hops][:64])
+    return _ip_key(direct[:64])
 
 
 @router.post("/login")

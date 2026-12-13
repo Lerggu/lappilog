@@ -198,6 +198,53 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
   }
 }
 
+// BUG-051 / SEC-049: upotussessioiden siivous ja liidien säilytysajan anonymisointi (python -m app.embed_cleanup)
+// ajastettuna Container Apps Job -työnä: tunnin välein (cron UTC). Sama kuva ja identiteetti kuin API:lla, mutta vain
+// tarvittavat salaisuudet (tietokanta, JWT-asetusvalidointi); ei bootstrap- eikä Claude-avaimia.
+var jobSecrets = [
+  { name: 'database-url', keyVaultUrl: '${kvUri}secrets/database-url', identity: appIdentity.id }
+  { name: 'jwt-secret', keyVaultUrl: '${kvUri}secrets/jwt-secret', identity: appIdentity.id }
+]
+resource embedCleanup 'Microsoft.App/jobs@2024-03-01' = {
+  name: take('cleanup-${apiAppName}', 32)
+  location: location
+  tags: tags
+  identity: identity
+  properties: {
+    environmentId: environmentId
+    workloadProfileName: isProd ? 'Consumption' : null
+    configuration: {
+      triggerType: 'Schedule'
+      replicaTimeout: 900
+      replicaRetryLimit: 1
+      scheduleTriggerConfig: {
+        cronExpression: '17 * * * *'
+        parallelism: 1
+        replicaCompletionCount: 1
+      }
+      secrets: jobSecrets
+      registries: registries
+    }
+    template: {
+      containers: [
+        {
+          name: 'embed-cleanup'
+          image: '${acr.properties.loginServer}/lappilog-api:${imageTag}'
+          command: ['python', '-m', 'app.embed_cleanup']
+          env: [
+            { name: 'APP_ENV', value: isProd ? 'production' : 'staging' }
+            { name: 'DATABASE_URL', secretRef: 'database-url' }
+            { name: 'JWT_SECRET', secretRef: 'jwt-secret' }
+            { name: 'CORS_ORIGINS', value: webUrl }
+          ]
+          resources: { cpu: json('0.25'), memory: '0.5Gi' }
+        }
+      ]
+    }
+  }
+  dependsOn: [api]
+}
+
 output apiUrl string = apiUrl
 output webUrl string = webUrl
 output apiFqdn string = api.properties.configuration.ingress.fqdn

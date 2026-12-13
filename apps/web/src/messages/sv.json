@@ -1624,6 +1624,7 @@
   "comproof.other": "annat",
   "fixture.sauna_heater": "Aggregat",
   "fixture.chimney": "Skorsten",
-  "fixture.sauna_bench": "Bänkar"
+  "fixture.sauna_bench": "Bänkar",
+  "login.platform_host": "Du loggar in på Lappilog på {host}. Kontrollera adressen innan du anger ditt lösenord."
  }
 }

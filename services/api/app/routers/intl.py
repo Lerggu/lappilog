@@ -107,10 +107,19 @@ class BrandingIn(In):
     def _dom(cls, v):
         return iv.check_domain(v)
 
+    @field_validator("brand_name")
+    @classmethod
+    def _bname(cls, v):
+        return iv.check_brand_name(v)
+
     @field_validator("logo_url")
     @classmethod
     def _logo(cls, v):
-        return iv.check_https_url(v, what="logo_url")
+        # BUG-052: ulkoista logo_url:ia ei tueta (CSP img-src sallii vain oman API-originin; ei kolmannen osapuolen
+        # seurantapikseliä kävijöille). Lataa logo (POST /api/org/branding/logo). null tyhjentää vanhan arvon.
+        if v is not None:
+            raise ValueError("ulkoinen logo_url ei ole tuettu; lataa logo osoitteeseen POST /api/org/branding/logo")
+        return None
 
     @field_validator("primary_color", "secondary_color", "accent_color")
     @classmethod
@@ -163,11 +172,15 @@ def patch_branding(body: BrandingIn, ctx: Ctx = Depends(require_owner), db: Sess
     if "slug" in sent:
         if body.slug is None and (body.published or (br.published and "published" not in sent)):
             raise ApiError(422, "VALIDATION_ERROR", "Julkaistu brändäys vaatii tunnuksen (slug).")
+        if body.slug != org.slug:
+            if body.slug is not None:
+                isvc.claim_slug(db, org, body.slug)               # SEC-043: toisen karenssissa oleva slug → 409
+            if org.slug:
+                isvc.reserve_slug(db, org, org.slug)              # vapautuva slug varataan entiselle omistajalle
         org.slug = body.slug
         changed.append("slug")
     if "custom_domain" in sent:
-        org.custom_domain = body.custom_domain
-        org.custom_domain_verified = False          # vahvistus on operaattorin toimi, ei API:n (docs/PHASE5.md)
+        isvc.set_custom_domain(db, org, body.custom_domain)   # SEC-042: vahvistamaton väite + DNS TXT -haaste
         changed.append("custom_domain")
     if "brand_name" in sent:
         br.brand_name = body.brand_name
@@ -195,6 +208,18 @@ def patch_branding(body: BrandingIn, ctx: Ctx = Depends(require_owner), db: Sess
     audit(db, ctx, "org.branding", "organization", str(org.id), {"fields": changed})
     _commit_unique(db)
     return isvc.branding_admin_json(org, br)
+
+
+@router.post("/org/branding/domain/verify")
+def verify_domain(ctx: Ctx = Depends(require_owner), db: Session = Depends(get_db)):
+    """SEC-042: tarkistaa DNS TXT -haasteen (`domain_verification` GET/PATCH /api/org/branding -vastauksessa) ja asettaa
+    verkkotunnuksen vahvistetuksi. Tarkistus ei ole vielä kytketty (501 DOMAIN_VERIFICATION_UNAVAILABLE, OQ-I-006)."""
+    org = _org(db, ctx)
+    ok = isvc.verify_domain(db, org)
+    if ok:
+        audit(db, ctx, "org.branding.domain_verified", "organization", str(org.id), {"domain": org.custom_domain})
+    _commit_unique(db)
+    return {"verified": ok, "domain_verification": isvc.verify_record(org)}
 
 
 class LogoIn(In):
@@ -365,6 +390,7 @@ def lead_json(l: EmbedLead, detail: bool = False) -> dict[str, Any]:
     out = {"id": str(l.id), "status": l.status, "contact_name": l.contact_name, "contact_email": l.contact_email,
            "contact_phone": l.contact_phone, "message": l.message, "country": l.country, "language": l.language,
            "project_id": str(l.project_id) if l.project_id else None, "version": l.version, "spec_hash": l.spec_hash,
+           "anonymized": l.anonymized_at is not None,
            "consent_at": l.consent_at.isoformat(), "created_at": l.created_at.isoformat(),
            "updated_at": l.updated_at.isoformat() if l.updated_at else None}
     return out
@@ -413,5 +439,18 @@ def patch_lead(lead_id: str, body: LeadStatusIn, ctx: Ctx = Depends(require_manu
     before = l.status
     l.status, l.updated_at = body.status, datetime.now(timezone.utc)
     audit(db, ctx, "lead.status", "embed_lead", str(l.id), {"from": before, "to": l.status})
+    db.commit()
+    return lead_json(l)
+
+
+@router.delete("/leads/{lead_id}")
+def delete_lead(lead_id: str, ctx: Ctx = Depends(require_manufacturer_owner), db: Session = Depends(get_db)):
+    """SEC-049: poistaa liidin henkilötiedot (anonymisointi: nimi, sähköposti, puhelin, viesti; rivi ja audit säilyvät).
+    Vain valmistajan omistaja. Idempotentti."""
+    from ..services import embed as esvc
+    l = _lead(db, ctx, lead_id)
+    if l.anonymized_at is None:
+        esvc.anonymize_lead(db, l)
+        audit(db, ctx, "lead.anonymize", "embed_lead", str(l.id), {})
     db.commit()
     return lead_json(l)

@@ -486,8 +486,8 @@ Kaikki lataukset: `Content-Disposition: attachment`, `X-Project-Version`, `Cache
 ## Vaihe 5 – kielet, maat, white label, markkinapaikka
 Yleiset: kielikoodit `fi|sv|en|de`. Kieli: `?lang=` > `user.language` > `Accept-Language` > `org.language` > `fi`. Virheet: `detail.message` käännettynä,
 `detail.lang`, otsake `Content-Language`. PDF-reiteille (`report`, tarjous, tarrat, kokoonpano) `?lang=`. Uudet virhekoodit: `COUNTRY_NOT_SUPPORTED`,
-`LANGUAGE_NOT_SUPPORTED`, `COUNTRY_NOT_SERVED`, `FX_RATE_REQUIRED`, `ORIGIN_NOT_ALLOWED`, `EMBED_DISABLED`, `EMBED_SESSION_INVALID`, `EMBED_SESSION_EXPIRED`, `EMBED_SESSION_LOCKED`, `EMBED_LIMIT`,
-`CONSENT_REQUIRED`, `SLUG_TAKEN`, `DOMAIN_TAKEN`, `LOGO_INVALID`. Käännökset ovat luonnoksia (`draft_translation`).
+`LANGUAGE_NOT_SUPPORTED`, `COUNTRY_NOT_SERVED`, `FX_RATE_REQUIRED`, `ORIGIN_NOT_ALLOWED`, `EMBED_SESSION_INVALID`, `EMBED_SESSION_EXPIRED`, `EMBED_SESSION_LOCKED`, `EMBED_LIMIT`,
+`CONSENT_REQUIRED`, `SLUG_TAKEN`, `DOMAIN_TAKEN`, `LOGO_INVALID`, `ARG_NOT_ALLOWED`, `DOMAIN_VERIFICATION_UNAVAILABLE`, `DNS_LOOKUP_FAILED`. `EMBED_DISABLED` ei enää palaudu julkisilta reiteiltä (SEC-044: käyttöön ottamaton upotus = 404 NOT_FOUND, sama kuin tuntematon tunnus). Käännökset ovat luonnoksia (`draft_translation`).
 
 Kirjautuminen: `PATCH /api/auth/me {language?, name?}`; `GET /api/auth/me` sisältää `user.language`, `organization.{country,language,kind}`, `lang`.
 Projekti: `country` (ProjectIn/Patch, JSON-vastaus). Tarjous: `display_currency?`, `fx_rate?`, `fx_source?`; `data.{country,vat_source,vat_status,fx,language}`, `display`.
@@ -496,23 +496,25 @@ Omistaja/suunnittelija (autentikoitu):
 | Reitti | Kuvaus |
 |---|---|
 | `GET/PATCH /api/org/locale` | `{language,country,display_currency}` |
-| `GET/PATCH /api/org/branding` | `{slug,brand_name,primary_color,secondary_color,accent_color,logo_url,custom_domain,custom_domain_verified,email_signature,published}` |
+| `GET/PATCH /api/org/branding` | `{slug,brand_name,primary_color,secondary_color,accent_color,custom_domain,custom_domain_verified,email_signature,published}`; vastaus lisäksi `domain_verification` (`{status:"pending",record_type:"TXT",record_name,record_value}` tai `{status:"verified"}`). `slug` ei saa olla varattu sana (422) eikä toisen karenssissa oleva (409 `SLUG_TAKEN`, 90 vrk, `SLUG_QUARANTINE_DAYS`). `brand_name` ilman ohjaus-/bidi-/näkymättömiä merkkejä. `logo_url`: ulkoista osoitetta ei tueta (422; vain `null` sallittu), käytä logon latausta |
+| `POST /api/org/branding/domain/verify` | DNS TXT -vahvistus (owner): `{verified, domain_verification}`; 501 `DOMAIN_VERIFICATION_UNAVAILABLE` kunnes DNS-haku on kytketty (OQ-I-006). `custom_domain` on uniikki vain vahvistetuille |
 | `POST/DELETE /api/org/branding/logo` | JSON `{content_type, data_base64}`; max 200 000 t |
 | `GET/PATCH /api/org/embed` | `{enabled,allowed_origins}` → `{slug,enabled,allowed_origins,csp_frame_ancestors,cors_allowed_origins}` |
 | `GET/PATCH /api/org/marketplace-profile` | `{listed,description,website,ships_to_countries,languages}` |
 | `GET /api/org/referrals` | kirjatut ohjaukset (`commission_pct` null) |
-| `GET /api/leads`, `GET/PATCH /api/leads/{id}` | embed-liidit (tila, muistiinpano) |
+| `GET /api/leads`, `GET/PATCH /api/leads/{id}` | embed-liidit (tila; `anonymized`) |
+| `DELETE /api/leads/{id}` | owner: anonymisoi liidin henkilötiedot (idempotentti, audit `lead.anonymize`); liidit anonymisoidaan automaattisesti `LEAD_RETENTION_MONTHS` (oletus 24, esimerkkiarvo) jälkeen |
 | `GET /api/manufacturers?country=XX` | valmistajat: `id,name,country,slug,ships_to_countries,languages` |
 
 Julkiset (ei kirjautumista, IP-rajoitettu, CORS `*` GET):
 | Reitti | Vastaus |
 |---|---|
 | `GET /api/i18n` | `{default,languages:[{code,name,translation_status}]}` |
-| `GET /api/countries[/{code}]` | `{internal_currency:"EUR",countries:[…]}`; ALV `status/checked_on/source`, lumi/tuuli null + huomautus |
+| `GET /api/countries[/{code}]` | `Vary: Accept-Language`, `Content-Language`; `{internal_currency:"EUR",countries:[…]}`; ALV `status/checked_on/source`, lumi/tuuli null + huomautus |
 | `GET /api/branding?domain=\|slug=` ja `GET /api/public/orgs/{slug}/branding` | `{slug,name,logo_url,colors{primary,secondary,accent},language,country,embed_enabled}` (vain julkaistu) |
-| `GET /api/public/orgs/{slug}/logo`, `…/embed` | logo; embed-konfiguraatio (`csp_frame_ancestors`) |
+| `GET /api/public/orgs/{slug}/logo`, `…/embed` | logo (vain ladattu); embed-konfiguraatio (`csp_frame_ancestors`). `…/embed` ohittaa julkisen IP-rajan, kun pyyntö kantaa otsakkeen `X-Internal-Token` = `INTERNAL_API_TOKEN` (Next-proxyn sisäinen haku; ilman muuttujaa ei reittiä) |
 | `GET /api/public/manufacturers[/{slug}]` | hakemisto; `X-Total-Count`; `country,language,q,accepts_quote_requests,limit≤100,offset` |
-| `POST /api/public/embed/{slug}/sessions` | `{session_token,header:"X-Embed-Session",language,version,spec,model,issues,limits}`; Origin oltava sallittu |
-| `GET …/session`, `GET …/session/tools`, `POST …/session/tools/{name}` | tila / sallitut työkalut / työkalukutsu (otsake `X-Embed-Session`) |
-| `POST …/session/quote-request` | `{name,email,phone?,message?,consent:true}` → liidi; sessio lukitaan; ei sisäisiä kustannuksia |
+| `POST /api/public/embed/{slug}/sessions` | `{session_token,header:"X-Embed-Session",language,version,spec,model,issues,limits}`; Origin oltava sallittu; kiintiöt: IP/h, IP+org/vrk, origin/vrk, org/vrk (`EMBED_*`, `config.py`) |
+| `GET …/session`, `GET …/session/tools`, `POST …/session/tools/{name}` | tila / sallitut työkalut / työkalukutsu (otsake `X-Embed-Session`). Oma IP-ämpäri `EMBED_API_REQUESTS_PER_MINUTE_PER_IP` (600/min), ei kuluta julkista rajaa. `confirm_locked`/`confirm_replace` → 403 `ARG_NOT_ALLOWED`; epäonnistuneet kutsut kuluttavat session kutsukattoa |
+| `POST …/session/quote-request` | `{name,email,phone?,message?,consent:true}` (`consent` tiukka boolean) → liidi; sessio lukitaan; ei sisäisiä kustannuksia |
 Relatiivinen `logo_url` vaatii API-base-etuliitteen frontendissä. Yksityiskohdat: `docs/PHASE5.md`.

@@ -2,14 +2,18 @@
 from __future__ import annotations
 
 import hashlib
+import secrets
 import uuid
-from typing import Any, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable, Optional
 
 from logengine.countries import CURRENCIES, get_country, load_country_profiles, profiles_meta
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from ..db.models import ManufacturerProfile, OrgBranding, OrgEmbedSettings, Organization
+from ..config import get_settings
+from ..db.models import (ManufacturerProfile, OrgBranding, OrgEmbedSettings, Organization, SlugReservation)
 from ..errors import ApiError, not_found
 from ..i18n import LANGS, translation_status
 
@@ -69,14 +73,101 @@ def get_branding(db: Session, org_id: uuid.UUID) -> Optional[OrgBranding]:
 
 
 def logo_path(slug: str, br: OrgBranding) -> Optional[str]:
+    """BUG-052: vain ladattu logo (oma API-origin, CSP img-src sallii); ulkoista logo_url:ia ei palvelle."""
     if br.logo_data and br.logo_sha256:
         return f"/api/public/orgs/{slug}/logo?v={br.logo_sha256[:12]}"
-    return br.logo_url or None
+    return None
+
+
+# ------------------------------------------------------------------ tunnuksen (slug) karenssi, SEC-043
+
+def claim_slug(db: Session, org: Organization, slug: str) -> None:
+    """Slug on otettavissa, ellei toinen organisaatio ole sen karenssissa. Oma entinen slug saa takaisin."""
+    now = datetime.now(timezone.utc)
+    r = db.get(SlugReservation, slug)
+    if r is None:
+        return
+    if r.reserved_until <= now or r.organization_id == org.id:
+        db.delete(r)
+        db.flush()
+        return
+    raise ApiError(409, "SLUG_TAKEN", "Tunnus (slug) on jo käytössä.")
+
+
+def reserve_slug(db: Session, org: Organization, old_slug: str) -> None:
+    days = get_settings().SLUG_QUARANTINE_DAYS
+    if days <= 0:
+        return
+    until = datetime.now(timezone.utc) + timedelta(days=days)
+    stmt = pg_insert(SlugReservation).values(slug=old_slug, organization_id=org.id, reserved_until=until)
+    db.execute(stmt.on_conflict_do_update(index_elements=[SlugReservation.slug],
+                                          set_={"organization_id": org.id, "reserved_until": until}))
+
+
+# ------------------------------------------------------------------ verkkotunnuksen vahvistus (DNS TXT), SEC-042
+
+def verify_record(org: Organization) -> Optional[dict[str, Any]]:
+    """Omistajalle näytettävä DNS TXT -haaste (vain admin-näkymä; ei julkisessa JSONissa)."""
+    if not org.custom_domain:
+        return None
+    if org.custom_domain_verified:
+        return {"status": "verified"}
+    pre = get_settings().DOMAIN_VERIFY_PREFIX
+    return {"status": "pending", "record_type": "TXT", "record_name": f"{pre}.{org.custom_domain}",
+            "record_value": f"lappilog-verify={org.custom_domain_token}" if org.custom_domain_token else None}
+
+
+def set_custom_domain(db: Session, org: Organization, domain: Optional[str]) -> None:
+    """Uusi väite → vahvistamaton + uusi satunnainen haastetunniste. Sama verkkotunnus uudelleen: ei muutosta
+    (vahvistus säilyy). Vahvistettu toisen organisaation verkkotunnus → 409 DOMAIN_TAKEN."""
+    if domain == org.custom_domain:
+        return
+    if domain is not None:
+        taken = db.scalar(select(Organization.id).where(Organization.custom_domain == domain,
+                                                         Organization.custom_domain_verified.is_(True),
+                                                         Organization.id != org.id))
+        if taken is not None:
+            raise ApiError(409, "DOMAIN_TAKEN", "Verkkotunnus on jo toisen organisaation vahvistamana.")
+    org.custom_domain = domain
+    org.custom_domain_verified = False          # vahvistus: DNS TXT (verify_domain) tai operaattori
+    org.custom_domain_token = secrets.token_hex(16) if domain else None
+    org.custom_domain_claimed_at = datetime.now(timezone.utc) if domain else None
+
+
+# Hakufunktio TXT-tietueille. TODO (OQ-I-006): oikea DNS-haku (dnspython/DoH, EU-alueen resolveri) kytketään tähän;
+# oletuksena ei ole käytössä, joten `verify_domain` palauttaa 501 kunnes omistaja päättää toteutuksesta. Testit korvaavat tämän.
+TxtLookup = Callable[[str], list[str]]
+txt_lookup: Optional[TxtLookup] = None
+
+
+def verify_domain(db: Session, org: Organization) -> bool:
+    if not org.custom_domain or not org.custom_domain_token:
+        raise ApiError(422, "VALIDATION_ERROR", "Aseta ensin custom_domain.")
+    if org.custom_domain_verified:
+        return True
+    if txt_lookup is None:
+        raise ApiError(501, "DOMAIN_VERIFICATION_UNAVAILABLE",
+                       "Automaattinen DNS-tarkistus ei ole vielä käytössä; operaattori vahvistaa verkkotunnuksen.")
+    rec = verify_record(org)
+    try:
+        values = txt_lookup(rec["record_name"])
+    except Exception:
+        raise ApiError(502, "DNS_LOOKUP_FAILED", "DNS-haku epäonnistui. Yritä myöhemmin uudelleen.") from None
+    if rec["record_value"] not in {v.strip().strip('"') for v in values}:
+        return False
+    other = db.scalar(select(Organization.id).where(Organization.custom_domain == org.custom_domain,
+                                                     Organization.custom_domain_verified.is_(True),
+                                                     Organization.id != org.id))
+    if other is not None:
+        raise ApiError(409, "DOMAIN_TAKEN", "Verkkotunnus on jo toisen organisaation vahvistamana.")
+    org.custom_domain_verified = True
+    return True
 
 
 def branding_admin_json(org: Organization, br: Optional[OrgBranding]) -> dict[str, Any]:
     """Omistajan/suunnittelijan näkymä (sisältää sähköpostiallekirjoituksen ja julkaisutilan)."""
     return {"slug": org.slug, "custom_domain": org.custom_domain, "custom_domain_verified": org.custom_domain_verified,
+            "domain_verification": verify_record(org),
             "brand_name": br.brand_name if br else None, "logo_url": br.logo_url if br else None,
             "logo_uploaded": bool(br and br.logo_data), "logo_content_type": br.logo_content_type if br else None,
             "logo_path": logo_path(org.slug, br) if br and org.slug else None,

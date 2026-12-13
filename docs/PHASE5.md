@@ -44,7 +44,7 @@ ohjelmisto väitä mitään määräystenmukaisuutta (CLAUDE.md §8, §14).
   (`projects.source='embed'`, ei näy `GET /api/projects`-listassa). Sallitut työkalut: suunnittelutyökalut ilman `create_project`, kustannus-, tilaus-
   ja tuotantotyökalut kielletty. Rajat: kutsut/sessio, kutsut/min, sessiot/tunti/IP, sessiot/pv/org, liidit/tunti/IP, liidit/pv/org (`config.py`).
 - Liidi: `POST …/session/quote-request` (suostumus pakollinen) → `embed_leads` (henkilötietoa), sessio lukitaan, `marketplace_referrals`-rivi. Ei sisäisiä kustannuksia.
-- Siivous: `python -m app.embed_cleanup` (vanhentuneet sessiot).
+- Siivous: `python -m app.embed_cleanup` (vanhentuneet sessiot + säilytysajan ylittäneet liidit anonymisoidaan) ajetaan tunnin välein Container Apps Job -työnä (`infra/apps.bicep`, `embedCleanup`, cron `17 * * * *`; BUG-051).
 
 ## 5. Markkinapaikan perusta
 - `manufacturer_profiles`: `listed` (opt-in, vaatii slugin), kuvaus, verkkosivu, `ships_to_countries`, `languages`.
@@ -57,4 +57,22 @@ Pääkehote vakio (välimuisti); toinen lohko `language_block(lang,country)`. S�
 fi/en/sv/de (kiinteät vastaukset; en/sv/de-komennot normalisoidaan suomeksi). Työkalut ennallaan.
 
 ## 7. Rajoitukset
-Rajoittimet ovat prosessikohtaisia (usea replika → jaettu varasto, esim. Redis). CAPTCHA puuttuu. Sähköpostia ei lähetetä.
+Rajoittimet ovat prosessikohtaisia (usea replika → jaettu varasto, esim. Redis). CAPTCHA puuttuu (OQ-I-004). Sähköpostia ei lähetetä.
+
+## 8. QA-korjaukset (docs/QA_PHASE5.md, 2026-12-13)
+- **Rajat (SEC-046, BUG-050, BUG-053)**, kaikki ympäristömuuttujia (`config.py`, 0 = ei rajaa): `PUBLIC_REQUESTS_PER_MINUTE_PER_IP` (120, sivulataukset/hakemisto),
+  `EMBED_API_REQUESTS_PER_MINUTE_PER_IP` (600, session tila/työkalut/työkalukutsu; oma ämpäri, ei kuluta julkista rajaa), `EMBED_SESSIONS_PER_HOUR_PER_IP` (10),
+  `EMBED_SESSIONS_PER_DAY_PER_IP_PER_ORG` (30), `EMBED_SESSIONS_PER_DAY_PER_ORIGIN` (250, kannasta), `EMBED_SESSIONS_PER_DAY_PER_ORG` (500),
+  `EMBED_LEADS_PER_HOUR_PER_IP` (5), `EMBED_LEADS_PER_DAY_PER_IP` (10), `EMBED_LEADS_PER_DAY_PER_ORIGIN` (100, kannasta), `EMBED_MAX_LEADS_PER_DAY_PER_ORG` (200).
+  IP-rajoitusavain: IPv6 = /64-etuliite, IPv4-mapped = IPv4. NAT-/yritysverkon takana IP-rajat voi nostaa ympäristömuuttujilla. CAPTCHA: ei toteutettu (OQ-I-004).
+- **Frame-ancestors (SEC-045)**: proxy käyttää LRU-välimuistia (hyvät/negatiiviset erillään), stale-while-error (1 h) ja `X-Internal-Token`-otsaketta
+  (`INTERNAL_API_TOKEN` sekä API:ssa että webissä, vain ympäristöstä/Key Vaultista). Ilman muuttujaa haku kuluttaa normaalia IP-rajaa. Fail closed ilman hyvää arvoa.
+- **Verkkotunnus (SEC-042)**: uniikki vain vahvistetuille (`custom_domain_verified`); asetettaessa luodaan satunnainen DNS TXT -haaste
+  (`_lappilog-verify.<domain>` = `lappilog-verify=<token>`, vain omistajan näkymässä). `POST /api/org/branding/domain/verify` odottaa DNS-hakua (`services/intl.txt_lookup`, TODO, OQ-I-006); toistaiseksi vahvistaa operaattori.
+- **Tunnukset (SEC-043)**: varatut sanat (`intl_validation.RESERVED_SLUGS`) ja vapautuneen slugin karenssi 90 vrk (`slug_reservations`, `SLUG_QUARANTINE_DAYS`); entinen omistaja saa slugin takaisin.
+- **Liidit (SEC-049)**: `LEAD_RETENTION_MONTHS` (oletus 24 = esimerkkiarvo, OQ-I-005) → anonymisointi siivousajossa; `DELETE /api/leads/{id}` (owner); `ip_hash` = HMAC-SHA256 suolalla `EMBED_IP_HASH_SALT`
+  (Key Vault; ilman suolaa tuotannossa ei tallenneta lainkaan); migraatio 0009 nollasi vanhat suolaamattomat tiivisteet.
+- **Brändi (SEC-048, BUG-052)**: `brand_name` ilman Cc/Cf/Zl/Zp-merkkejä. Ulkoista `logo_url`:ia ei tueta (turvallisempi: ei kolmannen osapuolen pikseliä, CSP `img-src` sallii vain oman API-originin); vain ladattu logo.
+  Web: `?org=`-brändäys näyttää vain julkaistun (API palauttaa 404 muille); kirjautumissivun alustatunniste on web-tiimin tehtävä.
+- **Upotus (BUG-046/047/049, SEC-044)**: `confirm_*` → 403 `ARG_NOT_ALLOWED`; epäonnistuneet työkalukutsut kuluttavat kutsukattoa; `consent` StrictBool; käyttöön ottamaton upotus = 404.
+- **Muut**: `Vary: Accept-Language` + `Content-Language` maaprofiilivastauksiin (BUG-048); `allowed_origins`-oletusportti (:443/:80) normalisoidaan pois (BUG-054). SEC-047 (julkiset hinnat embedissä) jätetty ennalleen, OQ-I-007.

@@ -168,3 +168,6 @@ Kaikki BUG-001…BUG-012 korjattu ja niiden QA-testit läpäisevät ilman xfail-
 
 ## Komponentit ja vaihe 3 (2026-12-13, docs/QA_COMPONENTS_PHASE3.md)
 - BUG-023…032 ja SEC-035…037 korjattu (asiakasorganisaatiokohtainen rajaus customer_org_id, yhtenäinen kutsuvastaus + email_verified, customer/internal_notes, TRUSTED_PROXY_HOPS, atomiset tarjouspyynnöt ja hyväksynnät, kommenttien nopeusrajat, katteiden min-kaltevuus ylöspäin, sähkökiuas-virhe, indeksit, fields_missing). Migraatio 0005. Regressiot: services/api/tests/qa_probes/.
+
+## Vaihe 5 (2026-12-13, docs/QA_PHASE5.md)
+Löydökset BUG-046…054 ja SEC-042…049 (keskitaso: SEC-045, SEC-042, SEC-046, BUG-051). Kaikki korjattu paitsi: SEC-047 (julkiset hinnat embedissä, omistajan päätös OQ-I-007), DNS TXT -haku (OQ-I-006), CAPTCHA (OQ-I-008), INTERNAL_API_TOKEN/EMBED_IP_HASH_SALT Key Vaultiin (OQ-I-009), rajoittimet prosessikohtaisia (Redis usealle replikalle). Probe-testit services/api/tests/qa_probes/test_qa5_phase5.py ilman xfailia.

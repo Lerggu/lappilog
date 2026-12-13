@@ -8,6 +8,7 @@ import base64
 import binascii
 import ipaddress
 import re
+import unicodedata
 from typing import Optional
 from urllib.parse import urlsplit
 
@@ -25,6 +26,29 @@ MAX_ORIGINS = 20
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 
 
+# SEC-043: varatut tunnukset (järjestelmä-, reitti- ja infrastruktuurisanat sekä yleisiä kalasteluun sopivia nimiä).
+RESERVED_SLUGS = frozenset({
+    "api", "admin", "administrator", "www", "embed", "login", "logout", "signin", "signup", "register", "app", "apps",
+    "static", "assets", "public", "private", "auth", "oauth", "sso", "account", "accounts", "settings", "support", "help",
+    "status", "docs", "blog", "mail", "email", "smtp", "ftp", "cdn", "dev", "staging", "stage", "test", "prod",
+    "production", "demo", "root", "system", "internal", "null", "undefined", "localhost", "marketplace", "manufacturers",
+    "portal", "dashboard", "billing", "pay", "payment", "payments", "security", "abuse", "postmaster", "webmaster",
+    "lappilog", "ailogdesigner", "vaara", "vaaran-palkki", "branding", "leads", "projects", "orgs", "org", "new", "edit",
+    "health", "healthz", "metrics", "openapi", "swagger", "_next", "favicon", "robots", "sitemap",
+})
+
+
+def check_brand_name(v: Optional[str]) -> Optional[str]:
+    """SEC-048: näyttönimi ilman Unicode-ohjaus-, muotoilu- (bidi, nollaleveys) tai erotinmerkkejä (Cc, Cf, Cs, Co, Cn, Zl, Zp)."""
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        raise ValueError("brändin nimi on teksti")
+    if any(unicodedata.category(c) in ("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp") for c in v):
+        raise ValueError("brändin nimi ei saa sisältää ohjaus- tai näkymättömiä muotoilumerkkejä")
+    return v
+
+
 def check_hex_color(v: Optional[str]) -> Optional[str]:
     if v is None:
         return None
@@ -39,6 +63,8 @@ def check_slug(v: Optional[str]) -> Optional[str]:
     v = v.strip().lower() if isinstance(v, str) else v
     if not isinstance(v, str) or not SLUG_RE.match(v):
         raise ValueError("tunnus (slug) saa sisältää a-z, 0-9 ja viivan (3–63 merkkiä, ei viivaa alussa/lopussa)")
+    if v in RESERVED_SLUGS:
+        raise ValueError("tunnus on varattu järjestelmän käyttöön")
     return v
 
 
@@ -106,6 +132,8 @@ def check_origin(v: str) -> str:
         raise ValueError("origin: skeema on https")
     if not local and not all(LABEL_RE.match(x) for x in host.split(".")):
         raise ValueError("origin: virheellinen isäntänimi")
+    if (u.scheme, port) in (("https", 443), ("http", 80)):      # BUG-054: selain ei lähetä oletusporttia Originissa
+        port = None
     return f"{u.scheme}://{host}" + (f":{port}" if port else "")
 
 
