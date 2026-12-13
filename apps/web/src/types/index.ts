@@ -1,4 +1,5 @@
 export * from "./generated";
+export type { ComponentItem, ComponentPage, ComponentQuery, TemplateInfo, TemplateParam, TemplatesResponse } from "@/lib/components";
 import type { BuildingSpec, CostBreakdown, CuttingPlan, GeneratedModel, Issue } from "./generated";
 
 export type Role = "owner" | "designer" | "viewer";
@@ -110,7 +111,8 @@ export type ToolName =
   | "generate_logs" | "calculate_materials" | "optimize_raw_material" | "calculate_costs" | "generate_quotation"
   | "generate_drawings" | "validate_design" | "create_purchase_order_draft" | "generate_production_plan"
   | "export_manufacturing_data" | "add_interior_wall" | "remove_wall" | "set_roof_overhang" | "update_terrace"
-  | "remove_terrace";
+  | "remove_terrace" | "set_opening_product" | "set_opening_trim" | "add_fixture" | "update_fixture" | "remove_fixture"
+  | "set_wall_finish" | "set_roof_material" | "create_from_template" | "list_components" | "list_templates";
 
 export type ViewTab = "3d" | "plan" | "elevations" | "section" | "diagrams" | "exploded" | "quotations";
 

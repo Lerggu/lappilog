@@ -272,3 +272,96 @@ kerran per käyttäjä + versio + muoto + sisältö (toistuvat lataukset eivät 
 ## Kirjasto ja muut
 `GET /api/library/{manufacturer}` (kirjautunut) → `{manufacturer, version, profiles, raw_materials, _meta}` (profiileissa
 `_meta`/`_sources`-lähdetiedot). `GET /healthz` → `{status, version, db}` (503 jos kanta ei vastaa).
+
+
+## Vaihe 3 – portaali, tarjouspyynnöt, tilaukset, jälleenmyyjät
+Suunnitelma ja luottamusrajat: `docs/PHASE3.md`. Kaikki listat: `?limit=` (oletus 50, 1–200) `&offset=`, kokonaismäärä otsikossa
+`X-Total-Count`. Raha kokonaislukusentteinä (`*_cents`). Virheet kuten muuallakin (`{detail: {code, message, details?}}`).
+Uudet roolit/lajit: organisaation `kind` ∈ `manufacturer | customer | reseller`; jäsenyysrooli `customer` (portaalikäyttäjä).
+`GET /api/org` → `{id, name, kind, accepts_quote_requests, role}`; `POST /api/auth/login` ja `GET /api/auth/me` palauttavat `role: "customer"` portaalikäyttäjille
+(frontend ohjaa: `customer`/`customer`-kind → portaali, `reseller` → jälleenmyyjänäkymä, `manufacturer` → työpöytä).
+
+### Kutsut (valmistaja/jälleenmyyjä; owner/designer, reseller-kutsu vain valmistajan owner)
+| Metodi | Polku | Kuvaus |
+|---|---|---|
+| POST | /api/invitations | body `{email, name?, purpose?: "customer"\|"reseller", kind?: "individual"\|"organization", organization_name?, project_id?, customer_id?, target_org_id?, commission_pct? (vain reseller, 0–100), expires_days? (1–30, oletus 7)}` → 201 `Invitation` + **`token` ja `link` vain tässä vastauksessa** (`{PUBLIC_BASE_URL}/invite/{token}`); sähköpostia ei lähetetä. `project_id`: projekti jaetaan hyväksynnässä. `target_org_id`: lisää käyttäjä aiemmin kutsutun asiakasorganisaation jäseneksi. Uusi kutsu samalle sähköpostille mitätöi aiemman avoimen. 429 `RATE_LIMITED` (30/h/org) |
+| GET | /api/invitations | lista (`?status=pending\|accepted\|expired\|revoked`) |
+| DELETE | /api/invitations/{id} | peruuta (vain pending, muuten 409 `INVALID_STATE`) |
+| GET | /api/invite/{token} | julkinen esikatselu `{purpose, kind, email, name, organization_name, invited_by_organization, expires_at}` |
+| POST | /api/invite/{token}/accept | julkinen; body `{password (≥10), display_name?}` → 201 kuten login (`{token, token_type, user, organization, role}`). Luo käyttäjän + jäsenyyden (`customer`; jälleenmyyjä `owner`) + asiakas-/jälleenmyyjäorganisaation (+ jako/sopimus). Virheet: 404 `INVITATION_NOT_FOUND`, 410 `INVITATION_USED\|INVITATION_EXPIRED\|INVITATION_REVOKED`, 409 `EMAIL_IN_USE`, 429 `INVITE_LOCKED` (20 virhettä/15 min/IP) |
+
+`Invitation`: `{id, purpose, kind, email, name, organization_name, project_id, customer_id, target_org_id, commission_pct, status, expires_at, created_at, accepted_at, created_org_id}`.
+`created_org_id` (hyväksytyn kutsun asiakasorganisaatio) on `customer_org_id`, jota käytetään jaossa.
+
+### Jako ja kommentit
+| Metodi | Polku | Rooli | Kuvaus |
+|---|---|---|---|
+| POST | /api/projects/{id}/shares | designer+ | `{customer_org_id}` → 201 `{id, project_id, customer_org_id, customer_organization, role: "customer", created_at, revoked_at}`; kohde oltava oma, kutsulla luotu asiakasorganisaatio (muuten 404) |
+| GET | /api/projects/{id}/shares | designer+ | voimassa olevat jaot |
+| DELETE | /api/projects/{id}/shares/{share_id} | designer+ | peruuta jako |
+| GET/POST | /api/projects/{id}/comments | kaikki / designer+ | `{body ≤2000}` → `Comment {id, project_id, author_kind: "staff"\|"customer", author_name, author_organization, body, created_at}`; kaikki kommentit näkyvät asiakkaalle |
+
+### Asiakasportaali (`/api/portal`, kirjautunut; rooli customer/owner/designer/viewer organisaatiossa, jolle projekti on jaettu; muuten 404)
+| Metodi | Polku | Kuvaus |
+|---|---|---|
+| GET | /api/portal/projects | `[{id, name, status, current_version, owner_organization, shared_at, updated_at, quotations_count}]` |
+| GET | /api/portal/projects/{id} | `{project, spec, version, role, access: "customer"}` |
+| GET | /api/portal/projects/{id}/model | GeneratedModel |
+| GET | /api/portal/projects/{id}/quotations | vain **lähetetyt** (sent_at asetettu) tarjoukset, aina `variant: "customer"` (`QuotationView`, ks. Tarjoukset) |
+| GET | .../quotations/{qid}, .../quotations/{qid}/pdf | asiakasversio; `?variant=` ohitetaan (sisäistä ei ole saatavilla) |
+| POST | .../quotations/{qid}/accept | `{note?, acknowledge_example_prices?}`; rooli `customer` tai `owner` (muuten 403); vain `sent`; esimerkkihinnat → 409 `EXAMPLE_PRICES`; vanhentunut → 409 `STALE`/`EXPIRED`; vastauksessa `decided_via: "customer"` (jälleenmyyjä: `"reseller"`) |
+| POST | .../quotations/{qid}/reject | `{note?}` |
+| GET/POST | /api/portal/projects/{id}/comments | POST vaatii roolin customer/owner/designer (viewer 403) |
+
+### Tarjouspyynnöt
+`QuoteRequest` (valmistajan jono, `variant: internal`): `{id, number (TPY-vvvv-nnnn), status, status_label, project_id, project_name, version, message, customer_name, closed_reason, created_at, updated_at, closed_at, spec_hash, quotation_id, requester_organization, reseller: {id, name}|null, assigned_to}`.
+Pyytäjän näkymä (`variant: requester`): sama perus + `manufacturer: {id, name}`, `quotation: {id, number, status, total_*_eur, contains_example_prices, valid_until}|null` (vain lähetetty).
+Tilat: `new → in_progress → quoted → closed`; `closed_reason`: `accepted | rejected | declined | withdrawn | other`.
+| Metodi | Polku | Rooli | Kuvaus |
+|---|---|---|---|
+| POST | /api/quote-requests | customer-kind (owner/designer/customer) tai reseller | `{project_id, manufacturer_org_id?, message?, customer_id?}` → 201. (A) oma projekti: kopioidaan valmistajalle (tilannevedos) ja kopio jaetaan pyytäjälle; `manufacturer_org_id` pakollinen; kuluttajalle valmistajan oltava `accepts_quote_requests` (muuten 404); jälleenmyyjälle voimassa oleva sopimus (muuten 403 `NO_AGREEMENT`), `customer_id` = jälleenmyyjän asiakas. (B) jaettu projekti: pyyntö samalle projektille. 409 `ALREADY_REQUESTED` (avoin pyyntö jo), 409 `NOT_SUPPORTED`, 429 (10/h/käyttäjä). `project_id` vastauksessa = projekti, jonka portaalinäkymästä tarjous haetaan |
+| GET | /api/quote-requests?status= | kaikki | valmistajalle jono, muille omat pyynnöt |
+| GET | /api/quote-requests/{id} | kaikki | |
+| POST | /api/quote-requests/{id}/start | valmistaja designer+ | new → in_progress |
+| POST | /api/quote-requests/{id}/close | valmistaja designer+ | `{reason?: "declined"\|"other", note?}` → closed |
+| POST | /api/quote-requests/{id}/withdraw | pyytäjä | peruu (closed, `withdrawn`) |
+| GET | /api/manufacturers | customer/reseller | `[{id, name}]` valmistajat, joille voi lähettää pyynnön |
+| PATCH | /api/org/settings | valmistaja owner | `{accepts_quote_requests}` |
+Tarjouksen `send` (valmistaja) siirtää projektin avoimet pyynnöt tilaan `quoted` ja linkittää tarjouksen; `accept`/`reject` sulkee pyynnön.
+
+### Tilaukset
+`Order`: `{id, number (TLK-vvvv-nnnn), status, status_label, project_id, quotation_id, quotation_number, version, currency, net_cents, vat_cents, gross_cents, contains_example_prices, example_price_notice, customer_name, delivery_address, notes, created_at, updated_at, confirmed_at, cancel_reason, shipments?[], events?[]}`.
+Variantit: `customer` (yllä), `reseller` (+ `commission_pct`, `commission_cents`), `internal` (+ `spec_hash, quote_request_id, purchase_order_id, reseller: {id,name}|null, commission_*, created_by, confirmed_by` ja detaljissa `production_blocked`, `production_blockers[{code, severity, message, entity_id}]`). Tilauksella ei ole kustannus- tai katetietoja missään variantissa.
+Tilat: `draft → confirmed → in_production → delivered → completed`; `draft|confirmed|in_production → cancelled`.
+| Metodi | Polku | Rooli | Kuvaus |
+|---|---|---|---|
+| POST | /api/projects/{id}/quotations/{qid}/order | valmistaja designer+ | `{delivery_address?, customer_name?, notes?}` → 201 `draft` (internal). Tarjouksen oltava `accepted` (muuten 409 `INVALID_STATE`); 409 `ORDER_EXISTS` |
+| GET | /api/orders?status= | kaikki | valmistaja: kaikki (internal; viewer: customer); jälleenmyyjä: oma myynti (reseller, ei luonnoksia); asiakas: jaettujen projektien tilaukset (customer, ei luonnoksia) |
+| GET | /api/orders/{id} | kaikki | edellä; muu → 404 |
+| POST | /api/orders/{id}/confirm | valmistaja owner | `{note?, acknowledge_example_prices?}`. **409 `PRODUCTION_BLOCKED`** + `details.reasons[]`, jos mallissa `production_blocked` (§14); 409 `STALE`, jos suunnitelma muuttui tarjouksen jälkeen; 409 `EXAMPLE_PRICES` ilman kuittausta |
+| POST | /api/orders/{id}/start-work | owner | confirmed → in_production (sama PRODUCTION_BLOCKED/STALE-tarkistus; ei vie mitään koneille) |
+| POST | /api/orders/{id}/mark-delivered, /complete | owner | in_production → delivered → completed |
+| POST | /api/orders/{id}/cancel | owner | `{note}` pakollinen (≥3 merkkiä); avoimet toimitukset perutaan |
+| POST | /api/orders/{id}/purchase-order-draft | valmistaja designer+ | `{delivery_address?: str, requested_delivery_date?, notes?}` → 201 `{order_id, purchase_order_id, number, status: "draft", sent: false}` (työkalu `create_purchase_order_draft`); 409 `PURCHASE_ORDER_EXISTS`/`STALE` |
+| POST | /api/purchase-orders/{id}/mark-sent | valmistaja owner | `approved → sent`; **pelkkä tilamerkintä, mitään ei lähetetä**; vastaus kuten tilausluonnos (`sent: true`, `sent_at`). Ennen: `approve` (owner) |
+Tilausluonnoksen (`/api/projects/{id}/purchase-orders`) `status`: `draft | stale | approved | sent`; `sent` = `status == "sent"`.
+Projektia ei voi poistaa, kun sillä on tilauksia (409 `PROJECT_HAS_ORDERS`).
+
+### Toimitukset (`Shipment`: `{id, order_id, status, status_label, planned_date, delivery_address, tracking_note, dispatched_at, delivered_at, created_at, events[]}`; `events[{id, kind, shipment_id, from_status, to_status, note, created_at}]` — huomautus näkyy asiakkaalle)
+| Metodi | Polku | Rooli | Kuvaus |
+|---|---|---|---|
+| GET | /api/orders/{id}/shipments | kaikki (näkyvyys kuten tilaus) | |
+| POST | /api/orders/{id}/shipments | valmistaja designer+ | `{planned_date?, delivery_address?, tracking_note?}` → 201; vain tilauksen ollessa `confirmed|in_production`; osoite oletuksena tilauksen |
+| PATCH | /api/orders/{id}/shipments/{sid} | designer+ | muokkaus tiloissa planned/dispatched |
+| POST | .../{sid}/dispatch, /deliver, /cancel | designer+ | `{note?}`; `planned → dispatched → delivered`; `planned|dispatched → cancelled` |
+
+### Jälleenmyyjät
+| Metodi | Polku | Rooli | Kuvaus |
+|---|---|---|---|
+| GET | /api/resellers | valmistaja / jälleenmyyjä (designer+) | sopimukset `{id, manufacturer: {id,name}, reseller: {id,name}, commission_pct ("12.50"), active, created_at, updated_at}`; jälleenmyyjä näkee vain omansa |
+| PATCH | /api/resellers/{id} | valmistaja owner | `{commission_pct?, active?}`; koskee vain uusia tilauksia (olemassa olevien provisio jäädytetty tilaukselle) |
+| GET | /api/resellers/summary?from=&to= | jälleenmyyjä | `{orders, net_cents, commission_cents, currency}` omasta vahvistetusta myynnistä |
+| GET | /api/reports/reseller-sales?from=&to= | valmistaja designer+ | `{from, to, currency, resellers[{reseller_org_id, reseller, commission_pct, active, orders, net_cents, commission_cents}], direct: {orders, net_cents}, totals}`; vahvistetut tilaukset (confirmed…completed) `confirmed_at`-päivän mukaan; sivutettu jälleenmyyjärivit |
+Jälleenmyyjä luo asiakkaat (`/api/customers`) ja projektit (`/api/projects`) omassa organisaatiossaan (ei sisäisiä kustannuksia, D-011), pyytää tarjouksen
+`POST /api/quote-requests` (`customer_id`) ja hyväksyy tarjouksen asiakkaan puolesta portaalireitillä (`decided_via: "reseller"`).
+Provisio = sopimus-% × tilauksen `net_cents`, pyöristys ROUND_HALF_UP (COMMISSION_ROUND_HALF_UP).

@@ -5,19 +5,21 @@ import {
   allOpenings, allWalls, constrainAxis, dragOffset, fmtM2, fmtMm, openingPlanRect, planViewBounds, polygonCentroid, profileWidth,
   projectOnWall, snapPoint, wallDir, wallLength, wallPlanRect,
 } from "@/lib/geometry";
-import { addInteriorWall, moveOpening, removeWall, removeWallMessage } from "@/lib/tools";
+import FixturePlan2D from "./Fixtures2D";
+import { roomCenter } from "./Fixtures";
+import { addFixture, addInteriorWall, moveOpening, removeWall, removeWallMessage } from "@/lib/tools";
 
 const pts = (poly: [number, number][]) => poly.map(([x, y]) => `${x},${-y}`).join(" ");
 
 export default function Plan2D() {
-  const { spec, model, library, selection, select, runTool, mock, role, busy, showRoof, setShowRoof, ask } = useStore();
+  const { spec, model, library, selection, select, runTool, mock, role, busy, showRoof, setShowRoof, ask, placing, setPlacing } = useStore();
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ id: string; offset: number; grab: number } | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [first, setFirst] = useState<{ x: number; y: number } | null>(null);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape") { setFirst(null); setDrawing(false); } };
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") { setFirst(null); setDrawing(false); useStore.getState().setPlacing(null); } };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, []);
@@ -50,6 +52,15 @@ export default function Plan2D() {
     const c = addInteriorWall(first, p);
     setFirst(null); setDrawing(false); setCursor(null);
     void runTool(c.tool, c.args);
+  };
+  const place = async (at: { x: number; y: number }) => {
+    if (!placing) return;
+    const before = new Set((useStore.getState().model?.fixtures ?? []).map((f) => f.fixture_id));
+    const c = addFixture({ kind: placing.kind, product_ref: placing.product_ref, room_id: placing.room_id, x_mm: Math.round(at.x / 10) * 10, y_mm: Math.round(at.y / 10) * 10 });
+    setPlacing(null);
+    const ok = await runTool(c.tool, c.args);
+    const added = ok ? useStore.getState().model?.fixtures?.find((f) => !before.has(f.fixture_id)) : undefined;
+    if (added) select({ kind: "fixture", id: added.fixture_id });
   };
   const askRemove = (id: string) => {
     const w = spec.floors.flatMap((f) => f.walls).find((x) => x.id === id);
@@ -156,6 +167,7 @@ export default function Plan2D() {
             </g>
           );
         })}
+        {(model?.fixtures ?? []).map((f) => <FixturePlan2D key={f.fixture_id} f={f} font={font} toWorld={toWorld} canEdit={canEdit} drawing={drawing || !!placing} />)}
         {showRoof && model?.roof?.lines.map((l) => (
           <line key={l.id} x1={l.start.x} y1={-l.start.y} x2={l.end.x} y2={-l.end.y} pointerEvents="none"
             stroke={l.kind === "ridge" ? "#7f1d1d" : l.kind === "valley" ? "#1d4ed8" : "#78350f"}
@@ -166,6 +178,11 @@ export default function Plan2D() {
         ))}
         {first && cursor && <line x1={first.x} y1={-first.y} x2={cursor.x} y2={-cursor.y} stroke="#059669" strokeWidth={font * 0.3} strokeDasharray={`${font} ${font * 0.5}`} pointerEvents="none" />}
         {first && <circle cx={first.x} cy={-first.y} r={font * 0.5} fill="#059669" pointerEvents="none" />}
+        {placing && canEdit && (
+          <rect x={b.x} y={-(b.y + b.h)} width={b.w} height={b.h} fill="transparent" className="cursor-crosshair" data-testid="place-layer"
+            onPointerMove={(e) => setCursor(toWorld(e))} onPointerDown={(e) => { e.stopPropagation(); void place(toWorld(e)); }} />
+        )}
+        {placing && cursor && <circle cx={cursor.x} cy={-cursor.y} r={font * 0.8} fill="none" stroke="#059669" strokeWidth={font * 0.2} pointerEvents="none" />}
         {drawing && (
           <rect x={b.x} y={-(b.y + b.h)} width={b.w} height={b.h} fill="transparent" className="cursor-crosshair" data-testid="draw-layer"
             onPointerMove={(e) => setCursor(drawPoint(e))} onPointerDown={onDrawClick} />
@@ -185,13 +202,20 @@ export default function Plan2D() {
           </button>
         )}
       </div>
+      {placing && (
+        <div className="absolute left-1/2 -translate-x-1/2 top-2 text-xs bg-emerald-50 border border-emerald-400 rounded px-2 py-1 flex items-center gap-2" data-testid="place-hint">
+          <span>Napsauta pohjakuvassa paikka: {placing.label}</span>
+          <button className="border rounded px-1.5 py-0.5 bg-white" data-testid="place-center" onClick={() => void place(roomCenter(spec, placing.room_id))}>Aseta huoneen keskelle</button>
+          <button className="border rounded px-1.5 py-0.5 bg-white" onClick={() => setPlacing(null)}>Peruuta</button>
+        </div>
+      )}
       {drawing && (
         <div className="absolute left-1/2 -translate-x-1/2 top-2 text-xs bg-emerald-50 border border-emerald-400 rounded px-2 py-1" data-testid="draw-hint">
           {first ? "Napauta väliseinän toinen päätepiste (akselinsuuntainen, kiinnittyy seiniin)" : "Napauta väliseinän ensimmäinen päätepiste"}
         </div>
       )}
       <div className="absolute left-2 bottom-2 text-xs bg-white/90 rounded px-2 py-1 border">
-        Vedä aukkoa seinää pitkin siirtääksesi{mock ? " (vaatii palvelimen)" : ""}. Mitat mm.
+        Vedä aukkoa seinää pitkin tai kalustetta pohjassa siirtääksesi (katkoviiva = suojaetäisyys){mock ? " (vaatii palvelimen)" : ""}. Mitat mm.
       </div>
     </div>
   );

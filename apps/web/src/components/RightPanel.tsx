@@ -4,7 +4,11 @@ import { useStore } from "@/lib/store";
 import { allOpenings, allWalls, fmtMm, profileWidth, wallLength } from "@/lib/geometry";
 import { addOpening, removeOpening, setCornerType, setLock, setLogProfile, updateDimensions, updateOpening, type ToolCall } from "@/lib/tools";
 import { CORNER_OPTIONS, cornerGlyph } from "@/lib/corners";
-import { CostsView, CuttingPlanView } from "./Materials";
+import { NumField } from "./ui";
+import { FixtureEditor, FixturesSection, OpeningProducts } from "./Fixtures";
+import { FinishSection, RoofMaterialSection } from "./FinishRoof";
+import { issueHint, issueSelection, issueTitle } from "@/lib/issues";
+import { CostsView, FinishQuantities, CuttingPlanView } from "./Materials";
 import { NewBuildingSection, RoofSection, RoomsSection, TerraceEditor, TerracesSection } from "./PhaseTwoPanels";
 import { removeWall, removeWallMessage } from "@/lib/tools";
 import type { CornerType, Issue } from "@/types";
@@ -15,20 +19,6 @@ function Section({ title, children, open = true }: { title: string; children: Re
       <summary className="px-3 py-2 font-medium cursor-pointer select-none bg-slate-50 hover:bg-slate-100">{title}</summary>
       <div className="p-3">{children}</div>
     </details>
-  );
-}
-
-function NumField({ label, value, onCommit, disabled, step = 1 }: { label: string; value: number; onCommit: (v: number) => void; disabled?: boolean; step?: number }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const v = draft ?? String(value);
-  const commit = () => { const n = Number((draft ?? "").replace(",", ".")); if (draft !== null && Number.isFinite(n) && n !== value) onCommit(n); setDraft(null); };
-  return (
-    <label className="flex items-center justify-between gap-2 text-sm py-0.5">
-      <span>{label}</span>
-      <input type="number" step={step} value={v} disabled={disabled} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
-        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-        className="w-24 border rounded px-1 py-0.5 text-right disabled:bg-slate-100" />
-    </label>
   );
 }
 
@@ -43,14 +33,21 @@ export function IssueList({ issues }: { issues: Issue[] }) {
   const select = useStore((s) => s.select);
   if (!issues.length) return <p className="text-sm text-slate-500">Ei varoituksia.</p>;
   return (
-    <ul className="space-y-1">
-      {issues.map((i, k) => (
-        <li key={k} className={`border rounded px-2 py-1 text-xs ${SEV[i.severity].cls}`}>
-          <span className="font-semibold">{SEV[i.severity].label}</span> <span className="opacity-70">{i.code}</span>
-          <div>{i.message}</div>
-          {i.entity_id && <button className="underline opacity-80" onClick={() => select({ kind: "opening", id: i.entity_id! })}>{i.entity_id}</button>}
-        </li>
-      ))}
+    <ul className="space-y-1" data-testid="issue-list">
+      {issues.map((i, k) => {
+        const title = issueTitle(i), hint = issueHint(i), target = issueSelection(i.entity_id);
+        return (
+          <li key={k} className={`border rounded px-2 py-1 text-xs ${SEV[i.severity].cls}`} data-issue={i.code}>
+            <span className="font-semibold">{SEV[i.severity].label}</span> <span className="opacity-70">{i.code}</span>
+            {title && <div className="font-medium">{title}</div>}
+            <div>{i.message}</div>
+            {hint && <div className="opacity-80" data-testid="issue-hint">Ohje: {hint}</div>}
+            {i.entity_id && (target
+              ? <button className="underline opacity-80" onClick={() => select(target)}>{i.entity_id}</button>
+              : <span className="opacity-70">{i.entity_id}</span>)}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -79,7 +76,7 @@ function AddOpening({ wallId, length }: { wallId: string; length: number }) {
 
 function Selected() {
   const { selection, model, spec, library, runTool, ask, role, mock, busy } = useStore();
-  if (!selection || !model || !spec) return <p className="text-sm text-slate-500">Valitse hirsi, seinä tai aukko näkymästä.</p>;
+  if (!selection || !model || !spec) return <p className="text-sm text-slate-500">Valitse hirsi, seinä, aukko tai kaluste näkymästä.</p>;
   const call = (c: ToolCall, locked?: { locked: boolean }) => runTool(c.tool, c.args, { lockedEntity: locked });
 
   if (selection.kind === "log") {
@@ -109,6 +106,7 @@ function Selected() {
       </div>
     );
   }
+  if (selection.kind === "fixture") return <FixtureEditor key={selection.id} id={selection.id} />;
   if (selection.kind === "terrace") return <TerraceEditor key={selection.id} id={selection.id} />;
   if (selection.kind === "room") {
     const r = model.rooms.find((x) => x.room_id === selection.id);
@@ -160,6 +158,7 @@ function Selected() {
       <NumField label="Reunan korkeus (mm)" value={o.sill_mm} onCommit={(v) => call(updateOpening(o.id, { sill_mm: v }), o)} />
       <button className="mt-2 text-red-700 border border-red-300 rounded px-2 py-1 hover:bg-red-50"
         onClick={() => call(removeOpening(o.id), o)}>Poista aukko</button>
+      <OpeningProducts key={o.id} o={o} />
     </div>
   );
 }
@@ -236,7 +235,10 @@ export default function RightPanel() {
         {mock && <p className="text-xs text-amber-700 mt-1">Esittelytila: muutokset vaativat palvelimen.</p>}
       </Section>
       <Section title={`Katto (${model.roof ? model.roof.planes.length + " lappeet" : "–"})`}><RoofSection /></Section>
+      <Section title="Katemateriaali ja väri"><RoofMaterialSection /></Section>
       <Section title={`Huoneet (${model.rooms.length})`}><RoomsSection /></Section>
+      <Section title={`Kalusteet (${model.fixtures?.length ?? 0})`}><FixturesSection /></Section>
+      <Section title="Pintakäsittely (kuullote)"><FinishSection /></Section>
       <Section title={`Terassit (${spec.terraces.length})`}><TerracesSection /></Section>
       <Section title="Rakennuksen muoto" open={false}><NewBuildingSection /></Section>
       <Section title="Nurkkatyyppi"><CornerSelector /></Section>
@@ -251,6 +253,7 @@ export default function RightPanel() {
         </ul>
         <p className="text-xs text-slate-500 mt-1">Laji: {library?.profiles[0]?.species.join(" / ") || "–"} · kirjasto {library?.version ?? "–"}</p>
       </Section>
+      <Section title="Pinnat ja kate (määrät)"><FinishQuantities /></Section>
       <Section title={`Aukot (${openings.length})`}>
         <ul className="text-sm space-y-0.5">
           {openings.map((o) => (

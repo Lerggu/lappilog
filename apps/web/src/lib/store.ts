@@ -12,8 +12,10 @@ export interface ChatMsg {
   id: number; role: "user" | "assistant" | "system"; text: string;
   tools?: ChatToolCall[]; pending?: PendingApproval[]; mode?: "claude" | "simulator";
 }
-export type Selection = { kind: "log" | "wall" | "opening" | "terrace" | "room"; id: string } | null;
+export type Selection = { kind: "log" | "wall" | "opening" | "terrace" | "room" | "fixture"; id: string } | null;
 export interface ConfirmDialog { title: string; message: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> }
+/** Kalusteen sijoitus 2D-pohjassa: valittu tuote odottaa klikkausta pohjakuvassa. */
+export interface Placing { kind: "chimney" | "sauna_heater" | "sauna_bench"; product_ref: string | null; room_id: string | null; label: string }
 export interface PendingLock { tool: ToolName; args: Record<string, unknown>; message: string }
 
 interface State {
@@ -47,6 +49,9 @@ interface State {
   canRedo: boolean;
   materialsLoading: boolean;
   chatMode: "claude" | "simulator" | null;
+  placing: Placing | null;
+  setPlacing(p: Placing | null): void;
+  createFromTemplate(name: string, templateId: string, params?: Record<string, number | string>): Promise<boolean>;
   init(): Promise<void>;
   login(email: string, password: string): Promise<void>;
   loadProject(id: string): Promise<void>;
@@ -115,7 +120,8 @@ export const useStore = create<State>((set, get) => {
     backend: realBackend, mock: false, needsLogin: false, ready: false, projects: [], projectId: null, projectName: "",
     spec: null, model: null, materials: null, library: null, versions: [], selection: null, tab: "3d",
     colorMode: "wall", showRoof: true, errorCode: null, explode: 0, busy: false, notice: null, error: null, chat: [], pendingLock: null, dialog: null,
-    role: null, version: null, canUndo: false, canRedo: false, materialsLoading: false, chatMode: null,
+    role: null, version: null, canUndo: false, canRedo: false, materialsLoading: false, chatMode: null, placing: null,
+    setPlacing(placing) { set({ placing }); if (placing) set({ tab: "plan" }); },
 
     async refreshMaterials() {
       const { projectId, backend } = get();
@@ -163,7 +169,7 @@ export const useStore = create<State>((set, get) => {
 
     async loadProject(id) {
       const { backend } = get();
-      set({ busy: true, error: null, errorCode: null, selection: null, chat: [], chatMode: null });
+      set({ busy: true, error: null, errorCode: null, selection: null, chat: [], chatMode: null, placing: null });
       try {
         const [detail, model] = await Promise.all([backend.getProject(id), backend.getModel(id)]);
         let library: Library;
@@ -187,6 +193,16 @@ export const useStore = create<State>((set, get) => {
         set({ projects: await get().backend.listProjects() });
         await get().loadProject(p.id);
       } catch (e) { fail(e); } finally { set({ busy: false }); }
+    },
+
+    async createFromTemplate(name, templateId, params) {
+      set({ busy: true, error: null });
+      try {
+        const p = await get().backend.createProjectFromTemplate(name, templateId, params);
+        set({ projects: await get().backend.listProjects() });
+        await get().loadProject(p.id);
+        return true;
+      } catch (e) { fail(e); return false; } finally { set({ busy: false }); }
     },
 
     async runTool(tool, args, opts) {

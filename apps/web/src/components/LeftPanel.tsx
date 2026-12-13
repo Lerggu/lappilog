@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
+import TemplatesTab from "./Templates";
 
 interface SpeechRec { lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; start(): void; stop(): void }
 type SpeechCtor = new () => SpeechRec;
@@ -104,24 +105,6 @@ function Projects() {
   );
 }
 
-function Templates() {
-  const { createProject, role } = useStore();
-  const items = [
-    { n: "Testirakennus §17 (6 × 8 m)", t: "test_building" as const, on: role !== "viewer" },
-    { n: "Tyhjä projekti", t: "empty" as const, on: role !== "viewer" },
-    { n: "Sauna", on: false }, { n: "Mökki", on: false }, { n: "Vierasmaja", on: false }, { n: "Autotalli", on: false },
-  ];
-  return (
-    <div className="p-2 text-sm space-y-1">
-      <p className="text-xs text-slate-500">Mallikirjasto (paikkamerkki): parametriset mallit lisätään myöhemmin.</p>
-      {items.map((i) => (
-        <button key={i.n} disabled={!i.on} onClick={() => i.t && createProject(i.n, i.t)}
-          className="block w-full text-left px-2 py-1 border rounded disabled:opacity-40 hover:bg-slate-50">{i.n}{!i.on && " (tulossa)"}</button>
-      ))}
-    </div>
-  );
-}
-
 function History() {
   const { versions, undo, redo, busy, canUndo, canRedo, restoreVersion, role } = useStore();
   const canEdit = role !== "viewer";
@@ -163,7 +146,7 @@ export default function LeftPanel() {
       <div className="flex-1 min-h-0 overflow-auto">
         {tab === "chat" && <Chat />}
         {tab === "projects" && <Projects />}
-        {tab === "templates" && <Templates />}
+        {tab === "templates" && <TemplatesTab />}
         {tab === "history" && <History />}
       </div>
     </div>

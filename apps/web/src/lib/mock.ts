@@ -80,6 +80,10 @@ export const mockBackend: Backend = {
     return { reply: MOCK_EDIT_MESSAGE, tool_calls: [], mode: "simulator", pending_approvals: [], spec: b.spec, model: b.model, version: 1, issues: [] };
   },
   async getLibrary(): Promise<Library> { return libraryFx as unknown as Library; },
+  async listComponents() { throw noServer(); },
+  async getComponent() { throw noServer(); },
+  async listTemplates() { throw noServer(); },
+  async createProjectFromTemplate() { throw noServer(); },
   exportUrl() { return "#"; },
 };
 

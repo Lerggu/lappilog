@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { downloadExport } from "@/lib/api";
 import { barSegments, fmtEur, fmtM3 } from "@/lib/geometry";
+import { packsLabel } from "@/lib/components";
+import { isMissingPriceLine } from "@/lib/costs";
 
 const COLORS = { piece: "#c9a977", waste: "#ef4444", offcutYes: "#22c55e", offcutNo: "#9ca3af" };
 
@@ -80,6 +82,8 @@ const Legend = ({ c, t }: { c: string; t: string }) => (
   <span className="inline-flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-sm" style={{ background: c }} />{t}</span>
 );
 
+const missingCount = (lines: { description: string; total_eur: number }[]) => lines.filter(isMissingPriceLine).length;
+
 export function CostsView() {
   const materials = useStore((s) => s.materials);
   const loading = useStore((s) => s.materialsLoading);
@@ -101,19 +105,46 @@ export function CostsView() {
         <tbody>
           {internal.internal_lines.map((l, i) => (
             <tr key={i} className="border-b">
-              <td className="py-0.5 pr-1">{l.description}{l.is_example_price && <span className="ml-1 text-[9px] bg-amber-200 text-amber-900 rounded px-1">ESIMERKKIHINTA</span>}</td>
+              <td className="py-0.5 pr-1">{isMissingPriceLine(l) ? l.description.replace(/\s*–\s*hinta puuttuu/, "") : l.description}{isMissingPriceLine(l) && <span className="ml-1 text-[9px] bg-slate-200 text-slate-800 rounded px-1" data-testid="price-missing">hinta puuttuu</span>}{l.is_example_price && <span className="ml-1 text-[9px] bg-amber-200 text-amber-900 rounded px-1">ESIMERKKIHINTA</span>}</td>
               <td className="text-right whitespace-nowrap">{l.quantity.toLocaleString("fi-FI", { maximumFractionDigits: 3 })} {l.unit}</td>
               <td className="text-right pl-1 whitespace-nowrap">{fmtEur(l.total_eur)}</td>
             </tr>
           ))}
         </tbody>
       </table>)}
+      {internal && missingCount(internal.internal_lines) > 0 && (
+        <p className="text-xs text-amber-900" data-testid="missing-price-note">
+          Hinta puuttuu {missingCount(internal.internal_lines)} rivillä: summassa ne ovat 0 €, joten kokonaishinta on alaraja. Hintaa ei keksitä.
+        </p>
+      )}
       <dl className="grid grid-cols-2 gap-x-2">
         {internal && <><dt>Sisäinen kustannus</dt><dd className="text-right">{fmtEur(internal.internal_total_eur)}</dd>
         <dt>Kate</dt><dd className="text-right">{internal.margin_pct} %</dd></>}
         <dt>Asiakashinta (ALV 0 %)</dt><dd className="text-right">{fmtEur(costs.customer_total_excl_vat_eur)}</dd>
         <dt className="font-medium">Asiakashinta (ALV {costs.vat_pct} %)</dt><dd className="text-right font-medium">{fmtEur(costs.customer_total_incl_vat_eur)}</dd>
       </dl>
+    </div>
+  );
+}
+
+/** Pintakäsittelyn ja katteen määrät (GeneratedModel.finish): kuullotteen litrat, pakkausehdotus, katteen m². */
+export function FinishQuantities() {
+  const finish = useStore((s) => s.model?.finish);
+  if (!finish || (!finish.surfaces.length && !finish.roofing)) return <p className="text-xs text-slate-500">Ei valittua pintakäsittelyä tai katetta.</p>;
+  return (
+    <div className="text-xs space-y-1" data-testid="finish-quantities">
+      {finish.surfaces.map((s) => (
+        <div key={s.side} className="border-b pb-1">
+          <b>{s.side === "exterior" ? "Ulkokuullote" : "Sisäkuullote"}</b> {s.color_code} {s.color_name}
+          <div>{s.area_m2.toLocaleString("fi-FI")} m² × {s.coats} kerrosta → {s.liters == null ? "litramäärä puuttuu" : `${s.liters.toLocaleString("fi-FI")} l`}</div>
+          <div>Pakkaus: {packsLabel(s.packs)}</div>
+        </div>
+      ))}
+      {finish.roofing && (
+        <div><b>Kate</b> {finish.roofing.product_ref}{finish.roofing.color_code ? ` ${finish.roofing.color_code}` : ""}
+          <div>{finish.roofing.area_m2 == null ? "ala puuttuu" : `${finish.roofing.area_m2.toLocaleString("fi-FI")} m² (hukka ${finish.roofing.waste_pct} %)`}</div></div>
+      )}
+      <p className="text-[10px] text-slate-500">Määrät ovat luonnosarvoja (kerrokset, hukka); tarkista tuotteen ohjeesta.</p>
     </div>
   );
 }

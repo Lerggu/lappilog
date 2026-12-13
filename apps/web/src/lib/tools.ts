@@ -88,3 +88,34 @@ export function validateNewBuilding(f: NewBuildingForm): string | null {
   if (f.roof_pitch_deg <= 0 || f.roof_pitch_deg >= 60) return "Kattokaltevuuden on oltava välillä 0–60°.";
   return null;
 }
+
+// ---- Komponentit, kalusteet, pintakäsittely (schema 1.2–1.3, docs/API.md) ----
+export const setOpeningProduct = (opening_id: string, product_ref: string | null, resize = false): ToolCall =>
+  ({ tool: "set_opening_product", args: resize ? { opening_id, product_ref, resize: true } : { opening_id, product_ref } });
+
+/** Puuttuva avain = ei muutosta; null poistaa. */
+export const setOpeningTrim = (opening_id: string, trims: { exterior_ref?: string | null; interior_ref?: string | null }): ToolCall =>
+  ({ tool: "set_opening_trim", args: { opening_id, ...trims } });
+
+export type FixtureKind = "chimney" | "sauna_heater" | "sauna_bench";
+
+export const addFixture = (a: { kind: FixtureKind; x_mm: number; y_mm: number; product_ref?: string | null; room_id?: string | null; rotation_deg?: number; params?: Record<string, number> }): ToolCall => {
+  const args: Record<string, unknown> = { kind: a.kind, x_mm: Math.round(a.x_mm), y_mm: Math.round(a.y_mm) };
+  if (a.product_ref) args.product_ref = a.product_ref;
+  if (a.room_id) args.room_id = a.room_id;
+  if (a.rotation_deg) args.rotation_deg = a.rotation_deg;
+  if (a.params && Object.keys(a.params).length) args.params = a.params;
+  return { tool: "add_fixture", args };
+};
+export const updateFixture = (fixture_id: string, patch: { product_ref?: string; x_mm?: number; y_mm?: number; rotation_deg?: number; params?: Record<string, number | null> }): ToolCall =>
+  ({ tool: "update_fixture", args: { fixture_id, ...patch } });
+export const removeFixture = (fixture_id: string): ToolCall => ({ tool: "remove_fixture", args: { fixture_id } });
+/** Kierto 90° vastapäivään (0 → 90 → 180 → 270 → 0). */
+export const rotate90 = (deg: number): number => (((Math.round(deg / 90) * 90 + 90) % 360) + 360) % 360;
+/** Sijainti 10 mm:n ruudukkoon (raahaus). */
+export const snap10 = (v: number): number => Math.round(v / 10) * 10;
+
+export const setWallFinish = (f: { exterior_stain_ref?: string | null; interior_stain_ref?: string | null }): ToolCall =>
+  ({ tool: "set_wall_finish", args: { ...f } });
+export const setRoofMaterial = (roof_material_ref: string | null, color_code?: string): ToolCall =>
+  ({ tool: "set_roof_material", args: color_code ? { roof_material_ref, color_code } : { roof_material_ref } });

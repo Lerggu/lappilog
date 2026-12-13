@@ -1,5 +1,23 @@
 {
  "$defs": {
+  "Box3": {
+   "additionalProperties": false,
+   "description": "Akselinsuuntainen laatikko (maailman koordinaatit, mm).",
+   "properties": {
+    "min": {
+     "$ref": "#/$defs/Point3"
+    },
+    "max": {
+     "$ref": "#/$defs/Point3"
+    }
+   },
+   "required": [
+    "min",
+    "max"
+   ],
+   "title": "Box3",
+   "type": "object"
+  },
   "DataStatus": {
    "description": "Teknisen tiedon vahvistusstatus (CLAUDE.md \u00a72, \u00a713).",
    "enum": [
@@ -10,6 +28,445 @@
    ],
    "title": "DataStatus",
    "type": "string"
+  },
+  "FinishResult": {
+   "additionalProperties": false,
+   "description": "Pintak\u00e4sittely ja kate (schema 1.3). render_colors: 3D-n\u00e4kym\u00e4n v\u00e4rit (hex tai None = ei tiedossa).",
+   "properties": {
+    "render_colors": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "default": {},
+     "title": "Render Colors",
+     "type": "object"
+    },
+    "surfaces": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/FinishSurface"
+     },
+     "title": "Surfaces",
+     "type": "array"
+    },
+    "roofing": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/RoofingResult"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    }
+   },
+   "title": "FinishResult",
+   "type": "object"
+  },
+  "FinishSurface": {
+   "additionalProperties": false,
+   "description": "Kuullotteen m\u00e4\u00e4r\u00e4 yhdelle pintaryhm\u00e4lle (luonnos). liters = area_m2 \u00d7 coats / coverage_m2_per_l.",
+   "properties": {
+    "side": {
+     "enum": [
+      "exterior",
+      "interior"
+     ],
+     "title": "Side",
+     "type": "string"
+    },
+    "product_ref": {
+     "title": "Product Ref",
+     "type": "string"
+    },
+    "product_category": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Product Category"
+    },
+    "color_code": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Color Code"
+    },
+    "color_name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Color Name"
+    },
+    "hex": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hex"
+    },
+    "hex_status": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hex Status"
+    },
+    "area_m2": {
+     "title": "Area M2",
+     "type": "number"
+    },
+    "gross_area_m2": {
+     "title": "Gross Area M2",
+     "type": "number"
+    },
+    "openings_area_m2": {
+     "title": "Openings Area M2",
+     "type": "number"
+    },
+    "coats": {
+     "title": "Coats",
+     "type": "integer"
+    },
+    "coats_status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "coverage_m2_per_l": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Coverage M2 Per L"
+    },
+    "coverage_range_m2_per_l": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Coverage Range M2 Per L"
+    },
+    "liters": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Liters"
+    },
+    "liters_range": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Liters Range"
+    },
+    "packs": {
+     "default": [],
+     "items": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object"
+     },
+     "title": "Packs",
+     "type": "array"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "notes": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Notes",
+     "type": "array"
+    }
+   },
+   "required": [
+    "side",
+    "product_ref",
+    "area_m2",
+    "gross_area_m2",
+    "openings_area_m2",
+    "coats"
+   ],
+   "title": "FinishSurface",
+   "type": "object"
+  },
+  "FixtureKind": {
+   "description": "Kiinte\u00e4 kaluste (schema 1.2). Tuotteet: manufacturers/components/{chimneys,sauna_heaters,sauna_benches}.json.",
+   "enum": [
+    "chimney",
+    "sauna_heater",
+    "sauna_bench"
+   ],
+   "title": "FixtureKind",
+   "type": "string"
+  },
+  "FixturePart": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "body",
+      "chimney_stack",
+      "bench_tier",
+      "flue"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "box": {
+     "$ref": "#/$defs/Box3"
+    },
+    "tier": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Tier"
+    }
+   },
+   "required": [
+    "id",
+    "kind",
+    "box"
+   ],
+   "title": "FixturePart",
+   "type": "object"
+  },
+  "FixtureResult": {
+   "additionalProperties": false,
+   "properties": {
+    "fixture_id": {
+     "title": "Fixture Id",
+     "type": "string"
+    },
+    "floor_id": {
+     "title": "Floor Id",
+     "type": "string"
+    },
+    "kind": {
+     "$ref": "#/$defs/FixtureKind"
+    },
+    "product_ref": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Product Ref"
+    },
+    "room_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Room Id"
+    },
+    "center": {
+     "$ref": "#/$defs/Point2"
+    },
+    "rotation_deg": {
+     "title": "Rotation Deg",
+     "type": "integer"
+    },
+    "footprint": {
+     "items": {
+      "$ref": "#/$defs/Point2"
+     },
+     "title": "Footprint",
+     "type": "array"
+    },
+    "bbox": {
+     "$ref": "#/$defs/Box3"
+    },
+    "height_mm": {
+     "title": "Height Mm",
+     "type": "number"
+    },
+    "round": {
+     "default": false,
+     "title": "Round",
+     "type": "boolean"
+    },
+    "parts": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/FixturePart"
+     },
+     "title": "Parts",
+     "type": "array"
+    },
+    "params_used": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       }
+      ]
+     },
+     "default": {},
+     "title": "Params Used",
+     "type": "object"
+    },
+    "roof_z_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Roof Z Mm"
+    },
+    "room_volume_m3": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Room Volume M3"
+    },
+    "effective_room_volume_m3": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Effective Room Volume M3"
+    },
+    "connects_to": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Connects To"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "notes": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Notes",
+     "type": "array"
+    }
+   },
+   "required": [
+    "fixture_id",
+    "floor_id",
+    "kind",
+    "center",
+    "rotation_deg",
+    "footprint",
+    "bbox",
+    "height_mm"
+   ],
+   "title": "FixtureResult",
+   "type": "object"
   },
   "Issue": {
    "additionalProperties": false,
@@ -291,6 +748,170 @@
     "position_mm"
    ],
    "title": "MachiningOperation",
+   "type": "object"
+  },
+  "OpeningDetailResult": {
+   "additionalProperties": false,
+   "description": "Aukon tuote-, karmi- ja vuorilautageometria (vain aukoille, joilla on product_ref tai trim-viite).",
+   "properties": {
+    "opening_id": {
+     "title": "Opening Id",
+     "type": "string"
+    },
+    "floor_id": {
+     "title": "Floor Id",
+     "type": "string"
+    },
+    "wall_id": {
+     "title": "Wall Id",
+     "type": "string"
+    },
+    "kind": {
+     "$ref": "#/$defs/OpeningKind"
+    },
+    "product_ref": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Product Ref"
+    },
+    "product_category": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Product Category"
+    },
+    "frame": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Box3"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "frame_depth_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Frame Depth Mm"
+    },
+    "frame_depth_status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "missing"
+    },
+    "trims": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/OpeningTrimResult"
+     },
+     "title": "Trims",
+     "type": "array"
+    }
+   },
+   "required": [
+    "opening_id",
+    "floor_id",
+    "wall_id",
+    "kind"
+   ],
+   "title": "OpeningDetailResult",
+   "type": "object"
+  },
+  "OpeningKind": {
+   "enum": [
+    "window",
+    "door"
+   ],
+   "title": "OpeningKind",
+   "type": "string"
+  },
+  "OpeningTrimResult": {
+   "additionalProperties": false,
+   "properties": {
+    "side": {
+     "enum": [
+      "exterior",
+      "interior"
+     ],
+     "title": "Side",
+     "type": "string"
+    },
+    "trim_ref": {
+     "title": "Trim Ref",
+     "type": "string"
+    },
+    "face_normal": {
+     "$ref": "#/$defs/Point2"
+    },
+    "width_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Width Mm"
+    },
+    "thickness_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Thickness Mm"
+    },
+    "pieces": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/TrimPiece"
+     },
+     "title": "Pieces",
+     "type": "array"
+    },
+    "total_length_mm": {
+     "default": 0,
+     "title": "Total Length Mm",
+     "type": "number"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    }
+   },
+   "required": [
+    "side",
+    "trim_ref",
+    "face_normal"
+   ],
+   "title": "OpeningTrimResult",
    "type": "object"
   },
   "Point2": {
@@ -595,6 +1216,177 @@
    "title": "RoofType",
    "type": "string"
   },
+  "RoofingResult": {
+   "additionalProperties": false,
+   "properties": {
+    "product_ref": {
+     "title": "Product Ref",
+     "type": "string"
+    },
+    "type": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Type"
+    },
+    "color_code": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Color Code"
+    },
+    "color_name": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Color Name"
+    },
+    "hex": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hex"
+    },
+    "hex_status": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Hex Status"
+    },
+    "color_family": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Color Family"
+    },
+    "roof_area_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Roof Area M2"
+    },
+    "waste_pct": {
+     "title": "Waste Pct",
+     "type": "number"
+    },
+    "waste_status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    },
+    "area_m2": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Area M2"
+    },
+    "weight_kg": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Weight Kg"
+    },
+    "pitch_deg": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Pitch Deg"
+    },
+    "min_pitch_deg": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Min Pitch Deg"
+    },
+    "max_pitch_deg": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Max Pitch Deg"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "simulated"
+    }
+   },
+   "required": [
+    "product_ref",
+    "waste_pct"
+   ],
+   "title": "RoofingResult",
+   "type": "object"
+  },
   "RoomResult": {
    "additionalProperties": false,
    "properties": {
@@ -739,6 +1531,40 @@
    "title": "TerraceResult",
    "type": "object"
   },
+  "TrimPiece": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "position": {
+     "enum": [
+      "head",
+      "sill",
+      "left",
+      "right"
+     ],
+     "title": "Position",
+     "type": "string"
+    },
+    "length_mm": {
+     "title": "Length Mm",
+     "type": "number"
+    },
+    "box": {
+     "$ref": "#/$defs/Box3"
+    }
+   },
+   "required": [
+    "id",
+    "position",
+    "length_mm",
+    "box"
+   ],
+   "title": "TrimPiece",
+   "type": "object"
+  },
   "WallResult": {
    "additionalProperties": false,
    "properties": {
@@ -781,7 +1607,7 @@
  "additionalProperties": false,
  "properties": {
   "schema_version": {
-   "default": "1.1",
+   "default": "1.3",
    "title": "Schema Version",
    "type": "string"
   },
@@ -859,6 +1685,45 @@
    },
    "title": "Terraces",
    "type": "array"
+  },
+  "fixtures": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/FixtureResult"
+   },
+   "title": "Fixtures",
+   "type": "array"
+  },
+  "opening_details": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/OpeningDetailResult"
+   },
+   "title": "Opening Details",
+   "type": "array"
+  },
+  "component_catalog": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Component Catalog"
+  },
+  "finish": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/FinishResult"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
   }
  },
  "required": [

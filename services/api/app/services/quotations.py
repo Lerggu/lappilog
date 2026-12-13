@@ -313,7 +313,9 @@ def update_quotation(db: Session, ctx: Ctx, project: Project, q: Quotation, upd:
 # ------------------------------------------------------------------ tilasiirtymät
 
 def transition(db: Session, ctx: Ctx, project: Project, q: Quotation, action: str,
-               note: Optional[str] = None, acknowledge_example_prices: bool = False) -> Quotation:
+               note: Optional[str] = None, acknowledge_example_prices: bool = False,
+               via: str = "staff") -> Quotation:
+    """via (vaihe 3): kuka päätöksen teki – staff (valmistajan henkilö asiakkaan puolesta), customer (portaali), reseller."""
     if refresh_expiry(db, ctx, q):
         db.commit()
     if q.status in OPEN_STATUSES:
@@ -338,10 +340,12 @@ def transition(db: Session, ctx: Ctx, project: Project, q: Quotation, action: st
         q.sent_by, q.sent_at = ctx.user_id, now      # vain tila: mitään ei lähetetä
     else:
         q.decided_by, q.decided_at, q.decision_note = ctx.user_id, now, note
+        q.decided_via = via
     audit(db, ctx, f"quotation.{action}", "quotation", str(q.id),
           {"number": q.number, "from": before, "to": q.status, "version": q.version,
            "spec_hash": q.spec_hash, "contains_example_prices": q.contains_example_prices,
            **({"acknowledged_example_prices": bool(acknowledge_example_prices)} if action == "accept" else {}),
+           **({"via": via} if action in ("accept", "reject") else {}),
            **({"note": note} if note else {})})
     return q
 
@@ -427,7 +431,7 @@ def view_json(q: Quotation, variant: str, cur_hash: Optional[str] = None) -> dic
             "contains_example_prices": q.contains_example_prices,
             "example_price_notice": EXAMPLE_NOTICE if q.contains_example_prices else None,
             "created_at": _iso(q.created_at), "updated_at": _iso(q.updated_at), "sent_at": _iso(q.sent_at),
-            "decided_at": _iso(q.decided_at)}
+            "decided_at": _iso(q.decided_at), "decided_via": q.decided_via}
     data = upgrade_legacy(q)
     if variant == "customer":
         return {**base, "data": customer_data(data)}

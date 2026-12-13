@@ -54,3 +54,23 @@ pg_ctl -D /tmp/pgdata -o "-p 55432 -k /tmp" -l /tmp/pgdata.log start
 psql -h localhost -p 55432 -U postgres -c "create database lappilog" -c "create database lappilog_test" -c "create database lappilog_mig"
 ```
 Testit (`services/api/tests`) tyhjentävät `TEST_DATABASE_URL`- ja `TEST_MIGRATION_DATABASE_URL`-kannat (oletukset portissa 55432).
+
+
+## Vaihe 3 – migraatio 0004 (portaali, tilaukset, jälleenmyyjät)
+Muutokset: `organizations.kind` += `reseller`, `organizations.accepts_quote_requests`; `memberships.role` += `customer`;
+`quotations.decided_via` (`staff|customer|reseller`); `purchase_orders.status` += `sent`, `sent_by`, `sent_at`. Downgrade muuntaa uudet arvot
+(customer-jäsenyydet poistetaan, reseller → customer, sent → approved) ja pudottaa uudet taulut.
+
+| Taulu | Keskeiset sarakkeet | Huom. |
+|---|---|---|
+| portal_invitations | organization_id (kutsuja), invited_by, purpose (`customer`/`reseller`), kind (`individual`/`organization`), email, name, organization_name, project_id?, customer_id?, target_org_id?, commission_pct?, **token_hash** (SHA-256, uniikki), expires_at, accepted_at/accepted_user_id/created_org_id, revoked_at | token vain tiivisteenä; kertakäyttöinen; indeksi (org, created_at) |
+| project_shares | project_id, owner_org_id, customer_org_id, role (`customer`), shared_by, revoked_at | uniikki (project, customer_org); portaalin ainoa pääsyperuste |
+| quote_requests | organization_id (valmistaja), number (`TPY-vvvv-nnnn`), project_id, source_project_id?, version, spec_hash, requester_org_id/user_id, reseller_org_id?, customer_id?, customer_name, message, status (`new/in_progress/quoted/closed`), assigned_to, quotation_id?, closed_reason | indeksi (org, status, created_at) = jono |
+| project_comments | project_id, organization_id, author_user_id, author_org_id, author_kind (`staff`/`customer`), body | indeksi (project, created_at) |
+| orders | organization_id, number (`TLK-vvvv-nnnn`), project_id (RESTRICT), quotation_id (RESTRICT), quote_request_id?, reseller_org_id?, version, spec_hash, status (`draft/confirmed/in_production/delivered/completed/cancelled`), net/vat/gross_cents (bigint), contains_example_prices, customer_name, delivery_address (JSONB), commission_pct?, commission_cents, purchase_order_id?, confirmed_by/at, cancel_reason | **ei kustannuksia**; osittainen uniikki-indeksi `uq_orders_quotation_active` (yksi ei-peruttu tilaus per tarjous) |
+| shipments | order_id, organization_id, planned_date, delivery_address, status (`planned/dispatched/delivered/cancelled`), tracking_note, dispatched_at, delivered_at | |
+| order_events | order_id, shipment_id?, kind (`order`/`shipment`), from_status, to_status, note, user_id | asiakkaalle näkyvä tapahtumahistoria; indeksi (order, created_at) |
+| reseller_agreements | manufacturer_org_id, reseller_org_id, commission_pct (0–100, Numeric(5,2)), active | uniikki (valmistaja, jälleenmyyjä) |
+
+Kaikki tilasiirrot kirjataan lisäksi `audit_logs`iin (`invitation.*`, `share.*`, `quote_request.*`, `order.*`, `shipment.*`, `comment.create`,
+`quotation.portal_decision`, `purchase_order.mark_sent`, `reseller.agreement_update`, `org.settings`).

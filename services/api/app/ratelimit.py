@@ -152,7 +152,48 @@ def heavy_compute() -> Iterator[None]:
         sem.release()
 
 
+invite_window = SlidingWindow()
+quote_request_window = SlidingWindow()
+invite_accept_failures = SlidingWindow()
+
+
+def check_invitation_rate(org_id: str) -> None:
+    """Kutsujen luonti per organisaatio per tunti (vaihe 3). Kirjaa osuman, jos raja ei ylity."""
+    lim = get_settings().INVITATIONS_PER_HOUR_PER_ORG
+    if lim <= 0:
+        return
+    key = "inv:" + org_id
+    if invite_window.count(key, 3600) >= lim:
+        raise too_many(f"Kutsuja voi luoda enintään {lim} tunnissa.", invite_window.retry_after(key, 3600))
+    invite_window.hit(key, 3600)
+
+
+def check_quote_request_rate(user_id: str) -> None:
+    lim = get_settings().QUOTE_REQUESTS_PER_HOUR_PER_USER
+    if lim <= 0:
+        return
+    key = "qr:" + user_id
+    if quote_request_window.count(key, 3600) >= lim:
+        raise too_many(f"Tarjouspyyntöjä voi lähettää enintään {lim} tunnissa.",
+                       quote_request_window.retry_after(key, 3600))
+    quote_request_window.hit(key, 3600)
+
+
+def check_invite_accept(ip: str) -> None:
+    lim = get_settings().INVITE_ACCEPT_MAX_FAILURES_PER_IP
+    if lim > 0 and invite_accept_failures.count("ip:" + ip, 900) >= lim:
+        raise too_many("Liian monta virheellistä kutsuyritystä. Yritä myöhemmin.",
+                       invite_accept_failures.retry_after("ip:" + ip, 900), code="INVITE_LOCKED")
+
+
+def invite_accept_failed(ip: str) -> None:
+    invite_accept_failures.hit("ip:" + ip, 900)
+
+
 def reset_all() -> None:
     """Testeille: tyhjentää rajoittimien tilan."""
     login_limiter.reset()
     ai_user_window.clear()
+    invite_window.clear()
+    quote_request_window.clear()
+    invite_accept_failures.clear()

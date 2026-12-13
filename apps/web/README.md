@@ -36,4 +36,4 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
 ## E2E-savutesti
-`npm run e2e` (Playwright, järjestelmän Chrome; `E2E_CHROME_PATH`, `E2E_WEB_URL` ylikirjoittavat). Odottaa, että API (:8000, `APP_ENV=dev`, seed) ja web (:3000) ovat käynnissä. `SHOT_DIR=<hakemisto/>` tallentaa kuvakaappaukset.
+`npm run e2e` (vaihe 3: e2e/components.spec.ts; API-osoite NEXT_PUBLIC_API_URL käännösaikana) (Playwright, järjestelmän Chrome; `E2E_CHROME_PATH`, `E2E_WEB_URL` ylikirjoittavat). Odottaa, että API (:8000, `APP_ENV=dev`, seed) ja web (:3000) ovat käynnissä. `SHOT_DIR=<hakemisto/>` tallentaa kuvakaappaukset.

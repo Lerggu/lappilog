@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import Ctx, get_ctx, require_editor, require_owner
 from ..db import get_db
-from ..db.models import Customer, Project, ProjectVersion, PurchaseOrder, Quotation, ToolEvent
+from ..db.models import Customer, Order, Project, ProjectVersion, PurchaseOrder, Quotation, ToolEvent
 from ..errors import ApiError, not_found
 from ..services import chat as chat_svc
 from ..services import engine as eng
@@ -115,6 +115,8 @@ def patch_project(project_id: str, body: ProjectPatch, ctx: Ctx = Depends(requir
 @router.delete("/projects/{project_id}", status_code=204)
 def delete_project(project_id: str, ctx: Ctx = Depends(require_owner), db: Session = Depends(get_db)):
     p = svc.get_project(db, ctx, project_id, for_update=True)
+    if db.scalar(select(Order.id).where(Order.project_id == p.id).limit(1)) is not None:
+        raise ApiError(409, "PROJECT_HAS_ORDERS", "Projektilla on tilauksia, joten sitä ei voi poistaa.")
     audit(db, ctx, "project.delete", "project", str(p.id), {"name": p.name})
     db.delete(p)
     db.commit()
@@ -231,7 +233,8 @@ def chat_history(project_id: str, ctx: Ctx = Depends(get_ctx), db: Session = Dep
 
 def _po_json(po: PurchaseOrder) -> dict[str, Any]:
     return {"id": str(po.id), "project_id": str(po.project_id), "number": po.number, "version": po.version,
-            "supplier": po.supplier, "status": po.status, "sent": False,
+            "supplier": po.supplier, "status": po.status, "sent": po.status == "sent",
+            "sent_at": po.sent_at.isoformat() if po.sent_at else None,
             "total_volume_m3": float(po.total_volume_m3), "data": po.data, "created_at": po.created_at.isoformat(),
             "approved_at": po.approved_at.isoformat() if po.approved_at else None,
             "approved_by": str(po.approved_by) if po.approved_by else None}
@@ -258,7 +261,7 @@ def approve_purchase_order(po_id: str, ctx: Ctx = Depends(require_owner), db: Se
                    .with_for_update())
     if po is None:
         raise not_found("Tilausluonnosta")
-    if po.status == "approved":
+    if po.status in ("approved", "sent"):
         raise ApiError(409, "INVALID_STATE", "Tilausluonnos on jo hyväksytty.")
     # BUG-008: hyväksyntä vain, jos luonnos vastaa projektin nykyistä versiota (CLAUDE.md §14)
     project = db.scalar(select(Project).where(Project.id == po.project_id, Project.organization_id == ctx.org_id))

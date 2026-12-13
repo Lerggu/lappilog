@@ -58,6 +58,18 @@ class Ctx:
         return self.role in ("owner", "designer")
 
     @property
+    def org_kind(self) -> str:
+        return getattr(self.org, "kind", None) or "customer"
+
+    @property
+    def is_manufacturer(self) -> bool:
+        return self.org_kind == "manufacturer"
+
+    @property
+    def is_reseller(self) -> bool:
+        return self.org_kind == "reseller"
+
+    @property
     def can_see_internal(self) -> bool:
         """Luottamusraja (pääagentin päätös P1): sisäiset kustannukset/kate vain valmistajaorganisaation owner/designer-roolille.
         Viewer-rooli ja asiakasorganisaatio (kind != manufacturer) saavat vain asiakashinnan."""
@@ -112,4 +124,17 @@ def require_editor(ctx: Ctx = Depends(get_ctx)) -> Ctx:
 def require_owner(ctx: Ctx = Depends(get_ctx)) -> Ctx:
     if ctx.role != "owner":
         raise forbidden("Toiminto vaatii omistajan roolin.")
+    return ctx
+
+
+def require_manufacturer_editor(ctx: Ctx = Depends(require_editor)) -> Ctx:
+    """Valmistajaorganisaation owner/designer (vaihe 3: tarjousjono, tilaukset, toimitukset)."""
+    if not ctx.is_manufacturer:
+        raise forbidden("Toiminto on tarkoitettu valmistajaorganisaatiolle.")
+    return ctx
+
+
+def require_manufacturer_owner(ctx: Ctx = Depends(require_owner)) -> Ctx:
+    if not ctx.is_manufacturer:
+        raise forbidden("Toiminto on tarkoitettu valmistajaorganisaatiolle.")
     return ctx

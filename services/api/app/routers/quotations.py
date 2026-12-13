@@ -20,6 +20,7 @@ from ..ratelimit import heavy_compute
 from ..services import engine as eng
 from ..services import projects as svc
 from ..services import quotations as qs
+from ..services import sales as sales_svc
 from ..services.audit import audit
 
 router = APIRouter(prefix="/api/projects/{project_id}/quotations", tags=["quotations"])
@@ -107,7 +108,8 @@ def _act(action: str, project_id: str, quotation_id: str, ctx: Ctx, db: Session,
     """Tilasiirto projektirivin lukolla (SELECT … FOR UPDATE): estää kilpailun projektimuutoksen kanssa (SEC-028)."""
     p = _lock_project(db, ctx, project_id)
     q = qs.load(db, ctx, p, quotation_id, for_update=True)
-    q = qs.transition(db, ctx, p, q, action, note, acknowledge_example_prices)
+    q = qs.transition(db, ctx, p, q, action, note, acknowledge_example_prices, via="staff")
+    sales_svc.on_quotation_event(db, ctx, p, q, action)       # vaihe 3: tarjouspyynnön tila seuraa tarjousta
     db.commit()
     db.refresh(q)
     return qs.view_json(q, qs.resolve_variant(ctx, None), qs.current_hash(db, p))

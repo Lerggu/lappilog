@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     HEAVY_COMPUTE_CONCURRENCY: int = 2         # samanaikaiset raskaat laskennat (katkaisu, PDF) per prosessi (SEC-007)
     HEAVY_COMPUTE_WAIT_S: float = 20.0         # odotus vapaaseen laskentapaikkaan, sitten 503 BUSY
 
+    # Vaihe 3 (portaali, kutsut, tarjouspyynnöt). Rajoittimet ovat prosessikohtaisia (muistissa).
+    PUBLIC_BASE_URL: str = "http://localhost:3000"   # kutsulinkin juuri (linkin toimittaa valmistaja itse)
+    INVITATIONS_PER_HOUR_PER_ORG: int = 30           # kutsut per organisaatio per tunti, 0 = ei rajaa
+    QUOTE_REQUESTS_PER_HOUR_PER_USER: int = 10       # tarjouspyynnöt per käyttäjä per tunti, 0 = ei rajaa
+    INVITE_ACCEPT_MAX_FAILURES_PER_IP: int = 20      # virheelliset kutsutokenit per IP / 15 min → 429
+
     @model_validator(mode="after")
     def _defaults(self):
         dev = self.APP_ENV in ("dev", "test")

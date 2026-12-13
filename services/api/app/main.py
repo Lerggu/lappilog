@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import API_VERSION, errors
 from .config import get_settings
-from .routers import auth, components, exports, meta, projects, quotations
+from .routers import auth, components, exports, meta, portal, projects, quotations, sales
 
 
 class BodySizeLimit:
@@ -76,8 +76,9 @@ def create_app() -> FastAPI:
         app.add_middleware(CORSMiddleware, allow_origins=s.cors_origins, allow_credentials=False,
                            allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
                            allow_headers=["Authorization", "Content-Type"],
-                           expose_headers=["Content-Disposition", "X-Project-Version"])
-    for r in (meta.router, auth.router, components.router, projects.router, quotations.router, exports.router):
+                           expose_headers=["Content-Disposition", "X-Project-Version", "X-Total-Count"])
+    for r in (meta.router, auth.router, components.router, projects.router, quotations.router, exports.router,
+              portal.router, sales.router):
         app.include_router(r)
     app.add_middleware(BodySizeLimit, max_bytes=s.MAX_BODY_BYTES)   # uloimmaksi: ennen CORSia ja reitityksiä
     logging.getLogger("app").info("AI Log Designer API %s (%s)", API_VERSION, s.APP_ENV)

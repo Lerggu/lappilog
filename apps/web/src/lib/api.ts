@@ -2,8 +2,9 @@ import { formatApiError } from "./errors";
 import type {
   Page, Quotation, QuotationAction, QuotationCreateBody, QuotationPatchBody, QuotationVariant,
   ChatResponse, Library, Materials, Project, ProjectDetail, ToolName, ToolResult, VersionEntry,
-  GeneratedModel,
+  GeneratedModel, ComponentItem, ComponentPage, ComponentQuery, TemplatesResponse,
 } from "@/types";
+import { buildComponentQuery } from "./components";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 export const FORCE_MOCK = process.env.NEXT_PUBLIC_MOCK === "1";
@@ -86,6 +87,10 @@ export interface Backend {
   callTool(id: string, tool: ToolName, args: Record<string, unknown>): Promise<ToolResult>;
   chat(id: string, message: string): Promise<ChatResponse>;
   getLibrary(manufacturer: string): Promise<Library>;
+  listComponents(q: ComponentQuery): Promise<ComponentPage>;
+  getComponent(id: string): Promise<ComponentItem>;
+  listTemplates(): Promise<TemplatesResponse>;
+  createProjectFromTemplate(name: string, templateId: string, params?: Record<string, number | string>): Promise<Project>;
   listQuotations(id: string, variant?: QuotationVariant, paging?: { limit?: number; offset?: number }): Promise<Page<Quotation>>;
   createQuotation(id: string, body: QuotationCreateBody): Promise<Quotation>;
   getQuotation(id: string, qid: string, variant?: QuotationVariant): Promise<Quotation>;
@@ -118,6 +123,11 @@ export const realBackend: Backend = {
   callTool: (id, tool, args) => request("POST", `${P(id)}/tools/${tool}`, args),
   chat: (id, message) => request("POST", `${P(id)}/chat`, { message }),
   getLibrary: (m) => request("GET", `/api/library/${encodeURIComponent(m)}`),
+  listComponents: (q) => request("GET", `/api/components?${buildComponentQuery(q)}`),
+  getComponent: async (id) => (await request<{ item: ComponentItem; library_category?: string }>("GET", `/api/components/${encodeURIComponent(id)}`)).item,
+  listTemplates: () => request("GET", "/api/templates"),
+  createProjectFromTemplate: (name, templateId, params) =>
+    request("POST", "/api/projects", { name, from_template: templateId, ...(params && Object.keys(params).length ? { template_params: params } : {}) }),
   listQuotations: async (id, variant, paging) => {
     const q = new URLSearchParams();
     if (variant) q.set("variant", variant);

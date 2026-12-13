@@ -5,9 +5,13 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import { useStore } from "@/lib/store";
 import { allWalls, logColor, modelWallIds, profileWidth, terracePolygon, topCutShape, triangulate } from "@/lib/geometry";
+import FixturesAndOpenings3D from "./Fixtures3D";
+import { FAMILY_PALETTE, stainBlend } from "@/lib/components";
 import type { Log, RoofPlane, RoofLine, Terrace, Joint } from "@/types";
 
 const S = 0.001; // mm -> m
+/** Puun oma väri (kuullotteen alla); kerrat vaihtelevat hieman, jotta hirsikerrat erottuvat. */
+const woodBase = (course: number) => (["#d6b98c", "#cfae7e", "#c9a574", "#d2b283"][course % 4]);
 
 function LogMesh({ log, width, color, selected, lift, onSelect }: {
   log: Log; width: number; color: string; selected: boolean; lift: number; onSelect: () => void;
@@ -41,7 +45,7 @@ const LINE_STYLE: Record<string, { color: string; width: number }> = {
 };
 
 /** Katon lappeet läpikuultavina pintoina. Kolmiointi tehdään tasokuvassa (lappeet eivät ole pystysuoria). */
-function RoofPlaneMesh({ plane, lift }: { plane: RoofPlane; lift: number }) {
+function RoofPlaneMesh({ plane, lift, color, opacity }: { plane: RoofPlane; lift: number; color: string; opacity: number }) {
   const geo = useMemo(() => {
     const g = new THREE.BufferGeometry();
     const pos: number[] = [];
@@ -53,7 +57,7 @@ function RoofPlaneMesh({ plane, lift }: { plane: RoofPlane; lift: number }) {
   }, [plane]);
   return (
     <mesh geometry={geo} position={[0, lift, 0]} data-roof-plane={plane.id}>
-      <meshStandardMaterial color="#b45309" transparent opacity={0.38} side={THREE.DoubleSide} depthWrite={false} />
+      <meshStandardMaterial color={color} transparent={opacity < 1} opacity={opacity} side={THREE.DoubleSide} depthWrite={opacity >= 0.85} />
     </mesh>
   );
 }
@@ -113,6 +117,12 @@ export default function View3D({ exploded = false }: { exploded?: boolean }) {
     return m;
   }, [spec, library]);
   if (!model || !spec) return null;
+  const rc = model.finish?.render_colors;
+  const roofing = model.finish?.roofing;
+  const roofHex = rc?.roof ?? (roofing?.color_family ? FAMILY_PALETTE[roofing.color_family] : undefined);
+  const roofChosen = !!roofing?.product_ref;
+  const wallKind = new Map(allWalls(spec).map((w) => [w.id, w.kind]));
+  const stainFor = (wallId: string) => (wallKind.get(wallId) === "interior" ? rc?.interior_walls : rc?.exterior_walls) ?? null;
   const maxCourse = model.logs.reduce((m, l) => Math.max(m, l.course), 0);
   const liftRoof = exploded ? (maxCourse + 1) * explode : 0;
   const xJointHeight = Math.max(0, ...model.walls.map((w) => w.top_z_mm));
@@ -133,16 +143,17 @@ export default function View3D({ exploded = false }: { exploded?: boolean }) {
       <group>
         {model.logs.map((l) => (
           <LogMesh key={l.id} log={l} width={widthByWall.get(l.wall_id) ?? profileWidth(library, l.profile_id)}
-            color={logColor(l, colorMode, wallIds)} selected={selection?.kind === "log" && selection.id === l.id}
+            color={stainFor(l.wall_id) ? stainBlend(woodBase(l.course), stainFor(l.wall_id)) : logColor(l, colorMode, wallIds)} selected={selection?.kind === "log" && selection.id === l.id}
             lift={exploded ? l.course * explode : 0} onSelect={() => select({ kind: "log", id: l.id })} />
         ))}
       </group>
       {showRoof && model.roof && (
         <group>
-          {model.roof.planes.map((p) => <RoofPlaneMesh key={p.id} plane={p} lift={liftRoof} />)}
+          {model.roof.planes.map((p) => <RoofPlaneMesh key={p.id} plane={p} lift={liftRoof} color={roofHex ?? "#b45309"} opacity={roofChosen ? 0.92 : 0.38} />)}
           <RoofLines lines={model.roof.lines} lift={liftRoof} />
         </group>
       )}
+      <FixturesAndOpenings3D model={model} selection={selection} select={select} />
       {spec.terraces.map((tr) => (
         <TerraceSlab key={tr.id} terrace={tr} selected={selection?.kind === "terrace" && selection.id === tr.id}
           onSelect={() => select({ kind: "terrace", id: tr.id })} />

@@ -24,7 +24,8 @@
       "h",
       "km",
       "tyosto",
-      "er\u00e4"
+      "er\u00e4",
+      "l"
      ],
      "title": "Unit",
      "type": "string"
@@ -53,6 +54,51 @@
    ],
    "title": "CostLine",
    "type": "object"
+  },
+  "Issue": {
+   "additionalProperties": false,
+   "properties": {
+    "code": {
+     "title": "Code",
+     "type": "string"
+    },
+    "severity": {
+     "$ref": "#/$defs/Severity"
+    },
+    "message": {
+     "title": "Message",
+     "type": "string"
+    },
+    "entity_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Entity Id"
+    }
+   },
+   "required": [
+    "code",
+    "severity",
+    "message"
+   ],
+   "title": "Issue",
+   "type": "object"
+  },
+  "Severity": {
+   "enum": [
+    "info",
+    "warning",
+    "error",
+    "blocks_production"
+   ],
+   "title": "Severity",
+   "type": "string"
   }
  },
  "additionalProperties": false,
@@ -93,6 +139,14 @@
   "contains_example_prices": {
    "title": "Contains Example Prices",
    "type": "boolean"
+  },
+  "issues": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/Issue"
+   },
+   "title": "Issues",
+   "type": "array"
   }
  },
  "required": [
