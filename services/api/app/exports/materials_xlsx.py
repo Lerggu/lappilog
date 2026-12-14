@@ -266,11 +266,14 @@ def materials_xlsx(*, project_name: str, version: int, spec: BuildingSpec, model
 
     buf = io.BytesIO()
     wb.save(buf)
-    return _normalize_zip(buf.getvalue())
+    return _normalize_zip(buf.getvalue(), created)
 
 
-def _normalize_zip(data: bytes) -> bytes:
-    """openpyxl kirjoittaa zip-jäsenten aikaleimaksi nykyhetken → kirjoitetaan uudelleen kiinteällä aikaleimalla (deterministinen)."""
+def _normalize_zip(data: bytes, created: datetime) -> bytes:
+    """openpyxl kirjoittaa zip-jäsenten aikaleimaksi nykyhetken ja ylikirjoittaa tallennuksessa docProps/core.xml:n
+    dcterms:modified-arvon nykyhetkeksi → kirjoitetaan uudelleen kiinteillä arvoilla (deterministinen)."""
+    import re
+    stamp = created.strftime("%Y-%m-%dT%H:%M:%SZ").encode()
     src = zipfile.ZipFile(io.BytesIO(data))
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
@@ -278,5 +281,8 @@ def _normalize_zip(data: bytes) -> bytes:
             zi = zipfile.ZipInfo(name, date_time=_FIXED_ZIP_TIME)
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o600 << 16
-            dst.writestr(zi, src.read(name))
+            body = src.read(name)
+            if name == "docProps/core.xml":
+                body = re.sub(rb"(<dcterms:(?:created|modified)[^>]*>)[^<]*(</dcterms:(?:created|modified)>)", rb"\g<1>" + stamp + rb"\g<2>", body)
+            dst.writestr(zi, body)
     return out.getvalue()

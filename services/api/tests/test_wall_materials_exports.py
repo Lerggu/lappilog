@@ -264,3 +264,21 @@ def test_write_wall_material_examples_when_requested(client, owner, project):
         assert r.status_code == 200
         with open(os.path.join(out, name), "wb") as fh:
             fh.write(r.content)
+
+
+def test_xlsx_normalize_fixes_openpyxl_save_time():
+    """openpyxl asettaa tallennuksessa dcterms:modified = nyt; eri sekunneilla tallennetut kirjat ovat silti samat tavut."""
+    import io as _io
+    import time as _time
+    from datetime import datetime as _dt
+    from openpyxl import Workbook as _Wb
+    from app.exports.materials_xlsx import _normalize_zip
+
+    def mk():
+        wb = _Wb()
+        buf = _io.BytesIO()
+        wb.save(buf)
+        return _normalize_zip(buf.getvalue(), _dt(2026, 12, 14))
+    a = mk()
+    _time.sleep(1.1)
+    assert mk() == a
