@@ -18,7 +18,7 @@ test("vaihe 3: rantasauna-malli, kiuas, kuullote, kate, ikkunatuote", async ({ p
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Sähköposti").fill("demo@lappilog.local");
   await page.getByLabel("Salasana").fill("demo");
   await page.getByRole("button", { name: "Kirjaudu", exact: true }).click();
@@ -145,7 +145,7 @@ test("sauna: kylpytupamalli suunnittelijassa, lauteiden muoto ja tasot oikeasta 
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Sähköposti").fill("demo@lappilog.local");
   await page.getByLabel("Salasana").fill("demo");
   await page.getByRole("button", { name: "Kirjaudu", exact: true }).click();
@@ -188,7 +188,7 @@ test("sauna: kylpytupamalli suunnittelijassa, lauteiden muoto ja tasot oikeasta 
 
 test("vaihe 3: katon kaltevuus ja kate (ROOF_PITCH_MATERIAL) aitta-mallilla", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Sähköposti").fill("demo@lappilog.local");
   await page.getByLabel("Salasana").fill("demo");
   await page.getByRole("button", { name: "Kirjaudu", exact: true }).click();

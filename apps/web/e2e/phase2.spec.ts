@@ -28,7 +28,7 @@ test("vaihe 2: L-muoto, katto, väliseinä, terassi, julkisivu, leikkaus, tarjou
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Sähköposti").fill("demo@lappilog.local");
   await page.getByLabel("Salasana").fill("demo");
   await page.getByRole("button", { name: "Kirjaudu", exact: true }).click();

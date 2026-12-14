@@ -24,7 +24,7 @@ async function api<T = unknown>(r: APIRequestContext, method: string, path: stri
   return (await res.json()) as T;
 }
 async function login(page: Page, email: string, pw: string) {
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Sähköposti").fill(email);
   await page.getByLabel("Salasana").fill(pw);
   await page.getByRole("button", { name: "Kirjaudu", exact: true }).click();

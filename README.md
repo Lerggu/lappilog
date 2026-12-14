@@ -38,7 +38,7 @@ export APP_ENV=dev DATABASE_URL=postgresql+psycopg://postgres@localhost:55432/la
 .venv/bin/uvicorn app.main:app --port 8000
 
 # 3. Web (toisessa ikkunassa)
-cd apps/web && npm ci && npm run dev    # http://localhost:3000
+cd apps/web && npm ci && npm run dev    # http://localhost:3000 (esittelysivu), sovellus /app
 ```
 
 Ilman `ANTHROPIC_API_KEY`-muuttujaa chat toimii sääntöpohjaisella simulaattorilla. Avaimen kanssa käytetään Claude API:a

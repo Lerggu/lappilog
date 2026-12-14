@@ -31,3 +31,4 @@
 
 ## 2026-12-13 ilta
 - Smartia- ja Salvos-kokoluokkia vastaavat 6 pohjamallia (yht. 24), parvi ja 1,5-kerros, katettu terassi, seinäpiirustukset hirsinumeroin (PDF) ja materiaali-Excel. Testit: engine 1508, API 774, web 244.
+- 2026-12-14: esittelysivu on etusivu `/`, sovellus siirtyi polkuun `/app` (Markun päätös); `/esittely` → 308 `/`. "Pyydä esittely" -painike (mailto).

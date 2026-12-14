@@ -15,7 +15,7 @@ async function shot(page: Page, name: string) {
 }
 const nav = (page: Page, key: string) => page.getByTestId(`nav-${key}`).click();
 async function login(page: Page, email: string, pw: string) {
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Sähköposti").fill(email);
   await page.getByLabel("Salasana").fill(pw);
   await page.getByRole("button", { name: "Kirjaudu", exact: true }).click();

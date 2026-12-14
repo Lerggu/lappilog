@@ -17,7 +17,7 @@ test("savutesti: kirjautuminen, 3D, muokkaus, kumoa, chat, materiaalit, CSV", as
   page.on("pageerror", (e) => errors.push(e.message));
 
   // 1. Kirjautuminen
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Sähköposti").fill("demo@lappilog.local");
   await page.getByLabel("Salasana").fill("demo");
   await page.getByRole("button", { name: "Kirjaudu", exact: true }).click();
