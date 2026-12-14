@@ -229,6 +229,26 @@ jobs:
           echo "::notice::Web: ${{ steps.apps.outputs.webUrl }}"
           echo "::notice::API: ${{ steps.apps.outputs.apiUrl }}"
 
+      - name: AI-chat-savutesti (Claude, vain käsin käynnistetyssä julkaisussa)
+        if: steps.cfg.outputs.enabled == 'true' && inputs.deploy-apps && steps.secrets.outputs.claude == 'true' && github.event_name == 'workflow_dispatch'
+        run: |
+          # Yksi lyhyt chat-viesti demo-kirjautumisella (staging). Tarkistaa, että vastaus tulee Claudelta eikä simulaattorista.
+          api="${{ steps.apps.outputs.apiUrl }}"
+          tok=$(curl -sf -X POST "$api/api/auth/demo-login" | jq -r .token) || { echo "::warning::demo-login ei käytössä, AI-savutesti ohitettu"; exit 0; }
+          echo "::add-mask::$tok"
+          pid=$(curl -sf -X POST "$api/api/projects" -H "Authorization: Bearer $tok" -H 'Content-Type: application/json' \
+                -d '{"name":"AI-savutesti","template":"empty"}' | jq -r .id)
+          res=$(curl -s --max-time 120 -X POST "$api/api/projects/$pid/chat" -H "Authorization: Bearer $tok" \
+                -H 'Content-Type: application/json' -d '{"message":"Kerro yhdellä lauseella, mitä osaat tehdä."}')
+          mode=$(echo "$res" | jq -r '.mode // "?"'); err=$(echo "$res" | jq -r '.error // empty' | head -c 300)
+          echo "AI-tila: $mode"
+          echo "$res" | jq -r '.reply // .message // empty' | head -c 500; echo
+          if [ "$mode" = "claude" ] && [ -z "$err" ]; then
+            echo "::notice::AI-chat toimii Claude API:lla"
+          else
+            echo "::warning::AI-chat ei vastannut Claudella (tila $mode) $err"
+          fi
+
       - name: Vianmääritys (vain jos julkaisu epäonnistui)
         if: failure() && steps.cfg.outputs.enabled == 'true'
         uses: azure/login@v2
