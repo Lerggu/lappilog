@@ -93,4 +93,4 @@ def test_empty_plan_and_deterministic():
 
 def test_bar_prices():
     bp = bar_prices(PRICING, LIB)
-    assert bp["vaara-raw-210x288"] == pytest.approx(540 * 0.210 * 0.288 * 12.2)
+    assert bp["vaara-raw-210x288"] == pytest.approx(374.66 * 0.210 * 0.288 * 12.2)

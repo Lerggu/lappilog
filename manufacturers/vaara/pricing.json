@@ -10,37 +10,37 @@
  "raw_material": {
   "_unit": "m3",
   "vaara-raw-116x237": {
-   "price": 520.0,
+   "price": 156.26,
    "unit": "m3",
    "is_example": true
   },
   "vaara-raw-116x288": {
-   "price": 520.0,
+   "price": 220.67,
    "unit": "m3",
    "is_example": true
   },
   "vaara-raw-141x237": {
-   "price": 520.0,
+   "price": 220.75,
    "unit": "m3",
    "is_example": true
   },
   "vaara-raw-141x288": {
-   "price": 520.0,
+   "price": 273.74,
    "unit": "m3",
    "is_example": true
   },
   "vaara-raw-210x288": {
-   "price": 540.0,
+   "price": 374.66,
    "unit": "m3",
    "is_example": true
   },
   "vaara-raw-248x288": {
-   "price": 540.0,
+   "price": 399.99,
    "unit": "m3",
    "is_example": true
   },
   "vaara-raw-278x288": {
-   "price": 540.0,
+   "price": 415.1,
    "unit": "m3",
    "is_example": true
   }
