@@ -2349,6 +2349,9 @@
   "header.wall_title": "Stockscheman per vägg, utkast – ingen tillverkningsritning",
   "header.xlsx": "Material (Excel)",
   "header.xlsx_file": "material.xlsx",
-  "header.xlsx_title": "Stocklista, kapning, material, konstruktioner, öppningar och kostnader; exempelvärden markerade"
+  "header.xlsx_title": "Stocklista, kapning, material, konstruktioner, öppningar och kostnader; exempelvärden markerade",
+  "site.demo_cta": "Be om en demo",
+  "site.demo_subject": "Lappilog: demoförfrågan",
+  "site.footer_contact": "Kontakt:"
  }
 }

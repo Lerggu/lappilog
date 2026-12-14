@@ -28,7 +28,7 @@ export default function InvitePage() {
     if (pe) return setErr(pe);
     setErr(null); setBusy(true);
     acceptInvite(token, pw, name.trim() || undefined)
-      .then((r) => { setToken(r.token); router.push("/"); })
+      .then((r) => { setToken(r.token); router.push("/app"); })
       .catch((e) => { setErr(errMsg(e)); if (e instanceof ApiError && ["INVITATION_USED", "INVITATION_EXPIRED", "INVITATION_REVOKED", "INVITATION_NOT_FOUND", "INVITATION_CANNOT_ACCEPT", "ACCOUNT_IN_ORGANIZATION"].includes(e.code)) setFatal(e.message); })
       .finally(() => setBusy(false));
   };
@@ -36,7 +36,7 @@ export default function InvitePage() {
     <main className="min-h-dvh grid place-items-center bg-slate-100 p-4">
       <div className="bg-white border rounded p-5 w-full max-w-md space-y-3" data-testid="invite-page">
         <h1 className="text-lg font-semibold">{t("invitepage.ai_log_designer_kutsu")}</h1>
-        {fatal && <div data-testid="invite-error"><ErrorLine msg={fatal} /><p className="text-xs text-slate-500 mt-2"><Link className="underline" href="/">{t("invitepage.siirry_kirjautumiseen")}</Link></p></div>}
+        {fatal && <div data-testid="invite-error"><ErrorLine msg={fatal} /><p className="text-xs text-slate-500 mt-2"><Link className="underline" href="/app">{t("invitepage.siirry_kirjautumiseen")}</Link></p></div>}
         {!fatal && !pv && <p className="text-slate-500">{t("common.ladataan_kutsua")}</p>}
         {!fatal && pv && (
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>

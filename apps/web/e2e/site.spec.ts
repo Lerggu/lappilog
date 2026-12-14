@@ -21,7 +21,7 @@ async function commit(page: Page, testId: string, value: string) {
 test("tontti: raja, sijoittelu vetämällä, varoitus, kumoa, toinen rakennus ja 3D", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Sähköposti").fill("demo@lappilog.local");
   await page.getByLabel("Salasana").fill("demo");
   await page.getByRole("button", { name: "Kirjaudu", exact: true }).click();

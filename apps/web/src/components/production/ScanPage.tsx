@@ -37,7 +37,7 @@ export default function ScanPage() {
           <p className="text-xs text-slate-600">{org.name}. {t("scanpage.pick_step")}</p>
           <ScanBox code={token} big />
         </>)}
-        <p className="text-xs"><Link className="underline" href="/">{t("scanpage.etusivulle")}</Link></p>
+        <p className="text-xs"><Link className="underline" href="/app">{t("scanpage.etusivulle")}</Link></p>
       </div>
     </main>
   );

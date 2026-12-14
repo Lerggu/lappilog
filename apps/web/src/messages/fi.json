@@ -2349,6 +2349,9 @@
   "header.wall_title": "Hirsikaaviot seinittäin, luonnos – ei valmistuspiirustus",
   "header.xlsx": "Materiaalit (Excel)",
   "header.xlsx_file": "materiaalit.xlsx",
-  "header.xlsx_title": "Hirsiluettelo, katkaisu, materiaalit, rakenteet, aukot ja kustannukset; esimerkkiarvot merkitty"
+  "header.xlsx_title": "Hirsiluettelo, katkaisu, materiaalit, rakenteet, aukot ja kustannukset; esimerkkiarvot merkitty",
+  "site.demo_cta": "Pyydä esittely",
+  "site.demo_subject": "Lappilog: esittelypyyntö",
+  "site.footer_contact": "Yhteydenotot:"
  }
 }

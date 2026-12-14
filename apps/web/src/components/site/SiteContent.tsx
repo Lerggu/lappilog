@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect } from "react";
 import { LanguageSwitcher, useT } from "@/i18n/react";
 import CabinIllustration from "./CabinIllustration";
 import Showcase, { BrowserFrame } from "./Showcase";
@@ -14,6 +15,9 @@ import julkisivuKuva from "../../../public/esittely/lupakuva-julkisivut.webp";
  * vaihtaa tekstit samoin kuin muualla sovelluksessa. Kuvat ovat sovelluksen todellisia kuvakaappauksia (public/esittely/).
  */
 const PINE = "#14342a";
+/** "Pyydä esittely" -yhteysosoite (Markku 2026-12-14). Ympäristömuuttuja NEXT_PUBLIC_CONTACT_EMAIL ohittaa build-aikana. */
+const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "markku.lehkonen@gmail.com";
+const mailto = (subject: string) => `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}`;
 
 const STEPS = ["01", "02", "03", "04"];
 
@@ -72,12 +76,17 @@ function Cta({ href, children, variant = "primary" }: { href: string; children: 
 
 export default function SiteContent() {
   const tt = useT();
+  // Vanhat sovelluslinkit (/?tab=…, /?org=…) ohjautuvat sovellukseen, joka siirtyi polkuun /app.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.has("tab") || q.has("org")) window.location.replace(`/app${window.location.search}`);
+  }, []);
   return (
     <div className={`site-root bg-[#f6f1e7] text-[#1c2622] flex-1`}>
       {/* ---------------------------------------------------------- yläpalkki */}
       <header className="absolute inset-x-0 top-0 z-20">
         <nav className="mx-auto max-w-7xl px-5 sm:px-8 h-20 flex items-center justify-between" aria-label={tt("site.nav_label")}>
-          <Link href="/esittely" aria-label={tt("site.home_label")}><Logo light /></Link>
+          <Link href="/" aria-label={tt("site.home_label")}><Logo light /></Link>
           <div className="hidden md:flex items-center gap-8 text-sm text-white/80">
             <a href="#miten" className="hover:text-white">{tt("site.nav_how")}</a>
             <a href="#ominaisuudet" className="hover:text-white">{tt("site.nav_features")}</a>
@@ -86,7 +95,7 @@ export default function SiteContent() {
             <a href="#ukk" className="hover:text-white">{tt("site.nav_faq")}</a>
           </div>
           <div className="flex items-center gap-3">
-            <Link href="/" className="hidden sm:inline text-sm text-white/80 hover:text-white">{tt("site.login")}</Link>
+            <Link href="/app" className="hidden sm:inline text-sm text-white/80 hover:text-white">{tt("site.login")}</Link>
             <span className="hidden sm:block"><LanguageSwitcher className="[&_select]:w-auto [&_select]:bg-white/10 [&_select]:text-white [&_select]:border-white/25 [&_option]:text-slate-900" /></span>
             <Link href="/rakenna" className="rounded-full bg-white/10 ring-1 ring-white/25 px-4 py-2 text-sm font-medium text-white hover:bg-white/20">{tt("site.try")}</Link>
           </div>
@@ -316,7 +325,11 @@ export default function SiteContent() {
             <p className="mt-5 text-white/70 max-w-lg leading-relaxed">{tt("site.final_text")}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Cta href="/rakenna">{tt("site.final_cta")} <span aria-hidden>→</span></Cta>
-              <Cta href="/" variant="ghost">{tt("site.final_pro")}</Cta>
+              <a href={mailto(tt("site.demo_subject"))} data-testid="site-demo-request"
+                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold transition-colors ring-1 ring-white/30 text-white hover:bg-white/10">
+                {tt("site.demo_cta")}
+              </a>
+              <Cta href="/app" variant="ghost">{tt("site.final_pro")}</Cta>
             </div>
           </div>
           <CabinIllustration label={tt("site.cabin_alt")} className="w-full max-w-lg mx-auto drop-shadow-2xl" />
@@ -328,12 +341,13 @@ export default function SiteContent() {
           <div>
             <Logo light />
             <p className="mt-3 max-w-sm">{tt("site.footer_tagline")}</p>
+            <p className="mt-3">{tt("site.footer_contact")} <a className="text-white/80 underline-offset-2 hover:underline hover:text-white" href={mailto(tt("site.demo_subject"))}>{CONTACT_EMAIL}</a></p>
             <div className="mt-4 sm:hidden"><LanguageSwitcher /></div>
           </div>
           <div className="flex gap-10">
             <ul className="space-y-2">
               <li><Link className="hover:text-white" href="/rakenna">{tt("site.footer_configurator")}</Link></li>
-              <li><Link className="hover:text-white" href="/">{tt("site.footer_designer")}</Link></li>
+              <li><Link className="hover:text-white" href="/app">{tt("site.footer_designer")}</Link></li>
             </ul>
             <ul className="space-y-2">
               <li><a className="hover:text-white" href="#ominaisuudet">{tt("site.nav_features")}</a></li>

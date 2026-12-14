@@ -47,7 +47,7 @@ test.beforeAll(async ({ request }) => {
 });
 
 test("kirjautumissivulla on linkki konfiguraattoriin", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByTestId("login-build-link").click();
   await expect(page).toHaveURL(/\/rakenna$/);
   await expect(page.getByTestId("cfg-root")).toBeVisible({ timeout: 40_000 });
@@ -291,7 +291,7 @@ test("tuntematon valmistaja: selkeä virhe; asetukset-osio owner-roolille", asyn
   await page.goto("/rakenna/ei-ole-olemassa");
   await expect(page.getByTestId("cfg-fatal")).toBeVisible({ timeout: 30_000 });
   // asetukset
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Sähköposti").fill(BOOT_EMAIL);
   await page.getByLabel("Salasana").fill(BOOT_PW);
   await page.getByRole("button", { name: "Kirjaudu", exact: true }).click();

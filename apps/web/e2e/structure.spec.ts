@@ -17,7 +17,7 @@ const members = (page: Page) => page.getByTestId("structure-materials").locator(
 test("kattorakenne: järjestelmän vaihto, varoitukset, pilari ja kumoa", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Sähköposti").fill("demo@lappilog.local");
   await page.getByLabel("Salasana").fill("demo");
   await page.getByRole("button", { name: "Kirjaudu", exact: true }).click();

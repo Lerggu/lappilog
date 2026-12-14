@@ -2349,6 +2349,9 @@
   "header.wall_title": "Log diagrams per wall, draft – not a manufacturing drawing",
   "header.xlsx": "Materials (Excel)",
   "header.xlsx_file": "materials.xlsx",
-  "header.xlsx_title": "Log list, cutting, materials, structures, openings and costs; example values marked"
+  "header.xlsx_title": "Log list, cutting, materials, structures, openings and costs; example values marked",
+  "site.demo_cta": "Request a demo",
+  "site.demo_subject": "Lappilog: demo request",
+  "site.footer_contact": "Contact:"
  }
 }
