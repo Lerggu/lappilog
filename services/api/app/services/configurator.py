@@ -50,14 +50,26 @@ HISTORY_MAX = 20
 SHARE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"       # ei sekoitettavia merkkejä (i, l, o, 0, 1)
 SHARE_LEN = 12                                            # 31^12 ≈ 2^59
 CONFIGURATOR_TOOLS = frozenset({"create_from_template", "set_roof_material", "set_wall_finish", "set_opening_product",
-                                "set_roof_structure", "set_sauna_bench", "remove_opening", "place_window"})
+                                "set_roof_structure", "set_sauna_bench", "remove_opening", "place_window",
+                                "set_corner_type"})
 # Työkalukohtaiset sallitut argumentit (puolustava): kattorakenteesta vain järjestelmä (ei vapaita parametreja, ei
 # lumikuormaa); pilarit/palkit eivät kuulu konfiguraattoriin. Saunasta vain lauteen muoto ja tasot; ikkunoista vain
 # automaattinen sijoitus (seinä, laudeikkuna, kiinteä koko) ja ikkunan poisto (ovet ja seinät eivät).
 CONFIGURATOR_ARG_ALLOWLIST = {"set_roof_structure": frozenset({"system"}),
+                              "set_corner_type": frozenset({"corner_type"}),      # ei ulkonemaa (corner_overhang_mm)
                               "set_sauna_bench": frozenset({"room_id", "shape", "tiers"}),
                               "remove_opening": frozenset({"opening_id"}),
                               "place_window": frozenset({"id", "wall_id", "bench_window", "width_mm", "height_mm"})}
+# Hirsinurkan tyyppi (D-007, moottorin CornerType). Oletus = ristinurkka (moottorin oletus). Vain hirsimalleille.
+CORNER_TYPES = ("cross", "short", "miter", "dovetail", "city")
+DEFAULT_CORNER = "cross"
+CORNER_LABELS = {"cross": "Ristinurkka", "short": "Lyhytnurkka", "miter": "Jiirinurkka",
+                 "dovetail": "Lohenpyrstönurkka", "city": "Citynurkka"}
+CORNER_DESCRIPTIONS = {
+    "cross": "Hirren päät ulkonevat nurkan yli.", "short": "Lyhyt ristinurkka: päät päättyvät ulkopintaan.",
+    "miter": "Tasanurkka 45° jiirillä.", "dovetail": "Tasanurkka, päätypuu näkyvissä.",
+    "city": "Tasanurkka, liitos piilossa rakenteen sisällä.",
+}
 BENCH_SHAPES = ("straight", "l_shape", "u_shape", "stepped")
 BENCH_SHAPE_LABELS = {"straight": "Suora laude", "l_shape": "L-laude (kulma)", "u_shape": "U-laude",
                       "stepped": "Porraslaude askelmalla"}
@@ -67,6 +79,7 @@ BENCH_SHAPE_DESCRIPTIONS = {
 }
 BENCH_TIERS = (1, 2, 3)
 # Pohjamallin vaihdossa säilyvät vain yleiset valinnat; tilojen mitat (sauna_width_mm …) palaavat uuden mallin oletuksiin.
+# (corner_type on konfiguraation ylätason kenttä, ei pohjamallin parametri → säilyy pohjamallin vaihdossa, jos uusi malli on hirsimalli.)
 CARRY_PARAMS = frozenset({"profile_id", "roof_type", "roof_pitch_deg", "target_wall_height_mm", "heater_type", "size"})
 MAX_ADDED_WINDOWS = 6
 ADDED_WINDOW = (900.0, 900.0)       # lisätyn ikkunan luonnoskoko (rajataan tuotteen mittasarjaan, jos tuote valittu)
@@ -199,7 +212,13 @@ def default_config(template_id: str = DEFAULT_TEMPLATE) -> dict[str, Any]:
             "windows": {"product_ref": None, "added": [], "removed": []},
             "doors": {"product_ref": None}, "roof": {"material_ref": None, "color_code": None, "structure": None},
             "finish": {"exterior_ref": None, "interior_ref": None}, "delivery_level": "log_package",
-            "sauna": {"bench_shape": None, "bench_tiers": None}}
+            "sauna": {"bench_shape": None, "bench_tiers": None}, "corner_type": DEFAULT_CORNER}
+
+
+def has_log_corners(t: tpl.Template) -> bool:
+    """BR: nurkkatyyppi koskee hirsirakennuksia. Kaikki nykyiset pohjamallit ovat hirsimalleja; moduuli-/elementtimallit
+    (ilman hirsinurkkia) merkitään pohjamallin `log_corners = False`."""
+    return getattr(t, "log_corners", True)
 
 
 def has_sauna(t: tpl.Template) -> bool:
@@ -212,6 +231,7 @@ def _normalize(cfg: dict[str, Any]) -> dict[str, Any]:
     w.setdefault("added", [])
     w.setdefault("removed", [])
     cfg.setdefault("sauna", {"bench_shape": None, "bench_tiers": None})
+    cfg.setdefault("corner_type", DEFAULT_CORNER)
     return cfg
 
 
@@ -284,6 +304,15 @@ def apply_change(cfg: dict[str, Any], ch: dict[str, Any]) -> dict[str, Any]:
                 if k not in given:
                     cur.pop(k, None)
         new["params"] = _resolve_params(t, {**cur, **given})
+    if "corner_type" in ch:
+        ct = ch["corner_type"]
+        if ct not in CORNER_TYPES:
+            raise cfg_error("CONFIG_OPTION_UNAVAILABLE", f"Nurkkatyyppi {ct} ei ole tarjolla.", loc="corner_type")
+        if ct != DEFAULT_CORNER and not has_log_corners(t):
+            raise cfg_error("CONFIG_OPTION_UNAVAILABLE", "Pohjamallissa ei ole hirsinurkkia.", loc="corner_type")
+        new["corner_type"] = ct
+    elif not has_log_corners(t):
+        new["corner_type"] = DEFAULT_CORNER
     if "windows" in ch:
         w = dict(new["windows"])
         w.update(ch["windows"])
@@ -385,13 +414,15 @@ def validate_stored_config(cfg: Any) -> dict[str, Any]:
             ch[k] = {kk: vv for kk, vv in cfg[k].items() if kk in base[k]}
     if "delivery_level" in cfg:
         ch["delivery_level"] = cfg["delivery_level"]
+    if "corner_type" in cfg:
+        ch["corner_type"] = cfg["corner_type"]
     for _ in range(6):         # tuote, jota ei enää tarjota (katalogi muuttunut), pudotetaan pois; muu virhe nostetaan
         try:
             return apply_change(base, ch)
         except ApiError as e:
             loc = (e.detail or {}).get("loc") if isinstance(e.detail, dict) else None
             key = {"windows": "windows", "doors": "doors", "roofing": "roof", "roof.color_code": "roof",
-                   "finishes": "finish", "sauna": "sauna"}.get(loc)
+                   "finishes": "finish", "sauna": "sauna", "corner_type": "corner_type"}.get(loc)
             if (e.detail or {}).get("code") != "CONFIG_OPTION_UNAVAILABLE" or key is None or key not in ch:
                 raise
             ch.pop(key)
@@ -435,6 +466,9 @@ def build_canon_spec(cfg: dict[str, Any]) -> tuple[BuildingSpec, list[dict[str, 
         rs = (cfg.get("roof") or {}).get("structure")
         if rs is not None and (spec.roof.structure is None or spec.roof.structure.system.value != rs):
             spec = _run(spec, calls, "set_roof_structure", {"system": rs})
+        ct = cfg.get("corner_type", DEFAULT_CORNER)
+        if ct != spec.corner_type.value:
+            spec = _run(spec, calls, "set_corner_type", {"corner_type": ct})
         spec = _apply_sauna_and_windows(spec, calls, cfg)
         if cfg["roof"]["material_ref"] is not None:
             spec = _run(spec, calls, "set_roof_material", {"roof_material_ref": cfg["roof"]["material_ref"],
@@ -646,8 +680,11 @@ def _candidates(step: str, cfg: dict[str, Any]) -> list[tuple[str, Optional[str]
     P = {p.name: p for p in t.params}
     if step == "template":
         out = [(tid, None, {"template_id": tid}, None) for tid in tpl.TEMPLATES]
-    elif step == "profile" and "profile_id" in P:
-        out = [(p.id, None, {"params": {"profile_id": p.id}}, None) for p in L.profiles]
+    elif step == "profile":
+        if "profile_id" in P:
+            out = [(p.id, None, {"params": {"profile_id": p.id}}, None) for p in L.profiles]
+        if has_log_corners(t):
+            out += [(f"corner_type:{c}", None, {"corner_type": c}, None) for c in CORNER_TYPES]
     elif step == "roof":
         if "roof_type" in P:
             out += [(f"roof_type:{c}", None, {"params": {"roof_type": c}}, None) for c in P["roof_type"].choices]
@@ -840,6 +877,7 @@ def options_json(db: Session, org: Organization, settings: OrgConfiguratorSettin
                 "shape": t.shape, "rooms": list(t.rooms), "features": list(t.features),
                 "preview": t.preview(), "params": [_param_json(p) for p in t.params],
                 "roof_structure_default": t.roof_structure, "has_sauna": has_sauna(t),
+                "has_log_corners": has_log_corners(t),
                 "price_from": prices.get(t.id) if show else None}
         if t.reference:
             item["reference"] = t.reference
@@ -876,6 +914,10 @@ def options_json(db: Session, org: Organization, settings: OrgConfiguratorSettin
                      "structures": [{"id": x, "label": STRUCTURE_LABELS[x], "description": STRUCTURE_DESCRIPTIONS[x],
                                      "roof_types": ["gable", "shed"] if x == "purlins" else ["gable", "shed", "flat"]}
                                     for x in ROOF_STRUCTURES]},
+            "corner_types": {"default": DEFAULT_CORNER, "step": "profile",
+                             "items": [{"id": c, "label": CORNER_LABELS[c], "description": CORNER_DESCRIPTIONS[c]}
+                                       for c in CORNER_TYPES],
+                             "note": "Salvosmitat ovat simuloituja; Vaara ei ole vahvistanut nurkkaliitoksia (OQ-V-009)."},
             "windows": windows, "doors": doors,
             "window_edit": {"max_added": MAX_ADDED_WINDOWS,
                             "added_size_mm": {"width": ADDED_WINDOW[0], "height": ADDED_WINDOW[1]},

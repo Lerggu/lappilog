@@ -8,7 +8,7 @@
  */
 import { fmtMoneyMinor, getLocale, intlTag, lookup } from "@/i18n";
 import { request } from "./api";
-import type { BuildingSpec, GeneratedModel } from "@/types";
+import type { BuildingSpec, CornerType, GeneratedModel } from "@/types";
 
 // ---- tyypit (sopimus §4, §5)
 export interface CfgParams { [name: string]: number | string | boolean | null }
@@ -25,6 +25,7 @@ export interface CfgConfig {
   finish: { exterior_ref: string | null; interior_ref: string | null };
   delivery_level: string;
   sauna?: CfgSauna;
+  corner_type?: CornerType;
 }
 export type CfgPatch = Partial<{
   template_id: string;
@@ -35,6 +36,7 @@ export type CfgPatch = Partial<{
   roof: { material_ref?: string | null; color_code?: string | null; structure?: string | null };
   finish: { exterior_ref?: string | null; interior_ref?: string | null };
   delivery_level: string;
+  corner_type: CornerType;
 }>;
 
 export type PriceStatus = "priced" | "partial" | "quote" | "none";
@@ -84,6 +86,7 @@ export interface CfgTemplate {
   roof_structure_default?: string | null;
   price_from: { net_cents: number; gross_cents: number; partial: boolean } | null;
   has_sauna?: boolean;
+  has_log_corners?: boolean;
   reference?: string;
   variants?: { id: string; width_mm: number; depth_mm: number; area_m2: number; reference_model: string; reference_area_m2: number; status: string }[];
 }
@@ -106,6 +109,7 @@ export interface CfgOptions {
   delta_steps: string[];
   disclaimers: CfgDisclaimer[];
   sauna?: { bench_shapes: { id: BenchShape; label: string; description?: string }[]; bench_tiers: number[]; note?: string };
+  corner_types?: { default: CornerType; step: string; items: { id: CornerType; label: string; description?: string }[]; note?: string };
   window_edit?: { max_added: number; added_size_mm: { width: number; height: number }; bench_window_size_mm: { width: number; height: number }; note?: string };
 }
 export interface CfgDeltaItem { option_id: string; delta_net_cents: number | null; delta_gross_cents: number | null; total_gross_cents: number | null; status: "priced" | "quote" | "unavailable" }

@@ -1734,6 +1734,8 @@
   "cfg.sum.model": "Model",
   "cfg.sum.size": "Size",
   "cfg.sum.log": "Log profile",
+  "cfg.sum.corner": "Corner type",
+  "cfg.corner_hint": "The corner type affects log lengths and price.",
   "cfg.sum.roof": "Roof",
   "cfg.sum.windows": "Windows",
   "cfg.sum.doors": "Doors",

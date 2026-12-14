@@ -228,6 +228,28 @@ test("kattorakenne: kuvakortit deltoineen, vaihto muuttaa hintaa, erittelyssä K
   expect(errors).toEqual([]);
 });
 
+test("nurkkatyyppi: valintakortit deltoineen, huomautus, vaihto päivittää yhteenvedon ja kumoa palauttaa", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await open(page);
+  await step(page, "profile");
+  const box = page.getByTestId("corner-types");
+  await expect(box).toBeVisible();
+  await expect(box.locator("[data-testid^=corner-]:not([data-testid=corner-types]):not([data-testid=corner-note])")).toHaveCount(5);
+  await expect(box.getByTestId("corner-note")).toContainText("simuloituja");
+  await expect(box.locator("button[aria-pressed=true]")).toHaveAttribute("data-option-id", "corner_type:cross");
+  await expect(box.getByTestId("delta").first()).toBeVisible({ timeout: 20_000 });
+  const p0 = await settled(page);
+  await page.getByTestId("corner-miter").click();
+  await expect(box.locator("button[aria-pressed=true]")).toHaveAttribute("data-option-id", "corner_type:miter", { timeout: 20_000 });
+  await settled(page);
+  await page.getByTestId("step-tab-summary").click();
+  await expect(page.getByTestId("step-summary").getByTestId("design-summary")).toContainText("Jiirinurkka");
+  await page.getByTestId("cfg-undo").click();
+  await expect.poll(() => cents(page), { timeout: 20_000 }).toBe(p0);
+  expect(errors).toEqual([]);
+});
+
 test("jaa linkki ja avaa se; tarjouspyyntö lähtee ja vahvistus näkyy", async ({ page, browser }) => {
   await open(page);
   await page.getByTestId("tpl-autotalli").click();

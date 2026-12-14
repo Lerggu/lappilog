@@ -86,6 +86,8 @@ class ConfigChangeIn(In):
     finish: Optional[_FinishIn] = None
     sauna: Optional[_SaunaIn] = None
     delivery_level: Optional[Literal["log_package", "shell", "turnkey"]] = None
+    # hirsinurkan tyyppi (D-007); sovelletaan set_corner_type-työkalulla
+    corner_type: Optional[Literal["cross", "short", "miter", "dovetail", "city"]] = None
 
     @field_validator("params")
     @classmethod
@@ -99,7 +101,7 @@ class ConfigChangeIn(In):
     def to_change(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
         sent = self.model_fields_set
-        for k in ("template_id", "delivery_level"):
+        for k in ("template_id", "delivery_level", "corner_type"):
             if k in sent:
                 if getattr(self, k) is None:
                     raise ApiError(422, "CONFIG_INVALID", f"{k} ei voi olla null.", loc=k)

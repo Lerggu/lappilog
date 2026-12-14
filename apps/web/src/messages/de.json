@@ -1734,6 +1734,8 @@
   "cfg.sum.model": "Modell",
   "cfg.sum.size": "Größe",
   "cfg.sum.log": "Balkenprofil",
+  "cfg.sum.corner": "Eckverbindung",
+  "cfg.corner_hint": "Die Eckverbindung beeinflusst Stammlängen und Preis.",
   "cfg.sum.roof": "Dach",
   "cfg.sum.windows": "Fenster",
   "cfg.sum.doors": "Türen",

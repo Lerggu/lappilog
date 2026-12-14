@@ -377,7 +377,8 @@ def test_deltas_roof_and_profile_and_quote_status(client, sess):
     assert {i["option_id"] for i in cur} == {"roof_type:gable", "roof_type:shed", "roof_type:flat"}
     assert [i for i in cur if i["option_id"] == "roof_type:" + sess["state"]["config"]["params"]["roof_type"]][0]["delta_gross_cents"] == 0
     pr = client.get(P(sess["org"]) + "/session/deltas?step=profile", headers=hd(sess["tok"])).json()
-    assert len(pr["items"]) == 7 and any(i["delta_gross_cents"] not in (None, 0) for i in pr["items"])
+    prof = [i for i in pr["items"] if not i["option_id"].startswith("corner_type:")]
+    assert len(prof) == 7 and any(i["delta_gross_cents"] not in (None, 0) for i in prof)
     cur_prof = sess["state"]["config"]["params"]["profile_id"]
     assert [i for i in pr["items"] if i["option_id"] == cur_prof][0]["delta_gross_cents"] == 0
     assert_no_internal(j)

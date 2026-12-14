@@ -1734,6 +1734,8 @@
   "cfg.sum.model": "Modell",
   "cfg.sum.size": "Storlek",
   "cfg.sum.log": "Timmerprofil",
+  "cfg.sum.corner": "Hörntyp",
+  "cfg.corner_hint": "Hörntypen påverkar stockarnas längd och pris.",
   "cfg.sum.roof": "Tak",
   "cfg.sum.windows": "Fönster",
   "cfg.sum.doors": "Dörrar",

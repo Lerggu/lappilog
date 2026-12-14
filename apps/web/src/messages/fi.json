@@ -1734,6 +1734,8 @@
   "cfg.sum.model": "Malli",
   "cfg.sum.size": "Koko",
   "cfg.sum.log": "Hirsiprofiili",
+  "cfg.sum.corner": "Nurkkatyyppi",
+  "cfg.corner_hint": "Nurkkatyyppi vaikuttaa hirsien pituuteen ja hintaan.",
   "cfg.sum.roof": "Katto",
   "cfg.sum.windows": "Ikkunat",
   "cfg.sum.doors": "Ovet",

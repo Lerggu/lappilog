@@ -73,6 +73,7 @@ Nopeusrajat: sivulatausreitit (`options`, `sessions`, `shares`, oletus) IP:n `PU
  "roof": {"material_ref": null, "color_code": null, "structure": null},
  "finish": {"exterior_ref": null, "interior_ref": null},
  "sauna": {"bench_shape": null, "bench_tiers": null},
+ "corner_type": "cross",
  "delivery_level": "log_package"
 }
 ```
@@ -81,6 +82,7 @@ Nopeusrajat: sivulatausreitit (`options`, `sessions`, `shares`, oletus) IP:n `PU
 - `windows.added[]` (enintään 6): `{"wall_id": "W2", "bench_window": false, "product_ref": null}` – lisätty ikkuna ulkoseinälle; palvelin hakee sijainnin (`place_window`, seinän vapaa kohta, ks. docs/GEOMETRY_ENGINE.md "Saunan lauteet ja ikkunat"). Tunnisteet `OX1…OXn` järjestyksessä. Koko 900 × 900, laudeikkuna (`bench_window`, vain löylyhuoneen seinällä) 1000 × 400 alareuna ylimmän lauteen yläpuolella. `product_ref` = ikkunakohtainen tuote, `null` = sama kuin `windows.product_ref`. Seinä ilman vapaata paikkaa → 422 `CONFIG_INVALID` (`no_free_position`). `wall_id`-muoto `W<n>`.
 - `windows.removed[]` (enintään 20): pohjamallin ikkunoiden tunnisteet (esim. `"O2"`), jotka poistetaan (`remove_opening`). Vain ikkunat: ovi → 422 `CONFIG_INVALID` (`loc: windows.removed`); seiniä ei voi poistaa. Tuntematon tunniste → 422.
 - `sauna` (vain malleilla, joilla `templates[].has_sauna`): `bench_shape` `straight | l_shape | u_shape | stepped | null` (null = pohjamallin laude), `bench_tiers` `1 | 2 | 3 | null` (null = automaattinen). Palvelin kutsuu `set_sauna_bench`; muoto, joka ei mahdu kiukaan suojaetäisyyksineen → 422 `CONFIG_INVALID` (viesti kertoo syyn). Lauteilla ei ole hintaa kirjastossa → muodon vaihto ei muuta hintaa ("tarjouksella"; ei keksitä).
+- `corner_type`: hirsinurkan tyyppi `cross | short | miter | dovetail | city` (oletus `cross` = ristinurkka; D-007). Palvelin kutsuu `set_corner_type` (vain argumentti `corner_type`, ei ulkonemaa). Tuntematon arvo → 422. Valinta kuuluu "Hirsiprofiili"-vaiheeseen (`options.corner_types`, `templates[].has_log_corners`; mallit ilman hirsinurkkia: vain `cross`/oletus hyväksytään) ja sen hintavaikutus haetaan `deltas?step=profile` (`option_id` `corner_type:<id>`). Säilyy pohjamallin vaihdossa, jaetussa linkissä ja tarjouspyynnössä. Salvosmitat ovat simuloituja (OQ-V-009).
 - `doors.product_ref`: ulko-ovituote **ulkoseinien ovet** (sisäovet eivät muutu); `null` = vakio-ovi.
 - `roof`: katemateriaali ja väri (`colors[].code`); `null` = ei valittua katetta (kattorakenne hinnoitellaan silti).
 - `roof.structure`: kantava kattorakenne `trusses` (NR-ristikot) | `rafters` (kattoparret + harjapalkki; tasakatossa vasat) | `purlins` (orret päätykolmioiden varassa) | `null` = pohjamallin oletus (`options.templates[].roof_structure_default`). Asiakas valitsee vain järjestelmän; k-jako, poikkileikkaukset ja laudoitus tulevat rakennekirjaston luonnosoletuksista (`manufacturers/structural/structural.json`). Pilareita/palkkeja ei voi lisätä konfiguraattorissa. Malli ei mitoita rakenteita (ks. docs/GEOMETRY_ENGINE.md "Kantavat rakenteet").

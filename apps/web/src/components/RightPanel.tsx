@@ -4,7 +4,8 @@ import { useState, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
 import { allOpenings, allWalls, fmtM2, fmtMm, profileWidth, wallLength } from "@/lib/geometry";
 import { addOpening, removeOpening, setCornerType, setLock, setLogProfile, updateDimensions, updateOpening, type ToolCall } from "@/lib/tools";
-import { CORNER_OPTIONS, cornerGlyph } from "@/lib/corners";
+import { CORNER_OPTIONS } from "@/lib/corners";
+import { CornerIcon } from "./CornerIcon";
 import { NumField } from "./ui";
 import { FixtureEditor, FixturesSection, OpeningProducts } from "./Fixtures";
 import { FinishSection, RoofMaterialSection } from "./FinishRoof";
@@ -14,7 +15,7 @@ import { MemberEditor, StructureSection } from "./StructurePanel";
 import { LoftSection } from "./LoftPanel";
 import { NewBuildingSection, RoofSection, RoomsSection, TerraceEditor, TerracesSection } from "./PhaseTwoPanels";
 import { removeWall, removeWallMessage } from "@/lib/tools";
-import type { CornerType, Issue } from "@/types";
+import type { Issue } from "@/types";
 
 function Section({ title, children, open = true }: { title: string; children: ReactNode; open?: boolean }) {
   return (
@@ -164,20 +165,6 @@ function Selected() {
         onClick={() => call(removeOpening(o.id), o)}>{t("right.remove_opening")}</button>
       <OpeningProducts key={o.id} o={o} />
     </div>
-  );
-}
-
-function CornerIcon({ id }: { id: CornerType }) {
-  const g = cornerGlyph(id);
-  return (
-    <svg viewBox="-2 -2 44 44" width={36} height={36} aria-hidden="true" className="shrink-0">
-      {g.fills.map((f, i) => (
-        <polygon key={i} points={f.points} fill={f.tone === "a" ? "#d6a868" : "#b98546"} stroke="#5b3d16" strokeWidth={0.8} />
-      ))}
-      {g.lines.map((l, i) => (
-        <path key={`l${i}`} d={l.d} fill="none" stroke="#5b3d16" strokeWidth={0.9} strokeDasharray={l.dashed ? "2 1.5" : undefined} />
-      ))}
-    </svg>
   );
 }
 

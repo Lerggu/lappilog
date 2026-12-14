@@ -1,6 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { fmtDateIso, fmtNumber, getLocale, intlTag, t } from "@/i18n";
+import { cornerLabel } from "@/lib/corners";
 import {
   EMPTY_QUOTE_FORM, effectiveStructure, fmtEur, monthChoices, numParam, outerAreaM2, priceView, quoteBody, trOr, validateQuote, visibleIssues,
   type CfgConfig, type CfgOptions, type CfgPrice, type CfgIssue, type CfgQuoteBody, type CfgTemplate, type QuoteErrorKey, type QuoteForm,
@@ -33,6 +34,7 @@ export function summaryRows(b: Base): { id: string; label: string; value: string
   if (w > 0 && d > 0) rows.push({ id: "size", label: t("cfg.sum.size"), value: `${t("cfg.outer_dims", { w: fmtNumber(w), d: fmtNumber(d) })} · ${t("cfg.m2", { area: fmtNumber(outerAreaM2(w, d), { maximumFractionDigits: 1 }) })}`, step: "size" });
   rows.push(
     { id: "log", label: t("cfg.sum.log"), value: prof?.name ?? String(c.params.profile_id ?? none), step: "profile" },
+    ...(tpl?.has_log_corners !== false && o.corner_types ? [{ id: "corner", label: t("cfg.sum.corner"), value: cornerLabel(c.corner_type ?? o.corner_types.default), step: "profile" }] : []),
     { id: "roof", label: t("cfg.sum.roof"), value: [trOr(`cfg.choice.${roofType}`, roofType), t("cfg.pitch_note", { deg: fmtNumber(numParam(c, "roof_pitch_deg", 0)) }), mat?.label ?? t("cfg.no_roof_cover"), col ? `${col.name} (${col.code})` : null].filter(Boolean).join(" · "), step: "roof" },
     ...(struct ? [{ id: "structure", label: t("cfg.sum.structure"), value: trOr(`cfg.structure.${struct.id}`, struct.label), step: "roof" }] : []),
     { id: "windows", label: t("cfg.sum.windows"), value: win?.label ?? t("cfg.standard_option"), step: "windows_doors" },

@@ -7,6 +7,8 @@ import {
 } from "@/lib/configurator";
 import type { BuildingSpec } from "@/types";
 import { fmtEur } from "@/lib/configurator";
+import { CornerIcon } from "../CornerIcon";
+import { cornerLabel } from "@/lib/corners";
 import { OptionCard, ParamSlider, SectionTitle } from "./parts";
 
 export interface StepCtx {
@@ -110,8 +112,10 @@ function SliderStep({ c, stepId, hint }: { c: StepCtx; stepId: string; hint?: st
 function ProfileStep({ c }: { c: StepCtx }) {
   const map = deltaMap(c.deltas);
   const cur = String(c.config.params.profile_id ?? "");
+  const showCorners = c.tpl?.has_log_corners !== false && (c.options.corner_types?.items.length ?? 0) > 0;
+  const curCorner = c.config.corner_type ?? c.options.corner_types?.default ?? "cross";
   return (
-    <div className="space-y-2" data-testid="step-profile">
+    <div className="space-y-4" data-testid="step-profile">
       <p className="text-xs text-slate-600">{t("cfg.profile_hint")}</p>
       <Grid>
         {c.options.profiles.map((p) => (
@@ -119,6 +123,23 @@ function ProfileStep({ c }: { c: StepCtx }) {
             selected={cur === p.id} delta={dv(c, map, p.id, cur === p.id)} currency={c.currency} onSelect={() => c.patch({ params: { profile_id: p.id } })} />
         ))}
       </Grid>
+      {showCorners && (
+        <div className="space-y-2" data-testid="corner-types">
+          <SectionTitle hint={t("cfg.corner_hint")}>{t("right.corner")}</SectionTitle>
+          <Grid>
+            {c.options.corner_types!.items.map((o) => {
+              const sel = curCorner === o.id;
+              return (
+                <OptionCard key={o.id} id={`corner_type:${o.id}`} testId={`corner-${o.id}`} title={cornerLabel(o.id)} sub={t(`corner.${o.id}.desc`)} selected={sel}
+                  delta={dv(c, map, `corner_type:${o.id}`, sel)} currency={c.currency} onSelect={() => c.patch({ corner_type: o.id })}>
+                  <CornerIcon id={o.id} />
+                </OptionCard>
+              );
+            })}
+          </Grid>
+          <p className="text-xs text-slate-600" data-testid="corner-note">{t("right.corner_note")}</p>
+        </div>
+      )}
     </div>
   );
 }
