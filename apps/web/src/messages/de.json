@@ -2349,6 +2349,9 @@
   "header.wall_title": "Blockbohlenpläne je Wand, Entwurf – keine Fertigungszeichnung",
   "header.xlsx": "Materialien (Excel)",
   "header.xlsx_file": "materialien.xlsx",
-  "header.xlsx_title": "Blockliste, Zuschnitt, Materialien, Konstruktionen, Öffnungen und Kosten; Beispielwerte markiert"
+  "header.xlsx_title": "Blockliste, Zuschnitt, Materialien, Konstruktionen, Öffnungen und Kosten; Beispielwerte markiert",
+  "site.demo_cta": "Demo anfragen",
+  "site.demo_subject": "Lappilog: Demo-Anfrage",
+  "site.footer_contact": "Kontakt:"
  }
 }

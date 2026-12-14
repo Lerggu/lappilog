@@ -14,6 +14,9 @@ import julkisivuKuva from "../../../public/esittely/lupakuva-julkisivut.webp";
  * vaihtaa tekstit samoin kuin muualla sovelluksessa. Kuvat ovat sovelluksen todellisia kuvakaappauksia (public/esittely/).
  */
 const PINE = "#14342a";
+/** "Pyydä esittely" -yhteysosoite (Markku 2026-12-14). Ympäristömuuttuja NEXT_PUBLIC_CONTACT_EMAIL ohittaa build-aikana. */
+const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "markku.lehkonen@gmail.com";
+const mailto = (subject: string) => `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}`;
 
 const STEPS = ["01", "02", "03", "04"];
 
@@ -316,6 +319,10 @@ export default function SiteContent() {
             <p className="mt-5 text-white/70 max-w-lg leading-relaxed">{tt("site.final_text")}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Cta href="/rakenna">{tt("site.final_cta")} <span aria-hidden>→</span></Cta>
+              <a href={mailto(tt("site.demo_subject"))} data-testid="site-demo-request"
+                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold transition-colors ring-1 ring-white/30 text-white hover:bg-white/10">
+                {tt("site.demo_cta")}
+              </a>
               <Cta href="/" variant="ghost">{tt("site.final_pro")}</Cta>
             </div>
           </div>
@@ -328,6 +335,7 @@ export default function SiteContent() {
           <div>
             <Logo light />
             <p className="mt-3 max-w-sm">{tt("site.footer_tagline")}</p>
+            <p className="mt-3">{tt("site.footer_contact")} <a className="text-white/80 underline-offset-2 hover:underline hover:text-white" href={mailto(tt("site.demo_subject"))}>{CONTACT_EMAIL}</a></p>
             <div className="mt-4 sm:hidden"><LanguageSwitcher /></div>
           </div>
           <div className="flex gap-10">

@@ -17,6 +17,7 @@ test("esittelysivu: otsikko, välilehdet, UKK ja linkit konfiguraattoriin", asyn
   await page.getByText("Korvaako tekoäly suunnittelijan?").click();
   await expect(page.getByText("vaativat aina pätevän suunnittelijan hyväksynnän")).toBeVisible();
 
+  await expect(page.getByTestId("site-demo-request")).toHaveAttribute("href", /^mailto:markku\.lehkonen@gmail\.com\?subject=/);
   const cta = page.getByRole("link", { name: /Suunnittele oma hirsitalo/ });
   await expect(cta).toHaveAttribute("href", "/rakenna");
   // kaikki kuvat latautuvat

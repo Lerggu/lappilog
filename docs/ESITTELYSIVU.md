@@ -15,4 +15,4 @@ Sisältöperiaatteet:
 - VAARA Stabil mainitaan materiaalikirjastona; sivu ei esiinny valmistajan palveluna (ei yhteistyösopimusta, §18).
 - Paketit (Kuluttaja, Professional, Manufacturer, White label, §15) ilman hintoja; hinnoittelu tulee liiketoimintamallityöstä.
 
-Avoinna: yhteydenottolomake tai -osoite ("Pyydä esittely"), oma verkkotunnus, ja tuleeko sivusta juuripolku `/` (nyt `/` = sovellus).
+"Pyydä esittely" = mailto Markun osoitteeseen (2026-12-14; NEXT_PUBLIC_CONTACT_EMAIL ohittaa). Avoinna: oma verkkotunnus, ja tuleeko sivusta juuripolku `/` (nyt `/` = sovellus).
