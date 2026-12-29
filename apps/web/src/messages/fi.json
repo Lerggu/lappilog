@@ -2433,7 +2433,7 @@
   "cfg.step.site": "Rakennuspaikka",
   "cfg.site_intro": "Valitse rakennuspaikan lumikuorma, niin rakenteiden koot ja hinta lasketaan sen mukaan.",
   "cfg.snow_load": "Lumikuorma maassa",
-  "cfg.snow_hint": "Arvon saat kunnan rakennusvalvonnasta tai rakennesuunnittelijalta.",
+  "cfg.snow_hint": "Arvon saat kunnan rakennusvalvonnasta tai rakennesuunnittelijalta. Jos arvo osuu kahden väliin, valitse suurempi.",
   "cfg.dont_know": "En tiedä",
   "cfg.snow_unknown_sub": "Lasketaan Suomen suurimmalla arvolla",
   "cfg.terrain": "Maasto",

@@ -2433,7 +2433,7 @@
   "cfg.step.site": "Byggplats",
   "cfg.site_intro": "Välj snölasten på byggplatsen, så beräknas konstruktionernas mått och priset efter den.",
   "cfg.snow_load": "Snölast på mark",
-  "cfg.snow_hint": "Du får värdet av kommunens byggnadstillsyn eller en konstruktör.",
+  "cfg.snow_hint": "Värdet får du av kommunens byggnadstillsyn eller konstruktören. Om värdet ligger mellan två alternativ, välj det högre.",
   "cfg.dont_know": "Jag vet inte",
   "cfg.snow_unknown_sub": "Beräknas med Finlands högsta värde",
   "cfg.terrain": "Terräng",

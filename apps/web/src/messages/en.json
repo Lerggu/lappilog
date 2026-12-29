@@ -2433,7 +2433,7 @@
   "cfg.step.site": "Building site",
   "cfg.site_intro": "Choose the snow load at your site, and the structure sizes and price are calculated from it.",
   "cfg.snow_load": "Ground snow load",
-  "cfg.snow_hint": "Ask your municipal building control or a structural engineer for the value.",
+  "cfg.snow_hint": "Ask the municipal building control or a structural engineer for the value. If it falls between two values, choose the higher one.",
   "cfg.dont_know": "I don't know",
   "cfg.snow_unknown_sub": "Uses the highest value in Finland",
   "cfg.terrain": "Terrain",

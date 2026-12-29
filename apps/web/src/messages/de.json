@@ -2433,7 +2433,7 @@
   "cfg.step.site": "Baugrundstück",
   "cfg.site_intro": "Wählen Sie die Schneelast am Standort, dann werden die Bauteilgrößen und der Preis danach berechnet.",
   "cfg.snow_load": "Schneelast am Boden",
-  "cfg.snow_hint": "Den Wert erhalten Sie bei der kommunalen Bauaufsicht oder vom Tragwerksplaner.",
+  "cfg.snow_hint": "Den Wert nennt die kommunale Bauaufsicht oder der Tragwerksplaner. Liegt er zwischen zwei Werten, wählen Sie den höheren.",
   "cfg.dont_know": "Weiß ich nicht",
   "cfg.snow_unknown_sub": "Rechnet mit dem höchsten Wert in Finnland",
   "cfg.terrain": "Gelände",
