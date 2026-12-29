@@ -266,7 +266,7 @@ class _Builder:
         self.pset(building, "Pset_LappilogBuilding", [
             ("RoofType", "IfcLabel", spec.roof.type.value),
             ("RoofPitchDeg", "IfcReal", spec.roof.pitch_deg),
-            ("FoundationType", "IfcLabel", spec.foundation.type),
+            ("FoundationType", "IfcLabel", spec.foundation.system.value if spec.foundation.system else spec.foundation.type),
             ("CornerType", "IfcLabel", spec.corner_type.value),
             ("TargetWallHeight", "IfcLengthMeasure", spec.target_wall_height_mm),
         ])
