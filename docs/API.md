@@ -598,3 +598,7 @@ Julkiset (ei kirjautumista; CORS: org:n `allowed_origins` + `CORS_ORIGINS`, GET/
 
 Omistaja/suunnittelija (autentikoitu): `GET /api/org/configurator` (owner/designer), `PATCH /api/org/configurator` (owner) `{enabled?, configurator_show_prices?, allowed_origins?}` → `{slug, enabled, configurator_show_prices, allowed_origins}`.
 Liidit: `GET /api/leads` ja `GET /api/leads/{id}` sisältävät lisäksi `source` (`embed|configurator`), `desired_delivery_month`, `site_municipality`; yksityiskohtanäkymässä `configuration` ja `price_estimate` (asiakastaso).
+
+### Alustava mitoitus (2026-12-29)
+- `set_roof_structure`: uusi `wind_terrain?` (`0 | I | II | III`). AI ei voi asettaa sitä (kuten lumikuormaa).
+- Vienti `structural-brief.pdf` (docs/DOCUMENTS.md). Konfiguraattorin `config.site`, `options.site` ja `state.structural`: docs/CONFIGURATOR.md.

@@ -1,0 +1,211 @@
+{
+ "_meta": {
+  "description": "Alustavan mitoituksen lähtöarvot (logengine/sizing.py). ALUSTAVA: ei korvaa rakennesuunnittelijan mitoitusta (CLAUDE.md §14). Erillinen tiedosto, jotta structural.json-tiiviste (ja vanhat spec_hashit) eivät muutu.",
+  "checked": "2026-12-29",
+  "reviewer": null,
+  "status_values": {
+   "source_published": "luettu nimetystä julkisesta lähteestä",
+   "standard_recalled": "standardin yleinen arvo, jota ei ole luettu lähteestä; tarkistettava",
+   "simulated": "projektin luonnosoletus"
+  }
+ },
+ "version": "preliminary-design-0.1-draft",
+ "sources": [
+  {
+   "id": "dots2",
+   "title": "Design of timber structures, Volume 2: Rules and formulas according to Eurocode 5 (Swedish Wood)",
+   "url": "https://www.universityofgalway.ie/media/timberengineeringresearchgroup/Design-of-timber-structures_Volume2_Rules-and-formulas-according-to-Eurocode-5.pdf",
+   "read_on": "2026-12-29"
+  },
+  {
+   "id": "liimapuu3",
+   "title": "Liimapuukäsikirja, osa 3 (EN 1995-1-1 ja Suomen kansallinen liite)",
+   "url": "https://asiakas.kotisivukone.com/files/liimapuu.kotisivukone.com/tiedostot/liimapuukasikirja_osa_3.pdf",
+   "read_on": "2026-12-29"
+  },
+  {
+   "id": "ym-kuormat",
+   "title": "Suomen rakentamismääräyskokoelma, Rakenteiden lujuus ja vakaus: Rakenteiden kuormat (ympäristöministeriö 2016, täydennys 2019)",
+   "url": "https://www.edilex.fi/data/rakentamismaaraykset/Lopullinen_kuormat.pdf",
+   "read_on": "2026-12-29"
+  },
+  {
+   "id": "en1991",
+   "title": "SFS-EN 1991-1-1, -1-3 ja -1-4 (yleiset arvot ja kaavat; maksullinen standardi, ei luettu)",
+   "url": null,
+   "read_on": null
+  }
+ ],
+ "materials": {
+  "C24": {
+   "fm_k": 24,
+   "fv_k": 4.0,
+   "fc0_k": 21,
+   "e_mean": 11000,
+   "e05": 7400,
+   "rho_mean": 420,
+   "gamma_m": 1.4,
+   "beta_c": 0.2,
+   "status": "source_published",
+   "source": [
+    "dots2",
+    "liimapuu3"
+   ]
+  },
+  "GL30c": {
+   "fm_k": 30,
+   "fv_k": 3.5,
+   "fc0_k": 24.5,
+   "e_mean": 13000,
+   "e05": 10800,
+   "rho_mean": 430,
+   "gamma_m": 1.25,
+   "beta_c": 0.1,
+   "status": "source_published",
+   "source": [
+    "dots2"
+   ],
+   "note": "γM 1,25 (EN 1995-1-1); Liimapuukäsikirja antaa Suomessa 1,2, joten arvo on varovaisempi."
+  }
+ },
+ "timber": {
+  "kmod_permanent": 0.6,
+  "kmod_medium": 0.8,
+  "kdef": 0.8,
+  "kcr": 0.67,
+  "service_class": 2,
+  "status": "source_published",
+  "source": [
+   "dots2",
+   "liimapuu3"
+  ]
+ },
+ "combinations": {
+  "g_only": 1.35,
+  "g": 1.15,
+  "q": 1.5,
+  "kfi": 1.0,
+  "psi0_wind": 0.6,
+  "psi2_snow": 0.2,
+  "psi2_floor": 0.3,
+  "status": "source_published",
+  "source": [
+   "liimapuu3"
+  ],
+  "note": "Kuormaluokka RC2. ψ0 tuuli 0,6 ja ψ2 lumi 0,2 tarkistettava kansallisesta liitteestä."
+ },
+ "deflection": {
+  "main": {
+   "inst": 400,
+   "fin": 300
+  },
+  "secondary": {
+   "inst": null,
+   "fin": 200
+  },
+  "floor": {
+   "inst": 400,
+   "fin": 300
+  },
+  "status": "source_published",
+  "source": [
+   "liimapuu3"
+  ],
+  "note": "L/x. Pääkannattimet winst L/400 ja wnet,fin L/300; orret ja toissijaiset wnet,fin L/200. Lattian värähtelyä ei tarkisteta."
+ },
+ "snow": {
+  "mu_min": 0.8,
+  "mu_drift": 1.6,
+  "unknown_uses_max": true,
+  "status": "simulated",
+  "source": [
+   "en1991"
+  ],
+  "note": "Mitoituksessa μ ≥ 0,8 (lumiesteet voivat estää liukumisen). Seinään liittyvän matalamman katoksen kinostumaoletus μ = 1,6; todellinen kinostuma rakennesuunnittelijalta."
+ },
+ "wind": {
+  "country": "FI",
+  "vb0_ms": 21.0,
+  "vb0_status": "source_published",
+  "vb0_source": [
+   "ym-kuormat"
+  ],
+  "vb0_note": "Sama arvo koko maassa meri- ja tunturialueet mukaan lukien.",
+  "rho": 1.25,
+  "terrains": {
+   "0": {
+    "z0": 0.003,
+    "zmin": 1,
+    "kr": 0.18
+   },
+   "I": {
+    "z0": 0.01,
+    "zmin": 1
+   },
+   "II": {
+    "z0": 0.05,
+    "zmin": 2
+   },
+   "III": {
+    "z0": 0.3,
+    "zmin": 5
+   }
+  },
+  "roof_pressure": [
+   [
+    0,
+    0.2
+   ],
+   [
+    15,
+    0.2
+   ],
+   [
+    30,
+    0.7
+   ],
+   [
+    45,
+    0.7
+   ],
+   [
+    60,
+    0.7
+   ]
+  ],
+  "internal": 0.3,
+  "status": "standard_recalled",
+  "source": [
+   "en1991",
+   "ym-kuormat"
+  ],
+  "note": "kr = 0,18 luokassa 0 (YM). Maastoluokkien z0/zmin ja painekertoimet tarkistettava standardista."
+ },
+ "dead_load": {
+  "roof_kn_m2": 1.0,
+  "canopy_kn_m2": 0.6,
+  "floor_kn_m2": 0.5,
+  "status": "simulated",
+  "note": "Oletus lappeen/lattian neliötä kohti: kate, laudoitus, eriste ja sisäkatto. Tarkista valitun katteen mukaan."
+ },
+ "imposed": {
+  "floor_kn_m2": 2.0,
+  "status": "standard_recalled",
+  "source": [
+   "en1991"
+  ],
+  "note": "Asuintilojen lattia (luokka A)."
+ },
+ "opening": {
+  "review_width_mm": 2400,
+  "status": "simulated",
+  "note": "Leveämpi aukko merkitään tarkistettavaksi ja sille lasketaan liimapuinen ylityspalkki. Hirren oma kantavuus aukon yllä vaatii Vaaran lujuustiedot (OQ-V-003, OQ-V-015).",
+  "wall_kn_m3": 5.0,
+  "wall_note": "Aukon yläpuolisen hirsiseinän paino-oletus kN/m³ (Vaaran tiheystieto puuttuu)."
+ },
+ "spacing_candidates_mm": {
+  "rafter": [
+   600
+  ]
+ }
+}

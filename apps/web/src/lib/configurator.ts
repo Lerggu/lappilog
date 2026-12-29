@@ -16,6 +16,8 @@ export interface CfgAddedWindow { wall_id: string; bench_window: boolean; produc
 export interface CfgWindows { product_ref: string | null; added?: CfgAddedWindow[]; removed?: string[] }
 export type BenchShape = "straight" | "l_shape" | "u_shape" | "stepped";
 export interface CfgSauna { bench_shape: BenchShape | null; bench_tiers: number | null }
+/** Rakennuspaikka alustavaan mitoitukseen: arvot options.site-joukosta, "unknown" = en tiedä (suurin arvo / avoin maasto). */
+export interface CfgSite { snow_load: string | null; terrain: string | null }
 export interface CfgConfig {
   template_id: string;
   params: CfgParams;
@@ -26,6 +28,7 @@ export interface CfgConfig {
   delivery_level: string;
   sauna?: CfgSauna;
   corner_type?: CornerType;
+  site?: CfgSite;
 }
 export type CfgPatch = Partial<{
   template_id: string;
@@ -37,6 +40,7 @@ export type CfgPatch = Partial<{
   finish: { exterior_ref?: string | null; interior_ref?: string | null };
   delivery_level: string;
   corner_type: CornerType;
+  site: Partial<CfgSite>;
 }>;
 
 export type PriceStatus = "priced" | "partial" | "quote" | "none";
@@ -59,6 +63,15 @@ export interface CfgPrice {
 }
 export interface CfgIssue { code: string; severity: "info" | "warning" | "error"; message: string; entity_id?: string | null }
 export interface CfgLimits { expires_at: string; locked: boolean; tool_calls_used: number; tool_calls_max: number | null; tool_calls_per_minute?: number | null }
+export interface CfgAlternative { kind: "roof_structure" | "param"; id: string; value?: number; patch: CfgPatch }
+export interface CfgStructural {
+  status: "ok" | "partial" | "exceeds"; snow_unknown: boolean; terrain_assumed: boolean;
+  loads: { snow_ground_kn_m2: number; snow_roof_kn_m2: number; wind_peak_kn_m2: number };
+  members: { kind: string; section: string | null; span_mm: number | null; spacing_mm: number | null; ok: boolean | null; max_span_mm: number | null }[];
+  trusses: { span_mm: number; count: number }[];
+  openings: { id: string; width_mm: number; max_width_mm: number | null; lintel: string | null; calculated: boolean }[];
+  alternatives: CfgAlternative[];
+}
 export interface CfgState {
   session_token?: string;
   config: CfgConfig;
@@ -71,6 +84,7 @@ export interface CfgState {
   can_redo: boolean;
   locked: boolean;
   price: CfgPrice;
+  structural?: CfgStructural | null;
   limits: CfgLimits;
 }
 
@@ -109,6 +123,7 @@ export interface CfgOptions {
   delta_steps: string[];
   disclaimers: CfgDisclaimer[];
   sauna?: { bench_shapes: { id: BenchShape; label: string; description?: string }[]; bench_tiers: number[]; note?: string };
+  site?: { snow_loads: string[]; terrains: { id: string; label: string }[]; source?: string | null };
   corner_types?: { default: CornerType; step: string; items: { id: CornerType; label: string; description?: string }[]; note?: string };
   window_edit?: { max_added: number; added_size_mm: { width: number; height: number }; bench_window_size_mm: { width: number; height: number }; note?: string };
 }

@@ -3,18 +3,20 @@ import { fmtNumber, t } from "@/i18n";
 import { useState } from "react";
 import {
   addWindowPatch, BENCH_SHAPES, benchShapeOf, benchTiersOf, deltaMap, deltaView, effectiveStructure, exteriorWalls, removeWindowPatch, structureAvailable, numParam, outerAreaM2, trOr, windowsOf,
-  type BenchShape, type CfgConfig, type CfgDeltas, type CfgOptions, type CfgParamDef, type CfgPatch, type CfgTemplate, type DeltaView,
+  type BenchShape, type CfgConfig, type CfgDeltas, type CfgOptions, type CfgParamDef, type CfgPatch, type CfgTemplate, type DeltaView, type CfgStructural,
 } from "@/lib/configurator";
 import type { BuildingSpec } from "@/types";
 import { fmtEur } from "@/lib/configurator";
 import { CornerIcon } from "../CornerIcon";
 import { cornerLabel } from "@/lib/corners";
+import { StructuralCard } from "./Structural";
 import { OptionCard, ParamSlider, SectionTitle } from "./parts";
 
 export interface StepCtx {
   options: CfgOptions;
   config: CfgConfig;
   spec?: BuildingSpec | null;
+  structural?: CfgStructural | null;
   tpl: CfgTemplate | undefined;
   deltas: CfgDeltas | null;
   showPrices: boolean;
@@ -417,11 +419,40 @@ function DeliveryStep({ c }: { c: StepCtx }) {
   );
 }
 
+/** Rakennuspaikka: lumikuorma ja maasto. Valinta käynnistää alustavan mitoituksen palvelimella. */
+function SiteStep({ c }: { c: StepCtx }) {
+  const o = c.options.site;
+  const site = c.config.site ?? { snow_load: null, terrain: null };
+  if (!o) return null;
+  return (
+    <div className="space-y-4" data-testid="step-site">
+      <p className="text-sm text-slate-700">{t("cfg.site_intro")}</p>
+      <SectionTitle hint={t("cfg.snow_hint")}>{t("cfg.snow_load")}</SectionTitle>
+      <Grid>
+        {o.snow_loads.map((v) => (
+          <OptionCard key={v} id={`snow:${v}`} testId={`snow-${v}`} title={v === "unknown" ? t("cfg.dont_know") : `${fmtNumber(Number(v))} kN/m²`} sub={v === "unknown" ? t("cfg.snow_unknown_sub") : undefined}
+            selected={site.snow_load === v} delta={{ kind: "none" }} onSelect={() => c.patch({ site: { snow_load: v } })} />
+        ))}
+      </Grid>
+      <SectionTitle hint={t("cfg.terrain_hint")}>{t("cfg.terrain")}</SectionTitle>
+      <Grid>
+        {o.terrains.map((x) => (
+          <OptionCard key={x.id} id={`terrain:${x.id}`} testId={`terrain-${x.id}`} title={trOr(`cfg.terrain.${x.id}`, x.label)} selected={site.terrain === x.id} disabled={!site.snow_load}
+            delta={{ kind: "none" }} onSelect={() => c.patch({ site: { terrain: x.id } })} />
+        ))}
+      </Grid>
+      {site.snow_load && <button type="button" className="text-xs underline" data-testid="site-clear" onClick={() => c.patch({ site: { snow_load: null, terrain: null } })}>{t("cfg.site_clear")}</button>}
+      <StructuralCard s={c.structural} tpl={c.tpl} onApply={c.patch} pending={c.pending} />
+    </div>
+  );
+}
+
 /** Valitun vaiheen sisältö (yhteenveto-vaihe on Summary.tsx). */
 export default function StepContent({ c, stepId }: { c: StepCtx; stepId: string }) {
   switch (stepId) {
     case "template": return <TemplateStep c={c} />;
     case "size": return <SliderStep c={c} stepId="size" hint={t("cfg.size_hint")} />;
+    case "site": return <SiteStep c={c} />;
     case "layout": return <SliderStep c={c} stepId="layout" />;
     case "sauna": return <SaunaStep c={c} />;
     case "profile": return <ProfileStep c={c} />;

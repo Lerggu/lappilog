@@ -143,7 +143,7 @@ alkaa oletusmallilla (`options.default_template_id`). Jaetun linkin tuote, jota 
 ```json
 {
  "manufacturer": "vaara", "currency": "EUR", "show_prices": true, "default_template_id": "vierasmaja",
- "steps": [{"id":"template","label":"Pohjamalli"}, {"id":"size","label":"Mitat"}, {"id":"layout","label":"Tilat"}, {"id":"profile","label":"Hirsiprofiili"},
+ "steps": [{"id":"template","label":"Pohjamalli"}, {"id":"site","label":"Rakennuspaikka"}, {"id":"size","label":"Mitat"}, {"id":"layout","label":"Tilat"}, {"id":"profile","label":"Hirsiprofiili"},
            {"id":"roof","label":"Katto"}, {"id":"windows_doors","label":"Ikkunat ja ovet"}, {"id":"surface_treatment","label":"Pintakäsittely"},
            {"id":"extras","label":"Lisävarusteet"}, {"id":"delivery","label":"Toimitussisältö"}],
  "price_groups": [{"id":"log_frame","label":"Hirsirunko"}, …, {"id":"roof_structure","label":"Kattorakenne"}, … "delivery"],
@@ -310,7 +310,7 @@ Hinta-arvio muutosvastauksessa tavoite < 500 ms tavalliselle mallille: mitattu 0
 - Hinnoittelu on esimerkkihinnasto; komponenttihinnat (kiuas, piippu, laude, useimmat ikkunat/ovet/katteet) puuttuvat kirjastosta → "tarjouksella". Hirsipaketin sisältö (hirret + aukkotuotteet + katto + terassi + valitut varusteet) on luonnos – omistaja vahvistaa (OQ-I-010).
 - Toimitus (kuljetus) on aina tarjouksella (ei etäisyys-/osoitepohjaista hintaa). Runkovalmis ja avaimet käteen ovat tarjouksella: hinnastossa ei ole työ-, perustus-, lattia- eikä eristysmääriä, joista ne voisi johtaa.
 - Katteen hinta lisätään kattorakenteen esimerkkihinnan päälle (kuten tarjouslaskennassa); mahdollinen päällekkäisyys tarkistetaan hinnaston vahvistuksessa.
-- Kattorakenne (schema 1.4): asiakas valitsee vain järjestelmän; poikkileikkaukset ja k-jako ovat kirjaston luonnosoletuksia, eikä mitään mitoiteta. Ristikot mitoittaa ristikkovalmistaja, muut osat rakennesuunnittelija; lumikuormaa ei kysytä (`SNOW_LOAD_UNKNOWN`). Oletusjärjestelmät pohjamalleittain ovat luonnoksia (rantasauna ja aitta orret, autotalli ristikot, muut parret). Palvelin kutsuu konfiguraattorissa vain työkalua `set_roof_structure` ja vain argumentilla `system` (`CONFIGURATOR_ARG_ALLOWLIST`, puolustava tarkistus; asiakas lähettää vain `config`-kentät). Upotetussa suunnittelijassa vastaava raja palauttaa muille argumenteille 403 `ARG_NOT_ALLOWED`. Rakennehinnat ovat esimerkkejä (OQ-ST-004).
+- Kattorakenne (schema 1.4): asiakas valitsee vain järjestelmän; poikkileikkaukset ja k-jako ovat kirjaston luonnosoletuksia, kunnes rakennuspaikka on valittu (ks. "Rakennuspaikka ja alustava mitoitus"). Ristikot mitoittaa ristikkovalmistaja, muut osat rakennesuunnittelija; ilman rakennuspaikkaa lumikuorma on tuntematon (`SNOW_LOAD_UNKNOWN`). Oletusjärjestelmät pohjamalleittain ovat luonnoksia (rantasauna ja aitta orret, autotalli ristikot, muut parret). Asiakas lähettää vain `config`-kentät; poikkileikkaukset, k-jaon ja kuormat asettaa palvelin (`CONFIGURATOR_ARG_ALLOWLIST`, puolustava tarkistus). Upotetussa suunnittelijassa vastaava raja palauttaa muille argumenteille 403 `ARG_NOT_ALLOWED`. Rakennehinnat ovat esimerkkejä (OQ-ST-004).
 - Ikkuna-/ovivalinta tarjoaa vain mittasarjatuotteet (`size_range`); kiinteämittaiset tuotteet (esim. Lammin MSEA) vaativat aukkokohtaisen valinnan (jatkotyö).
 - Kiukaan, piipun ja lauteen tuotevalinta tehdään pohjamallin säännöllä (kirjaston järjestys); asiakas valitsee kiuastyypin (`heater_type`) sekä lauteiden muodon ja tasot (`sauna`). Lauteen seinää, siiven puolta tai jakkaraa ei voi valita konfiguraattorissa (suunnittelijassa seinä ja siipi kyllä). Konfiguraattorin työkaluraja: `set_sauna_bench` {`room_id`, `shape`, `tiers`}, `remove_opening` {`opening_id`} (palvelin sallii vain ikkunat, ovi → `FORBIDDEN`), `place_window` {`id`, `wall_id`, `bench_window`, `width_mm`, `height_mm`}; ei `confirm_*`- eikä `allow_exterior`-argumentteja.
 - Pienin kokoluokka paksulla profiililla voi olla kelvoton (sisätilat eivät mahdu) → 422 `CONFIG_INVALID`; UI näyttää virheen.
@@ -325,3 +325,15 @@ Hinta-arvio muutosvastauksessa tavoite < 500 ms tavalliselle mallille: mitattu 0
 - Saunavaihe (`SaunaStep`): laudemuotojen kuvakortit (`bench-shape-<muoto>`, SVG-pohjakuva), tasot (`bench-tiers-auto|1|2|3`), kiuastyyppi; deltat `sauna`-vaiheesta. Ikkunat ja ovet -vaiheen `WindowEditor`: nykyiset ikkunat (`window-row-<id>`, poisto `window-remove-<id>`, delta), lisäyslomake (seinä `window-add-wall` ilmansuuntineen, tuote `window-add-product`, laudeikkuna `window-add-bench` löylyhuoneen seinällä, `window-add`). Mallikortissa kokoluokat (`cfg-sizes-<id>`), kokovalinnat kortteina mittoineen.
 - Tekstit: `cfg.*`-avaimet (fi, en täydet; sv, de luonnos). Tuotteiden nimet (ikkunat, katteet, kuullotteet) näytetään API:n otsikoilla; mallien, profiilien ja parametrien nimille on omat käännökset.
 - Tunnettu aukko (backend): `GET /api/branding?slug=lappilog` palauttaa 404, koska `lappilog` on varattu slug; oletusvalmistajan brändiä ei voi hakea julkisesti, joten otsikossa näkyy `app.title`.
+
+## Rakennuspaikka ja alustava mitoitus (D-023, 2026-12-29)
+
+- Vaihe `site` heti pohjamallin jälkeen. `config.site = {snow_load, terrain}`; oletus `null` = ei mitoitusta, ja malli, hinta ja `spec_hash` ovat ennallaan.
+- `snow_load`: maan lumikuorma merkkijonona Suomen arvojoukosta (`options.site.snow_loads`) tai `"unknown"` = suurin arvo (3,5). `terrain`: `0 | I | II | III | unknown`; puuttuva tai `unknown` = `0` (tuulisin). Muut arvot → 422.
+- Vain suomalaiselle valmistajalle: muilla `options.site = null`, vaihetta ei ole ja PATCH → 422, koska tuuliarvot puuttuvat.
+- Palvelin (`_apply_site`, viimeisenä `build_canon_spec`issä) asettaa kuormat ja ottaa moottorin ehdottamat koot käyttöön (`logengine.sizing.sizing_calls`), kunnes ehdotus ei muutu (enintään 4 kierrosta). Hinta seuraa uusia kokoja.
+- `state.structural`: `null` tai `{status, snow_unknown, terrain_assumed, loads, members[], trusses[], openings[], alternatives[]}`. `status`: `ok` | `partial` (jotain jäi laskematta, `ok: null` tai `calculated: false`) | `exceeds` (jokin osa tai aukko ei riitä).
+- `alternatives[]`: `{kind: roof_structure|param, id, value?, patch}`. Jokainen on laskettu samalla moottorilla ja saa tilan `ok`. `patch` lähetetään sellaisenaan `PATCH …/session`-kutsuun.
+- Riittämätön tai laskematon osa ja leveän aukon ylityspalkki ovat `quote_only_items`-rivejä (`prelim:<kohde>`), eli hinta ei ole niiltä osin valmis.
+- Liidin `configuration.structural` sisältää saman koosteen. Jos sitä ei voi laskea, tarjouspyyntö tallentuu ilman sitä.
+- UI: `StructuralCard` (koko kortti vaiheessa `site`, muissa vaiheissa vain ylitys ja vaihtoehdot). E2E: `apps/web/e2e/structural.spec.ts`.

@@ -36,6 +36,9 @@ export default function Header() {
         {!mock && projectId && (
           <button className="border rounded px-2 py-0.5 text-sm" title={t("header.wall_title")} data-testid="export-wall-drawings" onClick={() => downloadExport(backend.exportUrl(projectId, "wall-drawings.pdf"), t("header.wall_file")).catch(() => {})}>{t("header.wall_pdf")}</button>
         )}
+        {!mock && projectId && model?.structure?.preliminary && (
+          <button className="border rounded px-2 py-0.5 text-sm" title={t("header.brief_title")} data-testid="export-structural-brief" onClick={() => downloadExport(backend.exportUrl(projectId, "structural-brief.pdf"), t("header.brief_file")).catch(() => {})}>{t("header.brief_pdf")}</button>
+        )}
         {!mock && projectId && (
           <button className="border rounded px-2 py-0.5 text-sm" title={t("header.xlsx_title")} data-testid="export-materials-xlsx" onClick={() => downloadExport(backend.exportUrl(projectId, "materials.xlsx"), t("header.xlsx_file")).catch(() => {})}>{t("header.xlsx")}</button>
         )}

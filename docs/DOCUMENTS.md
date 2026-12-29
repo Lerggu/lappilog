@@ -83,3 +83,7 @@ Esimerkkien tallennus: `PERMIT_EXAMPLES_DIR=/polku/ pytest -k write_example`.
 luettelossa, kielet, determinismi, usean sivun seinä; xlsx: välilehdet, rivimäärä = hirret, katkaisurivit, sisäiset kustannukset eivät näy
 viewerille/asiakasorganisaatiolle, kaavainjektio, roolit, toinen organisaatio 404, ei kirjautumista 401, kirjaus kerran.
 Esimerkit: `PERMIT_EXAMPLES_DIR=/polku/ pytest -k write_wall_material`.
+
+## structural-brief.pdf (lähtötiedot rakennesuunnittelijalle, 2026-12-29)
+
+`GET /api/projects/{id}/export/structural-brief.pdf` (JWT). Kuormat, laskettujen osien käyttöasteet, ristikot, leveät aukot, materiaaliarvot, oletukset, avoimet kohdat ja lähteet. Leima "ALUSTAVA – EI RAKENNELASKELMA". Vain suomeksi, ei hintoja eikä asiakkaan tietoja. 404, jos alustavaa mitoitusta ei ole (kuormat puuttuvat).

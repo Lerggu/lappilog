@@ -27,6 +27,7 @@ from ..exports.materials_xlsx import materials_xlsx
 from ..exports.permit_drawings import permit_drawings_pdf
 from ..exports.wall_drawings import wall_drawings_pdf
 from ..exports.pdf import purchase_order_pdf, report_pdf
+from ..exports.structural_brief import structural_brief_pdf
 from ..exports.site_plan import site_plan_pdf, site_plan_svg
 from ..services import engine as eng
 from ..services import projects as svc
@@ -45,6 +46,8 @@ KINDS = {"logs.csv": "text/csv; charset=utf-8", "cutting.csv": "text/csv; charse
          "model.ifc": "application/x-step", "permit-drawings.pdf": "application/pdf",
          # §5/§10: seinäpiirustukset (hirsinumerot = logs.csv) ja Excel-työkirja; suunnitteluvientejä, ei tuotantovapautusporttia (D-021)
          "wall-drawings.pdf": "application/pdf",
+         # §14: alustavan mitoituksen kooste rakennesuunnittelijalle (vain kun kuormat on annettu; muuten 404)
+         "structural-brief.pdf": "application/pdf",
          "materials.xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
 
 
@@ -66,6 +69,8 @@ def export(project_id: str, kind: str,
     lib = eng.library(spec.manufacturer)
     if kind.startswith("site-plan.") and model.site is None:
         raise not_found("Tonttia")
+    if kind == "structural-brief.pdf" and (model.structure is None or model.structure.preliminary is None):
+        raise not_found("Alustavaa mitoitusta")
     if kind == "logs.csv":
         body = logs_csv(model)
     elif kind == "site-plan.svg":
@@ -88,6 +93,9 @@ def export(project_id: str, kind: str,
         with heavy_compute():
             body = wall_drawings_pdf(project_name=p.name, version=pv.version, spec=spec, model=model, lib=lib,
                                      lang=ctx.lang, date=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    elif kind == "structural-brief.pdf":
+        with heavy_compute():
+            body = structural_brief_pdf(project_name=p.name, version=pv.version, spec=spec, model=model, lib=lib)
     elif kind == "model.json":
         dump = model.model_dump(mode="json")
         if not ctx.can_see_internal:      # SEC-038: ei sisäisiä kustannuksia (cost_eur) muille kuin owner/designer

@@ -304,6 +304,9 @@ class RoofStructure(_M):
     # Maa, jonka kansallisen liitteen arvojoukkoa vasten s_k tarkistettiin (ISO 3166-1 alpha-2). None jätetään
     # kanonisesta JSONista pois (spec_hash ennallaan aiemmille spekseille).
     snow_load_country: Optional[str] = Field(None, pattern=r"^[A-Z]{2}$")
+    # Tuulen maastoluokka (EN 1991-1-4) käyttäjän valitsemana. Yhdessä lumikuorman kanssa käynnistää alustavan
+    # mitoituksen (sizing.py). None jätetään kanonisesta JSONista pois (spec_hash ennallaan).
+    wind_terrain: Optional[Literal["0", "I", "II", "III"]] = None
 
 
 Roof.model_rebuild()
@@ -736,6 +739,8 @@ class StructuralLibrary(_CM):
     truss_rules: dict[str, object] = {}
     # Katon lumikuorman muotokerroin μ1 ja Ce/Ct-oletukset (SFS-EN 1991-1-3 §5.3.2 taulukko 5.2)
     snow_rules: dict[str, object] = {}
+    design: dict[str, object] = {}       # preliminary_design.json (alustava mitoitus)
+    design_digest: str = ""
     load_issues: list[str] = []
 
 
@@ -1128,6 +1133,61 @@ class SizingCheck(_M):
     note: str = ""
 
 
+class PreliminaryCheck(_M):
+    """Yhden kantavan osan ALUSTAVA mitoitus (sizing.py). Käyttöasteet: 1,0 = koko kapasiteetti käytössä."""
+    target: str
+    member_kind: str
+    section_id: Optional[str] = None
+    span_mm: Optional[float] = None               # pilarilla korkeus
+    spacing_mm: Optional[float] = None
+    load_width_mm: Optional[float] = None         # kuormitusleveys vaakatasossa
+    load_uls_kn_m: Optional[float] = None         # pilarilla ja pistekuormalla None
+    force_uls_kn: Optional[float] = None          # pilarin normaalivoima / palkin pistekuorma
+    utilization: Optional[float] = None
+    governing: Optional[Literal["bending", "shear", "deflection", "buckling"]] = None
+    ok: Optional[bool] = None                     # None = ei laskettu
+    recommended_section_id: Optional[str] = None  # pienin riittävä (vähintään nykyinen); None = mikään ei riitä
+    recommended_spacing_mm: Optional[float] = None
+    max_span_mm: Optional[float] = None           # suurin jänneväli kirjaston vahvimmalla poikkileikkauksella
+    note: str = ""
+
+
+class PreliminaryLoads(_M):
+    snow_ground_kn_m2: float
+    snow_roof_kn_m2: float
+    snow_canopy_kn_m2: float
+    wind_terrain: str
+    wind_basic_ms: float
+    wind_peak_kn_m2: float
+    wind_height_mm: float
+    dead_roof_kn_m2: float
+    dead_canopy_kn_m2: float
+    dead_floor_kn_m2: float
+    imposed_floor_kn_m2: float
+
+
+class PreliminaryOpening(_M):
+    opening_id: str
+    wall_id: str
+    width_mm: float
+    lintel_section_id: Optional[str] = None       # None = mikään kirjaston palkki ei riitä tai ei laskettu (note)
+    utilization: Optional[float] = None
+    note: str = ""                                # täytetty vain, kun aukkoa ei ole laskettu
+    max_width_mm: Optional[float] = None
+
+
+class PreliminaryDesign(_M):
+    """Alustava mitoitus suunnittelun ja hinnoittelun tueksi. EI rakennesuunnittelijan mitoitus eikä hyväksyntä."""
+    version: str
+    loads: PreliminaryLoads
+    checks: list[PreliminaryCheck] = []
+    openings: list[PreliminaryOpening] = []       # tarkistettavat leveät aukot ulkoseinissä
+    assumptions: list[str] = []
+    open_items: list[str] = []
+    sources: list[str] = []
+    status: DataStatus = DataStatus.preliminary
+
+
 class StructureResult(_M):
     system: Optional[RoofStructureSystem] = None   # None = ei kattorakennetta (vain pilarit/palkit)
     spacing_mm: Optional[float] = None
@@ -1144,6 +1204,7 @@ class StructureResult(_M):
     library_version: Optional[str] = None
     status: DataStatus = DataStatus.simulated
     notes: list[str] = []
+    preliminary: Optional[PreliminaryDesign] = None   # vain kun lumikuorma ja maastoluokka on annettu
 
 
 class SiteDistance(_M):

@@ -4,11 +4,11 @@ import { fmtDateIso, fmtNumber, getLocale, intlTag, t } from "@/i18n";
 import { cornerLabel } from "@/lib/corners";
 import {
   EMPTY_QUOTE_FORM, effectiveStructure, fmtEur, monthChoices, numParam, outerAreaM2, priceView, quoteBody, trOr, validateQuote, visibleIssues,
-  type CfgConfig, type CfgOptions, type CfgPrice, type CfgIssue, type CfgQuoteBody, type CfgTemplate, type QuoteErrorKey, type QuoteForm,
+  type CfgConfig, type CfgOptions, type CfgPrice, type CfgIssue, type CfgQuoteBody, type CfgStructural, type CfgTemplate, type QuoteErrorKey, type QuoteForm,
 } from "@/lib/configurator";
 import { Breakdown } from "./PriceBar";
 
-interface Base { options: CfgOptions; config: CfgConfig; tpl: CfgTemplate | undefined; price: CfgPrice | null; showPrices: boolean }
+interface Base { options: CfgOptions; config: CfgConfig; tpl: CfgTemplate | undefined; price: CfgPrice | null; showPrices: boolean; structural?: CfgStructural | null }
 
 export function summaryRows(b: Base): { id: string; label: string; value: string; step: string }[] {
   const { options: o, config: c, tpl } = b;
@@ -37,6 +37,7 @@ export function summaryRows(b: Base): { id: string; label: string; value: string
     ...(tpl?.has_log_corners !== false && o.corner_types ? [{ id: "corner", label: t("cfg.sum.corner"), value: cornerLabel(c.corner_type ?? o.corner_types.default), step: "profile" }] : []),
     { id: "roof", label: t("cfg.sum.roof"), value: [trOr(`cfg.choice.${roofType}`, roofType), t("cfg.pitch_note", { deg: fmtNumber(numParam(c, "roof_pitch_deg", 0)) }), mat?.label ?? t("cfg.no_roof_cover"), col ? `${col.name} (${col.code})` : null].filter(Boolean).join(" · "), step: "roof" },
     ...(struct ? [{ id: "structure", label: t("cfg.sum.structure"), value: trOr(`cfg.structure.${struct.id}`, struct.label), step: "roof" }] : []),
+    ...(o.site ? [{ id: "sizing", label: t("cfg.sum.sizing"), value: b.structural ? t(b.structural.status === "ok" ? "cfg.sum.sizing_ok" : b.structural.status === "partial" ? "cfg.sum.sizing_partial" : "cfg.sum.sizing_exceeds", { snow: fmtNumber(b.structural.loads.snow_ground_kn_m2) }) : t("cfg.sum.sizing_missing"), step: "site" }] : []),
     { id: "windows", label: t("cfg.sum.windows"), value: win?.label ?? t("cfg.standard_option"), step: "windows_doors" },
     { id: "doors", label: t("cfg.sum.doors"), value: door?.label ?? t("cfg.standard_option"), step: "windows_doors" },
     { id: "finish", label: t("cfg.sum.finish"), value: `${t("cfg.finish_exterior")}: ${fe ? `${fe.color_name} (${fe.color_code})` : none}; ${t("cfg.finish_interior")}: ${fi ? `${fi.color_name} (${fi.color_code})` : none}`, step: "surface_treatment" },

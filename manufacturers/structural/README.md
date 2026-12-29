@@ -1,6 +1,7 @@
 # Rakennekirjasto (`structural.json`) – lähdeluettelo
 
-Kirjasto on **luonnos** (`library_version` structural-0.2-draft). Se ei sisällä rakennelaskentaa: mitoitus kuuluu
+Kirjasto on **luonnos** (`library_version` structural-0.2-draft). Alustavan mitoituksen lähtöarvot ovat
+`preliminary_design.json`-tiedostossa (lähde ja status per arvo; docs/GEOMETRY_ENGINE.md "Alustava mitoitus"). Mitoitus kuuluu
 rakennesuunnittelijalle ja kattoristikot ristikkovalmistajalle (CLAUDE.md §14). Moottorin käyttö:
 docs/GEOMETRY_ENGINE.md "Kantavat rakenteet". Puuttuvat tiedot: OPEN_QUESTIONS.md OQ-ST-001…009.
 

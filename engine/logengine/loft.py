@@ -494,6 +494,7 @@ def add_loft_members(c: "_Ctx", lft: LoftOutput) -> None:
                     c.box(f"LF-{lid}-C{hk}{i:02d}", "floor_joist", sec, P(u, a, G.joist_top), P(u, b, G.joist_top),
                           (0.0, 0.0, 1.0), source="loft", span=abs(b - a), pitch=0.0, depends=G.eave_walls)
         c.sizing_targets.append((f"{lid}:floor_joist", "floor_joist", sec, span, spacing))
+        c.hint(f"{lid}:floor_joist", "floor", spacing)
     rw, rh = DEFAULT_LOFT_PARAMS.railing_render_mm
     for rid, a, b in G.railings:
         m = c.box(f"LF-{rid}", "railing", None, (a[0], a[1], G.railing_top), (b[0], b[1], G.railing_top),
@@ -734,6 +735,9 @@ def add_terrace_roof_members(c: "_Ctx", lft: LoftOutput) -> None:
         psec = _sec_or_default(c, tr.post_section, "open_side", "column_section", f"Terassin {tid} katoksen pilarit", tid)
         bsec = _sec_or_default(c, tr.beam_section, "open_side", "beam_section", f"Terassin {tid} katoksen palkit", tid)
         rsec = _sec_or_default(c, tr.rafter_section, "rafters", "member_section", f"Terassin {tid} katoksen parret", tid)
+        # seinään liittyvä matalampi katos: kinostumaoletus; lappeen jatkeella ei korkeuseroa
+        lk = "canopy_drift" if g.side is not None and g.rtype != "extension" else "canopy"
+        bw = (g.D / 2 if g.rtype != "gable" else (g.w1 - g.w0) / 4) + g.o        # palkin kuormitusleveys
         psp = tr.post_spacing_mm or _num(_defaults(c, "open_side").get("column_spacing_mm"))
         rsp = tr.rafter_spacing_mm or _num(_defaults(c, "rafters").get("spacing_mm"))
         if psp is None or rsp is None:
@@ -772,6 +776,7 @@ def add_terrace_roof_members(c: "_Ctx", lft: LoftOutput) -> None:
                 c.connector("terrace_roof", "column_base", 1)
                 c.connector("terrace_roof", "column_cap", 1)
                 c.sizing_targets.append((pid, "column", psec, top - g.level, None))
+                c.hint(pid, lk, bw, pitch=g.pitch, area_mm2=bw * psp * 1.25)      # 1,25: jatkuvan palkin välituki
                 ids.append(pid)
                 min_clear = (top - g.level) if min_clear is None else min(min_clear, top - g.level)
             za, zb = top_fn(*a) - bh / 2, top_fn(*b) - bh / 2
@@ -780,6 +785,7 @@ def add_terrace_roof_members(c: "_Ctx", lft: LoftOutput) -> None:
                   span=L, top_line=False, depends=ids)
             c.connector("terrace_roof", "beam_bracket", 2)
             c.sizing_targets.append((bid, "beam", bsec, psp, None))
+            c.hint(bid, lk, bw, pitch=g.pitch)
             posts.extend(ids)
             return ids
 
@@ -804,6 +810,7 @@ def add_terrace_roof_members(c: "_Ctx", lft: LoftOutput) -> None:
                       depends=deps + g.walls)
             c.connector("terrace_roof", "rafter_tie", 2 * len(rafters))
             c.sizing_targets.append((f"{tid}:rafter", "rafter", rsec, g.D, rsp))
+            c.hint(f"{tid}:rafter", lk, rsp, pitch=g.pitch)
         else:
             ze, half = g.z_high, (g.w1 - g.w0) / 2
             wm = (g.w0 + g.w1) / 2
@@ -819,6 +826,7 @@ def add_terrace_roof_members(c: "_Ctx", lft: LoftOutput) -> None:
                   (0.0, 0.0, 1.0), source="terrace_roof", top_line=False, span=g.D, depends=g.walls)
             c.connector("terrace_roof", "beam_bracket", 2)
             c.sizing_targets.append((f"TR-{tid}-RB", "ridge_beam", bsec, g.D, None))
+            c.hint(f"TR-{tid}-RB", lk, half, pitch=g.pitch)
             xr, yr = _wd(sd, g.f, wm, g.D - pw / 2)
             if zrb - bh > g.level + 100:
                 c.box(f"TR-{tid}-RP", "column", psec, (xr, yr, g.level), (xr, yr, zrb - bh), (0.0, 1.0, 0.0),
@@ -826,6 +834,7 @@ def add_terrace_roof_members(c: "_Ctx", lft: LoftOutput) -> None:
                 c.connector("terrace_roof", "column_base", 1)
                 c.connector("terrace_roof", "column_cap", 1)
                 c.sizing_targets.append((f"TR-{tid}-RP", "column", psec, zrb - bh - g.level, None))
+                c.hint(f"TR-{tid}-RP", lk, half, pitch=g.pitch, area_mm2=half * (g.D / 2 + g.o))
                 posts.append(f"TR-{tid}-RP")
             ew = _wd(sd, 0.0, 1.0, 0.0)
             wx, wy = ew[0] - _wd(sd, 0.0, 0.0, 0.0)[0], ew[1] - _wd(sd, 0.0, 0.0, 0.0)[1]
@@ -838,6 +847,7 @@ def add_terrace_roof_members(c: "_Ctx", lft: LoftOutput) -> None:
                           source="terrace_roof", pitch=g.pitch, span=half, depends=deps)
             c.connector("terrace_roof", "rafter_tie", 4 * len(pairs))
             c.sizing_targets.append((f"{tid}:rafter", "rafter", rsec, half, rsp))
+            c.hint(f"{tid}:rafter", lk, rsp, pitch=g.pitch)
         res.posts = len(posts)
         res.clear_height_mm = r1(min_clear) if min_clear is not None else None
         if min_clear is not None and min_clear < DEFAULT_TERRACE_ROOF_PARAMS.min_clear_height_mm:

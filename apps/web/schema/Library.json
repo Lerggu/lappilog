@@ -2054,6 +2054,17 @@
      "title": "Snow Rules",
      "type": "object"
     },
+    "design": {
+     "additionalProperties": true,
+     "default": {},
+     "title": "Design",
+     "type": "object"
+    },
+    "design_digest": {
+     "default": "",
+     "title": "Design Digest",
+     "type": "string"
+    },
     "load_issues": {
      "default": [],
      "items": {

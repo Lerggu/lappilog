@@ -43,3 +43,4 @@ sisäinen 18 872,58 €, asiakashinta 22 269,64 € (alv 0 %) / 27 948,40 € (a
 | 2026-12-13 | engine | 854 passed |
 | 2026-12-13 | web vitest / tsc / eslint | 187 passed / ok / ok |
 | 2026-12-13 | e2e smoke + phase3 + phase5 (käännösagentti) | 8/8 |
+| 2026-12-29 | Alustava mitoitus (D-023): engine / API / web | 1570 passed + 1 xfailed / 673 passed + 2 skipped / 244 passed |

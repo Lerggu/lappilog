@@ -25,8 +25,12 @@ from typing import Any, Optional
 
 from logengine import ops, templates as tpl
 from logengine.components import components_of, find_component, is_verified
-from logengine.model import BuildingSpec, Floor, GeneratedModel, OpeningKind, WallKind
+from logengine.countries import ground_snow_load_source, ground_snow_load_values
+from logengine.model import BuildingSpec, Floor, GeneratedModel, OpeningKind, PreliminaryDesign, WallKind
 from logengine.ops import ToolError
+from logengine.sizing import sizing_calls
+from logengine.structure import KIND_NAMES_FI
+from logengine.validate import prepare
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -51,11 +55,19 @@ SHARE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"       # ei sekoitettavia merk
 SHARE_LEN = 12                                            # 31^12 ≈ 2^59
 CONFIGURATOR_TOOLS = frozenset({"create_from_template", "set_roof_material", "set_wall_finish", "set_opening_product",
                                 "set_roof_structure", "set_sauna_bench", "remove_opening", "place_window",
-                                "set_corner_type"})
+                                "set_corner_type", "set_terrace_roof", "set_loft", "update_structural_member"})
 # Työkalukohtaiset sallitut argumentit (puolustava): kattorakenteesta vain järjestelmä (ei vapaita parametreja, ei
 # lumikuormaa); pilarit/palkit eivät kuulu konfiguraattoriin. Saunasta vain lauteen muoto ja tasot; ikkunoista vain
 # automaattinen sijoitus (seinä, laudeikkuna, kiinteä koko) ja ikkunan poisto (ovet ja seinät eivät).
-CONFIGURATOR_ARG_ALLOWLIST = {"set_roof_structure": frozenset({"system"}),
+# Poikkileikkaukset, k-jaon ja kuormat asettaa vain palvelin (alustava mitoitus, logengine.sizing); asiakas valitsee
+# järjestelmän, lumikuorman arvojoukosta ja maaston. Pyyntörunko ei hyväksy muita kenttiä.
+CONFIGURATOR_ARG_ALLOWLIST = {"set_roof_structure": frozenset({"system", "member_section", "ridge_section",
+                                                              "purlin_section", "spacing_mm", "snow_load_kn_m2",
+                                                              "snow_load_source", "snow_load_country", "wind_terrain"}),
+                              "set_terrace_roof": frozenset({"terrace_id", "type", "post_section", "beam_section",
+                                                             "rafter_section", "rafter_spacing_mm"}),
+                              "set_loft": frozenset({"joist_section"}),
+                              "update_structural_member": frozenset({"member_id", "section_id"}),
                               "set_corner_type": frozenset({"corner_type"}),      # ei ulkonemaa (corner_overhang_mm)
                               "set_sauna_bench": frozenset({"room_id", "shape", "tiers"}),
                               "remove_opening": frozenset({"opening_id"}),
@@ -94,6 +106,12 @@ STRUCTURE_DESCRIPTIONS = {
     "purlins": "Perinteinen hirsirakennuksen orsikatto: orret (luonnoksessa liimapuuta) päätykolmioiden varassa "
                 "(harja- ja pulpettikatto).",
 }
+# Rakennuspaikka (alustava mitoitus). Lumikuorma maan kansallisen liitteen arvojoukosta; "unknown" = joukon suurin arvo.
+SITE_COUNTRY = "FI"
+SITE_UNKNOWN = "unknown"
+SITE_TERRAINS = {"0": "Meren ranta tai saaristo", "I": "Järven ranta tai laaja aukea", "II": "Pelto tai harva maaseutu",
+                 "III": "Metsä tai asutusalue"}
+SIZING_ROUNDS = 4
 assert CONFIGURATOR_TOOLS <= policy.DESIGN_TOOLS          # vain suunnittelutyökaluja; ei laskenta-, tarjous- eikä tuotantotyökaluja
 
 DELIVERY_LEVELS = ("log_package", "shell", "turnkey")
@@ -134,7 +152,7 @@ PARAM_STEP = {  # parametri → vaihe (UI-ryhmittely)
 CHOICE_LABELS = {"gable": "Harjakatto", "shed": "Pulpettikatto", "flat": "Tasakatto", "wood": "Puukiuas",
                  "electric": "Sähkökiuas", "S": "S", "M": "M", "L": "L", "XL": "XL", "XXL": "XXL",
                  "no": "Ei", "yes": "Kyllä", "none": "Ei katosta", "extension": "Katon jatke"}
-STEPS = [("template", "Pohjamalli"), ("size", "Mitat"), ("layout", "Tilat"), ("sauna", "Sauna"),
+STEPS = [("template", "Pohjamalli"), ("site", "Rakennuspaikka"), ("size", "Mitat"), ("layout", "Tilat"), ("sauna", "Sauna"),
          ("profile", "Hirsiprofiili"),
          ("roof", "Katto"), ("windows_doors", "Ikkunat ja ovet"), ("surface_treatment", "Pintakäsittely"),
          ("extras", "Lisävarusteet"), ("delivery", "Toimitussisältö")]
@@ -181,10 +199,11 @@ class _LRU:
 _spec_cache = _LRU(256)       # config_hash → (kanoninen speksi, työkalukutsut)
 _price_cache = _LRU(1024)     # (spec_hash, hinnaston tiiviste, maa) → asiakashinta (ilman show_prices-käsittelyä)
 _delta_cache = _LRU(512)
+_structural_cache = _LRU(512)  # config_hash → asiakkaan alustava mitoitus
 
 
 def clear_caches() -> None:
-    for c in (_spec_cache, _price_cache, _delta_cache):
+    for c in (_spec_cache, _price_cache, _delta_cache, _structural_cache):
         c.clear()
 
 
@@ -212,7 +231,16 @@ def default_config(template_id: str = DEFAULT_TEMPLATE) -> dict[str, Any]:
             "windows": {"product_ref": None, "added": [], "removed": []},
             "doors": {"product_ref": None}, "roof": {"material_ref": None, "color_code": None, "structure": None},
             "finish": {"exterior_ref": None, "interior_ref": None}, "delivery_level": "log_package",
-            "sauna": {"bench_shape": None, "bench_tiers": None}, "corner_type": DEFAULT_CORNER}
+            "sauna": {"bench_shape": None, "bench_tiers": None}, "corner_type": DEFAULT_CORNER,
+            "site": {"snow_load": None, "terrain": None}}
+
+
+def snow_values() -> list[float]:
+    return ground_snow_load_values(SITE_COUNTRY) or []
+
+
+def snow_options() -> list[str]:
+    return [f"{v:g}" for v in snow_values()]
 
 
 def has_log_corners(t: tpl.Template) -> bool:
@@ -232,6 +260,7 @@ def _normalize(cfg: dict[str, Any]) -> dict[str, Any]:
     w.setdefault("removed", [])
     cfg.setdefault("sauna", {"bench_shape": None, "bench_tiers": None})
     cfg.setdefault("corner_type", DEFAULT_CORNER)
+    cfg.setdefault("site", {"snow_load": None, "terrain": None})
     return cfg
 
 
@@ -368,6 +397,12 @@ def apply_change(cfg: dict[str, Any], ch: dict[str, Any]) -> dict[str, Any]:
             if f[k] is not None:
                 _offered("finishes", f[k], sub=sub)
         new["finish"] = {"exterior_ref": f["exterior_ref"], "interior_ref": f["interior_ref"]}
+    if "site" in ch:
+        si = {**new["site"], **ch["site"]}
+        for k, allowed in (("snow_load", snow_options()), ("terrain", list(SITE_TERRAINS))):
+            if si.get(k) is not None and si[k] != SITE_UNKNOWN and si[k] not in allowed:
+                raise cfg_error("CONFIG_OPTION_UNAVAILABLE", f"Rakennuspaikan arvo {si[k]} ei ole tarjolla.", loc="site")
+        new["site"] = {"snow_load": si.get("snow_load"), "terrain": si.get("terrain")}
     if "delivery_level" in ch:
         if ch["delivery_level"] not in DELIVERY_LEVELS:
             raise cfg_error("CONFIG_INVALID", "Tuntematon toimitussisältötaso.", loc="delivery_level")
@@ -409,7 +444,7 @@ def validate_stored_config(cfg: Any) -> dict[str, Any]:
     base = default_config(cfg["template_id"])
     params = cfg.get("params")
     ch: dict[str, Any] = {"params": params if isinstance(params, dict) else {}}
-    for k in ("windows", "doors", "roof", "finish", "sauna"):
+    for k in ("windows", "doors", "roof", "finish", "sauna", "site"):
         if isinstance(cfg.get(k), dict):
             ch[k] = {kk: vv for kk, vv in cfg[k].items() if kk in base[k]}
     if "delivery_level" in cfg:
@@ -422,7 +457,7 @@ def validate_stored_config(cfg: Any) -> dict[str, Any]:
         except ApiError as e:
             loc = (e.detail or {}).get("loc") if isinstance(e.detail, dict) else None
             key = {"windows": "windows", "doors": "doors", "roofing": "roof", "roof.color_code": "roof",
-                   "finishes": "finish", "sauna": "sauna", "corner_type": "corner_type"}.get(loc)
+                   "finishes": "finish", "sauna": "sauna", "corner_type": "corner_type", "site": "site"}.get(loc)
             if (e.detail or {}).get("code") != "CONFIG_OPTION_UNAVAILABLE" or key is None or key not in ch:
                 raise
             ch.pop(key)
@@ -489,12 +524,121 @@ def build_canon_spec(cfg: dict[str, Any]) -> tuple[BuildingSpec, list[dict[str, 
             else:
                 continue
             spec = _run(spec, calls, "set_opening_product", {"opening_id": o.id, "product_ref": ref, "resize": True})
+        spec = _apply_site(spec, calls, cfg)
     except ToolError as e:
         raise cfg_error("CONFIG_INVALID", e.message, tool_code=e.code, details=e.details) from None
     except tpl.TemplateError as e:                                   # pragma: no cover - ops muuntaa ToolErroriksi
         raise cfg_error("CONFIG_INVALID", str(e), loc=e.loc) from None
     _spec_cache.put(key, (spec.model_copy(deep=True), [dict(c) for c in calls]))
     return spec, calls
+
+
+def _apply_site(spec: BuildingSpec, calls: list, cfg: dict[str, Any]) -> BuildingSpec:
+    """Rakennuspaikan kuormat ja alustava mitoitus: moottorin ehdottamat koot otetaan käyttöön, kunnes ehdotus ei muutu.
+    Ei tehdä mitään ennen kuin asiakas on valinnut lumikuorman."""
+    si = cfg.get("site") or {}
+    snow = si.get("snow_load")
+    if snow is None or spec.roof.structure is None or not snow_values():
+        return spec
+    unknown = snow == SITE_UNKNOWN
+    terrain = si.get("terrain")
+    spec = _run(spec, calls, "set_roof_structure", {
+        "system": spec.roof.structure.system.value, "snow_load_country": SITE_COUNTRY,
+        "snow_load_kn_m2": max(snow_values()) if unknown else float(snow),
+        "snow_load_source": "Asiakas ei tiennyt arvoa: käytetty arvojoukon suurinta" if unknown
+        else "Asiakkaan valinta konfiguraattorissa; tarkistettava asetuksen kartasta",
+        "wind_terrain": terrain if terrain in SITE_TERRAINS else "0"})
+    for _ in range(SIZING_ROUNDS):
+        d = preliminary_of(spec)
+        todo = sizing_calls(spec, lib(), d) if d is not None else []
+        if not todo:
+            break
+        for name, args in todo:
+            spec = _run(spec, calls, name, args)
+    return spec
+
+
+def preliminary_of(spec: BuildingSpec) -> Optional[PreliminaryDesign]:
+    st = prepare(spec, lib()).structure
+    return st.result.preliminary if st is not None and st.result is not None else None
+
+
+def design_status(d: PreliminaryDesign) -> str:
+    """exceeds = jokin osa tai aukko ei riitä, partial = jotain jäi laskematta, ok = kaikki laskettu ja riittää."""
+    if any(k.ok is False for k in d.checks) or any(not o.lintel_section_id and not o.note for o in d.openings):
+        return "exceeds"
+    return "partial" if any(k.ok is None for k in d.checks) or any(o.note for o in d.openings) else "ok"
+
+
+def site_available(org: Organization) -> bool:
+    """Rakennuspaikka-vaihe vain maassa, jonka lumi- ja tuuliarvot tunnetaan."""
+    return (org.country or SITE_COUNTRY) == SITE_COUNTRY and bool(snow_values())
+
+
+def check_site(org: Organization, cfg: dict[str, Any]) -> None:
+    if (cfg.get("site") or {}).get("snow_load") is not None and not site_available(org):
+        raise cfg_error("CONFIG_OPTION_UNAVAILABLE", "Rakennuspaikan mitoitus ei ole käytössä tässä maassa.", loc="site")
+
+
+def _alternatives(cfg: dict[str, Any], d: PreliminaryDesign) -> list[dict[str, Any]]:
+    """Vaihtoehdot liian suurelle jännevälille. Jokainen on laskettu samalla moottorilla ja todettu riittäväksi."""
+    def works(ch: dict[str, Any]) -> bool:
+        try:
+            new = apply_change(cfg, ch)
+            spec, _ = build_canon_spec(new)
+            d2 = preliminary_of(spec)
+            return d2 is not None and design_status(d2) == "ok"
+        except ApiError:
+            return False
+
+    out: list[dict[str, Any]] = []
+    t = _template(cfg["template_id"])
+    cur = (cfg.get("roof") or {}).get("structure") or t.roof_structure
+    out += [{"kind": "roof_structure", "id": x, "patch": {"roof": {"structure": x}}} for x in ROOF_STRUCTURES
+            if x != cur and works({"roof": {"structure": x}})]
+    for p in t.params:
+        if p.name not in ("width_mm", "depth_mm"):
+            continue
+        step, lo, now = float(p.step or 100), float(p.min), float(cfg["params"][p.name])
+        a, b = 0, int(round((now - lo) / step)) - 1         # suurin toimiva mitta puolitushaulla
+        if b < 0 or not works({"params": {p.name: lo}}):
+            continue
+        while a < b:
+            mid = (a + b + 1) // 2
+            a, b = (mid, b) if works({"params": {p.name: lo + mid * step}}) else (a, mid - 1)
+        out.append({"kind": "param", "id": p.name, "value": lo + a * step, "patch": {"params": {p.name: lo + a * step}}})
+    return out
+
+
+def structural_json(cfg: dict[str, Any], spec: BuildingSpec) -> Optional[dict[str, Any]]:
+    """Asiakkaalle näytettävä alustava mitoitus. None, kun rakennuspaikkaa ei ole valittu."""
+    if (cfg.get("site") or {}).get("snow_load") is None:
+        return None
+    key = config_hash(cfg)
+    hit = _structural_cache.get(key)
+    if hit is None:
+        d = preliminary_of(spec)
+        if d is None:
+            return None
+        status = design_status(d)
+        names = {s.id: s.name for s in lib().structural.sections}
+        members: dict[tuple, dict[str, Any]] = {}
+        for k in d.checks:
+            row = {"kind": k.member_kind, "section": names.get(k.section_id, k.section_id), "span_mm": k.span_mm,
+                   "spacing_mm": k.spacing_mm, "ok": k.ok, "max_span_mm": k.max_span_mm}
+            old = members.get((k.member_kind, k.section_id, k.ok))
+            if old is None or (k.span_mm or 0) > (old["span_mm"] or 0):
+                members[(k.member_kind, k.section_id, k.ok)] = row
+        st = prepare(spec, lib()).structure.result
+        hit = {"status": status, "snow_unknown": cfg["site"]["snow_load"] == SITE_UNKNOWN,
+               "terrain_assumed": cfg["site"].get("terrain") not in SITE_TERRAINS,
+               "loads": d.loads.model_dump(mode="json"), "members": list(members.values()),
+               "trusses": [{"span_mm": x.span_mm, "count": x.count} for x in st.trusses],
+               "openings": [{"id": o.opening_id, "width_mm": o.width_mm, "max_width_mm": o.max_width_mm,
+                             "lintel": names.get(o.lintel_section_id), "calculated": not o.note} for o in d.openings],
+               "alternatives": _alternatives(cfg, d) if status == "exceeds" else []}
+        _structural_cache.put(key, hit)
+    return json.loads(json.dumps(hit))
 
 
 def sauna_room_id(spec: BuildingSpec) -> Optional[str]:
@@ -570,6 +714,17 @@ def _quote_only_items(spec: BuildingSpec, costs: dict) -> list[dict[str, str]]:
         name = f"{item.manufacturer or ''} {item.model or ''}".strip() or item.id
         seen[item.id] = {"id": item.id, "group": COMPONENT_GROUP.get(cat, "fixtures"),
                          "label": f"{COMPONENT_LABEL.get(cat, 'Tuote')}: {name}"}
+    st = eng.model_for(spec).structure
+    d = st.preliminary if st is not None else None
+    if d is not None:      # liian heikkoa osaa tai hinnoittelematonta ylityspalkkia ei esitetä valmiina hintana
+        for k in d.checks:
+            if k.ok is not True:
+                seen[f"prelim:{k.target}"] = {
+                    "id": f"prelim:{k.target}", "group": "roof_structure",
+                    "label": f"{'Vahvempi rakenne' if k.ok is False else 'Mitoitus avoin'}: {KIND_NAMES_FI.get(k.member_kind, k.member_kind)} {k.target}"}
+        for o in d.openings:
+            seen[f"prelim:{o.opening_id}"] = {"id": f"prelim:{o.opening_id}", "group": "roof_structure",
+                                              "label": f"Ylityspalkki aukon {o.opening_id} yläpuolelle"}
     return [seen[k] for k in sorted(seen)]
 
 
@@ -904,7 +1059,7 @@ def options_json(db: Session, org: Organization, settings: OrgConfiguratorSettin
                "price_status": "priced" if LEVEL_INFO[lv]["price_supported"] else "quote"} for lv in DELIVERY_LEVELS]
     return {"manufacturer": MANUFACTURER, "currency": "EUR", "show_prices": show,
             "default_template_id": DEFAULT_TEMPLATE,
-            "steps": [{"id": i, "label": l} for i, l in STEPS],
+            "steps": [{"id": i, "label": l} for i, l in STEPS if i != "site" or site_available(org)],
             "price_groups": [{"id": g, "label": l} for g, l in GROUPS],
             "templates": templates, "profiles": profiles,
             "roof": {"types": [{"id": k, "label": CHOICE_LABELS[k]} for k in ("gable", "shed", "flat")],
@@ -918,6 +1073,10 @@ def options_json(db: Session, org: Organization, settings: OrgConfiguratorSettin
                              "items": [{"id": c, "label": CORNER_LABELS[c], "description": CORNER_DESCRIPTIONS[c]}
                                        for c in CORNER_TYPES],
                              "note": "Salvosmitat ovat simuloituja; Vaara ei ole vahvistanut nurkkaliitoksia (OQ-V-009)."},
+            "site": None if not site_available(org) else {"snow_loads": snow_options() + [SITE_UNKNOWN],
+                     "terrains": [{"id": k, "label": v} for k, v in SITE_TERRAINS.items()]
+                     + [{"id": SITE_UNKNOWN, "label": "En tiedä"}],
+                     "source": (ground_snow_load_source(SITE_COUNTRY) or {}).get("title")},
             "windows": windows, "doors": doors,
             "window_edit": {"max_added": MAX_ADDED_WINDOWS,
                             "added_size_mm": {"width": ADDED_WINDOW[0], "height": ADDED_WINDOW[1]},
@@ -1056,6 +1215,8 @@ def change(db: Session, org: Organization, sess: EmbedSession, ch: dict[str, Any
     if sess.locked_at is not None:
         raise ApiError(409, "EMBED_SESSION_LOCKED", "Sessio on lukittu, koska tarjouspyyntö on jo lähetetty.")
     new = apply_change(sess.config, ch)
+    if "site" in ch:
+        check_site(org, new)
     if new == sess.config:
         return
     _apply(db, org, sess, new, count=True, history="push")
@@ -1088,6 +1249,7 @@ def state(db: Session, org: Organization, sess: EmbedSession, *, show_prices: bo
     return {"config": cfg, "config_hash": config_hash(sess.config), "version": st["version"], "spec": st["spec"],
             "model": esvc._scrub_model(st["model"]), "issues": st["issues"],
             "can_undo": bool(h.get("undo")), "can_redo": bool(h.get("redo")), "locked": sess.locked_at is not None,
+            "structural": structural_json(cfg, canon),
             "price": price_json(db, org, sess.config, canon, show_prices=show_prices, lang=sess.language),
             "limits": esvc._limits(sess)}
 
@@ -1156,7 +1318,14 @@ def purge_expired_shares(db: Session, *, limit: int = 1000) -> int:
 def config_summary(cfg: dict[str, Any]) -> dict[str, Any]:
     """Liidille tallennettava, asiakkaan näkemä valintayhteenveto (ei sisäistä tietoa)."""
     t = tpl.TEMPLATES.get(cfg["template_id"])
-    return {"template_id": cfg["template_id"], "template_name": t.name if t else None, "config": cfg}
+    out = {"template_id": cfg["template_id"], "template_name": t.name if t else None, "config": cfg}
+    try:                               # yhteenvedon lisätieto ei saa estää tarjouspyyntöä
+        st = structural_json(cfg, build_canon_spec(cfg)[0])
+    except ApiError:
+        st = None
+    if st is not None:
+        out["structural"] = st
+    return out
 
 
 def price_snapshot(p: dict[str, Any]) -> Optional[dict[str, Any]]:
