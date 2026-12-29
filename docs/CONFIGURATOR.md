@@ -119,6 +119,9 @@ Osittainen muutos; vain annetut kentät muuttuvat, `null` tyhjentää tuotevalin
 tai `{"share_code": "aysapquwcgcq"}` (jaettu linkki). `config` ja `share_code` yhtä aikaa → 422. Alkumalli saa oman oletuksensa (ei vierasmajan). Ilman bodya
 alkaa oletusmallilla (`options.default_template_id`). Jaetun linkin tuote, jota ei enää tarjota, pudotetaan pois; tuntematon pohjamalli → 422 `CONFIG_INVALID`.
 
+### Perustus `foundation`
+`{system: "slab"|"strip"|"crawl_space"|"piers"|"screw_piles"|null, height_mm: 100…1500|null}`. Vaihe `foundation` on koon jälkeen, deltat `foundation:none` ja `foundation:<system>`, hintaryhmä `foundation` vain kun perustus on valittu. Valinnat: `options.foundation`. Katso docs/SCENE.md.
+
 ## 5. Vastausmuodot
 
 ### 5.1 Tila (session aloitus, `GET session`, `PATCH config`, `undo`, `redo`)

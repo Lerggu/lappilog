@@ -7,9 +7,11 @@ import { allWalls, profileWidth } from "@/lib/geometry";
 import { useStore } from "@/lib/store";
 import type { Library } from "@/types";
 import libraryFx from "@/fixtures/library_vaara.json";
+import type { FoundationUi } from "../FoundationControls";
 import Plan2D from "../Plan2D";
 
 const View3D = dynamic(() => import("../View3D"), { ssr: false, loading: () => <div className="p-4 text-sm text-slate-500">…</div> });
+const SceneView = dynamic(() => import("../scene/SceneView"), { ssr: false, loading: () => <div className="p-4 text-sm text-slate-500">…</div> });
 const LIB = libraryFx as unknown as Library;
 
 let webglCache: boolean | null = null;
@@ -35,9 +37,9 @@ const chip = (on: boolean) => `shrink-0 rounded-full border px-2.5 py-1 text-xs 
 const CUT_Z_MM = 1300;
 
 /** 3D-esikatselu (olemassa oleva View3D) ja pohjakuva samasta mallista (store), kuvakulmat ja kytkimet. WebGL puuttuu → pohja ja mitat. */
-export default function Viewer({ st }: { st: CfgState }) {
+export default function Viewer({ st, slug, foundation }: { st: CfgState; slug: string; foundation: FoundationUi }) {
   const webgl = useSyncExternalStore(noSub, detectWebgl, () => true);
-  const [tab, setTab] = useState<"3d" | "plan">("3d");
+  const [tab, setTab] = useState<"3d" | "scene" | "plan">("3d");
   const [view, setView] = useState<{ preset: ViewPreset; nonce: number }>({ preset: "corner", nonce: 0 });
   const [dims, setDims] = useState(true);
   const [human, setHuman] = useState(false);
@@ -65,7 +67,7 @@ export default function Viewer({ st }: { st: CfgState }) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-white" data-testid="cfg-viewer">
       <div className="flex items-center gap-1.5 overflow-x-auto border-b px-2 py-1.5" role="toolbar" aria-label={t("cfg.views")}>
-        {webgl && (["3d", "plan"] as const).map((k) => <button key={k} type="button" data-testid={`cfg-tab-${k}`} aria-pressed={tab === k} className={chip(tab === k)} onClick={() => setTab(k)}>{t(k === "3d" ? "cfg.tab_3d" : "cfg.tab_plan")}</button>)}
+        {webgl && (["3d", "scene", "plan"] as const).map((k) => <button key={k} type="button" data-testid={`cfg-tab-${k}`} aria-pressed={tab === k} className={chip(tab === k)} onClick={() => setTab(k)}>{t(k === "3d" ? "cfg.tab_3d" : k === "scene" ? "tab.scene" : "cfg.tab_plan")}</button>)}
         {use3d && <span className="mx-1 h-4 w-px shrink-0 bg-slate-300" aria-hidden />}
         {use3d && VIEW_PRESETS.map((p) => (
           <button key={p} type="button" data-testid={`cfg-view-${p}`} aria-pressed={view.preset === p} className={chip(view.preset === p)} onClick={() => setView((v) => ({ preset: p, nonce: v.nonce + 1 }))}>{t(`cfg.view.${p}`)}</button>
@@ -78,8 +80,10 @@ export default function Viewer({ st }: { st: CfgState }) {
         {use3d && hasStructure && <button type="button" data-testid="cfg-toggle-structure" aria-pressed={structure} className={chip(structure)} onClick={() => setStructure((v) => !v)}>{t("cfg.toggle_structure")}</button>}
         {use3d && <button type="button" data-testid="cfg-toggle-cut" aria-pressed={cut} className={chip(cut)} onClick={() => setCut((v) => !v)}>{t("cfg.toggle_cut")}</button>}
       </div>
-      <div className="relative min-h-0 flex-1" role="img" aria-label={t("cfg.model_label")} data-testid="cfg-canvas" data-view={view.preset}>
-        {use3d ? (
+      <div className="relative min-h-0 flex-1" role={tab === "scene" ? "group" : "img"} aria-label={t("cfg.model_label")} data-testid="cfg-canvas" data-view={view.preset}>
+        {tab === "scene" && webgl ? (
+          <Boundary fallback={plan}><div className="absolute inset-0"><SceneView storageKey={`cfg:${slug}`} foundation={foundation} /></div></Boundary>
+        ) : use3d ? (
           <Boundary fallback={<>{plan}<p className="absolute left-2 top-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900" role="status">{t("cfg.webgl_missing")}</p></>}>
             <div className="absolute inset-0"><View3D lowPower view={view} human={human} roofMode={roofMode} showStructure={structure} cutZ={cut ? CUT_Z_MM : null} dims={dims ? geo?.dims ?? null : null} bounds={geo?.bounds ?? null} /></div>
           </Boundary>

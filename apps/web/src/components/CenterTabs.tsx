@@ -13,7 +13,9 @@ import ShareTab from "./sales/Share";
 
 const View3D = dynamic(() => import("./View3D"), { ssr: false, loading: () => <div className="p-4 text-sm">{t("tab.loading3d")}</div> });
 
-const TAB_KEYS: ViewTab[] = ["3d", "plan", "site", "elevations", "section", "diagrams", "exploded", "quotations", "share"];
+const SceneView = dynamic(() => import("./scene/ProjectScene"), { ssr: false, loading: () => <div className="p-4 text-sm">{t("tab.loading3d")}</div> });
+
+const TAB_KEYS: ViewTab[] = ["3d", "plan", "site", "scene", "elevations", "section", "diagrams", "exploded", "quotations", "share"];
 
 export default function CenterTabs() {
   const { tab, setTab, colorMode, setColorMode, explode, setExplode, model, showRoof, setShowRoof, showStructure, setShowStructure } = useStore();
@@ -47,11 +49,12 @@ export default function CenterTabs() {
         )}
       </div>
       <div className="flex-1 min-h-0 relative">
-        {model && <div className="absolute right-2 bottom-2 z-10 text-xs bg-white/90 border rounded px-2 py-0.5" data-testid="log-count">{t("tab.logs")}: {model.logs.length}</div>}
+        {model && tab !== "scene" && <div className="absolute right-2 bottom-2 z-10 text-xs bg-white/90 border rounded px-2 py-0.5" data-testid="log-count">{t("tab.logs")}: {model.logs.length}</div>}
         {tab === "3d" && <div className="absolute inset-0"><View3D /></div>}
         {tab === "exploded" && <div className="absolute inset-0"><View3D exploded key={`ex-${maxCourse}`} /></div>}
         {tab === "plan" && <div className="absolute inset-0"><Plan2D /></div>}
         {tab === "site" && <div className="absolute inset-0"><SitePlan /></div>}
+        {tab === "scene" && <div className="absolute inset-0"><SceneView /></div>}
         {tab === "elevations" && <div className="absolute inset-0"><Elevations /></div>}
         {tab === "section" && <div className="absolute inset-0"><Section /></div>}
         {tab === "quotations" && <div className="absolute inset-0"><Quotations /></div>}

@@ -68,7 +68,7 @@ test("työpöytä: malli, mitat → hinta muuttuu, varuste → delta näkyy, kum
   await expect(page.getByTestId("price-example")).toHaveText("esimerkkihinta");
   await expect(page.getByTestId("price-disclaimer")).toContainText("ei sitova");
   // 01 Malli: kuvakortit lähtöhinnalla
-  await expect(page.locator("[data-testid^=tpl-]:not([data-testid$=-from])")).toHaveCount(18);
+  await expect(page.locator("[data-testid^=tpl-]:not([data-testid$=-from])")).toHaveCount(24);
   await expect(page.getByTestId("tpl-saunamokki-from")).toContainText("alk.");
   await expect(page.getByTestId("tpl-saunamokki-from")).toContainText("€");
   await shot(page, "01-desktop-mallivalinta.png");

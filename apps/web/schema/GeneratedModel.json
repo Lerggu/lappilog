@@ -470,6 +470,120 @@
    "title": "FixtureResult",
    "type": "object"
   },
+  "FoundationQuantity": {
+   "additionalProperties": false,
+   "properties": {
+    "key": {
+     "title": "Key",
+     "type": "string"
+    },
+    "unit": {
+     "enum": [
+      "m2",
+      "jm",
+      "kpl"
+     ],
+     "title": "Unit",
+     "type": "string"
+    },
+    "quantity": {
+     "title": "Quantity",
+     "type": "number"
+    },
+    "description": {
+     "title": "Description",
+     "type": "string"
+    }
+   },
+   "required": [
+    "key",
+    "unit",
+    "quantity",
+    "description"
+   ],
+   "title": "FoundationQuantity",
+   "type": "object"
+  },
+  "FoundationResult": {
+   "additionalProperties": false,
+   "description": "Perustuksen luonnosm\u00e4\u00e4r\u00e4t hinta-arviota ja kuvaa varten. EI mitoitusta (FOUNDATION_SIZING_REQUIRED).",
+   "properties": {
+    "system": {
+     "$ref": "#/$defs/FoundationSystem"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "height_mm": {
+     "title": "Height Mm",
+     "type": "number"
+    },
+    "area_m2": {
+     "title": "Area M2",
+     "type": "number"
+    },
+    "perimeter_m": {
+     "title": "Perimeter M",
+     "type": "number"
+    },
+    "outline": {
+     "items": {
+      "$ref": "#/$defs/Point2"
+     },
+     "title": "Outline",
+     "type": "array"
+    },
+    "outline_approximate": {
+     "default": false,
+     "title": "Outline Approximate",
+     "type": "boolean"
+    },
+    "piers": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/Point2"
+     },
+     "title": "Piers",
+     "type": "array"
+    },
+    "includes_floor": {
+     "title": "Includes Floor",
+     "type": "boolean"
+    },
+    "quantities": {
+     "items": {
+      "$ref": "#/$defs/FoundationQuantity"
+     },
+     "title": "Quantities",
+     "type": "array"
+    }
+   },
+   "required": [
+    "system",
+    "name",
+    "height_mm",
+    "area_m2",
+    "perimeter_m",
+    "outline",
+    "includes_floor",
+    "quantities"
+   ],
+   "title": "FoundationResult",
+   "type": "object"
+  },
+  "FoundationSystem": {
+   "description": "Perustusvaihtoehto (docs/GEOMETRY_ENGINE.md \"Perustukset\"). Arvot ovat pysyvi\u00e4 tunnisteita.",
+   "enum": [
+    "slab",
+    "strip",
+    "crawl_space",
+    "piers",
+    "screw_piles"
+   ],
+   "title": "FoundationSystem",
+   "type": "string"
+  },
   "Issue": {
    "additionalProperties": false,
    "properties": {
@@ -3353,6 +3467,17 @@
    },
    "title": "Terrace Roofs",
    "type": "array"
+  },
+  "foundation": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/FoundationResult"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
   }
  },
  "required": [

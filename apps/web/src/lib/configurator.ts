@@ -8,7 +8,7 @@
  */
 import { fmtMoneyMinor, getLocale, intlTag, lookup } from "@/i18n";
 import { request } from "./api";
-import type { BuildingSpec, CornerType, GeneratedModel } from "@/types";
+import type { BuildingSpec, CornerType, FoundationSystem, GeneratedModel } from "@/types";
 
 // ---- tyypit (sopimus §4, §5)
 export interface CfgParams { [name: string]: number | string | boolean | null }
@@ -26,6 +26,7 @@ export interface CfgConfig {
   delivery_level: string;
   sauna?: CfgSauna;
   corner_type?: CornerType;
+  foundation?: { system: FoundationSystem | null; height_mm: number | null };
 }
 export type CfgPatch = Partial<{
   template_id: string;
@@ -37,6 +38,7 @@ export type CfgPatch = Partial<{
   finish: { exterior_ref?: string | null; interior_ref?: string | null };
   delivery_level: string;
   corner_type: CornerType;
+  foundation: { system?: FoundationSystem | null; height_mm?: number | null };
 }>;
 
 export type PriceStatus = "priced" | "partial" | "quote" | "none";
@@ -110,6 +112,7 @@ export interface CfgOptions {
   disclaimers: CfgDisclaimer[];
   sauna?: { bench_shapes: { id: BenchShape; label: string; description?: string }[]; bench_tiers: number[]; note?: string };
   corner_types?: { default: CornerType; step: string; items: { id: CornerType; label: string; description?: string }[]; note?: string };
+  foundation?: { items: { id: FoundationSystem; label: string; description?: string; default_height_mm: number }[]; height: { min: number; max: number; step: number; unit: string }; note?: string };
   window_edit?: { max_added: number; added_size_mm: { width: number; height: number }; bench_window_size_mm: { width: number; height: number }; note?: string };
 }
 export interface CfgDeltaItem { option_id: string; delta_net_cents: number | null; delta_gross_cents: number | null; total_gross_cents: number | null; status: "priced" | "quote" | "unavailable" }

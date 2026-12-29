@@ -208,6 +208,79 @@
    "is_example": true
   }
  },
+ "foundation_types": {
+  "_warning": "ESIMERKKIHINNAT perustuksille (alv 0 %, materiaali ja työ, ei maanrakennusta). Arvioita ilman toimittajalähdettä; korvattava urakoitsijan hinnoilla (OQ-F-001).",
+  "slab": {
+   "slab": {
+    "price": 115.0,
+    "unit": "m2",
+    "is_example": true
+   },
+   "slab_edge": {
+    "price": 55.0,
+    "unit": "jm",
+    "is_example": true
+   },
+   "plinth_wall": {
+    "price": 120.0,
+    "unit": "m2",
+    "is_example": true
+   }
+  },
+  "strip": {
+   "footing": {
+    "price": 85.0,
+    "unit": "jm",
+    "is_example": true
+   },
+   "plinth_wall": {
+    "price": 270.0,
+    "unit": "m2",
+    "is_example": true
+   },
+   "slab": {
+    "price": 115.0,
+    "unit": "m2",
+    "is_example": true
+   }
+  },
+  "crawl_space": {
+   "footing": {
+    "price": 85.0,
+    "unit": "jm",
+    "is_example": true
+   },
+   "plinth_wall": {
+    "price": 290.0,
+    "unit": "m2",
+    "is_example": true
+   },
+   "ground_cover": {
+    "price": 35.0,
+    "unit": "m2",
+    "is_example": true
+   }
+  },
+  "piers": {
+   "pier": {
+    "price": 140.0,
+    "unit": "kpl",
+    "is_example": true
+   },
+   "pier_shaft": {
+    "price": 130.0,
+    "unit": "jm",
+    "is_example": true
+   }
+  },
+  "screw_piles": {
+   "screw_pile": {
+    "price": 190.0,
+    "unit": "kpl",
+    "is_example": true
+   }
+  }
+ },
  "structure": {
   "_warning": "Kantavien rakenteiden hinnat. Sahatavara, ruoteet, koolaus, raakapontti ja aluskate: Puumesta Oy:n verkkokaupan vähittäishinnat 2026-12-13 (alv 0 % -muunnos oletuksella, tarkista). Liimapuu, ristikot ja kiinnikkeet: ESIMERKKIHINTOJA (OQ-ST-004).",
   "source": "Puumesta Oy verkkokauppa 2026-12-13 (osa riveistä) + esimerkkihinnat",

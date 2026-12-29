@@ -116,9 +116,9 @@ export type ToolName =
   | "set_roof_structure" | "add_column" | "add_beam" | "update_structural_member" | "remove_structural_member"
   | "set_site_boundary" | "set_north" | "set_building_area" | "set_site_rules" | "set_terrain" | "place_building"
   | "add_site_building" | "update_site_building" | "remove_site_building" | "set_sauna_bench" | "place_window"
-  | "set_loft" | "remove_loft" | "set_knee_wall" | "set_terrace_roof";
+  | "set_loft" | "remove_loft" | "set_knee_wall" | "set_terrace_roof" | "set_foundation";
 
-export type ViewTab = "3d" | "plan" | "site" | "elevations" | "section" | "diagrams" | "exploded" | "quotations" | "share";
+export type ViewTab = "3d" | "plan" | "site" | "scene" | "elevations" | "section" | "diagrams" | "exploded" | "quotations" | "share";
 
 // ---- Tarjoukset (vaihe 2, docs/API.md "Tarjoukset (vaihe 2)"). Raha kokonaislukusentteinä, prosentit/määrät merkkijonoja.
 export type QuotationStatus = "draft" | "reviewed" | "sent" | "accepted" | "rejected" | "expired" | "stale" | "superseded";

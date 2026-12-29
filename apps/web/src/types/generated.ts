@@ -110,6 +110,14 @@ export type SnowLoadSource = string | null;
 export type SnowLoadCountry = string | null;
 export type Locked3 = boolean;
 export type Type = "plinth" | "slab" | "strip";
+/**
+ * Perustusvaihtoehto (docs/GEOMETRY_ENGINE.md "Perustukset"). Arvot ovat pysyviä tunnisteita.
+ */
+export type FoundationSystem = "slab" | "strip" | "crawl_space" | "piers" | "screw_piles";
+/**
+ * Perustuksen näkyvä korkeus maanpinnasta alimman hirren alapintaan, mm; None = luonnosoletus
+ */
+export type HeightMm1 = number | null;
 export type Id7 = string;
 export type Polygon1 = Point2[];
 export type LevelMm = number;
@@ -148,7 +156,7 @@ export type Id8 = string;
 export type XMm1 = number;
 export type YMm1 = number;
 export type BaseZMm = number;
-export type HeightMm1 = number | null;
+export type HeightMm2 = number | null;
 export type SectionId = string;
 export type Purpose = ("terrace_canopy" | "open_space" | "ridge_support" | "other") | null;
 export type Locked5 = boolean;
@@ -236,7 +244,7 @@ export type Outline1 = Point2[];
 export type XMm3 = number;
 export type YMm3 = number;
 export type RotationDeg2 = number;
-export type HeightMm2 = number | null;
+export type HeightMm3 = number | null;
 export type Floors1 = number;
 export type LinkedProjectId = string | null;
 export type Buildings = SiteBuilding[];
@@ -347,7 +355,7 @@ export type StartMm = number;
 export type X3 = number;
 export type Y3 = number;
 export type Z = number;
-export type HeightMm3 = number;
+export type HeightMm4 = number;
 export type TopCut = {
   [k: string]: number;
 } | null;
@@ -454,7 +462,7 @@ export type ProductRef2 = string | null;
 export type RoomId2 = string | null;
 export type RotationDeg3 = number;
 export type Footprint1 = Point2[];
-export type HeightMm4 = number;
+export type HeightMm5 = number;
 export type Round = boolean;
 export type Id19 = string;
 export type Kind6 = "body" | "chimney_stack" | "bench_tier" | "flue" | "bench_step";
@@ -570,7 +578,7 @@ export type WingId3 = string | null;
 export type SectionId2 = string | null;
 export type Material = string | null;
 export type WidthMm3 = number | null;
-export type HeightMm5 = number | null;
+export type HeightMm6 = number | null;
 export type RenderWidthMm = number;
 export type RenderHeightMm = number;
 export type LengthMm7 = number;
@@ -600,7 +608,7 @@ export type TopChordLengthMm = number;
 export type DataStatus14 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Note2 = string;
 export type TypeNameFi = string | null;
-export type HeightMm6 = number | null;
+export type HeightMm7 = number | null;
 export type TwoPart = boolean | null;
 export type MinThicknessMm = number | null;
 export type MinChordHeightMm = number | null;
@@ -681,7 +689,7 @@ export type Polygon4 = Point2[];
 export type FootprintAreaM2 = number;
 export type Floors2 = number;
 export type FloorAreaM2 = number;
-export type HeightMm7 = number | null;
+export type HeightMm8 = number | null;
 export type InsideBoundary = boolean | null;
 export type InsideBuildingArea = boolean | null;
 export type FromId = string;
@@ -773,15 +781,28 @@ export type Posts = number;
 export type DataStatus26 = "verified" | "preliminary" | "simulated" | "missing" | "user_entered";
 export type Notes5 = string[];
 export type TerraceRoofs = TerraceRoofResult[];
+export type Name5 = string;
+export type HeightMm9 = number;
+export type AreaM28 = number;
+export type PerimeterM = number;
+export type Outline3 = Point2[];
+export type OutlineApproximate = boolean;
+export type Piers = Point2[];
+export type IncludesFloor = boolean;
+export type Key1 = string;
+export type Unit3 = "m2" | "jm" | "kpl";
+export type Quantity3 = number;
+export type Description3 = string;
+export type Quantities = FoundationQuantity[];
 export type Manufacturer1 = string;
 export type Version = string;
 export type Id24 = string;
 export type ProductCode = string | null;
-export type Name5 = string;
+export type Name6 = string;
 export type WidthMm4 = number;
-export type HeightMm8 = number;
+export type HeightMm10 = number;
 export type Value = number | null;
-export type Unit3 = string | null;
+export type Unit4 = string | null;
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
  */
@@ -797,7 +818,7 @@ export type DataStatus28 = "verified" | "preliminary" | "simulated" | "missing" 
 export type Profiles = LogProfile[];
 export type Id25 = string;
 export type WidthMm5 = number;
-export type HeightMm9 = number;
+export type HeightMm11 = number;
 export type StandardLengthsMm = number[];
 /**
  * Teknisen tiedon vahvistusstatus (CLAUDE.md §2, §13).
@@ -822,7 +843,7 @@ export type PriceStatus = string | null;
 export type PriceUnit = string | null;
 export type Type4 = string | null;
 export type WidthMm6 = number | null;
-export type HeightMm10 = number | null;
+export type HeightMm12 = number | null;
 export type MinW = number | null;
 export type MaxW = number | null;
 export type MinH = number | null;
@@ -840,7 +861,7 @@ export type PriceStatus1 = string | null;
 export type PriceUnit1 = string | null;
 export type Type5 = string | null;
 export type WidthMm7 = number | null;
-export type HeightMm11 = number | null;
+export type HeightMm13 = number | null;
 export type FrameDepthMm2 = number | null;
 export type UValue1 = number | null;
 export type Doors = DoorProduct[];
@@ -890,7 +911,7 @@ export type RoomMinM3 = number | null;
 export type RoomMaxM3 = number | null;
 export type WidthMm9 = number | null;
 export type DepthMm2 = number | null;
-export type HeightMm12 = number | null;
+export type HeightMm14 = number | null;
 export type StonesKg = number | null;
 export type ClearanceSideMm = number | null;
 export type ClearanceFrontMm = number | null;
@@ -953,7 +974,7 @@ export type MaxPitchDeg1 = number | null;
 export type WeightKgM2 = number | null;
 export type CoverWidthMm = number | null;
 export type Code1 = string;
-export type Name6 = string | null;
+export type Name7 = string | null;
 export type Hex3 = string | null;
 export type HexStatus3 = string | null;
 export type ColorFamily1 = string | null;
@@ -964,19 +985,19 @@ export type LoadIssues = string[];
 export type Version2 = string;
 export type Digest1 = string;
 export type Id34 = string;
-export type Name7 = string | null;
+export type Name8 = string | null;
 export type Kind11 = "sawn" | "glulam";
 export type Material1 = string | null;
 export type WidthMm10 = number;
-export type HeightMm13 = number;
+export type HeightMm15 = number;
 export type Status8 = string | null;
 export type Source13 = string | null;
 export type Uses = string[];
 export type Sections = StructuralSection[];
 export type Id35 = string;
-export type Name8 = string | null;
+export type Name9 = string | null;
 export type Kind12 = string | null;
-export type Unit4 = string | null;
+export type Unit5 = string | null;
 export type WastePct1 = number | null;
 export type SpacingMm5 = number | null;
 export type Status9 = string | null;
@@ -987,7 +1008,7 @@ export type Sheathing2 = StructuralItem[];
 export type Underlays = StructuralItem[];
 export type SpacingChoicesMm = number[];
 export type Id36 = string;
-export type Name9 = string | null;
+export type Name10 = string | null;
 export type Source14 = string | null;
 export type Status10 = string | null;
 export type MemberKind1 = string;
@@ -1137,6 +1158,8 @@ export interface RoofStructure {
 }
 export interface Foundation {
   type: Type;
+  system: FoundationSystem | null;
+  height_mm: HeightMm1;
 }
 export interface Terrace {
   id: Id7;
@@ -1203,7 +1226,7 @@ export interface Column {
   x_mm: XMm1;
   y_mm: YMm1;
   base_z_mm: BaseZMm;
-  height_mm: HeightMm1;
+  height_mm: HeightMm2;
   section_id: SectionId;
   purpose: Purpose;
   locked: Locked5;
@@ -1296,7 +1319,7 @@ export interface SiteBuilding {
   x_mm: XMm3;
   y_mm: YMm3;
   rotation_deg: RotationDeg2;
-  height_mm: HeightMm2;
+  height_mm: HeightMm3;
   floors: Floors1;
   linked_project_id: LinkedProjectId;
 }
@@ -1417,6 +1440,7 @@ export interface GeneratedModel {
   site?: SiteResult | null;
   loft: LoftResult | null;
   terrace_roofs: TerraceRoofs;
+  foundation: FoundationResult | null;
 }
 export interface WallResult {
   wall_id: WallId1;
@@ -1438,7 +1462,7 @@ export interface Log {
   start_mm: StartMm;
   origin: Point3;
   direction: Point2;
-  height_mm: HeightMm3;
+  height_mm: HeightMm4;
   top_cut: TopCut;
   volume_m3: VolumeM3;
   weight_kg: WeightKg;
@@ -1548,7 +1572,7 @@ export interface FixtureResult {
   rotation_deg: RotationDeg3;
   footprint: Footprint1;
   bbox: Box3;
-  height_mm: HeightMm4;
+  height_mm: HeightMm5;
   round: Round;
   parts: Parts;
   params_used: ParamsUsed;
@@ -1693,7 +1717,7 @@ export interface StructuralMember {
   section_id: SectionId2;
   material: Material;
   width_mm: WidthMm3;
-  height_mm: HeightMm5;
+  height_mm: HeightMm6;
   render_width_mm: RenderWidthMm;
   render_height_mm: RenderHeightMm;
   start: Point3;
@@ -1724,7 +1748,7 @@ export interface TrussScheduleRow {
   status: DataStatus14;
   note: Note2;
   type_name_fi: TypeNameFi;
-  height_mm: HeightMm6;
+  height_mm: HeightMm7;
   two_part: TwoPart;
   min_thickness_mm: MinThicknessMm;
   min_chord_height_mm: MinChordHeightMm;
@@ -1815,7 +1839,7 @@ export interface SiteBuildingResult {
   footprint_area_m2: FootprintAreaM2;
   floors: Floors2;
   floor_area_m2: FloorAreaM2;
-  height_mm: HeightMm7;
+  height_mm: HeightMm8;
   inside_boundary: InsideBoundary;
   inside_building_area: InsideBuildingArea;
   boundary_distance: SiteDistance | null;
@@ -1904,6 +1928,27 @@ export interface TerraceRoofResult {
   status: DataStatus26;
   notes: Notes5;
 }
+/**
+ * Perustuksen luonnosmäärät hinta-arviota ja kuvaa varten. EI mitoitusta (FOUNDATION_SIZING_REQUIRED).
+ */
+export interface FoundationResult {
+  system: FoundationSystem;
+  name: Name5;
+  height_mm: HeightMm9;
+  area_m2: AreaM28;
+  perimeter_m: PerimeterM;
+  outline: Outline3;
+  outline_approximate: OutlineApproximate;
+  piers: Piers;
+  includes_floor: IncludesFloor;
+  quantities: Quantities;
+}
+export interface FoundationQuantity {
+  key: Key1;
+  unit: Unit3;
+  quantity: Quantity3;
+  description: Description3;
+}
 export interface Library {
   manufacturer: Manufacturer1;
   version: Version;
@@ -1915,9 +1960,9 @@ export interface Library {
 export interface LogProfile {
   id: Id24;
   product_code: ProductCode;
-  name: Name5;
+  name: Name6;
   width_mm: WidthMm4;
-  height_mm: HeightMm8;
+  height_mm: HeightMm10;
   effective_course_height: SourcedValue;
   raw_material_id: RawMaterialId1;
   species: Species;
@@ -1926,14 +1971,14 @@ export interface LogProfile {
 }
 export interface SourcedValue {
   value: Value;
-  unit: Unit3;
+  unit: Unit4;
   status: DataStatus27;
   source: Source4;
   note: Note5;
 }
 export interface SourcedValue1 {
   value: Value;
-  unit: Unit3;
+  unit: Unit4;
   status: DataStatus27;
   source: Source4;
   note: Note5;
@@ -1941,7 +1986,7 @@ export interface SourcedValue1 {
 export interface RawMaterialProfile {
   id: Id25;
   width_mm: WidthMm5;
-  height_mm: HeightMm9;
+  height_mm: HeightMm11;
   standard_lengths_mm: StandardLengthsMm;
   status: DataStatus29;
 }
@@ -1981,7 +2026,7 @@ export interface WindowProduct {
   price_unit: PriceUnit;
   type: Type4;
   width_mm: WidthMm6;
-  height_mm: HeightMm10;
+  height_mm: HeightMm12;
   size_range: SizeRange | null;
   frame_depth_mm: FrameDepthMm1;
   u_value: UValue;
@@ -2006,7 +2051,7 @@ export interface DoorProduct {
   price_unit: PriceUnit1;
   type: Type5;
   width_mm: WidthMm7;
-  height_mm: HeightMm11;
+  height_mm: HeightMm13;
   size_range: SizeRange | null;
   frame_depth_mm: FrameDepthMm2;
   u_value: UValue1;
@@ -2063,7 +2108,7 @@ export interface SaunaHeaterProduct {
   room_max_m3: RoomMaxM3;
   width_mm: WidthMm9;
   depth_mm: DepthMm2;
-  height_mm: HeightMm12;
+  height_mm: HeightMm14;
   stones_kg: StonesKg;
   clearance_side_mm: ClearanceSideMm;
   clearance_front_mm: ClearanceFrontMm;
@@ -2141,7 +2186,7 @@ export interface RoofingProduct {
 }
 export interface RoofingColor {
   code: Code1;
-  name: Name6;
+  name: Name7;
   hex: Hex3;
   hex_status: HexStatus3;
   color_family: ColorFamily1;
@@ -2163,11 +2208,11 @@ export interface StructuralLibrary {
 }
 export interface StructuralSection {
   id: Id34;
-  name: Name7;
+  name: Name8;
   kind: Kind11;
   material: Material1;
   width_mm: WidthMm10;
-  height_mm: HeightMm13;
+  height_mm: HeightMm15;
   status: Status8;
   source: Source13;
   uses: Uses;
@@ -2177,9 +2222,9 @@ export interface StructuralSection {
  */
 export interface StructuralItem {
   id: Id35;
-  name: Name8;
+  name: Name9;
   kind: Kind12;
-  unit: Unit4;
+  unit: Unit5;
   waste_pct: WastePct1;
   spacing_mm: SpacingMm5;
   status: Status9;
@@ -2193,7 +2238,7 @@ export interface SystemDefaults {
 }
 export interface SpanTable {
   id: Id36;
-  name: Name9;
+  name: Name10;
   source: Source14;
   status: Status10;
   member_kind: MemberKind1;

@@ -4,16 +4,20 @@ import { Grid, Html, Line, OrbitControls } from "@react-three/drei";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { useStore } from "@/lib/store";
-import { allWalls, logColor, modelWallIds, profileWidth, terracePolygon, topCutShape, triangulate } from "@/lib/geometry";
+import { allWalls, logColor, modelWallIds, profileWidth, terracePolygon, topCutShape, triangulate, wallDir } from "@/lib/geometry";
 import FixturesAndOpenings3D from "./Fixtures3D";
+import Foundation3D from "./Foundation3D";
 import Site3D from "./Site3D";
+import { groundDrop } from "@/lib/foundation";
 import { FAMILY_PALETTE, stainBlend } from "@/lib/components";
 import { cameraFor, type ViewPreset } from "@/lib/configurator";
 import { memberBoxes, visibleMembers } from "@/lib/structure";
 import { loftSlab, terraceRoofGeometry } from "@/lib/loft";
-import type { Log, LoftResult, RoofPlane, RoofLine, Terrace, Joint, StructuralMember } from "@/types";
+import { trimEnds } from "@/lib/scene";
+import type { Log, LoftResult, RoofPlane, RoofLine, Terrace, Joint, StructuralMember, Opening, Wall } from "@/types";
 
 const S = 0.001; // mm -> m
+const noSelect = () => {};
 /** Puun oma väri (kuullotteen alla); kerrat vaihtelevat hieman, jotta hirsikerrat erottuvat. */
 const woodBase = (course: number) => (["#d6b98c", "#cfae7e", "#c9a574", "#d2b283"][course % 4]);
 
@@ -63,6 +67,39 @@ function RoofPlaneMesh({ plane, lift, color, opacity }: { plane: RoofPlane; lift
     <mesh geometry={geo} position={[0, lift, 0]} userData={{ roofPlane: plane.id }}>
       <meshStandardMaterial color={color} transparent={opacity < 1} opacity={opacity} side={THREE.DoubleSide} depthWrite={opacity >= 0.85} />
     </mesh>
+  );
+}
+
+/** Havainnekuvan katto: kate rakenteiden yläpinnan päällä paksuutensa kanssa, jolloin parret ja päätyhirret eivät läpäise pintaa. */
+function RoofCover({ plane, color }: { plane: RoofPlane; color: string }) {
+  const geo = useMemo(() => {
+    const n = plane.polygon.length, tri = triangulate(plane.polygon.map((p) => [p.x, p.y] as [number, number]));
+    const at = (i: number, dz: number) => [plane.polygon[i].x * S, plane.polygon[i].z * S + dz, -plane.polygon[i].y * S];
+    const pos: number[] = [], top = 0.075, bot = 0.02;
+    for (let k = 0; k < tri.length; k += 3) { pos.push(...at(tri[k], top), ...at(tri[k + 1], top), ...at(tri[k + 2], top)); pos.push(...at(tri[k + 2], bot), ...at(tri[k + 1], bot), ...at(tri[k], bot)); }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; pos.push(...at(i, bot), ...at(j, bot), ...at(j, top), ...at(i, bot), ...at(j, top), ...at(i, top)); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    return g;
+  }, [plane]);
+  return <mesh geometry={geo} castShadow receiveShadow><meshStandardMaterial color={color} roughness={0.6} metalness={0.15} side={THREE.DoubleSide} /></mesh>;
+}
+
+/** Havainnekuvan ikkuna tai ovi aukkoon, jolle ei ole valittu tuotetta: karmi ja lasi tai lautaovi. */
+function PlainOpening({ wall, o, thickness }: { wall: Wall; o: Opening; thickness: number }) {
+  const d = wallDir(wall), m = o.offset_mm + o.width_mm / 2, w = o.width_mm * S, h = o.height_mm * S, f = 0.07, win = o.kind === "window";
+  return (
+    <group position={[(wall.start.x + d.x * m) * S, (o.sill_mm + o.height_mm / 2) * S, -(wall.start.y + d.y * m) * S]} rotation={[0, Math.atan2(d.y, d.x), 0]}>
+      {[[0, h / 2 - f / 2, w, f], [0, -h / 2 + f / 2, w, f], [-w / 2 + f / 2, 0, f, h], [w / 2 - f / 2, 0, f, h], ...(win && w > 1 ? [[0, 0, f * 0.8, h]] : [])].map(([x, y, a, b], i) => (
+        <mesh key={i} position={[x, y, 0]} castShadow receiveShadow><boxGeometry args={[a, b, thickness * S * 0.8]} /><meshStandardMaterial color="#ece8de" /></mesh>
+      ))}
+      {/* vuorilaudat peittävät aukon ja hirsikerran väliset raot */}
+      {[[0, h / 2 + 0.05, w + 0.2, 0.1], [0, -h / 2 - 0.05, w + 0.2, 0.1], [-w / 2 - 0.05, 0, 0.1, h], [w / 2 + 0.05, 0, 0.1, h]].map(([x, y, a, b], i) => win || i !== 1 ? (
+        <mesh key={`v${i}`} position={[x, y, 0]} castShadow receiveShadow><boxGeometry args={[a, b, thickness * S + 0.045]} /><meshStandardMaterial color="#e6e1d6" /></mesh>
+      ) : null)}
+      <mesh castShadow={!win} receiveShadow><boxGeometry args={[w - f, h - f, win ? 0.02 : 0.05]} />{win ? <meshStandardMaterial color="#3d4d58" roughness={0.12} metalness={0.4} transparent opacity={0.85} /> : <meshStandardMaterial color="#6f4f33" roughness={0.8} />}</mesh>
+    </group>
   );
 }
 
@@ -173,7 +210,7 @@ function CameraRig({ preset, nonce, target, dist }: { preset: ViewPreset; nonce:
 }
 
 /** Ihmishahmo (1,75 m) mittakaavaksi: kapseli + pää, ei henkilötietoa. */
-function HumanScale({ at }: { at: [number, number, number] }) {
+export function HumanScale({ at }: { at: [number, number, number] }) {
   return (
     <group position={at} userData={{ humanScale: true }}>
       <mesh position={[0, 0.8, 0]}><capsuleGeometry args={[0.2, 1.1, 4, 12]} /><meshStandardMaterial color="#475569" /></mesh>
@@ -201,16 +238,13 @@ function DimLines({ b, dims }: { b: NonNullable<View3DExtras["bounds"]>; dims: N
   );
 }
 
-export default function View3D({ exploded = false, view, human = false, dims = null, bounds = null, lowPower = false, roofMode, showStructure, cutZ = null }: { exploded?: boolean } & View3DExtras) {
-  const { model, spec, library, selection, colorMode, explode, select, showRoof, showStructure: storeStructure } = useStore();
+/** Rakennuksen osat (hirret, katto, rakenteet, aukot, terassit) ilman ympäristöä; käyttävät View3D ja maisemanäkymä.
+ *  presentation: havainnekuva ilman teknisiä apuviivoja, seinävärikoodeja ja valintaa; katto umpinainen. */
+export function BuildingMeshes({ exploded = false, roofMode, showStructure, cutZ = null, presentation = false }: { exploded?: boolean; presentation?: boolean } & Pick<View3DExtras, "roofMode" | "showStructure" | "cutZ">) {
+  const { model, spec, library, selection: storeSelection, colorMode, explode, select: storeSelect, showRoof, showStructure: storeStructure } = useStore();
+  const selection = presentation ? null : storeSelection;
+  const select = presentation ? noSelect : storeSelect;
   const wallIds = useMemo(() => (model ? modelWallIds(model) : []), [model]);
-  const center = useMemo(() => {
-    if (!spec) return [0, 0] as const;
-    const pts = allWalls(spec).flatMap((w) => [w.start, w.end]);
-    if (!pts.length) return [0, 0] as const;
-    return [(Math.min(...pts.map((p) => p.x)) + Math.max(...pts.map((p) => p.x))) / 2,
-      (Math.min(...pts.map((p) => p.y)) + Math.max(...pts.map((p) => p.y))) / 2] as const;
-  }, [spec]);
   const widthByWall = useMemo(() => {
     const m = new Map<string, number>();
     if (spec) for (const w of allWalls(spec)) m.set(w.id, profileWidth(library, w.profile_id));
@@ -227,58 +261,89 @@ export default function View3D({ exploded = false, view, human = false, dims = n
   const liftRoof = exploded ? (maxCourse + 1) * explode : 0;
   const xJointHeight = Math.max(0, ...model.walls.map((w) => w.top_z_mm));
   const ext = allWalls(spec).flatMap((w) => [w.start, w.end]);
-  const camD = Math.max(10, (Math.max(...ext.map((p) => p.x)) - Math.min(...ext.map((p) => p.x)) + Math.max(...ext.map((p) => p.y)) - Math.min(...ext.map((p) => p.y))) * S * 0.75);
-  const tx = center[0] * S, tz = -center[1] * S;
-  const roofState = cutZ != null ? "off" : roofMode ?? (showRoof ? "on" : "off");
+  const roofState = cutZ != null ? "off" : roofMode ?? (presentation || showRoof ? "on" : "off");
   const spanX = (Math.max(...ext.map((p) => p.x)) - Math.min(...ext.map((p) => p.x))) * S;
   // "aside": katto nostetaan 2,5 m ja siirretään rakennuksen leveyden + 1,5 m verran sivulle (metreinä, kolmen akselin ryhmäsiirto)
   const roofOffset: [number, number, number] = roofState === "aside" ? [spanX + 1.5, 2.5, 0] : [0, 0, 0];
+  const roofOpacity = presentation ? 1 : roofChosen ? 0.92 : 0.38;
+  const roofColor = roofHex ?? (presentation ? "#3f4347" : "#b45309");
   const terraceRoof = terraceRoofGeometry(model);
-  const logs = cutZ != null ? model.logs.filter((l) => l.origin.z < cutZ) : model.logs;
+  const shown = presentation && model.roof ? model.logs.map((l) => {
+    if (topCutShape(l)) return l;
+    const [a, b] = trimEnds(l, model.roof!.planes);
+    return a || b ? { ...l, origin: { ...l.origin, x: l.origin.x + l.direction.x * a, y: l.origin.y + l.direction.y * a }, length_mm: l.length_mm - a - b } : l;
+  }) : model.logs;
+  const logs = cutZ != null ? model.logs.filter((l) => l.origin.z < cutZ) : shown;
+  const framed = new Set((model.opening_details ?? []).filter((d) => d.frame).map((d) => d.opening_id));
+  const walls = new Map(allWalls(spec).map((w) => [w.id, w]));
+  const plain = presentation ? spec.floors.flatMap((f) => f.openings).filter((o) => !framed.has(o.id)) : [];
+  return (
+    <group>
+        <group>
+          {logs.map((l) => (
+            <LogMesh key={l.id} log={l} width={widthByWall.get(l.wall_id) ?? profileWidth(library, l.profile_id)}
+              color={stainFor(l.wall_id) ? stainBlend(woodBase(l.course), stainFor(l.wall_id)) : presentation ? woodBase(l.course) : logColor(l, colorMode, wallIds)} selected={selection?.kind === "log" && selection.id === l.id}
+              lift={exploded ? l.course * explode : 0} onSelect={() => select({ kind: "log", id: l.id })} />
+          ))}
+        </group>
+        {roofState !== "off" && model.roof && (
+          <group position={roofOffset}>
+            {model.roof.planes.map((p) => presentation ? <RoofCover key={p.id} plane={p} color={roofColor} /> : <RoofPlaneMesh key={p.id} plane={p} lift={liftRoof} color={roofColor} opacity={roofOpacity} />)}
+            {!presentation && <RoofLines lines={model.roof.lines} lift={liftRoof} />}
+          </group>
+        )}
+        {roofState !== "off" && terraceRoof.planes.length > 0 && (
+          <group position={roofOffset}>
+            {terraceRoof.planes.map((p) => presentation ? <RoofCover key={p.id} plane={p} color={roofColor} /> : <RoofPlaneMesh key={p.id} plane={p} lift={liftRoof} color={roofColor} opacity={roofOpacity} />)}
+            {!presentation && <RoofLines lines={terraceRoof.lines} lift={liftRoof} />}
+          </group>
+        )}
+        {model.loft && (cutZ == null || model.loft.floor_z_mm < cutZ) && <LoftSlab loft={model.loft} lift={exploded ? liftRoof * 0.5 : 0} />}
+        {visibleMembers(model.structure, showStructure ?? storeStructure).map((m) => (
+          <MemberMesh key={m.id} member={m} selected={selection?.kind === "member" && selection.id === m.id}
+            lift={exploded && (m.source === "roof" || m.source === "terrace_roof") ? liftRoof : exploded && m.source === "loft" ? liftRoof * 0.5 : 0} onSelect={() => select({ kind: "member", id: m.id })} />
+        ))}
+        <FixturesAndOpenings3D model={model} selection={selection} select={select} hideOpenings={cutZ != null} />
+        {plain.map((o) => { const w = walls.get(o.wall_id); return w && <PlainOpening key={o.id} wall={w} o={o} thickness={widthByWall.get(w.id) ?? 200} />; })}
+        {spec.terraces.map((tr) => (
+          <TerraceSlab key={tr.id} terrace={tr} selected={selection?.kind === "terrace" && selection.id === tr.id}
+            onSelect={() => select({ kind: "terrace", id: tr.id })} />
+        ))}
+        {!presentation && model.joints.filter((j) => j.kind === "x_joint").map((j) => <XJointMarker key={j.id} joint={j} height={xJointHeight} />)}
+    </group>
+  );
+}
+
+export default function View3D({ exploded = false, view, human = false, dims = null, bounds = null, lowPower = false, roofMode, showStructure, cutZ = null }: { exploded?: boolean } & View3DExtras) {
+  const { model, spec, select } = useStore();
+  const center = useMemo(() => {
+    if (!spec) return [0, 0] as const;
+    const pts = allWalls(spec).flatMap((w) => [w.start, w.end]);
+    if (!pts.length) return [0, 0] as const;
+    return [(Math.min(...pts.map((p) => p.x)) + Math.max(...pts.map((p) => p.x))) / 2,
+      (Math.min(...pts.map((p) => p.y)) + Math.max(...pts.map((p) => p.y))) / 2] as const;
+  }, [spec]);
+  if (!model || !spec) return null;
+  const ext = allWalls(spec).flatMap((w) => [w.start, w.end]);
+  const camD = Math.max(10, (Math.max(...ext.map((p) => p.x)) - Math.min(...ext.map((p) => p.x)) + Math.max(...ext.map((p) => p.y)) - Math.min(...ext.map((p) => p.y))) * S * 0.75);
+  const gy = -groundDrop(model.foundation); // maanpinta perustuksen alareunassa
+  const tx = center[0] * S, tz = -center[1] * S;
   return (
     <Canvas shadows frameloop={lowPower ? "demand" : "always"} dpr={lowPower ? [1, 1.5] : undefined} camera={{ position: [tx + camD * 0.6, camD * 0.5, tz + camD * 0.9], fov: 45, near: 0.1, far: 300 }}
       onPointerMissed={() => select(null)} style={{ touchAction: "none" }}>
       <color attach="background" args={["#e8eef2"]} />
       <ambientLight intensity={0.7} />
       <directionalLight position={[8, 14, 6]} intensity={1.3} castShadow />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[tx, -0.01, tz]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[tx, gy - 0.01, tz]} receiveShadow>
         <planeGeometry args={[60, 60]} />
         <meshStandardMaterial color="#9fb08a" />
       </mesh>
-      {model.site && spec.site && <Site3D spec={spec} model={model} />}
-      <Grid position={[tx, 0, tz]} args={[40, 40]} cellSize={1} sectionSize={5} fadeDistance={40} cellColor="#7d8f6b" sectionColor="#5d6f4b" />
-      <group>
-        {logs.map((l) => (
-          <LogMesh key={l.id} log={l} width={widthByWall.get(l.wall_id) ?? profileWidth(library, l.profile_id)}
-            color={stainFor(l.wall_id) ? stainBlend(woodBase(l.course), stainFor(l.wall_id)) : logColor(l, colorMode, wallIds)} selected={selection?.kind === "log" && selection.id === l.id}
-            lift={exploded ? l.course * explode : 0} onSelect={() => select({ kind: "log", id: l.id })} />
-        ))}
-      </group>
-      {roofState !== "off" && model.roof && (
-        <group position={roofOffset}>
-          {model.roof.planes.map((p) => <RoofPlaneMesh key={p.id} plane={p} lift={liftRoof} color={roofHex ?? "#b45309"} opacity={roofChosen ? 0.92 : 0.38} />)}
-          <RoofLines lines={model.roof.lines} lift={liftRoof} />
-        </group>
-      )}
-      {roofState !== "off" && terraceRoof.planes.length > 0 && (
-        <group position={roofOffset}>
-          {terraceRoof.planes.map((p) => <RoofPlaneMesh key={p.id} plane={p} lift={liftRoof} color={roofHex ?? "#b45309"} opacity={roofChosen ? 0.92 : 0.38} />)}
-          <RoofLines lines={terraceRoof.lines} lift={liftRoof} />
-        </group>
-      )}
-      {model.loft && (cutZ == null || model.loft.floor_z_mm < cutZ) && <LoftSlab loft={model.loft} lift={exploded ? liftRoof * 0.5 : 0} />}
-      {visibleMembers(model.structure, showStructure ?? storeStructure).map((m) => (
-        <MemberMesh key={m.id} member={m} selected={selection?.kind === "member" && selection.id === m.id}
-          lift={exploded && (m.source === "roof" || m.source === "terrace_roof") ? liftRoof : exploded && m.source === "loft" ? liftRoof * 0.5 : 0} onSelect={() => select({ kind: "member", id: m.id })} />
-      ))}
-      <FixturesAndOpenings3D model={model} selection={selection} select={select} hideOpenings={cutZ != null} />
-      {spec.terraces.map((tr) => (
-        <TerraceSlab key={tr.id} terrace={tr} selected={selection?.kind === "terrace" && selection.id === tr.id}
-          onSelect={() => select({ kind: "terrace", id: tr.id })} />
-      ))}
-      {model.joints.filter((j) => j.kind === "x_joint").map((j) => <XJointMarker key={j.id} joint={j} height={xJointHeight} />)}
+      {model.site && spec.site && <group position={[0, gy, 0]}><Site3D spec={spec} model={model} /></group>}
+      <Grid position={[tx, gy, tz]} args={[40, 40]} cellSize={1} sectionSize={5} fadeDistance={40} cellColor="#7d8f6b" sectionColor="#5d6f4b" />
+      <Foundation3D foundation={model.foundation} terraces={spec.terraces} />
+      <BuildingMeshes exploded={exploded} roofMode={roofMode} showStructure={showStructure} cutZ={cutZ} />
       {dims && bounds && <DimLines b={bounds} dims={dims} />}
-      {human && bounds && <HumanScale at={[bounds.maxX * S + 1.6, 0, -(bounds.minY + bounds.maxY) / 2 * S]} />}
+      {human && bounds && <HumanScale at={[bounds.maxX * S + 1.6, gy, -(bounds.minY + bounds.maxY) / 2 * S]} />}
       <OrbitControls target={[tx, 1.2, tz]} makeDefault maxPolarAngle={Math.PI / 2 - 0.02} enableDamping />
       {view && <CameraRig preset={view.preset} nonce={view.nonce} target={[tx, 1.2, tz]} dist={camD * 1.15} />}
     </Canvas>

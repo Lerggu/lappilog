@@ -509,10 +509,48 @@
      ],
      "title": "Type",
      "type": "string"
+    },
+    "system": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/FoundationSystem"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "height_mm": {
+     "anyOf": [
+      {
+       "maximum": 1500,
+       "minimum": 100,
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Perustuksen n\u00e4kyv\u00e4 korkeus maanpinnasta alimman hirren alapintaan, mm; None = luonnosoletus",
+     "title": "Height Mm"
     }
    },
    "title": "Foundation",
    "type": "object"
+  },
+  "FoundationSystem": {
+   "description": "Perustusvaihtoehto (docs/GEOMETRY_ENGINE.md \"Perustukset\"). Arvot ovat pysyvi\u00e4 tunnisteita.",
+   "enum": [
+    "slab",
+    "strip",
+    "crawl_space",
+    "piers",
+    "screw_piles"
+   ],
+   "title": "FoundationSystem",
+   "type": "string"
   },
   "Loft": {
    "additionalProperties": false,
@@ -1928,7 +1966,9 @@
   "foundation": {
    "$ref": "#/$defs/Foundation",
    "default": {
-    "type": "plinth"
+    "type": "plinth",
+    "system": null,
+    "height_mm": null
    }
   },
   "terraces": {
