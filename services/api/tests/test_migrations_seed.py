@@ -220,3 +220,27 @@ def test_0007_merges_duplicate_lots_adds_unique_index_and_triggers_and_downgrade
         c.execute(text("delete from inventory_movements"))      # triggeri poistettu
     command.upgrade(cfg, "head")
     eng.dispose()
+
+
+def test_bootstrap_refreshes_general_price_list_only_when_file_changes(client, db, monkeypatch):
+    from sqlalchemy import func, select
+
+    from app import bootstrap as b
+    from app.db.models import PriceList
+    from app.services import engine as eng
+    count = lambda: db.scalar(select(func.count()).select_from(PriceList).where(PriceList.organization_id.is_(None)))
+    email = f"hinta{uuid.uuid4().hex[:8]}@example.test"
+    b.bootstrap(email, "pitka-salasana-123")
+    db.rollback()
+    n = count()
+    assert "price_list" not in b.bootstrap(email, "pitka-salasana-123")["created"]
+    old = eng.file_pricing("vaara")
+    changed = {**old, "pricing_version": "testi-uusi"}
+    with monkeypatch.context() as m:
+        m.setattr(eng, "file_pricing", lambda _m: changed)
+        assert "price_list" in b.bootstrap(email, "pitka-salasana-123")["created"]
+    db.rollback()
+    assert count() == n + 1 and eng.pricing(db, None, "vaara")["pricing_version"] == "testi-uusi"
+    b.bootstrap(email, "pitka-salasana-123")            # palauttaa tiedoston hinnaston uusimmaksi
+    db.rollback()
+    assert eng.pricing(db, None, "vaara")["pricing_version"] == old["pricing_version"]

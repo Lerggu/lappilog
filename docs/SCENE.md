@@ -33,7 +33,20 @@ Laskenta: `engine/logengine/foundation.py`, työkalu `set_foundation {system, he
 | piers | Pilariperustus | 500 mm | ei |
 | screw_piles | Ruuvipaalut | 500 mm | ei |
 
-Määrät lasketaan ulkoseinistä: laatan ala, sokkelin pituus ja pilarit enintään 2 000 mm välein. Korkeudet, jako ja hinnat (`pricing.json` → `foundation_types`) ovat omia luonnosarvoja ja **esimerkkihintoja** (`is_example`, OQ-F-001), eivätkä ne sisällä maanrakennusta. `FOUNDATION_SIZING_REQUIRED` estää tuotannon: mitoitus vaatii pohjatutkimuksen ja rakennesuunnittelijan (OQ-F-002). Ilman valintaa hintaan ei tule perustuksia ja vanhat suunnitelmat säilyvät ennallaan.
+Määrät lasketaan ulkoseinistä: laatan ala, sokkelin pituus ja pilarit enintään 2 000 mm välein. Korkeudet, jako ja hinnat (`pricing.json` → `foundation_types`) ovat luonnosarvoja ja **arviohintoja** (`is_example`, OQ-F-001), eivätkä ne sisällä maanrakennusta. `FOUNDATION_SIZING_REQUIRED` estää tuotannon: mitoitus vaatii pohjatutkimuksen ja rakennesuunnittelijan (OQ-F-002). Ilman valintaa hintaan ei tule perustuksia ja vanhat suunnitelmat säilyvät ennallaan.
+
+### Hintojen lähteet (haettu 2026-12-29)
+Kuluttajahinnat on muunnettu alv 0 %:ksi jakamalla 1,255:llä. Katteet ja ALV lisätään asiakashintaan kuten muillakin riveillä.
+
+| Rivi | alv 0 % | Peruste (sis. ALV) |
+|---|---|---|
+| Laatta €/m² | 127 | [Remppakamu](https://remppakamu.fi/lattiaremontti/betonilattian-valu/): 56 m² 7 850 € = 140 €/m² + eristeet 20 €/m² ([Remonttireitti](https://remonttireitti.fi/laskurit/perustus)) |
+| Pilari €/kpl | 158 + näkyvä osa 130 €/jm | [Kiinteistöhuolto Rautio](https://kiinteistohuoltorautio.fi/terassin-pohjatyot-3-perustustapaa-hinta-arviot-2026/): tarvikkeet 40–70 € + työ 150–300 €; alv oletettu |
+| Ruuvipaalu €/kpl | 199 | [Hansatalo24](https://hansa24.fi/blog/ruuvipaalu-asennus-hinta/): 200–300 € asennettuna; Rautio 150–350 € |
+| Ryömintätilan pohja €/m² | 32 | [Höyryässä](https://hoyrya.fi/alapohjan-eristys-puhallussepelilla/): 30–50 € asennettuna; alv oletettu |
+| Antura 85 €/jm, sokkeli 120/270/290 €/m², reunavahvistus 55 €/jm | | Oma arvio (`own_estimate`), julkista nykyistä yksikköhintaa ei löytynyt |
+
+Vertailu 48 m²:n testirakennuksella ennen katetta, sis. ALV: laatta 234 €/m² ja antura + sokkeli + laatta 330 €/m². [Massoin](https://massoi.com/rakennusalan-hinnat) haarukat ovat 150–250 ja 200–350 €/m² maanrakennuksineen, joten arviot ovat haarukoiden yläpäässä. Remonttireitin keskiarvolaskuri antaa selvästi vähemmän (noin 100 €/m² ilman maatöitä).
 
 ## Testit
 `engine/tests/test_foundation.py`, `services/api/tests/test_configurator_foundation.py`, `apps/web/src/lib/scene.test.ts`, `apps/web/e2e/scene.spec.ts`.

@@ -57,8 +57,12 @@ def bootstrap(email: str, password: str, rotate: bool = False) -> dict:
             db.add(Membership(user_id=user.id, organization_id=org.id, role="owner"))
             db.flush()
             created.append("membership")
-        if db.scalar(select(PriceList).where(PriceList.organization_id.is_(None), PriceList.manufacturer == "vaara")) is None:
-            data = eng.file_pricing("vaara")
+        # Yleinen hinnasto on tiedoston kopio: kun tiedosto muuttuu, lisätään uusi versio (vanhat rivit jäävät historiaksi).
+        # Organisaatioiden omiin hinnastoihin ei kosketa.
+        data = eng.file_pricing("vaara")
+        latest = db.scalars(select(PriceList).where(PriceList.organization_id.is_(None), PriceList.manufacturer == "vaara")
+                            .order_by(PriceList.created_at.desc())).first()
+        if latest is None or latest.data != data:
             db.add(PriceList(organization_id=None, manufacturer="vaara", version=str(data.get("pricing_version")),
                              data=data, is_example=bool(data.get("is_example", True))))
             created.append("price_list")

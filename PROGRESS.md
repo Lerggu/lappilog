@@ -37,3 +37,7 @@
 ## 2026-12-29 – Maisemanäkymä ja perustukset
 - Välilehti "Maisema" suunnittelijassa ja konfiguraattorissa: 9 maisemaa, oma valokuva (jää selaimeen), etualan maalaus, valaistus, siirto vetämällä ja kuvan lataus (docs/SCENE.md).
 - Perustusvaihtoehdot (laatta, sokkeli, ryömintätila, pilarit, ruuvipaalut) korkeuksineen näkyvät 3D:ssä ja hinnassa. Hinnat esimerkkejä (OQ-F-001), mitoitus rakennesuunnittelijalle (OQ-F-002). Päätös D-023.
+
+## 2026-12-29 – Perustusten hinnat verkosta
+- Laatan, pilarin, ruuvipaalun ja ryömintätilan pohjan hinnat johdettu julkisista lähteistä (docs/SCENE.md); antura ja sokkeli yhä omia arvioita (OQ-F-001).
+- Yleinen hinnasto päivittyy nyt tietokantaan julkaisussa, kun `pricing.json` muuttuu (`app/bootstrap.py`). Aiemmin ympäristöön jäi ensimmäisen käynnistyksen hinnasto.

@@ -171,6 +171,6 @@ Päivitetty 2026-12-12. Status: avoin / selvitetty. Kysymykset Vaaran Palkki Oy:
 - OQ-XLSX-002: Kustannukset-välilehti näkyy kaikille, mutta muille kuin valmistajan sisäisille rooleille vain asiakashintana. Poistetaanko se kokonaan muilta?
 
 ## Perustukset (2026-12-29)
-- OQ-F-001 [OMISTAJA/URAKOITSIJA] avoin: Perustusten hinnat (`pricing.json` → `foundation_types`) ovat omia esimerkkejä ilman lähdettä. Tarvitaan urakoitsijan tai toimittajan hinnat: laatta €/m², sokkeli €/jm, pilari ja ruuvipaalu €/kpl sekä maanrakennus, jota arvio ei sisällä.
+- OQ-F-001 [OMISTAJA/URAKOITSIJA] osittain: Laatan, pilarin, ruuvipaalun ja ryömintätilan pohjan hinnat on johdettu julkisista verkkohinnoista 2026-12-29 (docs/SCENE.md). Anturalle, sokkelille ja laatan reunavahvistukselle ei löytynyt nykyistä julkista yksikköhintaa, joten ne ovat omia arvioita. Tarvitaan urakoitsijan hinnat sekä maanrakennus, jota arvio ei sisällä.
 - OQ-F-002 [RAKENNESUUNNITTELIJA] avoin: Perustusten mitoitus, pilarijako (luonnos 2 000 mm), sokkelin korkeudet, routasuojaus ja pohjatutkimus. Tuotanto on estetty, kunnes ne on hyväksytty.
 - OQ-F-003 [OMISTAJA] avoin: Pilari- ja ryömintätilaperustuksen alapohjan (vasat, eristys, lattia) hinta puuttuu, joten vaihtoehtojen hinnat eivät ole suoraan vertailukelpoisia laatan kanssa.
