@@ -18,7 +18,7 @@ from .logs.params import DEFAULT_PARAMS, LogRuleParams
 from .components import components_of
 from .fittings import uses_components
 from .finishes import uses_finish
-from .structure import structural_tag, uses_structure
+from .structure import structural_of, structural_tag, uses_structure
 from .geometry.site import analyze_site
 from .loft import uses_loft
 from .foundation import compute_foundation
@@ -81,6 +81,8 @@ def _canonical_dict(spec: BuildingSpec) -> dict:
     st = d.get("roof", {}).get("structure") if isinstance(d.get("roof"), dict) else None
     if isinstance(st, dict) and st.get("snow_load_country") is None:
         st.pop("snow_load_country", None)        # lumikuorman maakoodi (myöhempi lisäys): None → hash ennallaan
+    if isinstance(st, dict) and st.get("wind_terrain") is None:
+        st.pop("wind_terrain", None)             # tuulen maastoluokka (alustava mitoitus): None → hash ennallaan
     if not uses_structure(spec):
         if isinstance(d.get("roof"), dict) and d["roof"].get("structure") is None:
             d["roof"].pop("structure", None)
@@ -121,6 +123,8 @@ def spec_hash(spec: BuildingSpec, library: Library) -> str:
         payload += "|components:" + component_catalog_tag(library)
     if uses_structure(spec):
         payload += "|structural:" + structural_tag(library)
+        if spec.roof.structure is not None and spec.roof.structure.wind_terrain is not None:
+            payload += "|design:" + structural_of(library).design_digest[:16]
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 

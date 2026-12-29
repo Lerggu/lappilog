@@ -567,6 +567,9 @@ class SetRoofStructureArgs(_A):
     snow_load_country: Optional[str] = Field(None, pattern=r"^[A-Z]{2}$", description=(
         "Maa (ISO 3166-1 alpha-2), jonka kansallisen liitteen arvojoukkoa vasten s_k tarkistetaan; null = projektin "
         "maa"))
+    wind_terrain: Optional[Literal["0", "I", "II", "III"]] = Field(None, description=(
+        "Tuulen maastoluokka käyttäjän valitsemana (0 meri, I järvi/aukea, II maaseutu, III metsä/asutus). Yhdessä "
+        "lumikuorman kanssa laskee alustavan mitoituksen; ei korvaa rakennesuunnittelijaa."))
 
 
 class AddColumnArgs(_A):
@@ -2209,7 +2212,7 @@ def _t_set_roof_structure(s: BuildingSpec, a: SetRoofStructureArgs, lib: Library
         base = cur.model_copy()
     else:   # järjestelmä vaihtuu: järjestelmäkohtaiset valinnat palaavat oletuksiin, yleiset säilyvät
         keep = {k: getattr(cur, k) for k in ("sheathing", "underlay", "snow_load_kn_m2", "snow_load_source",
-                                             "snow_load_country")} if cur is not None else {}
+                                             "snow_load_country", "wind_terrain")} if cur is not None else {}
         base = RoofStructure(system=a.system, **keep)
     upd: dict[str, Any] = {}
     for k in sorted(given):

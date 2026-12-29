@@ -10,6 +10,7 @@ import type { FoundationUi } from "../FoundationControls";
 import PriceBar from "./PriceBar";
 import StepContent, { type StepCtx } from "./Steps";
 import SummaryStep, { PrintSheet } from "./Summary";
+import { StructuralCard } from "./Structural";
 import Viewer from "./Viewer";
 import { useConfigurator } from "./useConfigurator";
 
@@ -39,7 +40,7 @@ function Inner({ cfg }: { cfg: ReturnType<typeof useConfigurator> }) {
   const tpl = options?.templates.find((x) => x.id === config?.template_id);
   const steps = useMemo(() => {
     if (!options || !tpl) return [];
-    const has = (id: string) => id === "sauna" ? tpl.has_sauna === true : (id !== "layout" && id !== "extras" || tpl.params.some((p) => p.step_id === id));
+    const has = (id: string) => id === "site" ? options.site != null && options.site.snow_loads.length > 1 : id === "sauna" ? tpl.has_sauna === true : (id !== "layout" && id !== "extras" || tpl.params.some((p) => p.step_id === id));
     return [...options.steps.filter((s) => has(s.id)).map((s) => ({ id: s.id, label: trOr(`cfg.step.${s.id}`, s.label) })), { id: SUMMARY, label: t("cfg.step.summary") }];
   }, [options, tpl]);
   const active = steps.some((s) => s.id === stepId) ? stepId : steps[0]?.id ?? "template";
@@ -60,7 +61,7 @@ function Inner({ cfg }: { cfg: ReturnType<typeof useConfigurator> }) {
   const locked = st.locked;
   const currency = options.currency;
   const ctx: StepCtx = {
-    options, config, tpl, spec: st.spec, deltas: deltaStep ? cfg.deltas[deltaStep]?.data ?? null : null, showPrices: cfg.showPrices, currency, draft: cfg.draft,
+    options, config, tpl, spec: st.spec, structural: st.structural, deltas: deltaStep ? cfg.deltas[deltaStep]?.data ?? null : null, showPrices: cfg.showPrices, currency, draft: cfg.draft,
     setParam: cfg.setParam, patch: cfg.patch, pending: cfg.pending > 0,
   };
   const fg = st.price.groups?.find((g) => g.id === "foundation");
@@ -68,7 +69,7 @@ function Inner({ cfg }: { cfg: ReturnType<typeof useConfigurator> }) {
     result: st.model.foundation ?? null, cents: !cfg.showPrices ? null : cfg.pending > 0 ? undefined : fg?.gross_cents ?? null, disabled: locked || cfg.pending > 0,
     onChange: (system, height_mm) => cfg.patch({ foundation: { system, ...(height_mm != null ? { height_mm } : {}) } }),
   };
-  const base = { options, config, tpl, price: st.price, showPrices: cfg.showPrices };
+  const base = { options, config, tpl, price: st.price, showPrices: cfg.showPrices, structural: st.structural };
   const doShare = async () => {
     const url = await cfg.share();
     if (!url) return;
@@ -127,6 +128,7 @@ function Inner({ cfg }: { cfg: ReturnType<typeof useConfigurator> }) {
                     onEdit={setStepId} onShare={() => void doShare()} onPrint={() => window.print()} onSubmit={(body) => cfg.submitQuote({ ...body, ...(getCountry() ? { country: getCountry()! } : {}) })} onContinue={() => void cfg.continueEditing()} />
                 ) : <StepContent c={ctx} stepId={active} />}
               </fieldset>
+              {active !== "site" && <StructuralCard s={st.structural} tpl={tpl} compact pending={cfg.pending > 0} onApply={locked ? undefined : cfg.patch} />}
               {active !== SUMMARY && visibleIssues(issues).length > 0 && (
                 <details className="rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900" data-testid="cfg-issues-step">
                   <summary className="cursor-pointer font-medium">{t("cfg.issues")} ({visibleIssues(issues).length})</summary>

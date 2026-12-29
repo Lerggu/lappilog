@@ -44,7 +44,7 @@ def test_options_new_templates_sauna_and_window_edit(client, cfg_org):  # noqa: 
     size = next(p for p in t[TPL]["params"] if p["name"] == "size")
     assert size["kind"] == "choice" and size["step_id"] == "size" and [c["id"] for c in size["choices"]] == ["M", "L", "XL", "XXL"]
     assert next(p for p in t[TPL]["params"] if p["name"] == "heater_type")["step_id"] == "sauna"
-    assert [s["id"] for s in o["steps"]][:6] == ["template", "size", "foundation", "layout", "sauna", "profile"]
+    assert [s["id"] for s in o["steps"]][:7] == ["template", "site", "size", "foundation", "layout", "sauna", "profile"]
     assert [x["id"] for x in o["sauna"]["bench_shapes"]] == ["straight", "l_shape", "u_shape", "stepped"]
     assert o["sauna"]["bench_tiers"] == [1, 2, 3] and o["window_edit"]["max_added"] == 6
     assert "sauna" in o["delta_steps"]

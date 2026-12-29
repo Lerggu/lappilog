@@ -499,7 +499,7 @@ Moduuli `logengine/structure.py` (kutsutaan `validate.prepare`-funktion lopussa 
 `manufacturers/structural/structural.json`, kustannukset `costs/calc.py` (`structure_cost_lines`), työkalut `ops.py`,
 testit `engine/tests/test_geometry_structure.py`.
 
-**EI RAKENNELASKENTAA (CLAUDE.md §14).** Malli tuottaa osien geometrian, määrät, liitosdetaljien luonnosmäärät ja
+**EI RAKENNESUUNNITTELIJAN MITOITUSTA (CLAUDE.md §14).** Alustava mitoitus: ks. "Alustava mitoitus" luvun lopussa. Malli tuottaa osien geometrian, määrät, liitosdetaljien luonnosmäärät ja
 kustannusarvion. Sallittu jänneväli haetaan VAIN kirjaston julkisesta, nimetystä jännevälitaulukosta
 (`span_tables`, tällä hetkellä tyhjä → OQ-ST-001); muuten `allowed_span_mm = null`, `result = "not_checked"` ja
 `STRUCTURE_SIZING_REQUIRED` (blocks_production: luonnostelu sallittu, tuotanto estetty). Kattoristikot mitoittaa
@@ -1162,3 +1162,16 @@ Tulos on `GeneratedModel.terrace_roofs: list[TerraceRoofResult]`, jonka kentät 
   kulkutilaa ei tarkisteta.
 - Komponentit: kalusteet vain tason 0 kerroksessa; savupiipun läpivientiä katon rakenteeseen tai hormin vetoa ei
   mallinneta; lauteet suora/L/U/porras (muut tyypit suorana), ei jakkaraa eikä vinoja/kaarevia lauteita; karmin paikka seinän syvyyssuunnassa (keskellä) on luonnos.
+
+## Alustava mitoitus (`logengine/sizing.py`, D-024)
+
+Ohjaa luonnosta ja hintaa. Ei poista `STRUCTURE_SIZING_REQUIRED`-estettä eikä väitä määräystenmukaisuutta. Tulos: `GeneratedModel.structure.preliminary` (`PreliminaryDesign`).
+
+- **Käynnistyy** vain, kun `roof.structure.snow_load_kn_m2` ja `wind_terrain` (`0 | I | II | III`) on annettu ja maa on FI (muuten `PRELIM_COUNTRY_UNSUPPORTED`). Ilman `wind_terrain`-kenttää kanoninen JSON ja `spec_hash` ovat ennallaan.
+- **Lähtöarvot** `manufacturers/structural/preliminary_design.json` lähteineen ja statuksineen. Tiedoston tiiviste on `spec_hash`issa vain, kun mitoitus on käytössä, joten lähtöarvon muutos mitätöi hyväksynnät.
+- **Kuormat:** lumi μ ≥ 0,8 (seinään liittyvä matalampi katos 1,6), tuulen puuskanopeuspaine EN 1991-1-4 (vb,0 21 m/s), oma paino oletuksena, parvella hyötykuorma. Yhdistelmät 1,35 G ja 1,15 G + 1,5 S + 1,5 · 0,6 W.
+- **Tarkistukset:** palkit yksiaukkoisina (taivutus, leikkaus, hetkellinen ja lopullinen taipuma), pilarit nurjahdus. Ristikot mitoittaa ristikkovalmistaja.
+- **Aukot** yli 2 400 mm ulkoseinässä: alustava liimapuinen ylityspalkki. Kuormana katto, parvi, yläpuolinen seinä, päätyseinällä orsien tukireaktiot ja seinään tukeutuva terassikatos. L/T/U-muodossa "ei laskettu".
+- **Ei laskettu** (`ok: null`): osa, jonka kuormitusta ei tiedetä, esim. katoksen palkki orsikatolla. Pilari on laskematon, jos yhdenkin siihen tukeutuvan palkin kuorma puuttuu.
+- **Huomautukset:** `PRELIM_MEMBER_INSUFFICIENT`, `PRELIM_OPENING_REVIEW` (warning), `PRELIM_COUNTRY_UNSUPPORTED` (info).
+- **Ei mukana:** laaksojen kinostumat, noste, jäykistys, tukipaineet, kiepahdus, värähtely, palo, liitokset, perustukset ja hirsiseinien kantavuus.

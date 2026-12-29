@@ -1060,6 +1060,24 @@
      ],
      "default": null,
      "title": "Snow Load Country"
+    },
+    "wind_terrain": {
+     "anyOf": [
+      {
+       "enum": [
+        "0",
+        "I",
+        "II",
+        "III"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Wind Terrain"
     }
    },
    "required": [

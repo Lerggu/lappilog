@@ -88,7 +88,19 @@ def load_structural(base_dir: Path) -> StructuralLibrary:
         span_tables=items("span_tables", SpanTable),
         truss_rules=dict(data["truss_rules"]) if isinstance(data.get("truss_rules"), dict) else {},
         snow_rules=dict(data["snow_rules"]) if isinstance(data.get("snow_rules"), dict) else {},
-        load_issues=issues)
+        load_issues=issues, **_load_design(Path(base_dir) / "preliminary_design.json", issues))
+
+
+def _load_design(path: Path, issues: list[str]) -> dict:
+    """Alustavan mitoituksen lähtöarvot; puuttuva tai rikkinäinen tiedosto → ei alustavaa mitoitusta."""
+    if not path.is_file():
+        return {}
+    raw = path.read_bytes()
+    try:
+        return {"design": json.loads(raw.decode("utf-8")), "design_digest": hashlib.sha256(raw).hexdigest()}
+    except ValueError:
+        issues.append("preliminary_design.json: tiedostoa ei voitu lukea; alustavaa mitoitusta ei lasketa.")
+        return {}
 
 
 def structural_of(lib: Library) -> StructuralLibrary:
@@ -117,6 +129,16 @@ def system_default(lib: Library, key: str, name: str) -> Optional[object]:
 
 
 # ------------------------------------------------------------------ apurit
+
+@dataclass
+class Hint:
+    """Kuormitustieto alustavaan mitoitukseen: load = roof | canopy | canopy_drift | floor."""
+    load: str
+    width_mm: float
+    pitch: float = 0.0
+    area_mm2: Optional[float] = None     # pilarin kuormitusala vaakatasossa
+    span_mm: Optional[float] = None      # palkin suurin tukiväli, jos eri kuin sizing_targets-jänneväli
+
 
 @dataclass
 class StructureOutput:
@@ -166,6 +188,7 @@ class _Ctx:
         self.trusses: list[TrussScheduleRow] = []
         self.sizing: list[SizingCheck] = []
         self.sizing_targets: list[tuple] = []      # (kohde, laji, poikkileikkaus, jänneväli, jako)
+        self.hints: dict[str, "Hint"] = {}         # kohde → kuormitustieto alustavaan mitoitukseen (sizing.py)
         self.notes: list[str] = []
         self.extra_materials: list[StructureMaterial] = []   # schema 1.6: parven lattia/kaide, katoksen kate (misc)
         render = self.sl.system_defaults.get("truss_render") or {}
@@ -175,6 +198,10 @@ class _Ctx:
     def issue(self, code: str, sev: Severity, msg: str, entity: Optional[str] = None) -> None:
         if not any(i.code == code and i.entity_id == entity and i.message == msg for i in self.issues):
             self.issues.append(Issue(code=code, severity=sev, message=msg, entity_id=entity))
+
+    def hint(self, target: str, load: str, width_mm: float, *, pitch: float = 0.0, area_mm2: Optional[float] = None,
+             span_mm: Optional[float] = None) -> None:
+        self.hints[target] = Hint(load, width_mm, pitch, area_mm2, span_mm)
 
     def connector(self, group: str, cid: str, n: int) -> None:
         if n > 0:
@@ -362,6 +389,8 @@ def _gable_rect(c: _Ctx, R: _Roof, sys_: RoofStructureSystem, rect: "_Rect", end
         c.connector("roof", "beam_bracket", 2)
         c.sizing_targets.append((f"{wid}:rafter", "rafter", sec, span, spacing))
         c.sizing_targets.append((rb.id, "ridge_beam", rsec, rb.span_mm, None))
+        c.hint(f"{wid}:rafter", "roof", spacing, pitch=R.pitch)
+        c.hint(rb.id, "roof", span, pitch=R.pitch)          # puolet kummankin lappeen parresta
         if "frame_gable" in ends:
             c.issue("STRUCTURE_RIDGE_SUPPORT", Severity.warning,
                     f"Harjapalkin {rb.id} päässä ei ole hirsipäätyä (päätykolmiot muuta rakennetta): harjapalkki "
@@ -405,6 +434,7 @@ def _gable_rect(c: _Ctx, R: _Roof, sys_: RoofStructureSystem, rect: "_Rect", end
                span=free, depends=gw0 + gw1 + planes)
     c.connector("roof", "purlin_bracket", 2)
     c.sizing_targets.append((rp.id, "ridge_purlin", rsec, free, None))
+    ridge_target = rp.id
     v_eave = v0 + R.t / 2
     run = (vr - v_eave) / cos_p
     n_int = max(0, int(math.ceil(run / spacing - 1e-9)) - 1)
@@ -419,7 +449,9 @@ def _gable_rect(c: _Ctx, R: _Roof, sys_: RoofStructureSystem, rect: "_Rect", end
                   depends=gw0 + gw1 + planes)
             k_all += 1
     c.connector("roof", "purlin_bracket", 2 * k_all)
+    c.hint(ridge_target, "roof", (vr - v_eave) / (n_int + 1), pitch=R.pitch)
     if k_all:
+        c.hint(f"{wid}:purlin", "roof", (vr - v_eave) / (n_int + 1), pitch=R.pitch)
         c.sizing_targets.append((f"{wid}:purlin", "purlin", psec, free, (vr - v_eave) / (n_int + 1) / cos_p))
     if "junction" in ends:
         c.issue("STRUCTURE_WING_PURLIN_SUPPORT", Severity.warning,
@@ -476,6 +508,7 @@ def _shed(c: _Ctx, R: _Roof, sys_: RoofStructureSystem, rect: "_Rect", spacing: 
                   up, wing=wid, span=span, pitch=R.pitch, depends=eave1 + eave2 + planes)
         c.connector("roof", "rafter_tie", 2 * len(pos))
         c.sizing_targets.append((f"{wid}:rafter", "rafter", sec, span, spacing))
+        c.hint(f"{wid}:rafter", "roof", spacing, pitch=R.pitch)
         if R.o > 0:
             vsec = _sec_or_default(c, None, "rafters", "verge_section", "Päätyräystään parret", wid)
             vw = vsec.width_mm if vsec else c.render_w
@@ -500,6 +533,7 @@ def _shed(c: _Ctx, R: _Roof, sys_: RoofStructureSystem, rect: "_Rect", spacing: 
               wing=wid, span=free, depends=gw0 + gw1 + planes)
     c.connector("roof", "purlin_bracket", 2 * n_int)
     if n_int:
+        c.hint(f"{wid}:purlin", "roof", (vb - va) / (n_int + 1), pitch=R.pitch)
         c.sizing_targets.append((f"{wid}:purlin", "purlin", psec, free, (vb - va) / (n_int + 1) / cos_p))
 
 
@@ -538,6 +572,7 @@ def _flat(c: _Ctx, R: _Roof, sys_: RoofStructureSystem, rects: list["_Rect"], sp
         c.connector("roof", "rafter_tie", 2 * len(pos))
         if sys_ == RoofStructureSystem.rafters:
             c.sizing_targets.append((f"{r.id}:joist", "joist", sec, span, spacing))
+            c.hint(f"{r.id}:joist", "roof", spacing)
         else:
             c.trusses.append(TrussScheduleRow(
                 wing_id=r.id, truss_type="flat", count=len(pos), span_mm=r1(span + R.t), pitch_deg=0.0,
@@ -548,7 +583,25 @@ def _flat(c: _Ctx, R: _Roof, sys_: RoofStructureSystem, rects: list["_Rect"], sp
 
 # ------------------------------------------------------------------ pilarit ja palkit
 
-def _user_members(c: _Ctx, floors: list["FloorPrep"], roof: Optional[RoofResult], T: Optional[float]) -> None:
+def _eave_beam_width(c: _Ctx, comp: Optional["RoofComputation"], b) -> Optional[float]:
+    """Kuormitusleveys palkille, joka kantaa katon räystäslinjaa (esim. katoksen avoin sivu); muuten None."""
+    st = c.spec.roof.structure
+    if comp is None or comp.result is None or len(comp.rects) != 1 or st is None or st.system not in (
+            RoofStructureSystem.trusses, RoofStructureSystem.rafters):
+        return None
+    r = comp.rects[0]
+    along_x = r.ridge_axis == "x" if comp.result.type != RoofType.flat else (r.x1 - r.x0) >= (r.y1 - r.y0)
+    p, q = (b.start, b.end) if along_x else (b.start.model_copy(update={"x": b.start.y, "y": b.start.x}),
+                                             b.end.model_copy(update={"x": b.end.y, "y": b.end.x}))
+    v0, v1 = (r.y0, r.y1) if along_x else (r.x0, r.x1)
+    if abs(p.y - q.y) > 1.0 or min(abs(p.y - v0), abs(p.y - v1)) > 400.0:
+        return None
+    ridge_beam = comp.result.type == RoofType.gable and st.system == RoofStructureSystem.rafters
+    return (v1 - v0) / (4 if ridge_beam else 2) + comp.overhang
+
+
+def _user_members(c: _Ctx, floors: list["FloorPrep"], roof: Optional[RoofResult], T: Optional[float],
+                  comp: Optional["RoofComputation"] = None) -> None:
     spec = c.spec
     from .fittings import _roof_z_at
     ext0 = [g for g in floors[0].geoms if g.is_exterior] if floors else []
@@ -561,6 +614,7 @@ def _user_members(c: _Ctx, floors: list["FloorPrep"], roof: Optional[RoofResult]
     col_ids = {col.id for col in spec.columns}
     base_T = T if T is not None else (max((fp.layouts[g.id].top_z for fp in floors for g in fp.geoms), default=None))
     beams_by_col: dict[str, list] = {}
+    col_loads: dict[str, list[Optional[tuple[float, float]]]] = {}    # pilari → palkeittain (leveys, ala); None = ei tiedossa
     for b in spec.beams:
         for sid in b.support_ids:
             beams_by_col.setdefault(sid, []).append(b)
@@ -589,6 +643,22 @@ def _user_members(c: _Ctx, floors: list["FloorPrep"], roof: Optional[RoofResult]
               source="user", span=L, depends=list(b.support_ids), top_line=False)
         c.connector("columns_beams", "beam_bracket", 2)
         c.sizing_targets.append((b.id, "beam", sec, L, None))
+        lw = _eave_beam_width(c, comp, b)
+        sup_cols = [col for col in spec.columns if col.id in b.support_ids]
+        if lw is not None and L > 1.0 and len(sup_cols) >= 2:
+            ts = sorted(((k.x_mm - b.start.x) * (b.end.x - b.start.x) + (k.y_mm - b.start.y) * (b.end.y - b.start.y)) / L
+                        for k in sup_cols)
+            bay = max([y - x for x, y in zip(ts, ts[1:])] + [2 * ts[0], 2 * (L - ts[-1])])
+            c.hint(b.id, "roof", lw, pitch=float(roof.pitch_deg) if roof is not None else 0.0, span_mm=bay)
+            for k in sup_cols:
+                col_loads.setdefault(k.id, []).append((lw, lw * bay * 1.25))    # 1,25: jatkuvan palkin välituki
+        else:
+            for k in sup_cols:
+                col_loads.setdefault(k.id, []).append(None)
+    for kid, loads in col_loads.items():
+        if all(x is not None for x in loads):             # kaikkien pilariin tukeutuvien palkkien kuormat yhteensä
+            c.hint(kid, "roof", max(x[0] for x in loads), pitch=float(roof.pitch_deg) if roof is not None else 0.0,
+                   area_mm2=sum(x[1] for x in loads))
     for col in spec.columns:
         sec = c.section(col.section_id, f"Pilari {col.id}", col.id)
         top: Optional[float] = None
@@ -990,7 +1060,7 @@ def compute_structure(spec: BuildingSpec, lib: Library, floors: list["FloorPrep"
                         spec.id)
     _nr_trusses(c, snow, rsl)
     if spec.columns or spec.beams:
-        _user_members(c, floors, roof, T)
+        _user_members(c, floors, roof, T, roof_comp)
     if lft is not None:     # schema 1.6: parven välipohja ja kaide, terassikatokset
         from .loft import add_loft_members, add_terrace_roof_members
         add_loft_members(c, lft)
@@ -1001,6 +1071,8 @@ def compute_structure(spec: BuildingSpec, lib: Library, floors: list["FloorPrep"
                 "(rakennepaksuutta ei lisätä katon korkoon), jako on tasajako ja liitosdetaljit luonnosmääräsäännöillä. "
                 "Ei rakennelaskentaa; ei määräystenmukaisuusväitettä.", spec.id)
     _sizing(c, snow)
+    from .sizing import preliminary_design
+    preliminary = preliminary_design(c, floors, roof_comp, lft)
     result = StructureResult(
         system=st.system if st is not None else None, spacing_mm=spacing,
         sheathing=st.sheathing if st is not None else None, underlay=st.underlay if st is not None else None,
@@ -1008,7 +1080,7 @@ def compute_structure(spec: BuildingSpec, lib: Library, floors: list["FloorPrep"
         snow_load_kn_m2=snow, snow_load_status=DataStatus.user_entered if snow is not None else DataStatus.missing,
         snow_load_source=st.snow_load_source if st is not None else None, roof_snow_load=rsl,
         library_version=c.sl.version,
-        status=DataStatus.simulated,
+        status=DataStatus.simulated, preliminary=preliminary,
         notes=["Luonnos: ei rakennelaskentaa. Mitoitus = rakennesuunnittelija; ristikot = ristikkovalmistaja."])
     return StructureOutput(result=result, issues=c.issues)
 

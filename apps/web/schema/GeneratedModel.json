@@ -1389,6 +1389,373 @@
    "title": "Point3",
    "type": "object"
   },
+  "PreliminaryCheck": {
+   "additionalProperties": false,
+   "description": "Yhden kantavan osan ALUSTAVA mitoitus (sizing.py). K\u00e4ytt\u00f6asteet: 1,0 = koko kapasiteetti k\u00e4yt\u00f6ss\u00e4.",
+   "properties": {
+    "target": {
+     "title": "Target",
+     "type": "string"
+    },
+    "member_kind": {
+     "title": "Member Kind",
+     "type": "string"
+    },
+    "section_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Section Id"
+    },
+    "span_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Span Mm"
+    },
+    "spacing_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Spacing Mm"
+    },
+    "load_width_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Load Width Mm"
+    },
+    "load_uls_kn_m": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Load Uls Kn M"
+    },
+    "force_uls_kn": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Force Uls Kn"
+    },
+    "utilization": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Utilization"
+    },
+    "governing": {
+     "anyOf": [
+      {
+       "enum": [
+        "bending",
+        "shear",
+        "deflection",
+        "buckling"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Governing"
+    },
+    "ok": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Ok"
+    },
+    "recommended_section_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Recommended Section Id"
+    },
+    "recommended_spacing_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Recommended Spacing Mm"
+    },
+    "max_span_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Max Span Mm"
+    },
+    "note": {
+     "default": "",
+     "title": "Note",
+     "type": "string"
+    }
+   },
+   "required": [
+    "target",
+    "member_kind"
+   ],
+   "title": "PreliminaryCheck",
+   "type": "object"
+  },
+  "PreliminaryDesign": {
+   "additionalProperties": false,
+   "description": "Alustava mitoitus suunnittelun ja hinnoittelun tueksi. EI rakennesuunnittelijan mitoitus eik\u00e4 hyv\u00e4ksynt\u00e4.",
+   "properties": {
+    "version": {
+     "title": "Version",
+     "type": "string"
+    },
+    "loads": {
+     "$ref": "#/$defs/PreliminaryLoads"
+    },
+    "checks": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/PreliminaryCheck"
+     },
+     "title": "Checks",
+     "type": "array"
+    },
+    "openings": {
+     "default": [],
+     "items": {
+      "$ref": "#/$defs/PreliminaryOpening"
+     },
+     "title": "Openings",
+     "type": "array"
+    },
+    "assumptions": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Assumptions",
+     "type": "array"
+    },
+    "open_items": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Open Items",
+     "type": "array"
+    },
+    "sources": {
+     "default": [],
+     "items": {
+      "type": "string"
+     },
+     "title": "Sources",
+     "type": "array"
+    },
+    "status": {
+     "$ref": "#/$defs/DataStatus",
+     "default": "preliminary"
+    }
+   },
+   "required": [
+    "version",
+    "loads"
+   ],
+   "title": "PreliminaryDesign",
+   "type": "object"
+  },
+  "PreliminaryLoads": {
+   "additionalProperties": false,
+   "properties": {
+    "snow_ground_kn_m2": {
+     "title": "Snow Ground Kn M2",
+     "type": "number"
+    },
+    "snow_roof_kn_m2": {
+     "title": "Snow Roof Kn M2",
+     "type": "number"
+    },
+    "snow_canopy_kn_m2": {
+     "title": "Snow Canopy Kn M2",
+     "type": "number"
+    },
+    "wind_terrain": {
+     "title": "Wind Terrain",
+     "type": "string"
+    },
+    "wind_basic_ms": {
+     "title": "Wind Basic Ms",
+     "type": "number"
+    },
+    "wind_peak_kn_m2": {
+     "title": "Wind Peak Kn M2",
+     "type": "number"
+    },
+    "wind_height_mm": {
+     "title": "Wind Height Mm",
+     "type": "number"
+    },
+    "dead_roof_kn_m2": {
+     "title": "Dead Roof Kn M2",
+     "type": "number"
+    },
+    "dead_canopy_kn_m2": {
+     "title": "Dead Canopy Kn M2",
+     "type": "number"
+    },
+    "dead_floor_kn_m2": {
+     "title": "Dead Floor Kn M2",
+     "type": "number"
+    },
+    "imposed_floor_kn_m2": {
+     "title": "Imposed Floor Kn M2",
+     "type": "number"
+    }
+   },
+   "required": [
+    "snow_ground_kn_m2",
+    "snow_roof_kn_m2",
+    "snow_canopy_kn_m2",
+    "wind_terrain",
+    "wind_basic_ms",
+    "wind_peak_kn_m2",
+    "wind_height_mm",
+    "dead_roof_kn_m2",
+    "dead_canopy_kn_m2",
+    "dead_floor_kn_m2",
+    "imposed_floor_kn_m2"
+   ],
+   "title": "PreliminaryLoads",
+   "type": "object"
+  },
+  "PreliminaryOpening": {
+   "additionalProperties": false,
+   "properties": {
+    "opening_id": {
+     "title": "Opening Id",
+     "type": "string"
+    },
+    "wall_id": {
+     "title": "Wall Id",
+     "type": "string"
+    },
+    "width_mm": {
+     "title": "Width Mm",
+     "type": "number"
+    },
+    "lintel_section_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Lintel Section Id"
+    },
+    "utilization": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Utilization"
+    },
+    "note": {
+     "default": "",
+     "title": "Note",
+     "type": "string"
+    },
+    "max_width_mm": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Max Width Mm"
+    }
+   },
+   "required": [
+    "opening_id",
+    "wall_id",
+    "width_mm"
+   ],
+   "title": "PreliminaryOpening",
+   "type": "object"
+  },
   "RafterLayout": {
    "additionalProperties": false,
    "description": "Kattotuolien/vasojen ALUSTAVA jako. Luonnosarvo: status aina simulated (ei rakennelaskentaa).",
@@ -2836,6 +3203,17 @@
      },
      "title": "Notes",
      "type": "array"
+    },
+    "preliminary": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/PreliminaryDesign"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     }
    },
    "title": "StructureResult",

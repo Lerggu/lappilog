@@ -67,6 +67,10 @@ class _SaunaIn(In):
     bench_tiers: Optional[int] = Field(None, ge=1, le=3, strict=True)
 
 
+class _SiteIn(In):
+    """Rakennuspaikka alustavaan mitoitukseen. Lumikuorma maan arvojoukosta (`options.site.snow_loads`)."""
+    snow_load: Optional[str] = Field(None, min_length=1, max_length=10)
+    terrain: Optional[Literal["0", "I", "II", "III", "unknown"]] = None
 class _FoundationIn(In):
     system: Optional[Literal["slab", "strip", "crawl_space", "piers", "screw_piles"]] = None
     height_mm: Optional[float] = Field(None, ge=100, le=1500)
@@ -90,6 +94,7 @@ class ConfigChangeIn(In):
     roof: Optional[_RoofIn] = None
     finish: Optional[_FinishIn] = None
     sauna: Optional[_SaunaIn] = None
+    site: Optional[_SiteIn] = None
     foundation: Optional[_FoundationIn] = None
     delivery_level: Optional[Literal["log_package", "shell", "turnkey"]] = None
     # hirsinurkan tyyppi (D-007); sovelletaan set_corner_type-työkalulla
@@ -114,7 +119,7 @@ class ConfigChangeIn(In):
                 out[k] = getattr(self, k)
         if "params" in sent:
             out["params"] = dict(self.params or {})
-        for k in ("windows", "doors", "roof", "finish", "sauna", "foundation"):
+        for k in ("windows", "doors", "roof", "finish", "sauna", "site", "foundation"):
             sub = getattr(self, k)
             if k in sent:
                 if sub is None:
@@ -242,6 +247,7 @@ def configurator_create_session(slug: str, request: Request, body: SessionIn = B
         ch = body.config.to_change() if body.config is not None else {}
         cfg = csvc.default_config(ch.pop("template_id", csvc.DEFAULT_TEMPLATE))   # alkumallin oletukset, ei vierasmajan
         cfg = csvc.apply_change(cfg, ch) if ch else cfg
+        csvc.check_site(org, cfg)
     sess, token = csvc.create_session(db, org, ip=ip, origin=origin, lang=lang, cfg=cfg)
     out = csvc.state(db, org, sess, show_prices=st.configurator_show_prices)
     db.commit()
