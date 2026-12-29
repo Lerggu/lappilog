@@ -56,7 +56,9 @@ def test_registry_kinds_and_schemas():
                        # saunan muokkaus (2026-12-13)
                        "set_sauna_bench", "place_window",
                        # schema 1.6: parvi, polviseinä, terassikatos
-                       "set_loft", "remove_loft", "set_knee_wall", "set_terrace_roof"}
+                       "set_loft", "remove_loft", "set_knee_wall", "set_terrace_roof",
+                       # perustusvaihtoehdot
+                       "set_foundation"}
     expected_compute = {"regenerate_geometry", "generate_logs", "validate_design", "calculate_materials",
                         "optimize_raw_material", "calculate_costs", "generate_quotation", "generate_drawings",
                         "create_purchase_order_draft", "list_components", "list_templates"}

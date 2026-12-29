@@ -10,6 +10,7 @@ import { fmtEur } from "@/lib/configurator";
 import { CornerIcon } from "../CornerIcon";
 import { cornerLabel } from "@/lib/corners";
 import { StructuralCard } from "./Structural";
+import { HeightSlider } from "../FoundationControls";
 import { OptionCard, ParamSlider, SectionTitle } from "./parts";
 
 export interface StepCtx {
@@ -107,6 +108,26 @@ function SliderStep({ c, stepId, hint }: { c: StepCtx; stepId: string; hint?: st
       {stepId === "size" && w > 0 && d > 0 && (
         <p className="text-sm rounded bg-slate-100 px-2 py-1.5" data-testid="size-summary">{t("cfg.outer_dims", { w: fmtNumber(w), d: fmtNumber(d) })} · {t("cfg.m2", { area: fmtNumber(outerAreaM2(w, d), { maximumFractionDigits: 1 }) })}</p>
       )}
+    </div>
+  );
+}
+
+/** Perustustapa hintavaikutuksineen ja korkeus; näkyy myös maisemanäkymässä. */
+function FoundationStep({ c }: { c: StepCtx }) {
+  const map = deltaMap(c.deltas), o = c.options.foundation, cur = c.config.foundation?.system ?? null;
+  const item = o?.items.find((x) => x.id === cur);
+  return (
+    <div className="space-y-4" data-testid="step-foundation">
+      <p className="text-xs text-slate-600">{t("found.hint")}</p>
+      <Grid>
+        <OptionCard id="foundation:none" testId="foundation-none" title={t("found.none")} selected={!cur} delta={dv(c, map, "foundation:none", !cur)} currency={c.currency} onSelect={() => c.patch({ foundation: { system: null } })} />
+        {o?.items.map((x) => (
+          <OptionCard key={x.id} id={`foundation:${x.id}`} testId={`foundation-${x.id}`} title={t(`found.${x.id}`)} sub={t(`found.${x.id}.desc`)} selected={cur === x.id}
+            delta={dv(c, map, `foundation:${x.id}`, cur === x.id)} currency={c.currency} onSelect={() => c.patch({ foundation: { system: x.id } })} />
+        ))}
+      </Grid>
+      {item && <HeightSlider value={c.config.foundation?.height_mm ?? item.default_height_mm} disabled={c.pending} onCommit={(height_mm) => c.patch({ foundation: { height_mm } })} />}
+      <p className="text-xs text-slate-600">{t("found.draft")}{c.showPrices && ` ${t("found.price_note")}`}</p>
     </div>
   );
 }
@@ -453,6 +474,7 @@ export default function StepContent({ c, stepId }: { c: StepCtx; stepId: string 
     case "template": return <TemplateStep c={c} />;
     case "size": return <SliderStep c={c} stepId="size" hint={t("cfg.size_hint")} />;
     case "site": return <SiteStep c={c} />;
+    case "foundation": return <FoundationStep c={c} />;
     case "layout": return <SliderStep c={c} stepId="layout" />;
     case "sauna": return <SaunaStep c={c} />;
     case "profile": return <ProfileStep c={c} />;

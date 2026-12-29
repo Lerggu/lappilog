@@ -234,6 +234,37 @@ def structure_cost_lines(model: GeneratedModel, pricing: dict, lib: Library) -> 
     return lines, issues
 
 
+def foundation_cost_lines(model: GeneratedModel, pricing: dict, lib: Library) -> tuple[list[CostLine], list[Issue]]:
+    """Valitun perustuksen rivit (model.foundation.quantities × pricing.foundation_types.<system>.<key>). Organisaation
+    hinnastosta puuttuva perustustapa → tiedostohinnaston ESIMERKKIrivit; puuttuva hinta → summa 0 +
+    FOUNDATION_PRICE_MISSING (ei keksitä)."""
+    fd = model.foundation
+    if fd is None:
+        return [], []
+    prices = (pricing.get("foundation_types") or {}).get(fd.system.value)
+    fallback = not isinstance(prices, dict)
+    if fallback:
+        try:
+            prices = (load_pricing(pricing.get("manufacturer", lib.manufacturer)).get("foundation_types") or {}) \
+                .get(fd.system.value)
+        except (OSError, ValueError):     # pragma: no cover - tiedosto puuttuu
+            prices = None
+    lines: list[CostLine] = []
+    issues: list[Issue] = []
+    for q in fd.quantities:
+        e = (prices or {}).get(q.key)
+        desc = f"{fd.name}: {q.description}"
+        if not isinstance(e, dict) or e.get("price") is None or e.get("unit") != q.unit:
+            issues.append(Issue(code="FOUNDATION_PRICE_MISSING", severity=Severity.warning, entity_id=f"foundation:{q.key}",
+                                message=f"{desc}: hinta puuttuu; rivin summa 0 € (tarjouksella)."))
+            lines.append(CostLine(category="foundation", description=f"{desc} – hinta puuttuu", quantity=q.quantity,
+                                  unit=q.unit, unit_price_eur=0.0, total_eur=0.0, is_example_price=False))
+            continue
+        ln = _line("foundation", desc, q.quantity, e, pricing)
+        lines.append(ln.model_copy(update={"is_example_price": True}) if fallback else ln)
+    return lines, issues
+
+
 def roof_structure_priced(model: Optional[GeneratedModel]) -> bool:
     """Hinnoitellaanko katon kantava rakenne omina riveinään (→ katon €/m²-rivi ilman rakennetta)."""
     st = model.structure if model is not None else None
@@ -385,6 +416,11 @@ def calculate_costs(
     str_lines, str_issues = structure_cost_lines(model, pricing, lib) if model is not None else ([], [])
     lines += str_lines
     comp_issues = comp_issues + str_issues
+    # valittu perustus; extras.foundation (käsin annettu määrä) ohittaa mallin rivit (ei tuplalaskentaa)
+    if model is not None and (extras or {}).get("foundation") is None:
+        fd_lines, fd_issues = foundation_cost_lines(model, pricing, lib)
+        lines += fd_lines
+        comp_issues = comp_issues + fd_issues
 
     # muut: extras-parametrin määrät; katto ja terassi myös mallista (vaihe 2)
     ex = extras or {}

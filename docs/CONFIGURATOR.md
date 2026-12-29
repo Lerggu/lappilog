@@ -119,6 +119,9 @@ Osittainen muutos; vain annetut kentät muuttuvat, `null` tyhjentää tuotevalin
 tai `{"share_code": "aysapquwcgcq"}` (jaettu linkki). `config` ja `share_code` yhtä aikaa → 422. Alkumalli saa oman oletuksensa (ei vierasmajan). Ilman bodya
 alkaa oletusmallilla (`options.default_template_id`). Jaetun linkin tuote, jota ei enää tarjota, pudotetaan pois; tuntematon pohjamalli → 422 `CONFIG_INVALID`.
 
+### Perustus `foundation`
+`{system: "slab"|"strip"|"crawl_space"|"piers"|"screw_piles"|null, height_mm: 100…1500|null}`. Vaihe `foundation` on koon jälkeen, deltat `foundation:none` ja `foundation:<system>`, hintaryhmä `foundation` vain kun perustus on valittu. Valinnat: `options.foundation`. Katso docs/SCENE.md.
+
 ## 5. Vastausmuodot
 
 ### 5.1 Tila (session aloitus, `GET session`, `PATCH config`, `undo`, `redo`)
@@ -326,7 +329,7 @@ Hinta-arvio muutosvastauksessa tavoite < 500 ms tavalliselle mallille: mitattu 0
 - Tekstit: `cfg.*`-avaimet (fi, en täydet; sv, de luonnos). Tuotteiden nimet (ikkunat, katteet, kuullotteet) näytetään API:n otsikoilla; mallien, profiilien ja parametrien nimille on omat käännökset.
 - Tunnettu aukko (backend): `GET /api/branding?slug=lappilog` palauttaa 404, koska `lappilog` on varattu slug; oletusvalmistajan brändiä ei voi hakea julkisesti, joten otsikossa näkyy `app.title`.
 
-## Rakennuspaikka ja alustava mitoitus (D-023, 2026-12-29)
+## Rakennuspaikka ja alustava mitoitus (D-024, 2026-12-29)
 
 - Vaihe `site` heti pohjamallin jälkeen. `config.site = {snow_load, terrain}`; oletus `null` = ei mitoitusta, ja malli, hinta ja `spec_hash` ovat ennallaan.
 - `snow_load`: maan lumikuorma merkkijonona Suomen arvojoukosta (`options.site.snow_loads`) tai `"unknown"` = suurin arvo (3,5). `terrain`: `0 | I | II | III | unknown`; puuttuva tai `unknown` = `0` (tuulisin). Muut arvot → 422.

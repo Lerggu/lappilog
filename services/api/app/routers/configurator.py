@@ -71,6 +71,9 @@ class _SiteIn(In):
     """Rakennuspaikka alustavaan mitoitukseen. Lumikuorma maan arvojoukosta (`options.site.snow_loads`)."""
     snow_load: Optional[str] = Field(None, min_length=1, max_length=10)
     terrain: Optional[Literal["0", "I", "II", "III", "unknown"]] = None
+class _FoundationIn(In):
+    system: Optional[Literal["slab", "strip", "crawl_space", "piers", "screw_piles"]] = None
+    height_mm: Optional[float] = Field(None, ge=100, le=1500)
 
 
 class _FinishIn(In):
@@ -92,6 +95,7 @@ class ConfigChangeIn(In):
     finish: Optional[_FinishIn] = None
     sauna: Optional[_SaunaIn] = None
     site: Optional[_SiteIn] = None
+    foundation: Optional[_FoundationIn] = None
     delivery_level: Optional[Literal["log_package", "shell", "turnkey"]] = None
     # hirsinurkan tyyppi (D-007); sovelletaan set_corner_type-työkalulla
     corner_type: Optional[Literal["cross", "short", "miter", "dovetail", "city"]] = None
@@ -115,7 +119,7 @@ class ConfigChangeIn(In):
                 out[k] = getattr(self, k)
         if "params" in sent:
             out["params"] = dict(self.params or {})
-        for k in ("windows", "doors", "roof", "finish", "sauna", "site"):
+        for k in ("windows", "doors", "roof", "finish", "sauna", "site", "foundation"):
             sub = getattr(self, k)
             if k in sent:
                 if sub is None:
@@ -312,7 +316,7 @@ def configurator_price(slug: str, request: Request, token: Optional[str] = Sessi
 
 @router.get(PUB + "/{slug}/session/deltas")
 def configurator_deltas(slug: str, request: Request,
-                        step: Literal["template", "profile", "roof", "sauna", "windows_doors", "surface_treatment", "extras",
+                        step: Literal["template", "foundation", "profile", "roof", "sauna", "windows_doors", "surface_treatment", "extras",
                                       "delivery"] = Query(...),
                         token: Optional[str] = SessionHeader, _ip: str = Depends(_embed_api),
                         db: Session = Depends(get_db)):

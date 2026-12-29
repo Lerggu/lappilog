@@ -32,10 +32,11 @@ from .geometry.polygons import dedupe, exterior_loop, inside_tol, is_simple, ove
 from .components import (FIXTURE_CATEGORY, OPENING_CATEGORY, find_component, find_roofing_color,
                          list_components as _list_components)
 from .fittings import FIXTURE_PARAMS
+from .foundation import DEFAULT_HEIGHT_MM, LEGACY_TYPE, SYSTEM_NAMES_FI as FOUNDATION_NAMES_FI
 from .library import load_library
 from .countries import get_country, ground_snow_load_source, ground_snow_load_values
 from .model import (Beam, BuildingSpec, Column, CornerType, DesignStatus, DoorProduct, Finish, Fixture, FixtureKind,
-                    Floor, Footprint, FootprintShape, Issue, Library, Loft, LoftAccess, Opening, OpeningKind, Point2, Roof,
+                    Floor, Footprint, Foundation, FoundationSystem, FootprintShape, Issue, Library, Loft, LoftAccess, Opening, OpeningKind, Point2, Roof,
                     TerraceRoof,
                     RoofingProduct, RoofStructure, RoofStructureSystem, RoofType, RoofWing, Room, Severity, Terrace,
                     Wall, WallKind, WindowProduct, SITE_COORD_MAX, DataStatus, Site, SiteArea, SiteBuilding, Terrain,
@@ -388,6 +389,14 @@ class SetCornerTypeArgs(_A):
                   "dovetail = lohenpyrstönurkka, city = citynurkka (piilosalvos). Muut kuin cross ovat tasanurkkia."))
     corner_overhang_mm: Optional[float] = Field(None, ge=0, le=1000,
                                                 description="Ristinurkan ulkonema ulkopinnasta, mm (vain cross)")
+
+
+class SetFoundationArgs(_A):
+    system: Optional[FoundationSystem] = Field(description=(
+        "Perustus: slab = maanvarainen laatta, strip = antura ja sokkeli + laatta, crawl_space = ryömintätilainen, "
+        "piers = pilariperustus, screw_piles = ruuvipaalut; null = ei valittu (ei hinnassa)"))
+    height_mm: Optional[float] = Field(None, ge=100, le=1500, description=(
+        "Näkyvä korkeus maanpinnasta alimman hirren alapintaan, mm; null = perustustavan luonnosoletus"))
 
 
 class SetLockArgs(_A):
@@ -1735,6 +1744,19 @@ def _t_set_corner_type(s: BuildingSpec, a: SetCornerTypeArgs, lib: Library, ctx:
     return f"Nurkkatyypiksi asetettiin {CORNER_NAMES_FI[a.corner_type]}."
 
 
+def _t_set_foundation(s: BuildingSpec, a: SetFoundationArgs, lib: Library, ctx: dict) -> str:
+    if a.system is None:
+        if a.height_mm is not None:
+            raise ToolError("VALIDATION_ERROR", "Perustuksen korkeus vaatii perustustavan (system).")
+        s.foundation = Foundation()
+        return "Perustuksen valinta poistettiin."
+    k = a.system.value
+    s.foundation = Foundation(type=LEGACY_TYPE[k], system=a.system,
+                              height_mm=_r(a.height_mm) if a.height_mm is not None else None)
+    return (f"Perustukseksi asetettiin {FOUNDATION_NAMES_FI[k].lower()}, korkeus "
+            f"{_fmt(a.height_mm or DEFAULT_HEIGHT_MM[k])} mm (luonnos, ei mitoitusta).")
+
+
 # ------------------------------------------------------------------ komponentit (schema 1.2)
 
 def _t_set_opening_product(s: BuildingSpec, a: SetOpeningProductArgs, lib: Library, ctx: dict) -> str:
@@ -3024,6 +3046,9 @@ _REGISTRY: list[tuple[str, ToolKind, type[BaseModel], str, Optional[Callable]]] 
      "short = lyhytnurkka, miter = jiirinurkka, dovetail = lohenpyrstönurkka, city = citynurkka (liitos piilossa). "
      "Salvosmitat ovat simuloituja; Vaara ei ole vahvistanut nurkkatyyppejä.",
      _t_set_corner_type),
+    ("set_foundation", "mutate", SetFoundationArgs,
+     "Valitsee perustustavan ja sen näkyvän korkeuden hinta-arviota ja kuvaa varten. Määrät ovat luonnosarvoja: "
+     "mitoitus vaatii pohjatutkimuksen ja rakennesuunnittelijan.", _t_set_foundation),
     ("set_opening_product", "mutate", SetOpeningProductArgs,
      "Asettaa aukolle ikkuna- tai ovituotteen komponenttikirjastosta (null poistaa). resize: true mitoittaa aukon "
      "tuotteen mukaan (kiinteä koko tai mittasarjaan rajattu). Kokoristiriita näkyy varoituksena.",

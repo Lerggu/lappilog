@@ -32,6 +32,7 @@ export function summaryRows(b: Base): { id: string; label: string; value: string
     { id: "model", label: t("cfg.sum.model"), value: tpl ? trOr(`cfg.tpl.${tpl.id}`, tpl.name) : c.template_id, step: "template" },
   ];
   if (w > 0 && d > 0) rows.push({ id: "size", label: t("cfg.sum.size"), value: `${t("cfg.outer_dims", { w: fmtNumber(w), d: fmtNumber(d) })} · ${t("cfg.m2", { area: fmtNumber(outerAreaM2(w, d), { maximumFractionDigits: 1 }) })}`, step: "size" });
+  if (o.foundation) rows.push({ id: "foundation", label: t("found.title"), value: c.foundation?.system ? t(`found.${c.foundation.system}`) : t("found.none"), step: "foundation" });
   rows.push(
     { id: "log", label: t("cfg.sum.log"), value: prof?.name ?? String(c.params.profile_id ?? none), step: "profile" },
     ...(tpl?.has_log_corners !== false && o.corner_types ? [{ id: "corner", label: t("cfg.sum.corner"), value: cornerLabel(c.corner_type ?? o.corner_types.default), step: "profile" }] : []),

@@ -263,8 +263,22 @@ class Footprint(_M):
     wall_ids: list[str] = []
 
 
+class FoundationSystem(str, Enum):
+    """Perustusvaihtoehto (docs/GEOMETRY_ENGINE.md "Perustukset"). Arvot ovat pysyviä tunnisteita."""
+    slab = "slab"                  # maanvarainen, reunavahvistettu laatta
+    strip = "strip"                # antura ja sokkeli + maanvarainen laatta
+    crawl_space = "crawl_space"    # antura ja sokkeli, ryömintätila (alapohja ei sisälly)
+    piers = "piers"                # pilariperustus (alapohja ei sisälly)
+    screw_piles = "screw_piles"    # ruuvipaalut (alapohja ei sisälly)
+
+
 class Foundation(_M):
-    type: Literal["plinth", "slab", "strip"] = "plinth"   # pilari, laatta, antura
+    type: Literal["plinth", "slab", "strip"] = "plinth"   # pilari, laatta, antura (vanha luokittelu; seuraa system-arvoa)
+    # Valittu perustus hinta-arvioon ja havainnekuvaan. None = ei valittu (ei hintaa); None-arvot jätetään pois
+    # kanonisesta JSONista, joten vanhat hashit ovat ennallaan.
+    system: Optional[FoundationSystem] = None
+    height_mm: Optional[float] = Field(None, ge=100, le=1500, description=(
+        "Perustuksen näkyvä korkeus maanpinnasta alimman hirren alapintaan, mm; None = luonnosoletus"))
 
 
 class Finish(_M):
@@ -1329,7 +1343,28 @@ class TerraceRoofResult(_M):
 
 
 _V12_OUTPUT_KEYS = ("fixtures", "opening_details", "component_catalog", "finish", "structure", "site", "loft",
-                    "terrace_roofs")
+                    "terrace_roofs", "foundation")
+
+
+class FoundationQuantity(_M):
+    key: str                                     # hinnaston foundation_types.<system>.<key>
+    unit: Literal["m2", "jm", "kpl"]
+    quantity: float
+    description: str
+
+
+class FoundationResult(_M):
+    """Perustuksen luonnosmäärät hinta-arviota ja kuvaa varten. EI mitoitusta (FOUNDATION_SIZING_REQUIRED)."""
+    system: FoundationSystem
+    name: str
+    height_mm: float                             # maanpinta z = −height_mm
+    area_m2: float
+    perimeter_m: float
+    outline: list[Point2]                        # ulkoseinien ulkopinta
+    outline_approximate: bool = False
+    piers: list[Point2] = []                     # pilarien / paalujen paikat (luonnosjako)
+    includes_floor: bool                         # sisältyykö alapohja (laatta) perustukseen
+    quantities: list[FoundationQuantity]
 
 
 def _v12_optional_in_schema(schema: dict) -> None:
@@ -1364,6 +1399,7 @@ class GeneratedModel(_M):
     site: Optional[SiteResult] = None            # schema 1.5: tontin analyysi; jätetään pois, kun None
     loft: Optional[LoftResult] = None            # schema 1.6: parvi / yläkerta; jätetään pois, kun None
     terrace_roofs: list[TerraceRoofResult] = []  # schema 1.6: terassikatokset; jätetään pois, kun tyhjä
+    foundation: Optional[FoundationResult] = None   # valittu perustus; jätetään pois, kun None
 
     @model_serializer(mode="wrap")
     def _omit_empty_v12(self, handler):

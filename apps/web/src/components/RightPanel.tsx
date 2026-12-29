@@ -1,4 +1,5 @@
 "use client";
+import { FoundationSection } from "./FoundationControls";
 import { fmtNumber, t } from "@/i18n";
 import { useState, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
@@ -243,6 +244,7 @@ export default function RightPanel() {
         <p className="text-xs text-slate-500 mt-1">{t("right.log_type_hint")}</p>
       </Section>
       <Section title={`${t("tab.roof")} (${model.roof ? t("right.planes", { n: model.roof.planes.length }) : "–"})`}><RoofSection /></Section>
+      <Section title={t("found.title")}><FoundationSection /></Section>
       <Section title={t("struct.title")}><StructureSection /></Section>
       <Section title={t("right.roofing")}><RoofMaterialSection /></Section>
       <Section title={model.loft ? `${t("loft.section")} (${fmtM2(model.loft.gross_area_m2)})` : t("loft.section")} open={!!model.loft}><LoftSection /></Section>

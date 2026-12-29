@@ -21,6 +21,7 @@ from .finishes import uses_finish
 from .structure import structural_of, structural_tag, uses_structure
 from .geometry.site import analyze_site
 from .loft import uses_loft
+from .foundation import compute_foundation
 from .model import (COMPONENTS_SCHEMA_VERSION, FINISH_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION, LOFT_SCHEMA_VERSION,
                     SCHEMA_VERSION,
                     SITE_SCHEMA_VERSION, BuildingSpec, CuttingParams, GeneratedModel, Issue, Joint,
@@ -66,6 +67,11 @@ def _canonical_dict(spec: BuildingSpec) -> dict:
     for k in ("loft", "knee_wall_mm"):           # schema 1.6: ei parvea / polviseinää → hash ennallaan
         if d.get(k) is None:
             d.pop(k, None)
+    fd = d.get("foundation")
+    if isinstance(fd, dict):
+        for k in ("system", "height_mm"):        # perustusta ei valittu → hash ennallaan
+            if fd.get(k) is None:
+                fd.pop(k, None)
     for t in d.get("terraces", []):
         if isinstance(t, dict) and t.get("roof") is None:
             t.pop("roof", None)                  # schema 1.6: kattamaton terassi → hash ennallaan
@@ -178,6 +184,8 @@ def generate_model(spec: BuildingSpec, library: Library, *, strict: bool = False
                                          [w.top_z_mm for w in walls],
                                          sum(1 for fp in prep.floors if fp.geoms))
         issues = _dedupe(issues + site_issues)
+    foundation, fd_issues = compute_foundation(spec, library)
+    issues = _dedupe(issues + fd_issues)
     return GeneratedModel(
         schema_version=effective_schema_version(spec),
         engine_version=ENGINE_VERSION,
@@ -200,4 +208,5 @@ def generate_model(spec: BuildingSpec, library: Library, *, strict: bool = False
         site=site,
         loft=prep.loft.result if prep.loft is not None else None,
         terrace_roofs=prep.loft.terrace_roofs if prep.loft is not None else [],
+        foundation=foundation,
     )

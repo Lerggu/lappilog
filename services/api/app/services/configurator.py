@@ -24,6 +24,7 @@ from decimal import Decimal
 from typing import Any, Optional
 
 from logengine import ops, templates as tpl
+from logengine.foundation import DEFAULT_HEIGHT_MM, SYSTEM_NAMES_FI
 from logengine.components import components_of, find_component, is_verified
 from logengine.countries import ground_snow_load_source, ground_snow_load_values
 from logengine.model import BuildingSpec, Floor, GeneratedModel, OpeningKind, PreliminaryDesign, WallKind
@@ -55,7 +56,7 @@ SHARE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"       # ei sekoitettavia merk
 SHARE_LEN = 12                                            # 31^12 ≈ 2^59
 CONFIGURATOR_TOOLS = frozenset({"create_from_template", "set_roof_material", "set_wall_finish", "set_opening_product",
                                 "set_roof_structure", "set_sauna_bench", "remove_opening", "place_window",
-                                "set_corner_type", "set_terrace_roof", "set_loft", "update_structural_member"})
+                                "set_corner_type", "set_foundation", "set_terrace_roof", "set_loft", "update_structural_member"})
 # Työkalukohtaiset sallitut argumentit (puolustava): kattorakenteesta vain järjestelmä (ei vapaita parametreja, ei
 # lumikuormaa); pilarit/palkit eivät kuulu konfiguraattoriin. Saunasta vain lauteen muoto ja tasot; ikkunoista vain
 # automaattinen sijoitus (seinä, laudeikkuna, kiinteä koko) ja ikkunan poisto (ovet ja seinät eivät).
@@ -69,6 +70,7 @@ CONFIGURATOR_ARG_ALLOWLIST = {"set_roof_structure": frozenset({"system", "member
                               "set_loft": frozenset({"joist_section"}),
                               "update_structural_member": frozenset({"member_id", "section_id"}),
                               "set_corner_type": frozenset({"corner_type"}),      # ei ulkonemaa (corner_overhang_mm)
+                              "set_foundation": frozenset({"system", "height_mm"}),
                               "set_sauna_bench": frozenset({"room_id", "shape", "tiers"}),
                               "remove_opening": frozenset({"opening_id"}),
                               "place_window": frozenset({"id", "wall_id", "bench_window", "width_mm", "height_mm"})}
@@ -82,6 +84,16 @@ CORNER_DESCRIPTIONS = {
     "miter": "Tasanurkka 45° jiirillä.", "dovetail": "Tasanurkka, päätypuu näkyvissä.",
     "city": "Tasanurkka, liitos piilossa rakenteen sisällä.",
 }
+# Perustus (moottorin FoundationSystem). null = ei valittu → ei hinnassa.
+FOUNDATIONS = ("slab", "strip", "crawl_space", "piers", "screw_piles")
+FOUNDATION_DESCRIPTIONS = {
+    "slab": "Eristetty betonilaatta suoraan maan varassa; lattia sisältyy.",
+    "strip": "Antura ja sokkeli, sisällä maanvarainen laatta; lattia sisältyy.",
+    "crawl_space": "Antura ja sokkeli, tuulettuva ryömintätila. Alapohja ei sisälly hintaan.",
+    "piers": "Betonipilarit seinälinjoilla. Alapohja ei sisälly hintaan.",
+    "screw_piles": "Teräksiset ruuvipaalut seinälinjoilla. Alapohja ei sisälly hintaan.",
+}
+FOUNDATION_HEIGHT = (100.0, 1500.0)
 BENCH_SHAPES = ("straight", "l_shape", "u_shape", "stepped")
 BENCH_SHAPE_LABELS = {"straight": "Suora laude", "l_shape": "L-laude (kulma)", "u_shape": "U-laude",
                       "stepped": "Porraslaude askelmalla"}
@@ -124,14 +136,14 @@ LEVEL_INFO = {
     "turnkey": {"label": "Avaimet käteen",
                 "includes": ["Hirsipaketti", "Perustus, lattia, eristys, asennus ja viimeistely"], "price_supported": False},
 }
-GROUPS = (("log_frame", "Hirsirunko"), ("windows_doors", "Ikkunat ja ovet"), ("roof", "Katto"),
+GROUPS = (("foundation", "Perustukset"), ("log_frame", "Hirsirunko"), ("windows_doors", "Ikkunat ja ovet"), ("roof", "Katto"),
           ("roof_structure", "Kattorakenne"), ("loft", "Parvi"),
           ("surface_treatment", "Pintakäsittely"), ("fixtures", "Varusteet ja terassi"), ("delivery", "Toimitus"))
 GROUP_LABEL = dict(GROUPS)
-OPTIONAL_GROUPS = {"loft"}   # schema 1.6: ryhmä listataan vain, kun sille on hintarivejä
+OPTIONAL_GROUPS = {"loft", "foundation"}   # schema 1.6 ja perustus: ryhmä listataan vain, kun sille on hintarivejä
 SOURCE_GROUP = {
     "raw_material": "log_frame", "planing": "log_frame", "cross_cutting": "log_frame", "cnc": "log_frame",
-    "floor": "log_frame", "foundation": "log_frame", "insulation": "log_frame",
+    "floor": "log_frame", "foundation": "foundation", "insulation": "log_frame",
     "windows_doors": "windows_doors", "windows": "windows_doors", "doors": "windows_doors", "openings": "windows_doors",
     "trims": "windows_doors", "roof": "roof", "roofing": "roof", "finishes": "surface_treatment",
     "roof_structure": "roof_structure", "structural_members": "roof_structure",
@@ -152,7 +164,8 @@ PARAM_STEP = {  # parametri → vaihe (UI-ryhmittely)
 CHOICE_LABELS = {"gable": "Harjakatto", "shed": "Pulpettikatto", "flat": "Tasakatto", "wood": "Puukiuas",
                  "electric": "Sähkökiuas", "S": "S", "M": "M", "L": "L", "XL": "XL", "XXL": "XXL",
                  "no": "Ei", "yes": "Kyllä", "none": "Ei katosta", "extension": "Katon jatke"}
-STEPS = [("template", "Pohjamalli"), ("site", "Rakennuspaikka"), ("size", "Mitat"), ("layout", "Tilat"), ("sauna", "Sauna"),
+STEPS = [("template", "Pohjamalli"), ("site", "Rakennuspaikka"), ("size", "Mitat"), ("foundation", "Perustukset"),
+         ("layout", "Tilat"), ("sauna", "Sauna"),
          ("profile", "Hirsiprofiili"),
          ("roof", "Katto"), ("windows_doors", "Ikkunat ja ovet"), ("surface_treatment", "Pintakäsittely"),
          ("extras", "Lisävarusteet"), ("delivery", "Toimitussisältö")]
@@ -232,7 +245,8 @@ def default_config(template_id: str = DEFAULT_TEMPLATE) -> dict[str, Any]:
             "doors": {"product_ref": None}, "roof": {"material_ref": None, "color_code": None, "structure": None},
             "finish": {"exterior_ref": None, "interior_ref": None}, "delivery_level": "log_package",
             "sauna": {"bench_shape": None, "bench_tiers": None}, "corner_type": DEFAULT_CORNER,
-            "site": {"snow_load": None, "terrain": None}}
+            "site": {"snow_load": None, "terrain": None},
+            "foundation": {"system": None, "height_mm": None}}
 
 
 def snow_values() -> list[float]:
@@ -261,6 +275,7 @@ def _normalize(cfg: dict[str, Any]) -> dict[str, Any]:
     cfg.setdefault("sauna", {"bench_shape": None, "bench_tiers": None})
     cfg.setdefault("corner_type", DEFAULT_CORNER)
     cfg.setdefault("site", {"snow_load": None, "terrain": None})
+    cfg.setdefault("foundation", {"system": None, "height_mm": None})
     return cfg
 
 
@@ -403,6 +418,18 @@ def apply_change(cfg: dict[str, Any], ch: dict[str, Any]) -> dict[str, Any]:
             if si.get(k) is not None and si[k] != SITE_UNKNOWN and si[k] not in allowed:
                 raise cfg_error("CONFIG_OPTION_UNAVAILABLE", f"Rakennuspaikan arvo {si[k]} ei ole tarjolla.", loc="site")
         new["site"] = {"snow_load": si.get("snow_load"), "terrain": si.get("terrain")}
+    if "foundation" in ch:
+        fd = {**new["foundation"], **ch["foundation"]}
+        if fd["system"] is not None and fd["system"] not in FOUNDATIONS:
+            raise cfg_error("CONFIG_OPTION_UNAVAILABLE", f"Perustus {fd['system']} ei ole tarjolla.", loc="foundation")
+        if fd["system"] != new["foundation"]["system"] and "height_mm" not in ch["foundation"]:
+            fd["height_mm"] = None          # perustustavan vaihto palauttaa sen oletuskorkeuden
+        h = fd["height_mm"]
+        if h is not None and (fd["system"] is None or isinstance(h, bool) or not isinstance(h, (int, float))
+                              or not FOUNDATION_HEIGHT[0] <= h <= FOUNDATION_HEIGHT[1]):
+            raise cfg_error("CONFIG_INVALID", "Perustuksen korkeus on 100–1 500 mm ja vaatii perustustavan.",
+                            loc="foundation.height_mm")
+        new["foundation"] = {"system": fd["system"], "height_mm": float(h) if h is not None else None}
     if "delivery_level" in ch:
         if ch["delivery_level"] not in DELIVERY_LEVELS:
             raise cfg_error("CONFIG_INVALID", "Tuntematon toimitussisältötaso.", loc="delivery_level")
@@ -444,7 +471,7 @@ def validate_stored_config(cfg: Any) -> dict[str, Any]:
     base = default_config(cfg["template_id"])
     params = cfg.get("params")
     ch: dict[str, Any] = {"params": params if isinstance(params, dict) else {}}
-    for k in ("windows", "doors", "roof", "finish", "sauna", "site"):
+    for k in ("windows", "doors", "roof", "finish", "sauna", "site", "foundation"):
         if isinstance(cfg.get(k), dict):
             ch[k] = {kk: vv for kk, vv in cfg[k].items() if kk in base[k]}
     if "delivery_level" in cfg:
@@ -457,7 +484,8 @@ def validate_stored_config(cfg: Any) -> dict[str, Any]:
         except ApiError as e:
             loc = (e.detail or {}).get("loc") if isinstance(e.detail, dict) else None
             key = {"windows": "windows", "doors": "doors", "roofing": "roof", "roof.color_code": "roof",
-                   "finishes": "finish", "sauna": "sauna", "corner_type": "corner_type", "site": "site"}.get(loc)
+                   "finishes": "finish", "sauna": "sauna", "corner_type": "corner_type", "site": "site",
+                   "foundation": "foundation"}.get(loc)
             if (e.detail or {}).get("code") != "CONFIG_OPTION_UNAVAILABLE" or key is None or key not in ch:
                 raise
             ch.pop(key)
@@ -504,6 +532,9 @@ def build_canon_spec(cfg: dict[str, Any]) -> tuple[BuildingSpec, list[dict[str, 
         ct = cfg.get("corner_type", DEFAULT_CORNER)
         if ct != spec.corner_type.value:
             spec = _run(spec, calls, "set_corner_type", {"corner_type": ct})
+        fd = cfg.get("foundation") or {}
+        if fd.get("system") is not None:
+            spec = _run(spec, calls, "set_foundation", {"system": fd["system"], "height_mm": fd.get("height_mm")})
         spec = _apply_sauna_and_windows(spec, calls, cfg)
         if cfg["roof"]["material_ref"] is not None:
             spec = _run(spec, calls, "set_roof_material", {"roof_material_ref": cfg["roof"]["material_ref"],
@@ -706,6 +737,11 @@ def _quote_only_items(spec: BuildingSpec, costs: dict) -> list[dict[str, str]]:
                 seen[m.key] = {"id": m.key, "group": "roof_structure",
                                "label": f"{'Kattorakenne' if m.group == 'roof' else 'Pilarit ja palkit'}: {m.description}"}
             continue
+        if i.get("code") == "FOUNDATION_PRICE_MISSING" and i.get("entity_id"):
+            fd = eng.model_for(spec).foundation
+            seen.setdefault(i["entity_id"], {"id": i["entity_id"], "group": "foundation",
+                                             "label": f"Perustukset: {fd.name if fd else ''}"})
+            continue
         if i.get("code") != "COMPONENT_PRICE_MISSING" or not i.get("entity_id"):
             continue
         cat, item = find_component(lib(), i["entity_id"])
@@ -840,6 +876,9 @@ def _candidates(step: str, cfg: dict[str, Any]) -> list[tuple[str, Optional[str]
             out = [(p.id, None, {"params": {"profile_id": p.id}}, None) for p in L.profiles]
         if has_log_corners(t):
             out += [(f"corner_type:{c}", None, {"corner_type": c}, None) for c in CORNER_TYPES]
+    elif step == "foundation":
+        out = [("foundation:none", None, {"foundation": {"system": None}}, None)]
+        out += [(f"foundation:{x}", None, {"foundation": {"system": x}}, None) for x in FOUNDATIONS]
     elif step == "roof":
         if "roof_type" in P:
             out += [(f"roof_type:{c}", None, {"params": {"roof_type": c}}, None) for c in P["roof_type"].choices]
@@ -907,7 +946,7 @@ def _candidates(step: str, cfg: dict[str, Any]) -> list[tuple[str, Optional[str]
     return out
 
 
-DELTA_STEPS = ("template", "profile", "roof", "sauna", "windows_doors", "surface_treatment", "extras", "delivery")
+DELTA_STEPS = ("template", "foundation", "profile", "roof", "sauna", "windows_doors", "surface_treatment", "extras", "delivery")
 
 
 def _finish_key(f) -> tuple:
@@ -1077,6 +1116,11 @@ def options_json(db: Session, org: Organization, settings: OrgConfiguratorSettin
                      "terrains": [{"id": k, "label": v} for k, v in SITE_TERRAINS.items()]
                      + [{"id": SITE_UNKNOWN, "label": "En tiedä"}],
                      "source": (ground_snow_load_source(SITE_COUNTRY) or {}).get("title")},
+            "foundation": {"items": [{"id": x, "label": SYSTEM_NAMES_FI[x], "description": FOUNDATION_DESCRIPTIONS[x],
+                                      "default_height_mm": DEFAULT_HEIGHT_MM[x]} for x in FOUNDATIONS],
+                           "height": {"min": FOUNDATION_HEIGHT[0], "max": FOUNDATION_HEIGHT[1], "step": 50, "unit": "mm"},
+                           "note": "Luonnosmäärät ja esimerkkihinnat; ei sisällä maanrakennusta. Mitoitus vaatii "
+                                   "pohjatutkimuksen ja rakennesuunnittelijan."},
             "windows": windows, "doors": doors,
             "window_edit": {"max_added": MAX_ADDED_WINDOWS,
                             "added_size_mm": {"width": ADDED_WINDOW[0], "height": ADDED_WINDOW[1]},

@@ -829,7 +829,9 @@ def draw_section(sh: _Sheets, lib: Library) -> int:
     # leikkausnuolet A–A: tasoviiva sivun reunassa + huomautus
     _txt(c, cx0, cy0 + 14, L("permit.section.note", pos=fmt(d_cut * (view.n[0] + view.n[1])), axis=axis), 7)
     _txt(c, cx0, cy0 + 9, L("permit.levels", eff=_eff_text(model, L)), 7)
-    _txt(c, cx0, cy0 + 4, L("permit.no_foundation"), 7)
+    fd = model.foundation
+    _txt(c, cx0, cy0 + 4, L("permit.foundation", name=L(f"foundation.{fd.system.value}"), h=fmt(fd.height_mm)) if fd
+         else L("permit.no_foundation"), 7)
     return N
 
 

@@ -139,3 +139,14 @@ def test_structural_brief_pdf(client, cfg_org):
 def test_ai_cannot_set_wind_terrain():
     from app.ai import policy
     assert "wind_terrain" in repr(vars(policy))
+
+
+def test_foundation_and_site_work_together(client, sess):
+    change(client, sess, {"foundation": {"system": "piers"}})
+    r = change(client, sess, {"site": {"snow_load": "2.75", "terrain": "II"}})
+    assert r.status_code == 200, r.text
+    st = r.json()
+    assert st["config"]["foundation"]["system"] == "piers" and st["model"]["foundation"] is not None
+    assert st["structural"]["status"] == "ok"
+    st = change(client, sess, {"foundation": {"system": "slab"}}).json()
+    assert st["config"]["site"]["snow_load"] == "2.75" and st["structural"]["members"]

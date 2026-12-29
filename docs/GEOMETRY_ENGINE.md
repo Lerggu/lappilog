@@ -1163,7 +1163,7 @@ Tulos on `GeneratedModel.terrace_roofs: list[TerraceRoofResult]`, jonka kentät 
 - Komponentit: kalusteet vain tason 0 kerroksessa; savupiipun läpivientiä katon rakenteeseen tai hormin vetoa ei
   mallinneta; lauteet suora/L/U/porras (muut tyypit suorana), ei jakkaraa eikä vinoja/kaarevia lauteita; karmin paikka seinän syvyyssuunnassa (keskellä) on luonnos.
 
-## Alustava mitoitus (`logengine/sizing.py`, D-023)
+## Alustava mitoitus (`logengine/sizing.py`, D-024)
 
 Ohjaa luonnosta ja hintaa. Ei poista `STRUCTURE_SIZING_REQUIRED`-estettä eikä väitä määräystenmukaisuutta. Tulos: `GeneratedModel.structure.preliminary` (`PreliminaryDesign`).
 

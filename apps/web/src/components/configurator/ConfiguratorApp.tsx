@@ -6,6 +6,7 @@ import { getCountry, t } from "@/i18n";
 import { LanguageSwitcher } from "@/i18n/react";
 import { deltaStepFor, trOr, visibleIssues } from "@/lib/configurator";
 import { BrandLoader, BrandLogo, useBrand } from "../Brand";
+import type { FoundationUi } from "../FoundationControls";
 import PriceBar from "./PriceBar";
 import StepContent, { type StepCtx } from "./Steps";
 import SummaryStep, { PrintSheet } from "./Summary";
@@ -63,6 +64,11 @@ function Inner({ cfg }: { cfg: ReturnType<typeof useConfigurator> }) {
     options, config, tpl, spec: st.spec, structural: st.structural, deltas: deltaStep ? cfg.deltas[deltaStep]?.data ?? null : null, showPrices: cfg.showPrices, currency, draft: cfg.draft,
     setParam: cfg.setParam, patch: cfg.patch, pending: cfg.pending > 0,
   };
+  const fg = st.price.groups?.find((g) => g.id === "foundation");
+  const foundation: FoundationUi = {
+    result: st.model.foundation ?? null, cents: !cfg.showPrices ? null : cfg.pending > 0 ? undefined : fg?.gross_cents ?? null, disabled: locked || cfg.pending > 0,
+    onChange: (system, height_mm) => cfg.patch({ foundation: { system, ...(height_mm != null ? { height_mm } : {}) } }),
+  };
   const base = { options, config, tpl, price: st.price, showPrices: cfg.showPrices, structural: st.structural };
   const doShare = async () => {
     const url = await cfg.share();
@@ -87,7 +93,7 @@ function Inner({ cfg }: { cfg: ReturnType<typeof useConfigurator> }) {
           </div>
         </header>
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-          <div className="h-[36dvh] shrink-0 border-b lg:h-auto lg:flex-1 lg:border-b-0 lg:border-r" data-testid="cfg-viewer-wrap"><Viewer st={st} /></div>
+          <div className="h-[36dvh] shrink-0 max-lg:has-[[data-testid=scene-view]]:h-[62dvh] border-b lg:h-auto lg:flex-1 lg:border-b-0 lg:border-r" data-testid="cfg-viewer-wrap"><Viewer st={st} slug={cfg.slug ?? ""} foundation={foundation} /></div>
           <aside className="flex min-h-0 flex-1 flex-col bg-white lg:w-[27rem] lg:flex-none" aria-label={t("cfg.stepper")}>
             <nav className="shrink-0 overflow-x-auto border-b" aria-label={t("cfg.stepper")}>
               <ol className="flex min-w-max gap-1 px-2 py-1.5">
