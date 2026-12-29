@@ -162,10 +162,18 @@ jobs:
           API_URL: ${{ steps.base.outputs.apiUrl }}
         run: |
           az acr login --name "${{ steps.base.outputs.acrName }}"
-          docker buildx build --target api -t "$REG/lappilog-api:$TAG" --push \
+          # Peruskuvien julkinen rekisteri rajoittaa ajoittain jaettuja IP-osoitteita (429): yritetään uudelleen kasvavin tauoin.
+          build() {
+            for wait in 20 60 120 0; do
+              docker buildx build "$@" && return 0
+              [ "$wait" = 0 ] && return 1
+              echo "::warning::Konttikuvan rakennus epäonnistui, uusi yritys $wait s kuluttua"; sleep "$wait"
+            done
+          }
+          build --target api -t "$REG/lappilog-api:$TAG" --push \
             --cache-from type=gha,scope=api --cache-to type=gha,mode=max,scope=api .
           # Selaimen API-osoite paistetaan kuvaan rakennusvaiheessa (osoite tunnetaan jo vaiheesta 1).
-          docker buildx build --target web --build-arg NEXT_PUBLIC_API_URL="$API_URL" -t "$REG/lappilog-web:$TAG" --push \
+          build --target web --build-arg NEXT_PUBLIC_API_URL="$API_URL" -t "$REG/lappilog-web:$TAG" --push \
             --cache-from type=gha,scope=web-$ENV_NAME --cache-to type=gha,mode=max,scope=web-$ENV_NAME .
 
       # OIDC-väite vanhenee 5 minuutissa, ja pitkät Bicep-vaiheet kestävät pidempään: kirjaudutaan uudelleen.
