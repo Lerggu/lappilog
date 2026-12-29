@@ -88,3 +88,18 @@ def test_locked_foundation():
     with pytest.raises(ToolError) as e:
         apply_tool(s, "set_foundation", {"system": "piers"}, library=LIB)
     assert e.value.code == "LOCKED_FIELD"
+
+
+def test_foundation_prices_have_source_or_are_marked_own_estimate():
+    for system, rows in load_pricing()["foundation_types"].items():
+        if system.startswith("_"):
+            continue
+        for key, e in rows.items():
+            assert e["is_example"] is True, (system, key)
+            if e["status"] == "web_estimate":
+                lo, hi = e["range_incl_vat"]
+                assert "https://" in e["source"] and e["note"]
+                full = e["price"] + (rows["pier_shaft"]["price"] * 0.5 if key == "pier" else 0)
+                assert lo <= full * 1.255 <= hi, (system, key)
+            else:
+                assert e["status"] == "own_estimate" and e["source"] is None

@@ -48,3 +48,6 @@ sisäinen 18 872,58 €, asiakashinta 22 269,64 € (alv 0 %) / 27 948,40 € (a
 ## Maisemanäkymä ja perustukset (2026-12-29)
 - engine 1533 passed + 2 xfailed; API 660 kokonaisajossa (2 skipped), 1 vanhentunut odotus korjattu ja ajettu uudelleen; web vitest 255; tsc, eslint ja build ok
 - e2e: scene 4/4, configurator 10/10 (pohjamallien määrä päivitetty 18 → 24), site + structure 2/2, smoke 1/1
+
+## Perustusten hinnat verkosta (2026-12-29)
+- engine 1582 passed + 1 xfailed; API hinta-, tarjous-, hankinta- ja konfiguraattoritestit läpi (koko API-ajo CI:ssä); web vitest 255, tsc ok

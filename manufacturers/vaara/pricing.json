@@ -3,7 +3,7 @@
  "is_example": true,
  "manufacturer": "vaara",
  "currency": "EUR",
- "pricing_version": "0.1-example",
+ "pricing_version": "0.2-example",
  "vat_pct": 25.5,
  "margin_pct": 18.0,
  "overhead_pct": 8.0,
@@ -209,75 +209,124 @@
   }
  },
  "foundation_types": {
-  "_warning": "ESIMERKKIHINNAT perustuksille (alv 0 %, materiaali ja työ, ei maanrakennusta). Arvioita ilman toimittajalähdettä; korvattava urakoitsijan hinnoilla (OQ-F-001).",
+  "_warning": "ARVIOHINNAT perustuksille (alv 0 %, materiaali ja työ, ei maanrakennusta). status web_estimate = johdettu julkisista kuluttajahinnoista (source, note); own_estimate = oma arvio, julkista yksikköhintaa ei löytynyt. Ei toimittajan tarjouksia; korvattava urakoitsijan hinnoilla (OQ-F-001).",
   "slab": {
    "slab": {
-    "price": 115.0,
+    "price": 127.0,
     "unit": "m2",
-    "is_example": true
+    "is_example": true,
+    "status": "web_estimate",
+    "source": "https://remppakamu.fi/lattiaremontti/betonilattian-valu/ ja https://remonttireitti.fi/laskurit/perustus, haettu 2026-12-29",
+    "range_incl_vat": [
+     100,
+     250
+    ],
+    "note": "56 m² maanvarainen laatta muotteineen, raudoituksineen ja valuineen 7 850 € = 140 €/m² + eristeet 20 €/m² (1 600 € / 80 m²) = 160 €/m² sis. ALV 25,5 %. Vertailu: 100–250 €/m²."
    },
    "slab_edge": {
     "price": 55.0,
     "unit": "jm",
-    "is_example": true
+    "is_example": true,
+    "status": "own_estimate",
+    "source": null
    },
    "plinth_wall": {
     "price": 120.0,
     "unit": "m2",
-    "is_example": true
+    "is_example": true,
+    "status": "own_estimate",
+    "source": null
    }
   },
   "strip": {
    "footing": {
     "price": 85.0,
     "unit": "jm",
-    "is_example": true
+    "is_example": true,
+    "status": "own_estimate",
+    "source": null
    },
    "plinth_wall": {
     "price": 270.0,
     "unit": "m2",
-    "is_example": true
+    "is_example": true,
+    "status": "own_estimate",
+    "source": null
    },
    "slab": {
-    "price": 115.0,
+    "price": 127.0,
     "unit": "m2",
-    "is_example": true
+    "is_example": true,
+    "status": "web_estimate",
+    "source": "https://remppakamu.fi/lattiaremontti/betonilattian-valu/ ja https://remonttireitti.fi/laskurit/perustus, haettu 2026-12-29",
+    "range_incl_vat": [
+     100,
+     250
+    ],
+    "note": "56 m² maanvarainen laatta muotteineen, raudoituksineen ja valuineen 7 850 € = 140 €/m² + eristeet 20 €/m² (1 600 € / 80 m²) = 160 €/m² sis. ALV 25,5 %. Vertailu: 100–250 €/m²."
    }
   },
   "crawl_space": {
    "footing": {
     "price": 85.0,
     "unit": "jm",
-    "is_example": true
+    "is_example": true,
+    "status": "own_estimate",
+    "source": null
    },
    "plinth_wall": {
     "price": 290.0,
     "unit": "m2",
-    "is_example": true
+    "is_example": true,
+    "status": "own_estimate",
+    "source": null
    },
    "ground_cover": {
-    "price": 35.0,
+    "price": 32.0,
     "unit": "m2",
-    "is_example": true
+    "is_example": true,
+    "status": "web_estimate",
+    "source": "https://hoyrya.fi/alapohjan-eristys-puhallussepelilla/, haettu 2026-12-29",
+    "range_incl_vat": [
+     30,
+     50
+    ],
+    "note": "Puhallussepeli 200 mm asennettuna 30–50 €/m², keskikohta 40 €/m². Lähde ei mainitse alv:tä; oletettu kuluttajahinnaksi sis. ALV 25,5 %."
    }
   },
   "piers": {
    "pier": {
-    "price": 140.0,
+    "price": 158.0,
     "unit": "kpl",
-    "is_example": true
+    "is_example": true,
+    "status": "web_estimate",
+    "source": "https://kiinteistohuoltorautio.fi/terassin-pohjatyot-3-perustustapaa-hinta-arviot-2026/, haettu 2026-12-29",
+    "range_incl_vat": [
+     190,
+     370
+    ],
+    "note": "Pilari yhteensä: tarvikkeet 40–70 € ja työ 150–300 €, keskikohta 280 € = 223 € alv 0 %, josta 0,5 m näkyvä osa 65 € on rivillä pier_shaft (oma jako). Lähde ei mainitse alv:tä; oletettu kuluttajahinnaksi sis. ALV 25,5 %."
    },
    "pier_shaft": {
     "price": 130.0,
     "unit": "jm",
-    "is_example": true
+    "is_example": true,
+    "status": "own_estimate",
+    "source": null
    }
   },
   "screw_piles": {
    "screw_pile": {
-    "price": 190.0,
+    "price": 199.0,
     "unit": "kpl",
-    "is_example": true
+    "is_example": true,
+    "status": "web_estimate",
+    "source": "https://hansa24.fi/blog/ruuvipaalu-asennus-hinta/ ja https://kiinteistohuoltorautio.fi/terassin-pohjatyot-3-perustustapaa-hinta-arviot-2026/, haettu 2026-12-29",
+    "range_incl_vat": [
+     150,
+     350
+    ],
+    "note": "Asennettuna 200–300 €/kpl (toinen lähde 150–350 €), keskikohta 250 €. Muunnettu ALV 25,5 %:lla."
    }
   }
  },
